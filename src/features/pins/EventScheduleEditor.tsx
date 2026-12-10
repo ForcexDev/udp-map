@@ -6,7 +6,7 @@ import { CustomTimePicker } from '@/shared/ui/CustomTimePicker'
 import { daysBetween, emptyRow, MAX_SCHEDULE_ITEMS, type ScheduleRow } from './eventScheduleRows'
 
 const FIELD =
-  'w-full bg-neutral-50/70 dark:bg-neutral-800/70 border border-neutral-100 dark:border-neutral-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-neutral-800 dark:text-neutral-200 outline-none focus:ring-4 focus:ring-red-500/10 transition-all'
+  'w-full bg-neutral-50/70 dark:bg-neutral-800/70 border border-neutral-100 dark:border-neutral-700 rounded-xl px-3 py-2.5 text-sm font-semibold text-neutral-800 dark:text-neutral-200 focus:ring-4 focus:ring-red-500/10 transition-all'
 
 interface EventScheduleEditorProps {
   rows: ScheduleRow[]
@@ -108,9 +108,9 @@ export function EventScheduleEditor({
                   type="button"
                   onClick={() => onChange(rows.filter((r) => r.key !== row.key))}
                   aria-label={t('pin.scheduleRemove', 'Quitar bloque')}
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-neutral-400 transition-colors hover:bg-red-50 hover:text-[#D41F2D] dark:hover:bg-red-950/30"
+                  className="ui-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-neutral-500 transition-colors hover:bg-red-50 hover:text-[#D41F2D] dark:hover:bg-red-950/30"
                 >
-                  <Trash2 size={16} />
+                  <Trash2 size={16} aria-hidden="true" />
                 </button>
               </div>
 
@@ -120,6 +120,7 @@ export function EventScheduleEditor({
                 maxLength={120}
                 onChange={(e) => update(row.key, { title: e.target.value })}
                 placeholder={t('pin.scheduleTitlePlaceholder', 'Qué pasa en ese bloque')}
+                aria-label={t('pin.scheduleTitlePlaceholder', 'Qué pasa en ese bloque')}
                 className={FIELD}
               />
               <input
@@ -131,18 +132,26 @@ export function EventScheduleEditor({
                   'pin.scheduleSubtitlePlaceholder',
                   'Quién lo hace o dónde (opcional)',
                 )}
+                aria-label={t(
+                  'pin.scheduleSubtitlePlaceholder',
+                  'Quién lo hace o dónde (opcional)',
+                )}
                 className={FIELD}
               />
             </div>
           ))}
 
-          {error && <p className="ml-1 text-xs font-bold text-[#D41F2D]">{error}</p>}
+          {error && (
+            <p role="alert" className="ml-1 text-xs font-bold text-[#D41F2D]">
+              {error}
+            </p>
+          )}
 
           {rows.length < MAX_SCHEDULE_ITEMS && (
             <button
               type="button"
               onClick={() => onChange([...rows, emptyRow(defaultDay)])}
-              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-200 py-3 text-xs font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700 dark:text-neutral-400"
+              className="ui-press flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-200 py-3 text-xs font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700 dark:text-neutral-400"
             >
               {rows.length === 0 ? <CalendarClock size={15} /> : <Plus size={15} />}
               {rows.length === 0

@@ -77,7 +77,7 @@ export function TutorialModal() {
         'tutorial.subtitle',
         'Explora tu campus, descubre facultades y comparte eventos.',
       )}
-      contentClassName="!bg-[#FAF8F5] dark:!bg-[#151820] border border-[#E5DEC9] dark:border-white/10 sm:max-w-md max-h-[85dvh] overflow-y-auto p-4 sm:p-5 rounded-[28px]"
+      contentClassName="!bg-sheet border border-[#E5DEC9] dark:border-white/10 sm:max-w-md max-h-[85dvh] overflow-y-auto p-4 sm:p-5 rounded-[28px]"
     >
       <div className="flex flex-col gap-3 py-1">
         {/* Smart PWA Install Card */}
@@ -96,8 +96,10 @@ export function TutorialModal() {
             </div>
 
             <button
+              type="button"
               onClick={handleInstallClick}
-              className="w-full py-2.5 px-4 bg-[#C22B38] hover:bg-[#a8222f] dark:bg-[#D93846] text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-all active:scale-95 cursor-pointer mt-0.5"
+              aria-expanded={isIOS ? showSafariGuide : undefined}
+              className="w-full py-2.5 px-4 bg-brand hover:bg-brand-dark text-white rounded-xl text-xs sm:text-sm font-semibold flex items-center justify-center gap-2 shadow-xs ui-press cursor-pointer mt-0.5"
             >
               <Download size={16} strokeWidth={2.5} />
               <span>
@@ -167,7 +169,7 @@ export function TutorialModal() {
 
         {/* 2x2 Feature Grid */}
         <div className="grid grid-cols-2 gap-2 mt-0.5">
-          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-white dark:bg-[#1E222D]">
+          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-card">
             <div className="w-7 h-7 rounded-xl bg-blue-50 dark:bg-blue-900/30 text-blue-500 flex items-center justify-center mb-1">
               <Hand size={15} />
             </div>
@@ -182,7 +184,7 @@ export function TutorialModal() {
             </span>
           </div>
 
-          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-white dark:bg-[#1E222D]">
+          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-card">
             <div className="w-7 h-7 rounded-xl bg-[#C22B38]/10 text-[#C22B38] flex items-center justify-center mb-1">
               <MapPin size={15} />
             </div>
@@ -197,7 +199,7 @@ export function TutorialModal() {
             </span>
           </div>
 
-          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-white dark:bg-[#1E222D]">
+          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-card">
             <div className="w-7 h-7 rounded-xl bg-amber-50 dark:bg-amber-900/30 text-amber-500 dark:text-amber-400 flex items-center justify-center mb-1">
               <Compass size={15} />
             </div>
@@ -212,7 +214,7 @@ export function TutorialModal() {
             </span>
           </div>
 
-          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-white dark:bg-[#1E222D]">
+          <div className="flex flex-col p-3 rounded-2xl border border-[#E5DEC9] dark:border-white/[0.08] bg-card">
             <div className="w-7 h-7 rounded-xl bg-emerald-50 dark:bg-emerald-900/30 text-emerald-500 dark:text-emerald-400 flex items-center justify-center mb-1">
               <GraduationCap size={15} />
             </div>
@@ -232,7 +234,7 @@ export function TutorialModal() {
       <div className="mt-3 pt-1">
         <Button
           onClick={close}
-          className="w-full font-semibold py-3 text-xs sm:text-sm rounded-2xl bg-[#C22B38] dark:bg-[#D93846] text-white hover:opacity-95 shadow-xs"
+          className="w-full font-semibold py-3 text-xs sm:text-sm rounded-2xl bg-brand text-white hover:opacity-95 shadow-xs"
         >
           {t('tutorial.start', '¡Entendido, a explorar!')}
         </Button>

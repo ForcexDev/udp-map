@@ -27,6 +27,7 @@ export function TutorialOfferSheet({ blocked }: TutorialOfferSheetProps) {
   return (
     <div
       role="dialog"
+      aria-describedby="tutorial-offer-text"
       aria-labelledby="tutorial-offer-title"
       data-tutorial-offer
       className="absolute bottom-4 left-3 right-3 z-[60] animate-fade-up sm:left-auto sm:right-4 sm:w-96"
@@ -34,16 +35,19 @@ export function TutorialOfferSheet({ blocked }: TutorialOfferSheetProps) {
       <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 bg-[#C22B38]/10 text-[#C22B38] dark:text-[#F08A93] rounded-xl flex items-center justify-center flex-shrink-0">
-            <GraduationCap size={20} strokeWidth={2.2} />
+            <GraduationCap size={20} strokeWidth={2.2} aria-hidden="true" />
           </div>
-          <div className="flex flex-col">
+          <div className="flex min-w-0 flex-col">
             <span
               id="tutorial-offer-title"
               className="text-sm font-bold text-stone-900 dark:text-stone-100 tracking-tight"
             >
               {t('mapTutorial.offerTitle', '¿Te enseñamos el mapa?')}
             </span>
-            <span className="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5 leading-snug">
+            <span
+              id="tutorial-offer-text"
+              className="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5 leading-snug"
+            >
               {t(
                 'mapTutorial.offerText',
                 'Una práctica de un minuto: buscar, abrir un pin, publicar y filtrar. No se publica nada de verdad.',
@@ -55,7 +59,7 @@ export function TutorialOfferSheet({ blocked }: TutorialOfferSheetProps) {
           <button
             type="button"
             onClick={() => navigate('/mapa/tutorial')}
-            className="h-11 bg-[#C22B38] dark:bg-[#D93846] text-white shadow-xs rounded-2xl font-semibold text-sm active:scale-95 transition-all cursor-pointer"
+            className="ui-press h-11 bg-brand text-white shadow-xs rounded-2xl font-semibold text-sm cursor-pointer"
           >
             {t('mapTutorial.offerStart', 'Ver tutorial')}
           </button>
@@ -63,14 +67,14 @@ export function TutorialOfferSheet({ blocked }: TutorialOfferSheetProps) {
             <button
               type="button"
               onClick={() => recordarMasTarde(userId)}
-              className="flex-1 h-10 bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs active:scale-95 transition-all cursor-pointer"
+              className="ui-press flex-1 h-10 bg-subtle text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs cursor-pointer"
             >
               {t('mapTutorial.offerLater', 'Recordar más tarde')}
             </button>
             <button
               type="button"
               onClick={() => noMostrarMas(userId)}
-              className="flex-1 h-10 text-stone-500 dark:text-stone-400 rounded-2xl font-semibold text-xs hover:bg-[#EFECE4] dark:hover:bg-white/[0.06] active:scale-95 transition-all cursor-pointer"
+              className="flex-1 h-10 text-stone-500 dark:text-stone-400 rounded-2xl font-semibold text-xs hover:bg-[#EFECE4] dark:hover:bg-white/[0.06] ui-press cursor-pointer"
             >
               {t('mapTutorial.offerNever', 'No mostrar más')}
             </button>

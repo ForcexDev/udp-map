@@ -75,13 +75,13 @@ function NotificationRow({
       <span
         className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full ${look.bg} ${look.fg}`}
       >
-        <Icon size={18} strokeWidth={2.2} />
+        <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
       </span>
 
       <button
         type="button"
         onClick={() => onOpen(notification)}
-        className="min-w-0 flex-1 cursor-pointer py-0.5 text-left"
+        className="min-w-0 flex-1 cursor-pointer rounded-xl py-0.5 text-left"
       >
         <p
           className={`text-[13px] leading-snug ${
@@ -95,12 +95,12 @@ function NotificationRow({
         <p className="mt-0.5 text-xs font-normal leading-relaxed text-stone-500 dark:text-stone-400">
           {notification.body}
         </p>
-        <span className="mt-1 block text-[11px] font-medium text-stone-400 dark:text-stone-500 tabular-nums">
+        <span className="mt-1 block text-[11px] font-medium text-stone-500 dark:text-stone-500 tabular-nums">
           {timeLabel(t, notification.created_at)}
         </span>
       </button>
 
-      <div className="flex shrink-0 items-center">
+      <div className="flex shrink-0 items-center gap-0.5">
         <button
           type="button"
           onClick={() => onToggleRead(notification.id, notification.read_at)}
@@ -114,12 +114,13 @@ function NotificationRow({
               ? t('notifications.markUnread', 'Marcar como no leída')
               : t('notifications.markRead', 'Marcar como leída')
           }
-          className="grid h-11 w-9 cursor-pointer place-items-center text-stone-300 transition-colors hover:text-stone-500 dark:text-stone-600 dark:hover:text-stone-400"
+          aria-pressed={!isRead}
+          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-400 transition-colors hover:bg-[#EFECE4] hover:text-stone-600 dark:text-stone-600 dark:hover:bg-white/[0.08] dark:hover:text-stone-400"
         >
           {isRead ? (
-            <Circle size={13} />
+            <Circle size={13} aria-hidden="true" />
           ) : (
-            <span className="block h-2.5 w-2.5 rounded-full bg-[#C22B38] dark:bg-[#D93846] shadow-[0_0_8px_rgba(194,43,56,0.5)]" />
+            <span className="block h-2.5 w-2.5 rounded-full bg-brand shadow-[0_0_8px_rgba(194,43,56,0.5)]" />
           )}
         </button>
 
@@ -128,9 +129,9 @@ function NotificationRow({
           onClick={() => onDelete(notification.id)}
           title={t('notifications.delete', 'Eliminar aviso')}
           aria-label={t('notifications.delete', 'Eliminar aviso')}
-          className="grid h-11 w-10 cursor-pointer place-items-center rounded-xl text-stone-400 transition-colors hover:bg-[#FBECEB] hover:text-[#C22B38] dark:text-stone-500 dark:hover:bg-[#D93846]/20 dark:hover:text-[#D93846]"
+          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-[#FBECEB] hover:text-[#C22B38] dark:text-stone-500 dark:hover:bg-[#D93846]/20 dark:hover:text-[#D93846]"
         >
-          <Trash2 size={16} />
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </div>
     </li>
@@ -242,7 +243,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
                 {t('notifications.title', 'Tus avisos')}
               </h3>
               {unreadCount > 0 && (
-                <span className="rounded-full bg-[#C22B38] dark:bg-[#D93846] px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">
+                <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">
                   {unreadCount}
                 </span>
               )}
@@ -253,7 +254,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
                 type="button"
                 onClick={() => markAll.mutate()}
                 disabled={markAll.isPending}
-                className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-[#C22B38] dark:text-[#D93846] transition-colors hover:opacity-80 disabled:opacity-50"
+                className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-brand transition-colors hover:opacity-80 disabled:opacity-50"
               >
                 <CheckCheck size={14} />
                 {t('notifications.markAllRead', 'Marcar leídas')}
@@ -284,9 +285,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
                     }`}
                   >
                     {option.label}
-                    {count > 0 && (
-                      <span className="h-1.5 w-1.5 rounded-full bg-[#C22B38] dark:bg-[#D93846]" />
-                    )}
+                    {count > 0 && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
                   </button>
                 )
               })}

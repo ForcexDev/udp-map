@@ -46,7 +46,7 @@ export function DashboardPanel() {
           {stats.pendingReports > 0 && (
             <Link
               to="/admin/moderacion"
-              className="group flex items-center gap-4 rounded-3xl border border-[#D41F2D]/40 bg-white p-4 shadow-sm ring-1 ring-[#D41F2D]/20 transition-all hover:shadow-md active:scale-[0.99] dark:bg-neutral-900"
+              className="group flex items-center gap-4 rounded-3xl border border-[#D41F2D]/40 bg-white p-4 shadow-sm ring-1 ring-[#D41F2D]/20 transition-all hover:shadow-md ui-press dark:bg-neutral-900"
             >
               <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-red-50 text-[#D41F2D] dark:bg-red-950/30">
                 <ShieldAlert size={24} strokeWidth={2.2} />
@@ -222,7 +222,7 @@ function StatCard({ label, value, sub, icon: Icon, tone, bg, to }: StatCardProps
   if (!to) return <div className={shell}>{body}</div>
 
   return (
-    <Link to={to} className={`${shell} transition-all hover:shadow-md active:scale-[0.99]`}>
+    <Link to={to} className={`${shell} transition-all hover:shadow-md ui-press`}>
       {body}
     </Link>
   )
@@ -253,7 +253,7 @@ function ToolLink({
   return (
     <Link
       to={to}
-      className="group flex items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:shadow-md active:scale-[0.99] dark:border-neutral-800 dark:bg-neutral-900"
+      className="group flex items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:shadow-md ui-press dark:border-neutral-800 dark:bg-neutral-900"
     >
       <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
         <Icon size={18} />

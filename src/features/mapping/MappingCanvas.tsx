@@ -882,6 +882,8 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
           vista previa 3D no se vería y parecería que no funciona. La brújula de
           MapLibre ya inclina arrastrándola, pero eso no lo adivina nadie. */}
       <button
+        type="button"
+        aria-pressed={pitched}
         onClick={() => {
           const map = mapRef.current
           if (!map) return
@@ -890,16 +892,19 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
           setPitched(next > 0)
         }}
         title={pitched ? 'Volver a la vista cenital' : 'Inclinar para ver los volúmenes 3D'}
-        className="absolute bottom-5 left-4 z-10 flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white/95 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-neutral-600 shadow-lg backdrop-blur transition-colors hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300"
+        className="ui-press absolute bottom-5 left-4 z-10 flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white/95 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-neutral-600 shadow-lg backdrop-blur transition-colors hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300"
       >
-        {pitched ? <Square size={13} /> : <Box size={13} />}
+        {pitched ? <Square size={13} aria-hidden /> : <Box size={13} aria-hidden />}
         {pitched ? '2D' : '3D'}
       </button>
 
       {(drawingPolygon || sizingRect) && (
         <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex justify-center px-4">
-          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white/95 px-3 py-2 shadow-xl backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
-            <span className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400">
+          <div className="animate-fade-up pointer-events-auto flex items-center gap-3 rounded-2xl border border-neutral-200 bg-white/95 px-3 py-2 shadow-xl backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95">
+            <span
+              role="status"
+              className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400"
+            >
               {sizingRect
                 ? 'Haz clic para fijar la esquina opuesta'
                 : ring.length < 3
@@ -909,20 +914,22 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
 
             {drawingPolygon && (
               <button
+                type="button"
                 onClick={closeShape}
                 disabled={!canClose}
-                className="flex items-center gap-1.5 rounded-lg bg-[#D41F2D] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white transition-colors hover:bg-[#b01a25] disabled:cursor-not-allowed disabled:opacity-40"
+                className="ui-press flex items-center gap-1.5 rounded-lg bg-[#D41F2D] px-3 py-1.5 text-[11px] font-black uppercase tracking-wider text-white transition-colors hover:bg-[#b01a25] disabled:cursor-not-allowed disabled:opacity-40"
               >
-                <Check size={13} /> Cerrar forma
+                <Check size={13} aria-hidden /> Cerrar forma
                 <kbd className="ml-0.5 rounded bg-white/20 px-1 font-sans text-[9px]">Enter</kbd>
               </button>
             )}
 
             <button
+              type="button"
               onClick={() => useMappingEditor.getState().resetHistory()}
-              className="flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-[#D41F2D] dark:hover:bg-neutral-800"
+              className="ui-press flex items-center gap-1 rounded-lg px-2 py-1.5 text-[11px] font-bold text-neutral-500 dark:text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-[#D41F2D] dark:hover:bg-neutral-800"
             >
-              <X size={13} /> Descartar
+              <X size={13} aria-hidden /> Descartar
               <kbd className="ml-0.5 rounded bg-neutral-100 px-1 font-sans text-[9px] text-neutral-500 dark:bg-neutral-800">
                 Esc
               </kbd>
@@ -933,8 +940,11 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
 
       {draft?.phase === 'ready' && (
         <div className="pointer-events-none absolute inset-x-0 bottom-5 z-10 flex justify-center px-4">
-          <div className="pointer-events-auto flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/95 px-3 py-2 shadow-xl backdrop-blur dark:border-emerald-900/60 dark:bg-emerald-950/90">
-            <Check size={14} className="text-emerald-600 dark:text-emerald-400" />
+          <div
+            role="status"
+            className="animate-fade-up pointer-events-auto flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/95 px-3 py-2 shadow-xl backdrop-blur dark:border-emerald-900/60 dark:bg-emerald-950/90"
+          >
+            <Check size={14} aria-hidden className="text-emerald-600 dark:text-emerald-400" />
             <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-200">
               Forma lista. Ponle nombre en el panel de la derecha y guarda.
             </span>

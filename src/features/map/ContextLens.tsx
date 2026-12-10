@@ -101,44 +101,35 @@ export function ContextLens() {
   }
 
   return (
-    <div className="glass-hud premium-shadow pointer-events-auto flex items-center justify-between gap-2 rounded-2xl p-1.5">
+    <div className="glass-hud premium-shadow animate-fade-up pointer-events-auto flex items-center justify-between gap-2 rounded-2xl p-1.5">
       {/* Selector de Edificio (Izquierda) */}
       <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1 overflow-x-auto scroll-smooth pl-1.5">
-        <Layers size={15} className="mr-1 shrink-0 text-stone-500 dark:text-stone-400" />
-        <button
-          type="button"
-          onClick={() => setPlaceFocus(null)}
-          className={`shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
-            placeFocus === null
-              ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-              : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-          }`}
-        >
+        <Layers
+          size={15}
+          aria-hidden
+          className="mr-1 shrink-0 text-stone-500 dark:text-stone-400"
+        />
+        <BuildingChip selected={placeFocus === null} onClick={() => setPlaceFocus(null)}>
           {t('common.all', 'Todos')}
-        </button>
+        </BuildingChip>
 
         {buildings.map((b) => {
           const isSelected = placeFocus?.kind === 'building' && placeFocus.id === b.id
           return (
-            <button
+            <BuildingChip
               key={b.id}
-              type="button"
+              selected={isSelected}
               onClick={() => setPlaceFocus(isSelected ? null : { kind: 'building', id: b.id })}
-              className={`shrink-0 cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold transition-all ${
-                isSelected
-                  ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-                  : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-              }`}
             >
               {b.label}
-            </button>
+            </BuildingChip>
           )
         })}
       </div>
 
       {/* Divisor vertical capilar */}
       {sortedLevels.length >= 2 && (
-        <div className="h-5 w-px shrink-0 bg-stone-300/80 dark:bg-white/10" />
+        <div aria-hidden className="h-5 w-px shrink-0 bg-stone-300/80 dark:bg-white/10" />
       )}
 
       {/* Selector de Planta (Derecha): se convierte en carrusel cuando no da abasto */}
@@ -153,10 +144,10 @@ export function ContextLens() {
               type="button"
               onClick={() => scrollFloorsBy(-1)}
               disabled={!canScrollLeft}
-              aria-label={t('indoor.floorDown', 'Bajar un piso')}
-              className="flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-opacity hover:bg-[#EFECE4] hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-stone-100"
+              aria-label={t('indoor.scrollFloorsLeft', 'Ver plantas anteriores')}
+              className="ui-press flex h-8 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-[opacity,background-color,color] hover:bg-[#EFECE4] hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-stone-100"
             >
-              <ChevronLeft size={14} strokeWidth={2.5} />
+              <ChevronLeft size={14} strokeWidth={2.5} aria-hidden />
             </button>
           )}
 
@@ -176,8 +167,11 @@ export function ContextLens() {
                   }}
                   type="button"
                   onClick={() => setActiveFloor(isActive ? null : lvl.level)}
-                  title={lvl.label ?? `Piso ${lvl.level}`}
-                  className={`flex h-8 w-[34px] shrink-0 snap-center cursor-pointer items-center justify-center rounded-xl text-xs font-bold tabular-nums transition-all ${
+                  aria-pressed={isActive}
+                  title={
+                    lvl.label ?? t('indoor.floorN', { defaultValue: 'Piso {{n}}', n: lvl.level })
+                  }
+                  className={`ui-press flex h-8 w-[34px] shrink-0 snap-center cursor-pointer items-center justify-center rounded-xl text-xs font-bold tabular-nums transition-all ${
                     isActive
                       ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
                       : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
@@ -210,13 +204,17 @@ export function ContextLens() {
                   ? t('indoor.joinFloors', 'Juntar pisos')
                   : t('indoor.separateFloors', 'Separar pisos')
               }
-              className={`order-last ml-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-all ${
+              className={`ui-press order-last ml-0.5 flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl transition-all ${
                 explodedFloors
                   ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
                   : 'text-stone-500 hover:bg-[#EFECE4] hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-stone-100'
               }`}
             >
-              {explodedFloors ? <FoldVertical size={15} /> : <UnfoldVertical size={15} />}
+              {explodedFloors ? (
+                <FoldVertical size={15} aria-hidden />
+              ) : (
+                <UnfoldVertical size={15} aria-hidden />
+              )}
             </button>
           )}
 
@@ -225,14 +223,41 @@ export function ContextLens() {
               type="button"
               onClick={() => scrollFloorsBy(1)}
               disabled={!canScrollRight}
-              aria-label={t('indoor.floorUp', 'Subir un piso')}
-              className="flex h-7 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-opacity hover:bg-[#EFECE4] hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-stone-100"
+              aria-label={t('indoor.scrollFloorsRight', 'Ver plantas siguientes')}
+              className="ui-press flex h-8 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-[opacity,background-color,color] hover:bg-[#EFECE4] hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:text-stone-400 dark:hover:bg-white/10 dark:hover:text-stone-100"
             >
-              <ChevronRight size={14} strokeWidth={2.5} />
+              <ChevronRight size={14} strokeWidth={2.5} aria-hidden />
             </button>
           )}
         </div>
       )}
     </div>
+  )
+}
+
+// Chip de edificio. «Todos» y cada edificio compartían la misma receta de
+// clases copiada; así un ajuste de estilo no se queda a medias.
+function BuildingChip({
+  selected,
+  onClick,
+  children,
+}: {
+  selected: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`ui-press flex h-8 shrink-0 cursor-pointer items-center rounded-xl px-3 text-xs font-semibold transition-all ${
+        selected
+          ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
+          : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+      }`}
+    >
+      {children}
+    </button>
   )
 }

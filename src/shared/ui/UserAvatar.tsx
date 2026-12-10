@@ -24,6 +24,19 @@ export function UserAvatar({ name, src, className = '', onClick }: UserAvatarPro
   return (
     <div
       onClick={onClick}
+      // Clicable solo si llega onClick: entonces se comporta como botón de teclado.
+      role={onClick ? 'button' : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={
+        onClick
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault()
+                onClick()
+              }
+            }
+          : undefined
+      }
       className={`flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-neutral-200 text-neutral-600 dark:bg-neutral-700 dark:text-neutral-200 ${onClick ? 'cursor-pointer hover:opacity-90 transition-opacity' : ''} ${className}`}
       aria-label={name || 'Usuario'}
     >

@@ -1,3 +1,11 @@
+## 1.0.0-alpha.2 — 2026-12-10
+
+- Botones con tamaños uniformes en toda la aplicación y respuesta suave al pulsarlos
+- Navegación con teclado más clara: todos los controles muestran el foco
+- Mejor compatibilidad con lectores de pantalla en botones, formularios y avisos
+- Paneles y listas con más aire entre elementos y entradas animadas sutiles
+- Si tu sistema pide reducir el movimiento, la aplicación desactiva las animaciones decorativas
+
 ## 1.0.0-alpha.1 — 2026-11-18
 
 - Nueva tipografía, más amable y legible, que carga desde la propia aplicación

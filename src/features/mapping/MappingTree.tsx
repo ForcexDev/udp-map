@@ -79,7 +79,7 @@ export function MappingTree({
         />
         <ViewSwitch mode={viewMode} onChange={setViewMode} />
 
-        <p className="mb-1 mt-2 px-1 text-[9px] font-black uppercase tracking-wider text-neutral-400">
+        <p className="mb-1 mt-2 px-1 text-[9px] font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
           Planta de toda la facultad
         </p>
 
@@ -110,14 +110,16 @@ export function MappingTree({
             >
               <Layers size={13} />
               <span className="flex-1 truncate">{floorName(level, null)}</span>
-              <span className="text-[9px] text-neutral-400">{buildingsHere} ed.</span>
+              <span className="text-[9px] text-neutral-500 dark:text-neutral-400">
+                {buildingsHere} ed.
+              </span>
               <Count value={areasHere} />
             </button>
           )
         })}
 
         {allLevels.length === 0 && (
-          <p className="px-1 py-3 text-[11px] leading-snug text-neutral-400">
+          <p className="px-1 py-3 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
             Todavía no hay plantas. Créalas desde la vista por edificio.
           </p>
         )}
@@ -158,10 +160,16 @@ export function MappingTree({
         return (
           <div key={building.id} className="flex flex-col">
             <button
+              type="button"
+              aria-expanded={expanded}
               onClick={() => selectBuilding(building.id)}
               className={`${ROW} ${expanded && selectedFloor === null ? ROW_ACTIVE : ROW_IDLE}`}
             >
-              {expanded ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+              {expanded ? (
+                <ChevronDown size={12} aria-hidden />
+              ) : (
+                <ChevronRight size={12} aria-hidden />
+              )}
               <Building2 size={14} />
               <span className="flex-1 truncate">{building.short_name || building.name}</span>
             </button>
@@ -180,10 +188,14 @@ export function MappingTree({
                       <span className="flex-1 truncate">{floorName(floor.level, floor.label)}</span>
                       <Count value={areaCounts.get(floorKey(building.id, floor.level)) ?? 0} />
                     </button>
+                    {/* Oculto hasta el hover, pero visible al enfocarlo con teclado:
+                        si no, el foco caería en un botón invisible. */}
                     <button
+                      type="button"
                       onClick={() => onRemoveFloor(building.id, floor.level)}
                       title={`Quitar ${floorName(floor.level, floor.label)}`}
-                      className="rounded p-1 text-neutral-300 opacity-0 transition-opacity hover:bg-red-50 hover:text-[#D41F2D] group-hover:opacity-100 dark:hover:bg-red-950/40"
+                      aria-label={`Quitar ${floorName(floor.level, floor.label)}`}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-neutral-400 opacity-0 transition-[opacity,color,background-color] hover:bg-red-50 hover:text-[#D41F2D] focus-visible:opacity-100 group-hover:opacity-100 dark:hover:bg-red-950/40"
                     >
                       <Minus size={12} />
                     </button>
@@ -205,10 +217,11 @@ export function MappingTree({
       })}
 
       <button
+        type="button"
         onClick={onAddBuilding}
-        className="mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 px-2 py-2 text-[11px] font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700"
+        className="ui-press mt-2 flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 px-2 py-2 text-[11px] font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700"
       >
-        <Plus size={12} /> Nuevo edificio
+        <Plus size={12} aria-hidden /> Nuevo edificio
       </button>
     </div>
   )
@@ -235,7 +248,12 @@ function FacultyRow({
   onClick: () => void
 }) {
   return (
-    <button onClick={onClick} className={`${ROW} mb-1 ${active ? ROW_ACTIVE : ROW_IDLE}`}>
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={`${ROW} mb-1 ${active ? ROW_ACTIVE : ROW_IDLE}`}
+    >
       <Hexagon size={14} />
       <span className="flex-1 truncate">{name}</span>
       {!hasPerimeter && (
@@ -270,6 +288,8 @@ function ViewSwitch({
       ).map(([value, label]) => (
         <button
           key={value}
+          type="button"
+          aria-pressed={mode === value}
           onClick={() => onChange(value)}
           className={`flex-1 rounded-md px-2 py-1 text-[10px] font-black uppercase tracking-wider transition-colors ${
             mode === value
@@ -296,8 +316,9 @@ function Count({ value }: { value: number }) {
 function TinyButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="flex flex-1 items-center justify-center gap-1 rounded-md bg-neutral-100 px-1.5 py-1 text-[10px] font-bold text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700"
+      className="ui-press flex flex-1 items-center justify-center gap-1 rounded-md bg-neutral-100 px-1.5 py-1 text-[10px] font-bold text-neutral-500 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:bg-neutral-800 dark:hover:bg-neutral-700"
     >
       {children}
     </button>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { cloneElement, isValidElement, useEffect, useId, useMemo, useState } from 'react'
 import { AlertTriangle, Check, Info, Move, Ruler, Scissors, Trash2, X } from 'lucide-react'
 import type { Polygon } from 'geojson'
 import type { Area, AreaKind, Building } from '@/shared/types/database'
@@ -390,6 +390,7 @@ export function MappingProperties({
             <div className="flex items-center gap-2">
               <input
                 type="color"
+                aria-label="Color"
                 className="h-7 w-10 cursor-pointer rounded border border-neutral-200 bg-transparent dark:border-neutral-700"
                 value={buildingForm.color || BUILDING_COLOR}
                 onChange={(e) => setBuildingForm({ ...buildingForm, color: e.target.value })}
@@ -495,6 +496,7 @@ export function MappingProperties({
         <div className="flex items-center gap-2">
           <input
             type="color"
+            aria-label="Color"
             className="h-7 w-10 cursor-pointer rounded border border-neutral-200 bg-transparent dark:border-neutral-700"
             value={areaForm.color ?? AREA_STYLES[areaForm.kind].color}
             onChange={(e) => setAreaForm({ ...areaForm, color: e.target.value })}
@@ -523,6 +525,7 @@ export function MappingProperties({
               type="number"
               min="2"
               max="30"
+              aria-label="Número de franjas"
               value={splitCount}
               onChange={(e) =>
                 setSplitCount(Math.max(2, Math.min(30, Number(e.target.value) || 2)))
@@ -626,10 +629,21 @@ function Field({
   issues?: ValidationIssue[]
   children: React.ReactNode
 }) {
+  // La etiqueta solo se asocia por htmlFor a un control nativo: CustomSelect y
+  // los grupos (color + Quitar) no reciben id, y los inputs de color llevan su
+  // propio aria-label.
+  const id = useId()
+  const native =
+    isValidElement<{ id?: string }>(children) &&
+    (children.type === 'input' || children.type === 'textarea' || children.type === 'select')
+      ? children
+      : null
   return (
     <div className="flex flex-col gap-1">
-      <label className={LABEL}>{label}</label>
-      {children}
+      <label className={LABEL} htmlFor={native ? id : undefined}>
+        {label}
+      </label>
+      {native ? cloneElement(native, { id }) : children}
       {hint && <p className="text-[10px] leading-tight text-neutral-400">{hint}</p>}
       <Issues issues={issues} />
     </div>

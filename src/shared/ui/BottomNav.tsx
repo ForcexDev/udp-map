@@ -65,7 +65,7 @@ export function BottomNav({ onCreate, practice = false }: BottomNavProps) {
           onClick={onCreate}
           data-guia="publicar"
           aria-label={t('pin.create', 'Publicar')}
-          className="flex h-10 w-12 cursor-pointer items-center justify-center rounded-2xl bg-[#C22B38] text-white shadow-xs transition-transform active:scale-95 dark:bg-[#D93846]"
+          className="flex h-10 w-12 cursor-pointer items-center justify-center rounded-2xl bg-brand text-white shadow-xs transition-transform active:scale-95"
         >
           <Plus size={20} strokeWidth={2.2} />
         </button>

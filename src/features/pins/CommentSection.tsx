@@ -67,15 +67,16 @@ export function CommentSection({ pinId }: { pinId: string }) {
 
                 <div className="flex flex-1 flex-col relative">
                   <button
+                    type="button"
                     onClick={() => c.author_id && setProfileId(c.author_id)}
-                    className="pr-6 text-left text-[14.5px] font-bold leading-tight text-neutral-900 dark:text-neutral-100 hover:underline"
+                    className="pr-16 text-left text-[14.5px] font-bold leading-tight text-neutral-900 dark:text-neutral-100 hover:underline"
                   >
                     {c.author_name ?? t('auth.guest')}
                   </button>
 
                   <LinkedText
                     text={c.body}
-                    className="pr-6 text-[14px] leading-snug text-neutral-800 dark:text-neutral-200"
+                    className="pr-16 text-[14px] leading-snug text-neutral-800 dark:text-neutral-200"
                   />
 
                   <span className="mt-0.5 text-[11.5px] text-neutral-500">
@@ -85,20 +86,22 @@ export function CommentSection({ pinId }: { pinId: string }) {
                   <div className="absolute right-0 top-0 flex items-center gap-0.5">
                     {user && !isMe && role !== 'guest' && (
                       <button
+                        type="button"
                         onClick={() => setReportTarget({ type: 'pin_comment', id: c.id })}
-                        className="p-1 -mt-1 text-neutral-400 transition-colors hover:text-[#D41F2D]"
-                        aria-label="Reportar comentario"
+                        className="ui-press -mt-1 flex h-8 w-8 items-center justify-center rounded-lg text-neutral-500 transition-colors hover:text-[#D41F2D]"
+                        aria-label={t('comments.report', 'Reportar comentario')}
                       >
-                        <Flag size={14} />
+                        <Flag size={14} aria-hidden="true" />
                       </button>
                     )}
                     {canDelete && (
                       <button
+                        type="button"
                         onClick={() => setCommentToDelete(c.id)}
-                        className="p-1 -mr-1 -mt-1 text-[#9d2235]/70 transition-colors hover:text-[#9d2235]"
+                        className="ui-press -mr-1 -mt-1 flex h-8 w-8 items-center justify-center rounded-lg text-[#9d2235]/70 transition-colors hover:text-[#9d2235]"
                         aria-label={t('common.delete', 'Eliminar')}
                       >
-                        <Trash2 size={15} />
+                        <Trash2 size={15} aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -120,16 +123,17 @@ export function CommentSection({ pinId }: { pinId: string }) {
           value={body}
           onChange={(e) => setBody(e.target.value)}
           placeholder={t('comments.placeholder')}
+          aria-label={t('comments.placeholder')}
           maxLength={400}
-          className="min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 py-2 text-sm outline-none focus:border-udp-500 dark:border-neutral-700 dark:bg-neutral-900"
+          className="h-10 min-w-0 flex-1 rounded-lg border border-neutral-300 bg-white px-3 text-sm focus:border-udp-500 dark:border-neutral-700 dark:bg-neutral-900"
         />
         <button
           type="submit"
           disabled={!body.trim() || send.isPending}
           aria-label={t('comments.send')}
-          className="rounded-lg bg-udp-700 p-2 text-white hover:bg-udp-800 disabled:opacity-50"
+          className="ui-press flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-udp-700 text-white transition-colors hover:bg-udp-800 disabled:opacity-50"
         >
-          <Send size={16} />
+          <Send size={16} aria-hidden="true" />
         </button>
       </form>
 

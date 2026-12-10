@@ -94,6 +94,7 @@ export function LeaderboardTable({
                     </td>
                     <td className="px-4 py-3.5">
                       <button
+                        type="button"
                         onClick={() => onViewProfile(profile.id)}
                         className="flex cursor-pointer items-center gap-2.5 border-none bg-transparent p-0 text-left text-xs font-semibold text-stone-900 hover:underline dark:text-stone-100"
                       >

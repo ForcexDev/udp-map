@@ -63,7 +63,7 @@ export function CapabilitiesEditor({ userId, name }: { userId: string; name: str
               aria-pressed={on}
               disabled={toggle.isPending}
               onClick={() => toggle.mutate({ capability: capability.id, on: !on })}
-              className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors active:scale-95 disabled:opacity-50 ${
+              className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-bold transition-colors ui-press disabled:opacity-50 ${
                 on
                   ? 'bg-[#D41F2D] text-white'
                   : 'border border-neutral-200 bg-white text-neutral-500 hover:bg-neutral-100 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-400 dark:hover:bg-neutral-800'

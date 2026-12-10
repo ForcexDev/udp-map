@@ -347,6 +347,24 @@ avisos personales. `SettingsPanel` concentra autotest y entregas por servicio;
 parte de su alcance aún no se aplica a todas las RPC/interfaz.
 El contrato de sesiones y avisos está en [notificaciones](notificaciones.md).
 
+## Base visual compartida
+
+`src/styles/index.css` declara tokens semánticos en `@theme inline` que leen
+las variables de `:root` y `.dark`: `bg-sheet`, `bg-card`, `bg-subtle`,
+`border-warm` y `brand` / `brand-dark`. Un token sustituye un par
+`claro dark:oscuro` solo si pinta lo mismo; los pares con otro tono oscuro
+siguen escritos a mano.
+
+En `@layer components` viven las clases de solo estilo: `ui-card`, `ui-sheet`,
+`ui-input`, `ui-chip`, `ui-press` (respuesta al pulsar) y `ui-stagger`
+(entrada escalonada de listas). Hay un único anillo `:focus-visible` global y un
+bloque `prefers-reduced-motion` que apaga las animaciones decorativas. Nada de
+esto se aplica a los marcadores de MapLibre, cuyo `transform` es de la librería.
+
+`shared/ui/Button` exporta `Button` (variantes y tamaños `sm` 32 px, `md` 40 px
+y `lg` 48 px) e `IconButton` (32, 40 o 44 px, con `aria-label` obligatorio en el
+tipo). Un botón nuevo debería partir de ellos antes de repetir clases.
+
 ## Límites entre dominios
 
 Hay ciclos entre `map`, `pins` y `mapping`. El mapa consume pines y mapeo;

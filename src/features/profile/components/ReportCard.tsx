@@ -79,7 +79,7 @@ export function ReportCard({
 
       {/* Foto */}
       {photoCount > 0 && photoUrl && (
-        <div className="relative h-[150px] overflow-hidden rounded-2xl bg-[#EFECE4] dark:bg-white/[0.08]">
+        <div className="relative h-[150px] overflow-hidden rounded-2xl bg-subtle">
           <img src={photoUrl} alt={title} className="h-full w-full object-cover" loading="lazy" />
           {photoCount > 1 && (
             <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-xl bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
@@ -103,7 +103,7 @@ export function ReportCard({
         <div className="flex min-w-0 items-center gap-2">
           <div
             role="group"
-            aria-label={t('forum.voteGroup', 'Votar')}
+            aria-label={t('profile.voteGroup', 'Votar')}
             className="flex h-8 shrink-0 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#151820]"
           >
             <button
@@ -112,7 +112,7 @@ export function ReportCard({
               aria-pressed={userVote === 1}
               className={`${VOTE_SEGMENT} ${userVote === 1 ? LIKE_ACTIVE : VOTE_INACTIVE}`}
             >
-              <ThumbsUp size={13} strokeWidth={2.2} />
+              <ThumbsUp size={13} strokeWidth={2.2} aria-hidden="true" />
               <span className="tabular-nums">{votesUp}</span>
             </button>
             <div className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
@@ -122,7 +122,7 @@ export function ReportCard({
               aria-pressed={userVote === -1}
               className={`${VOTE_SEGMENT} ${userVote === -1 ? DISLIKE_ACTIVE : VOTE_INACTIVE}`}
             >
-              <ThumbsDown size={13} strokeWidth={2.2} />
+              <ThumbsDown size={13} strokeWidth={2.2} aria-hidden="true" />
               <span className="tabular-nums">{votesDown}</span>
             </button>
           </div>
@@ -131,7 +131,11 @@ export function ReportCard({
             className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-[#EFECE4] px-2.5 text-xs font-semibold text-stone-700 dark:bg-white/[0.08] dark:text-stone-300"
             title={t('comments.title', 'Comentarios')}
           >
-            <MessageSquare size={13} className="text-stone-400 dark:text-stone-500" />
+            <MessageSquare
+              size={13}
+              className="text-stone-500 dark:text-stone-500"
+              aria-hidden="true"
+            />
             <span className="tabular-nums">{commentCount}</span>
           </div>
         </div>

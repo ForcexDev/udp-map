@@ -97,7 +97,7 @@ export function SettingsPanel() {
                 type="button"
                 onClick={() => void runSelfTest()}
                 disabled={testing || pushState !== 'subscribed'}
-                className="flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                className="flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-100 ui-press disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
               >
                 {testing ? <Loader2 size={15} className="animate-spin" /> : <Send size={14} />}
                 {testing ? t('admin.sending') : t('admin.sendTest')}
@@ -137,7 +137,7 @@ export function SettingsPanel() {
             type="button"
             onClick={() => setDevUnlockMap(!devUnlockMap)}
             aria-pressed={devUnlockMap}
-            className={`flex w-full cursor-pointer items-center gap-4 rounded-3xl border p-4 text-left shadow-sm transition-colors active:scale-[0.99] ${
+            className={`flex w-full cursor-pointer items-center gap-4 rounded-3xl border p-4 text-left shadow-sm transition-colors ui-press ${
               devUnlockMap
                 ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20'
                 : 'border-neutral-200 bg-white hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800/60'

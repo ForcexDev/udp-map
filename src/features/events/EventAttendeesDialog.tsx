@@ -39,11 +39,15 @@ export function EventAttendeesDialog({ pinId, eventTitle, onClose }: EventAttend
         description={eventTitle}
       >
         {error ? (
-          <p className="text-sm font-medium text-red-500">
+          <p role="alert" className="text-sm font-medium text-red-500">
             {isUserFacingDbError(error) ? dbErrorMessage(error) : t('common.error')}
           </p>
         ) : isPending ? (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <p
+            role="status"
+            aria-live="polite"
+            className="text-sm text-stone-500 dark:text-stone-400"
+          >
             {t('common.loading', 'Cargando…')}
           </p>
         ) : attendees.length === 0 ? (
@@ -59,7 +63,7 @@ export function EventAttendeesDialog({ pinId, eventTitle, onClose }: EventAttend
                 defaultValue: `${going.length} van`,
               })}
               people={going}
-              accent="text-[#C22B38] dark:text-[#D93846]"
+              accent="text-brand"
               onSelectPerson={setProfileId}
             />
             <Group
@@ -108,7 +112,7 @@ function Group({ icon, label, people, accent, onSelectPerson }: GroupProps) {
             <button
               type="button"
               onClick={() => onSelectPerson(person.user_id)}
-              className="flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-[#EFECE4] dark:hover:bg-white/[0.08]"
+              className="ui-press flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-subtle"
             >
               {person.avatar_url ? (
                 <img
@@ -118,7 +122,7 @@ function Group({ icon, label, people, accent, onSelectPerson }: GroupProps) {
                 />
               ) : (
                 <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EFECE4] text-stone-500 dark:bg-white/[0.08] dark:text-stone-400">
-                  <UserRound size={14} />
+                  <UserRound size={14} aria-hidden="true" />
                 </span>
               )}
               <span className="truncate text-xs font-semibold text-stone-800 dark:text-stone-200">

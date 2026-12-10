@@ -162,11 +162,12 @@ export function BroadcastPanel() {
           <button
             type="button"
             onClick={() => setShowSubscribers((v) => !v)}
+            aria-expanded={showSubscribers}
             disabled={!subscribers || subscribers.length === 0}
             className="flex w-full cursor-pointer items-center gap-4 p-4 text-left transition-colors hover:bg-neutral-50 disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-neutral-800/60 dark:disabled:hover:bg-transparent"
           >
             <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-purple-50 text-purple-500 dark:bg-purple-950/40">
-              <BellRing size={24} strokeWidth={2.2} />
+              <BellRing size={24} strokeWidth={2.2} aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[11px] font-black uppercase tracking-wider text-neutral-400">
@@ -179,13 +180,14 @@ export function BroadcastPanel() {
             {subscribers && subscribers.length > 0 && (
               <ChevronDown
                 size={18}
-                className={`shrink-0 text-neutral-400 transition-transform ${showSubscribers ? 'rotate-180' : ''}`}
+                aria-hidden
+                className={`shrink-0 text-neutral-400 transition-transform duration-200 ${showSubscribers ? 'rotate-180' : ''}`}
               />
             )}
           </button>
 
           {showSubscribers && subscribers && (
-            <ul className="m-0 list-none divide-y divide-neutral-100 border-t border-neutral-100 p-0 dark:divide-neutral-800 dark:border-neutral-800">
+            <ul className="animate-fade-in m-0 list-none divide-y divide-neutral-100 border-t border-neutral-100 p-0 dark:divide-neutral-800 dark:border-neutral-800">
               {subscribers.map((sub) => (
                 <li
                   key={sub.endpoint}
@@ -209,9 +211,9 @@ export function BroadcastPanel() {
                     onClick={() => setUnsubscribing(sub)}
                     title={t('admin.unsubscribeDevice')}
                     aria-label={`Dar de baja el dispositivo de ${sub.name ?? 'esta persona'}`}
-                    className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-red-50 hover:text-[#D41F2D] dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    className="ui-press grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-red-50 hover:text-[#D41F2D] dark:hover:bg-red-950/40 dark:hover:text-red-400"
                   >
-                    <BellOff size={15} />
+                    <BellOff size={15} aria-hidden />
                   </button>
                 </li>
               ))}
@@ -234,7 +236,7 @@ export function BroadcastPanel() {
               onChange={(e) => setTitle(e.target.value)}
               maxLength={60}
               placeholder={t('admin.broadcastTitlePlaceholder')}
-              className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-semibold text-neutral-900 outline-none transition-colors placeholder:font-medium placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+              className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-semibold text-neutral-900 transition-colors placeholder:font-medium placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
             />
           </div>
 
@@ -252,7 +254,7 @@ export function BroadcastPanel() {
               rows={3}
               maxLength={180}
               placeholder={t('admin.broadcastBodyPlaceholder')}
-              className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-3 text-sm font-medium text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+              className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-3 text-sm font-medium text-neutral-900 transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
             />
             <p className="mt-1 text-right text-[10px] font-bold text-neutral-400">
               {body.length}/180
@@ -288,9 +290,9 @@ export function BroadcastPanel() {
                     setPinSearch('')
                   }}
                   aria-label={t('admin.removeLinkedPin')}
-                  className="grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700"
+                  className="ui-press grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700"
                 >
-                  <X size={16} />
+                  <X size={16} aria-hidden />
                 </button>
               </div>
             ) : (
@@ -309,8 +311,9 @@ export function BroadcastPanel() {
                     type="text"
                     value={pinSearch}
                     onChange={(e) => setPinSearch(e.target.value)}
+                    aria-label={t('admin.searchPin')}
                     placeholder={t('admin.searchPin')}
-                    className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-10 pr-3.5 text-sm font-medium text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+                    className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-10 pr-3.5 text-sm font-medium text-neutral-900 transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
                   />
                 </div>
 
@@ -381,7 +384,7 @@ export function BroadcastPanel() {
             type="button"
             onClick={() => setConfirming(true)}
             disabled={!ready || sending || recipients === 0}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#D41F2D] text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#D41F2D] text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] ui-press disabled:cursor-not-allowed disabled:opacity-40"
           >
             {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
             {sending ? 'Enviando…' : 'Enviar a todos'}
@@ -402,7 +405,7 @@ export function BroadcastPanel() {
             antes de escribirle a la universidad entera sí es el gesto correcto. */}
         <Link
           to="/admin/ajustes"
-          className="group flex items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:shadow-md active:scale-[0.99] dark:border-neutral-800 dark:bg-neutral-900"
+          className="group flex items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:shadow-md ui-press dark:border-neutral-800 dark:bg-neutral-900"
         >
           <span
             className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${

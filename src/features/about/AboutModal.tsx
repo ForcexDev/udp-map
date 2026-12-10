@@ -39,7 +39,7 @@ export function AboutModal() {
     >
       <div className="flex flex-col gap-3.5">
         <div className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-3.5 sm:p-4 dark:border-white/[0.07] dark:bg-[#1E222D]">
-          <div className="flex h-9 w-9 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-2xl bg-[#C22B38] text-white shadow-xs dark:bg-[#D93846]">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-xs">
             <UsersRound size={19} />
           </div>
           <p className="text-xs sm:text-sm leading-relaxed text-stone-600 dark:text-stone-300">

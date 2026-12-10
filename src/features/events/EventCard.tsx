@@ -73,9 +73,22 @@ export function EventCard({
     new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })
 
   return (
+    // role="button" y no <button>: la tarjeta contiene otros controles y no se
+    // pueden anidar botones. El aria-label evita que su nombre accesible
+    // absorba el texto de esos controles.
     <div
+      role="button"
+      tabIndex={0}
+      aria-label={event.title}
       onClick={() => onSelect(event)}
-      className={`group flex cursor-pointer flex-col gap-3 rounded-2xl border bg-white p-4 shadow-xs transition-all hover:shadow-md dark:bg-[#1E222D] ${
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onSelect(event)
+        }
+      }}
+      className={`group flex cursor-pointer flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-shadow hover:shadow-md animate-fade-up ${
         phase === 'live'
           ? 'border-[#C22B38]/40 ring-1 ring-[#C22B38]/20 dark:border-[#D93846]/40 dark:ring-[#D93846]/20'
           : 'border-[#E6E0D5] dark:border-white/[0.07]'
@@ -83,16 +96,35 @@ export function EventCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 flex-1 items-start gap-2.5">
-          <Icon size={16} className="mt-0.5 shrink-0" style={{ color: cat?.color }} />
+          <Icon
+            size={16}
+            aria-hidden="true"
+            className="mt-0.5 shrink-0"
+            style={{ color: cat?.color }}
+          />
           <h3 className="m-0 text-left text-[15px] font-bold leading-snug text-stone-900 transition-colors group-hover:text-[#C22B38] dark:text-stone-100 dark:group-hover:text-[#D93846]">
-            {event.title}
+            {/* La tarjeta entera responde al ratón; este botón da el mismo acceso
+                por teclado sin anidar los botones de RSVP dentro de otro botón. */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation()
+                onSelect(event)
+              }}
+              className="cursor-pointer text-left"
+            >
+              {event.title}
+            </button>
           </h3>
         </div>
 
         <div className="flex shrink-0 items-center gap-1.5">
           {phase === 'live' && (
             <span className="flex items-center gap-1.5 rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-2.5 py-0.5 text-xs font-semibold text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-[#C22B38] dark:bg-[#D93846] animate-pulse" />
+              <span
+                aria-hidden="true"
+                className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
+              />
               {t('events.live', 'En vivo')}
             </span>
           )}
@@ -107,7 +139,7 @@ export function EventCard({
       <div className="flex flex-col gap-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">
         {event.starts_at && (
           <div className="flex items-center gap-1.5">
-            <Clock size={14} className="shrink-0" />
+            <Clock size={14} aria-hidden="true" className="shrink-0" />
             <span className="tabular-nums">
               {time(event.starts_at)}
               {event.ends_at && ` - ${time(event.ends_at)}`}
@@ -116,20 +148,21 @@ export function EventCard({
         )}
         {facultyName && (
           <div className="flex items-center gap-1.5">
-            <MapPin size={14} className="shrink-0" />
+            <MapPin size={14} aria-hidden="true" className="shrink-0" />
             <span className="truncate">{facultyName}</span>
           </div>
         )}
         {showRsvp && (
           <div className="flex items-center gap-1.5">
-            <Users size={14} className="shrink-0" />
+            <Users size={14} aria-hidden="true" className="shrink-0" />
             {isOrganizer ? (
               <button
+                type="button"
                 onClick={(e) => {
                   e.stopPropagation()
                   onShowAttendees(event)
                 }}
-                className="cursor-pointer font-semibold text-[#C22B38] hover:underline dark:text-[#D93846]"
+                className="cursor-pointer font-semibold text-brand hover:underline"
               >
                 {t('events.attendeesGoing', {
                   count: rsvpCount?.going ?? 0,
@@ -153,7 +186,7 @@ export function EventCard({
         )}
         {scheduleCount > 0 && (
           <div className="flex items-center gap-1.5">
-            <CalendarClock size={14} className="shrink-0" />
+            <CalendarClock size={14} aria-hidden="true" className="shrink-0" />
             <span>
               {t('pin.schedule', 'Programa')} ·{' '}
               {t('pin.scheduleBlocks', {
@@ -167,31 +200,39 @@ export function EventCard({
 
       <div className="flex gap-2 border-t border-[#E5DEC9] pt-3 dark:border-white/10">
         <button
+          type="button"
+          aria-pressed={userStatus === 'going'}
           onClick={(e) => {
             e.stopPropagation()
             onRSVPChange(event.id, userStatus === 'going' ? null : 'going')
           }}
-          className={`flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-all ${
+          className={`ui-press flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
             userStatus === 'going'
-              ? 'bg-[#C22B38] text-white shadow-xs dark:bg-[#D93846]'
+              ? 'bg-brand text-white shadow-xs'
               : 'bg-[#EFECE4] text-stone-700 hover:bg-[#e6e2d8] dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/[0.12]'
           }`}
         >
-          {userStatus === 'going' && <Check size={14} />}
+          {userStatus === 'going' && (
+            <Check size={14} aria-hidden="true" className="animate-scale-in" />
+          )}
           {t('events.rsvpGoing', 'Asistiré')}
         </button>
         <button
+          type="button"
+          aria-pressed={userStatus === 'interested'}
           onClick={(e) => {
             e.stopPropagation()
             onRSVPChange(event.id, userStatus === 'interested' ? null : 'interested')
           }}
-          className={`flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-all ${
+          className={`ui-press flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
             userStatus === 'interested'
               ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
               : 'bg-[#EFECE4] text-stone-700 hover:bg-[#e6e2d8] dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/[0.12]'
           }`}
         >
-          {userStatus === 'interested' && <Check size={14} />}
+          {userStatus === 'interested' && (
+            <Check size={14} aria-hidden="true" className="animate-scale-in" />
+          )}
           {t('events.rsvpInterested', 'Me interesa')}
         </button>
       </div>

@@ -4,7 +4,7 @@
 
 // Clases literales, no interpoladas: Tailwind 4 solo genera las que ve escritas.
 const TONES = {
-  red: 'bg-[#C22B38] dark:bg-[#D93846] focus-visible:ring-[#C22B38]',
+  red: 'bg-brand focus-visible:ring-brand',
   blue: 'bg-blue-600 focus-visible:ring-blue-500',
   sky: 'bg-sky-600 focus-visible:ring-sky-500',
 } as const

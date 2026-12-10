@@ -757,18 +757,20 @@ export function MappingPage() {
             {/* Crear una facultad es trazar su perímetro, así que entra ya con la
               herramienta de polígono: es el único primer paso posible. */}
             <button
+              type="button"
+              aria-pressed={facultyEdit === 'new'}
               onClick={() => {
                 setFacultyEdit('new')
                 setTool('polygon')
               }}
               title="Crear una facultad nueva trazando su perímetro"
-              className={`flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11px] font-black uppercase tracking-wider transition-colors ${
+              className={`ui-press flex h-9 shrink-0 items-center gap-1.5 rounded-xl px-3 text-[11px] font-black uppercase tracking-wider transition-colors ${
                 facultyEdit === 'new'
                   ? 'bg-[#D41F2D] text-white'
                   : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700'
               }`}
             >
-              <Plus size={13} /> Facultad
+              <Plus size={13} aria-hidden /> Facultad
             </button>
 
             <div className="flex shrink-0 items-center gap-0.5 rounded-xl bg-neutral-100 p-1 dark:bg-neutral-800">
@@ -795,7 +797,10 @@ export function MappingPage() {
                 </ToolButton>
               ))}
 
-              <div className="mx-1 h-4 w-px shrink-0 bg-neutral-300 dark:bg-neutral-700" />
+              <div
+                aria-hidden
+                className="mx-1 h-4 w-px shrink-0 bg-neutral-300 dark:bg-neutral-700"
+              />
 
               <ToolButton
                 active={ortho}
@@ -819,10 +824,12 @@ export function MappingPage() {
                 <Layers size={15} />
               </ToolButton>
 
-              <div className="mx-1 h-4 w-px shrink-0 bg-neutral-300 dark:bg-neutral-700" />
+              <div
+                aria-hidden
+                className="mx-1 h-4 w-px shrink-0 bg-neutral-300 dark:bg-neutral-700"
+              />
 
               <ToolButton
-                active={false}
                 disabled={!canUndo}
                 onClick={() => useMappingEditor.getState().undo()}
                 title="Deshacer (Ctrl+Z)"
@@ -830,7 +837,6 @@ export function MappingPage() {
                 <Undo2 size={15} />
               </ToolButton>
               <ToolButton
-                active={false}
                 disabled={!canRedo}
                 onClick={() => useMappingEditor.getState().redo()}
                 title="Rehacer (Ctrl+Y)"
@@ -840,7 +846,10 @@ export function MappingPage() {
 
               {selectedFloor !== null && floorsOfBuilding.length > 1 && (
                 <>
-                  <div className="mx-1 h-4 w-px shrink-0 bg-neutral-300 dark:bg-neutral-700" />
+                  <div
+                    aria-hidden
+                    className="mx-1 h-4 w-px shrink-0 bg-neutral-300 dark:bg-neutral-700"
+                  />
                   <CopyFloorMenu
                     levels={floorsOfBuilding.filter((l) => l !== selectedFloor)}
                     onCopy={(target) => copyFloor.mutate(target)}
@@ -870,11 +879,12 @@ export function MappingPage() {
             )}
 
             <button
+              type="button"
               onClick={handleExport}
-              className="flex shrink-0 items-center gap-1.5 rounded-xl bg-neutral-100 px-3.5 py-2 text-[11px] font-black uppercase tracking-wider text-neutral-600 transition-colors hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+              className="ui-press flex shrink-0 items-center gap-1.5 rounded-xl bg-neutral-100 px-3.5 py-2 text-[11px] font-black uppercase tracking-wider text-neutral-600 transition-colors hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
               title="Descarga buildings.ts y areas.ts para versionarlos en git"
             >
-              <Download size={13} /> Exportar
+              <Download size={13} aria-hidden /> Exportar
             </button>
           </div>
         </div>
@@ -1077,7 +1087,9 @@ function ToolButton({
   title,
   children,
 }: {
-  active: boolean
+  // Sin `active` es una acción (deshacer, rehacer), no un interruptor:
+  // así no anuncia un aria-pressed que no le corresponde.
+  active?: boolean
   disabled?: boolean
   onClick: () => void
   title: string
@@ -1085,10 +1097,13 @@ function ToolButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
       title={title}
+      aria-label={title}
+      aria-pressed={active}
       disabled={disabled}
-      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+      className={`ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
         active
           ? 'bg-[#D41F2D] text-white'
           : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
@@ -1110,8 +1125,10 @@ function ModeButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`shrink-0 whitespace-nowrap rounded-md px-3 py-1 text-[11px] font-black uppercase tracking-wider transition-colors ${
+      aria-pressed={active}
+      className={`ui-press shrink-0 whitespace-nowrap rounded-md px-3 py-1 text-[11px] font-black uppercase tracking-wider transition-colors ${
         active
           ? 'bg-white text-neutral-900 shadow-sm dark:bg-neutral-700 dark:text-white'
           : 'text-neutral-500 hover:text-neutral-700 dark:text-neutral-400'
@@ -1129,22 +1146,30 @@ function CopyFloorMenu({ levels, onCopy }: { levels: number[]; onCopy: (level: n
   return (
     <div className="relative">
       <button
+        type="button"
         onClick={() => setOpen(!open)}
         title="Copiar todas las áreas de esta planta a otra"
-        className="flex h-8 items-center gap-1.5 rounded-lg px-2 text-[11px] font-bold text-neutral-500 transition-colors hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="ui-press flex h-8 items-center gap-1.5 rounded-lg px-2 text-[11px] font-bold text-neutral-500 transition-colors hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800"
       >
-        <Copy size={14} /> Copiar planta
+        <Copy size={14} aria-hidden /> Copiar planta
       </button>
       {open && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute left-0 top-full z-50 mt-1 flex w-40 flex-col gap-0.5 rounded-xl border border-neutral-200 bg-white p-1 shadow-xl dark:border-neutral-700 dark:bg-neutral-800">
-            <p className="px-2 py-1 text-[9px] font-black uppercase tracking-wider text-neutral-400">
+          <div aria-hidden className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
+          <div
+            role="menu"
+            className="animate-scale-in absolute left-0 top-full z-50 mt-1 flex w-40 flex-col gap-0.5 rounded-xl border border-neutral-200 bg-white p-1 shadow-xl dark:border-neutral-700 dark:bg-neutral-800"
+          >
+            <p className="px-2 py-1 text-[9px] font-black uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
               Copiar a
             </p>
             {levels.map((level) => (
               <button
                 key={level}
+                type="button"
+                role="menuitem"
                 onClick={() => {
                   onCopy(level)
                   setOpen(false)

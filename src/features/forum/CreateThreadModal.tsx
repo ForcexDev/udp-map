@@ -105,7 +105,10 @@ export function CreateThreadModal({
     >
       <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-4">
         {error && (
-          <div className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-200 bg-red-50 p-3 text-xs font-semibold text-red-600 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400"
+          >
             {error}
           </div>
         )}
@@ -113,7 +116,7 @@ export function CreateThreadModal({
         {/* Facultad / Ubicación */}
         <div className="flex flex-col gap-1.5">
           <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
-            <GraduationCap size={14} className="text-[#C22B38] dark:text-[#D93846]" />
+            <GraduationCap size={14} className="text-brand" aria-hidden="true" />
             {t('forum.threadFaculty', 'Facultad / Ubicación')}
           </label>
           <CustomSelect
@@ -129,46 +132,58 @@ export function CreateThreadModal({
 
         {/* Título */}
         <div className="flex flex-col gap-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
-            <Type size={14} className="text-[#C22B38] dark:text-[#D93846]" />
+          <label
+            htmlFor="forum-title"
+            className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300"
+          >
+            <Type size={14} className="text-brand" aria-hidden="true" />
             {t('forum.threadTitle', 'Título')}
           </label>
           <input
             type="text"
+            id="forum-title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('forum.titlePlaceholder', 'Ej: Dudas con el certamen de Cálculo...')}
-            className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-stone-900 placeholder:text-stone-400 outline-none transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
+            className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
           />
         </div>
 
         {/* Contenido */}
         <div className="flex flex-col gap-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
-            <AlignLeft size={14} className="text-[#C22B38] dark:text-[#D93846]" />
+          <label
+            htmlFor="forum-content"
+            className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300"
+          >
+            <AlignLeft size={14} className="text-brand" aria-hidden="true" />
             {t('forum.threadContent', 'Contenido')}
           </label>
           <textarea
+            id="forum-content"
             value={content}
             onChange={(e) => setContent(e.target.value)}
             placeholder={t('forum.contentPlaceholder', 'Escribe tu publicación aquí...')}
             rows={4}
-            className="w-full resize-none rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 outline-none transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
+            className="w-full resize-none rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
           />
         </div>
 
         {/* Etiquetas */}
         <div className="flex flex-col gap-1.5">
-          <label className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300">
-            <Tag size={14} className="text-[#C22B38] dark:text-[#D93846]" />
+          <label
+            htmlFor="forum-tags"
+            className="flex items-center gap-1.5 text-xs font-semibold text-stone-600 dark:text-stone-300"
+          >
+            <Tag size={14} className="text-brand" aria-hidden="true" />
             {t('forum.threadTags', 'Etiquetas (separadas por comas)')}
           </label>
           <input
             type="text"
+            id="forum-tags"
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder={t('forum.tagsPlaceholder', 'Ej: calculo, certamen, ayuda')}
-            className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 outline-none transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
+            className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
           />
         </div>
 
@@ -199,18 +214,18 @@ export function CreateThreadModal({
           <button
             type="button"
             onClick={onClose}
-            className="cursor-pointer rounded-2xl px-5 py-2 text-xs font-semibold text-stone-600 transition-all hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
+            className="ui-press h-10 cursor-pointer rounded-2xl px-5 text-xs font-semibold text-stone-600 transition-all hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
           >
             {t('common.cancel', 'Cancelar')}
           </button>
           <button
             type="submit"
             disabled={createThreadMutation.isPending}
-            className="flex cursor-pointer items-center gap-1.5 rounded-2xl bg-[#C22B38] px-5 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] active:scale-95 disabled:opacity-50 dark:bg-[#D93846] dark:hover:bg-[#c22b38]"
+            className="ui-press flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl bg-brand px-5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] disabled:opacity-50 dark:hover:bg-[#c22b38]"
           >
-            <Send size={13} />
+            <Send size={13} aria-hidden="true" />
             {createThreadMutation.isPending
-              ? t('common.saving', 'Publicando...')
+              ? t('forum.publishing', 'Publicando...')
               : t('forum.publish', 'Publicar Hilo')}
           </button>
         </div>

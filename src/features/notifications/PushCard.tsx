@@ -47,10 +47,10 @@ export function PushCard() {
   if (state === 'unknown') {
     return (
       <div className="flex items-center gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-4 dark:border-white/[0.07] dark:bg-[#1E222D]">
-        <div className="h-11 w-11 shrink-0 animate-pulse rounded-xl bg-[#EFECE4] dark:bg-white/[0.08]" />
+        <div className="h-11 w-11 shrink-0 animate-pulse rounded-xl bg-subtle" />
         <div className="min-w-0 flex-1 space-y-1.5">
-          <div className="h-3 w-32 animate-pulse rounded-full bg-[#EFECE4] dark:bg-white/[0.08]" />
-          <div className="h-2.5 w-44 animate-pulse rounded-full bg-[#EFECE4] dark:bg-white/[0.08]" />
+          <div className="h-3 w-32 animate-pulse rounded-full bg-subtle" />
+          <div className="h-2.5 w-44 animate-pulse rounded-full bg-subtle" />
         </div>
       </div>
     )
@@ -196,7 +196,10 @@ export function PushCard() {
       )}
 
       {error && (
-        <p className="mt-3 rounded-xl bg-red-50/80 px-3 py-2 text-xs font-medium leading-snug text-red-600 dark:bg-red-950/40 dark:text-red-400">
+        <p
+          role="alert"
+          className="mt-3 rounded-xl bg-red-50/80 px-3 py-2 text-xs font-medium leading-snug text-red-600 dark:bg-red-950/40 dark:text-red-400"
+        >
           {error}
         </p>
       )}

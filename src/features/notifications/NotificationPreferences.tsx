@@ -78,6 +78,8 @@ export function NotificationPreferences() {
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        aria-controls="notif-prefs-panel"
         className="flex w-full cursor-pointer items-center gap-3 p-3.5 text-left transition-colors hover:bg-[#FAF8F5] dark:hover:bg-white/[0.04]"
       >
         <span className="min-w-0 flex-1 text-xs font-bold text-stone-500 dark:text-stone-400">
@@ -90,7 +92,7 @@ export function NotificationPreferences() {
       </button>
 
       {open && (
-        <div className="border-t border-[#E6E0D5] dark:border-white/[0.07]">
+        <div id="notif-prefs-panel" className="border-t border-[#E6E0D5] dark:border-white/[0.07]">
           <div className="flex items-center gap-2 px-3.5 pt-2.5 pb-1">
             <span className="min-w-0 flex-1" />
             <span className="w-11 shrink-0 text-center text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase">

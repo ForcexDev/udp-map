@@ -446,27 +446,27 @@ export function FacultyDetail() {
                 }}
                 aria-label={t('pin.create', 'Publicar')}
                 title={t('pin.create', 'Publicar')}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 transition-colors hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/15"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors ui-press hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
               >
-                <Plus size={18} />
+                <Plus size={18} aria-hidden />
               </button>
               <button
                 type="button"
                 onClick={handleShare}
                 aria-label={t('common.share', 'Compartir')}
                 title={t('common.share', 'Compartir')}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 transition-colors hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/15"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors ui-press hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
               >
-                <Share2 size={16} />
+                <Share2 size={16} aria-hidden />
               </button>
               <button
                 type="button"
                 onClick={() => selectFaculty(null)}
                 aria-label={t('common.close', 'Cerrar')}
                 title={t('common.close', 'Cerrar')}
-                className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 transition-colors hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/15"
+                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors ui-press hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
               >
-                <X size={18} />
+                <X size={18} aria-hidden />
               </button>
             </div>
           </div>
@@ -483,7 +483,7 @@ export function FacultyDetail() {
                     className={`shrink-0 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                       place === null
                         ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-                        : 'bg-[#EFECE4] text-stone-600 hover:text-stone-900 dark:bg-white/[0.08] dark:text-stone-400 dark:hover:text-stone-100'
+                        : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
                     }`}
                   >
                     {t('faculty.allPlaces', 'Todos')} · {facultyPins.length}
@@ -500,7 +500,7 @@ export function FacultyDetail() {
                         className={`shrink-0 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
                           isActive
                             ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-                            : 'bg-[#EFECE4] text-stone-600 hover:text-stone-900 dark:bg-white/[0.08] dark:text-stone-400 dark:hover:text-stone-100'
+                            : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
                         }`}
                       >
                         {option.name} · {countAt(option)}
@@ -538,7 +538,7 @@ export function FacultyDetail() {
                   selectFaculty(null)
                   startPickingLocation()
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded-2xl bg-[#C22B38] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 dark:bg-[#D93846]"
+                className="flex cursor-pointer items-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 ui-press"
               >
                 <Plus size={15} strokeWidth={2.5} />
                 {t('faculty.publishHere', 'Publicar algo aquí')}

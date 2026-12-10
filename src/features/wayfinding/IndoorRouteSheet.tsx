@@ -477,9 +477,9 @@ export function IndoorRouteSheet({
   }
 
   const chip =
-    'flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl px-2.5 text-xs font-semibold transition-colors disabled:opacity-35 disabled:cursor-default'
+    'ui-press flex h-10 min-w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl px-2.5 text-xs font-semibold disabled:opacity-35 disabled:cursor-default'
   const chipIdle =
-    'bg-[#EFECE4] text-stone-700 hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/15'
+    'bg-subtle text-stone-700 hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15'
   const chipOn = 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
 
   return (
@@ -497,9 +497,9 @@ export function IndoorRouteSheet({
               type="button"
               onClick={back}
               aria-label={t('common.back', 'Volver')}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 dark:bg-white/[0.08] dark:text-stone-200"
+              className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 dark:text-stone-200"
             >
-              <ArrowLeft size={16} />
+              <ArrowLeft size={16} aria-hidden="true" />
             </button>
             <div className="min-w-0">
               <div className="truncate text-sm font-bold text-stone-900 dark:text-stone-100">
@@ -507,7 +507,10 @@ export function IndoorRouteSheet({
                   target: targetPin.room_code ?? targetPin.title,
                 })}
               </div>
-              <p className="mt-0.5 truncate text-xs tabular-nums text-stone-500 dark:text-stone-400">
+              <p
+                aria-live="polite"
+                className="mt-0.5 truncate text-xs tabular-nums text-stone-500 dark:text-stone-400"
+              >
                 {route
                   ? summary
                   : origin === GPS && !userLocation
@@ -523,9 +526,9 @@ export function IndoorRouteSheet({
             type="button"
             onClick={close}
             aria-label={t('common.close', 'Cerrar')}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 dark:bg-white/[0.08] dark:text-stone-200"
+            className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 dark:text-stone-200"
           >
-            <X size={16} />
+            <X size={16} aria-hidden="true" />
           </button>
         </div>
 
@@ -569,13 +572,13 @@ export function IndoorRouteSheet({
             type="button"
             onClick={() => setAccessibleRoute(!accessibleRoute)}
             aria-pressed={accessibleRoute}
-            className={`flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition-all ${
+            className={`ui-press flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
               accessibleRoute
                 ? 'border border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300'
                 : 'border border-[#E6E0D5] bg-white text-stone-600 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400'
             }`}
           >
-            <Accessibility size={15} />
+            <Accessibility size={15} aria-hidden="true" />
             <span>{t('wayfinder.stepFree', 'Sin escaleras')}</span>
           </button>
         </div>
@@ -585,7 +588,7 @@ export function IndoorRouteSheet({
             type="button"
             onClick={() => void chooseOrigin(GPS)}
             disabled={locating}
-            className="mt-2 text-xs font-semibold text-[#B02330] underline"
+            className="ui-press -mt-1 self-start cursor-pointer text-xs font-semibold text-[#B02330] underline underline-offset-2 disabled:cursor-wait dark:text-rose-300"
           >
             {locating
               ? t('common.loading', 'Cargando…')
@@ -594,7 +597,10 @@ export function IndoorRouteSheet({
         )}
 
         {!route && (
-          <p className="rounded-2xl bg-[#EFECE4] p-3 text-xs text-stone-700 dark:bg-white/[0.06] dark:text-stone-300">
+          <p
+            role="status"
+            className="animate-fade-in rounded-2xl bg-[#EFECE4] p-3 text-xs text-stone-700 dark:bg-white/[0.06] dark:text-stone-300"
+          >
             {accessibleRoute
               ? t(
                   'wayfinder.indoor.noStepFreeRoute',
@@ -637,7 +643,7 @@ export function IndoorRouteSheet({
                     {current.detail}
                   </div>
                 )}
-                <div className="mt-1.5 text-[11px] font-semibold tabular-nums text-stone-400">
+                <div className="mt-1.5 text-[11px] font-semibold tabular-nums text-stone-500 dark:text-stone-400">
                   {t('wayfinder.indoor.stepOf', 'Paso {{n}} de {{total}} · {{floor}}', {
                     n: stepIndex + 1,
                     total: steps.length,
@@ -672,11 +678,11 @@ export function IndoorRouteSheet({
                 aria-label={t('wayfinder.indoor.prev', 'Paso anterior')}
                 disabled={stepIndex === 0}
               >
-                <SkipBack size={15} />
+                <SkipBack size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
-                className={`${chip} bg-[#C22B38] text-white hover:opacity-95 dark:bg-[#D93846]`}
+                className={`${chip} bg-brand text-white hover:opacity-95`}
                 onClick={togglePlay}
                 aria-label={
                   playback.playing
@@ -684,7 +690,11 @@ export function IndoorRouteSheet({
                     : t('wayfinder.indoor.play', 'Reproducir')
                 }
               >
-                {playback.playing ? <Pause size={15} /> : <Play size={15} />}
+                {playback.playing ? (
+                  <Pause size={15} aria-hidden="true" />
+                ) : (
+                  <Play size={15} aria-hidden="true" />
+                )}
               </button>
               <button
                 type="button"
@@ -693,7 +703,7 @@ export function IndoorRouteSheet({
                 aria-label={t('wayfinder.indoor.next', 'Paso siguiente')}
                 disabled={stepIndex === steps.length - 1}
               >
-                <SkipForward size={15} />
+                <SkipForward size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -721,7 +731,7 @@ export function IndoorRouteSheet({
                 aria-pressed={follow}
                 aria-label={t('wayfinder.indoor.follow', 'Seguir con la cámara')}
               >
-                <Crosshair size={15} />
+                <Crosshair size={15} aria-hidden="true" />
               </button>
               <button
                 type="button"
@@ -730,7 +740,11 @@ export function IndoorRouteSheet({
                 aria-pressed={voice}
                 aria-label={t('wayfinder.indoor.voice', 'Leer los pasos en voz alta')}
               >
-                {voice ? <Volume2 size={15} /> : <VolumeX size={15} />}
+                {voice ? (
+                  <Volume2 size={15} aria-hidden="true" />
+                ) : (
+                  <VolumeX size={15} aria-hidden="true" />
+                )}
               </button>
             </div>
 
@@ -738,7 +752,7 @@ export function IndoorRouteSheet({
             <button
               type="button"
               onClick={() => setStepsOpen(!stepsOpen)}
-              className="flex cursor-pointer items-center justify-between rounded-xl px-1 text-xs font-semibold text-stone-600 dark:text-stone-300"
+              className="flex min-h-8 cursor-pointer items-center justify-between gap-2 rounded-xl px-1 text-xs font-semibold text-stone-600 transition-colors hover:text-stone-900 dark:text-stone-300 dark:hover:text-stone-100"
               aria-expanded={stepsOpen}
             >
               <span>
@@ -746,15 +760,16 @@ export function IndoorRouteSheet({
               </span>
               <ChevronDown
                 size={15}
-                className={`transition-transform ${stepsOpen ? 'rotate-180' : ''}`}
+                aria-hidden="true"
+                className={`transition-transform duration-200 ${stepsOpen ? 'rotate-180' : ''}`}
               />
             </button>
             {stepsOpen && (
-              <div ref={stepListRef} className="flex flex-col gap-1">
+              <div ref={stepListRef} className="flex animate-fade-in flex-col gap-1">
                 {steps.map((step, i) => (
                   <div key={i}>
                     {(i === 0 || steps[i - 1].level !== step.level) && (
-                      <div className="mb-1 mt-2 text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+                      <div className="mb-1 mt-2 text-[10px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-500">
                         {floorLabel(step.level)}
                       </div>
                     )}
@@ -795,10 +810,11 @@ function StepGlyph({ icon, large = false }: { icon: StepIcon; large?: boolean })
   const Icon = ICONS[icon]
   return (
     <span
+      aria-hidden="true"
       className={`flex shrink-0 items-center justify-center rounded-xl ${
         large
           ? 'h-10 w-10 bg-[#C22B38]/10 text-[#B02330] dark:bg-[#D93846]/15 dark:text-rose-300'
-          : 'h-7 w-7 bg-[#EFECE4] text-stone-700 dark:bg-white/[0.08] dark:text-stone-200'
+          : 'h-7 w-7 bg-subtle text-stone-700 dark:text-stone-200'
       }`}
     >
       <Icon size={large ? 20 : 15} strokeWidth={2.2} />

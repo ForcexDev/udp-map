@@ -165,7 +165,7 @@ export function ReportsPanel() {
               key={filter.status}
               type="button"
               onClick={() => setStatus(filter.status)}
-              className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors active:scale-95 ${
+              className={`flex h-11 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition-colors ui-press ${
                 isActive
                   ? 'bg-[#D41F2D] text-white shadow-sm'
                   : 'border border-neutral-200 bg-white text-neutral-600 hover:bg-neutral-100 dark:border-neutral-800 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800'
@@ -273,7 +273,7 @@ export function ReportsPanel() {
                         })
                       }
                       disabled={claim.isPending}
-                      className="flex h-10 w-full items-center justify-center rounded-xl bg-neutral-900 text-xs font-bold uppercase tracking-wider text-white transition-all active:scale-95 disabled:opacity-50 dark:bg-white dark:text-neutral-900"
+                      className="flex h-10 w-full items-center justify-center rounded-xl bg-neutral-900 text-xs font-bold uppercase tracking-wider text-white transition-all ui-press disabled:opacity-50 dark:bg-white dark:text-neutral-900"
                     >
                       Tomar caso
                     </button>
@@ -290,7 +290,7 @@ export function ReportsPanel() {
                       <button
                         type="button"
                         onClick={() => setResolution({ report, action: 'dismiss' })}
-                        className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-50 text-xs font-bold text-neutral-700 transition-all hover:bg-neutral-100 active:scale-95 dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
+                        className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-neutral-50 text-xs font-bold text-neutral-700 transition-all hover:bg-neutral-100 ui-press dark:bg-neutral-800 dark:text-neutral-300 dark:hover:bg-neutral-700"
                       >
                         <XCircle size={14} />
                         Descartar
@@ -298,7 +298,7 @@ export function ReportsPanel() {
                       <button
                         type="button"
                         onClick={() => setResolution({ report, action: 'delete' })}
-                        className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D41F2D] text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] active:scale-95"
+                        className="flex h-10 flex-1 items-center justify-center gap-1.5 rounded-xl bg-[#D41F2D] text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] ui-press"
                       >
                         <Trash2 size={14} />
                         Eliminar
@@ -360,8 +360,9 @@ export function ReportsPanel() {
             onChange={(event) => setNote(event.target.value)}
             maxLength={1000}
             rows={3}
+            aria-label={t('admin.resolutionNote')}
             placeholder={t('admin.resolutionNote')}
-            className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-sm outline-none transition-all placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+            className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-4 py-3 text-xs font-medium text-neutral-900 shadow-sm transition-all placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
           />
           {resolution?.action === 'delete' && (
             <div className="flex items-start gap-2.5 rounded-xl border border-red-200/60 bg-red-50 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900/40 dark:bg-red-950/30 dark:text-red-300">
@@ -375,7 +376,7 @@ export function ReportsPanel() {
             <button
               type="button"
               onClick={() => setResolution(null)}
-              className="rounded-full px-5 py-2.5 text-xs font-bold text-neutral-500 transition-all hover:bg-neutral-100 active:scale-95 dark:hover:bg-neutral-800"
+              className="h-10 rounded-full px-5 text-xs font-bold text-neutral-500 transition-all hover:bg-neutral-100 ui-press dark:hover:bg-neutral-800"
             >
               Cancelar
             </button>
@@ -383,7 +384,7 @@ export function ReportsPanel() {
               type="button"
               onClick={runResolution}
               disabled={resolve.isPending}
-              className={`rounded-full px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all active:scale-95 disabled:opacity-50 ${
+              className={`h-10 rounded-full px-6 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all ui-press disabled:opacity-50 ${
                 resolution?.action === 'delete'
                   ? 'bg-[#D41F2D] hover:bg-[#b11a25]'
                   : 'bg-neutral-900 dark:bg-white dark:text-neutral-900'

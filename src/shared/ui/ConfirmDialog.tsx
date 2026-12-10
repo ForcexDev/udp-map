@@ -45,7 +45,7 @@ export function ConfirmDialog({
           }}
           className={`rounded-2xl font-semibold shadow-xs ${
             danger
-              ? 'bg-[#C22B38] hover:bg-[#A82430] dark:bg-[#D93846] dark:hover:bg-[#C22B38] text-white'
+              ? 'bg-brand hover:bg-brand-dark text-white'
               : 'bg-stone-900 hover:bg-stone-800 dark:bg-stone-100 dark:hover:bg-white text-white dark:text-stone-900'
           }`}
         >

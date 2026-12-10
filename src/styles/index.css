@@ -44,6 +44,21 @@
   --font-mono: 'JetBrains Mono', monospace;
 }
 
+/* Tokens semánticos: cada uno resuelve su par claro/oscuro desde las variables
+   de :root y .dark, así «bg-sheet» sustituye a «bg-[#FAF8F5] dark:bg-[#151820]»
+   sin cambiar el color pintado. «inline» hace que la utilidad lea la variable
+   en tiempo de ejecución y no el valor de :root congelado al compilar. */
+@theme inline {
+  --color-sheet: var(--surface-sheet);
+  --color-card: var(--surface-card);
+  --color-subtle: var(--surface-subtle);
+  --color-warm: var(--border-warm);
+  --color-brand: var(--udp-red);
+  --color-brand-dark: var(--udp-red-dark);
+
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
 /* ── Variables globales ─────────────────────────────────── */
 :root {
   --udp-red: #c22b38;
@@ -779,15 +794,6 @@ body {
   border-radius: 0 0 3px 3px;
 }
 
-/* ── Placement Reticle ──────────────────────────────────── */
-.reticle-float {
-  animation: reticle-float 2s ease-in-out infinite;
-}
-
-.reticle-pulse-ring {
-  animation: reticle-pulse 2s ease-in-out infinite;
-}
-
 /* ── Attribution (Watermark mode - License Compliant) ──────────────────── */
 .leaflet-control-attribution,
 .maplibregl-ctrl-attrib {
@@ -820,14 +826,6 @@ body {
   font: inherit;
 }
 
-/* ── Dark Mode Map Filter ──
-   Invertimos el mapa claro (que sí tiene POIs) para simular el modo oscuro,
-   dejando intactos los marcadores (que no son parte del canvas). */
-.dark .maplibregl-canvas {
-  /* El modo oscuro del mapa se pinta de forma nativa sobre las capas de MapLibre
-   en `applyMapThemePalette` (mapConfig.ts), sin invertir el canvas con filter. */
-}
-
 /* ── Safe areas ─────────────────────────────────────────── */
 @supports (padding: env(safe-area-inset-bottom)) {
   .pb-safe {
@@ -844,10 +842,6 @@ body {
 
   .mt-safe {
     margin-top: env(safe-area-inset-top, 0px);
-  }
-
-  .pb-safe {
-    padding-bottom: env(safe-area-inset-bottom, 0px);
   }
 
   .pt-safe-hud {
@@ -971,5 +965,107 @@ body {
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+/* ── Foco y movimiento comunes ───────────────────────────────
+   Un único anillo de foco para teclado: antes casi ningún control lo tenía y
+   los que sí, cada uno con su color. Solo en :focus-visible para no marcar
+   los toques ni los clics de ratón. */
+@layer base {
+  :where(
+    button,
+    a,
+    [role='button'],
+    [role='tab'],
+    [role='switch'],
+    [role='option'],
+    input,
+    select,
+    textarea,
+    summary,
+    [tabindex]
+  ):focus-visible {
+    outline: 2px solid var(--udp-red);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Superficies recurrentes. Clases y no componentes: solo llevan estilo. */
+  .ui-card {
+    @apply rounded-2xl border border-warm bg-card;
+  }
+
+  .ui-sheet {
+    @apply rounded-3xl border border-warm bg-sheet;
+  }
+
+  .ui-input {
+    @apply w-full rounded-xl border border-warm bg-card px-3.5 py-2.5 text-sm text-stone-900 placeholder:text-stone-500 transition-colors focus:border-brand focus:outline-none dark:text-stone-100 dark:placeholder:text-stone-400;
+  }
+
+  .ui-chip {
+    @apply inline-flex h-8 items-center gap-1.5 rounded-full border border-warm bg-card px-3 text-xs font-semibold text-stone-700 transition-colors dark:text-stone-200;
+  }
+
+  /* Respuesta táctil al pulsar: transform en el propio botón, nunca en un
+     marcador de MapLibre (ver .pin-marker). */
+  .ui-press {
+    transition:
+      transform 120ms ease,
+      background-color 150ms ease,
+      color 150ms ease,
+      border-color 150ms ease,
+      box-shadow 150ms ease,
+      opacity 150ms ease;
+  }
+
+  .ui-press:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+
+  /* Listas que entran escalonadas: el hijo n espera n × 40 ms, con tope para
+     que una lista larga no tarde en aparecer. */
+  .ui-stagger > * {
+    animation: fade-up 0.35s var(--ease-out-soft) both;
+  }
+  .ui-stagger > :nth-child(2) {
+    animation-delay: 40ms;
+  }
+  .ui-stagger > :nth-child(3) {
+    animation-delay: 80ms;
+  }
+  .ui-stagger > :nth-child(4) {
+    animation-delay: 120ms;
+  }
+  .ui-stagger > :nth-child(5) {
+    animation-delay: 160ms;
+  }
+  .ui-stagger > :nth-child(n + 6) {
+    animation-delay: 200ms;
+  }
+}
+
+/* Quien pide menos movimiento no recibe entradas ni pulsos decorativos. El
+   latido de evento en vivo ya tiene su sustituto estático arriba. */
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .animate-fade-in,
+  .animate-scale-in,
+  .animate-slide-in-right,
+  .animate-slide-in-bottom,
+  .animate-shimmer,
+  .animate-scan,
+  .reticle-float,
+  .reticle-pulse-ring,
+  .sidebar-overlay,
+  .sidebar-panel,
+  .ui-stagger > * {
+    animation: none !important;
+  }
+
+  .ui-press:active:not(:disabled) {
+    transform: none;
   }
 }

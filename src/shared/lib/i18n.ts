@@ -3,6 +3,12 @@ import { initReactI18next } from 'react-i18next'
 
 const es = {
   translation: {
+    report: {
+      detailsLabel: 'Detalle opcional',
+      actionLabel: 'Reportar contenido',
+    },
+    place: { photoAlt: 'Foto {{n}}' },
+    photo: { tooLarge: 'La foto supera los {{mb}} MB' },
     nav: { map: 'Mapa', events: 'Eventos', forum: 'Foro', profile: 'Perfil' },
     admin: {
       // Push en el panel: estado del dispositivo, difusión, autotest y entregas por servicio.
@@ -209,6 +215,9 @@ const es = {
     },
 
     auth: {
+      saveAndContinue: 'Guardar y continuar',
+      loginToReply: 'Debes iniciar sesión para responder',
+      loginToComment: 'Debes iniciar sesión para comentar',
       signIn: 'Iniciar sesión',
       signOut: 'Cerrar sesión',
       guest: 'Invitado',
@@ -299,6 +308,7 @@ const es = {
       floor: 'Piso {{n}}',
     },
     comments: {
+      report: 'Reportar comentario',
       title: 'Comentarios',
       placeholder: 'Escribe un comentario…',
       send: 'Comentar',
@@ -319,6 +329,9 @@ const es = {
       clear: 'Limpiar filtros',
     },
     indoor: {
+      scrollFloorsRight: 'Ver plantas siguientes',
+      scrollFloorsLeft: 'Ver plantas anteriores',
+      floorN: 'Piso {{n}}',
       title: 'Planos interiores',
       floor: 'Piso {{n}}',
       exit: 'Salir del plano',
@@ -387,6 +400,7 @@ const es = {
       goToMap: 'Ir al mapa',
     },
     sidebar: {
+      open: 'Abrir menú',
       settings: 'Ajustes',
       tutorial: 'Tutorial',
       tutorialRow: 'Practica cómo usar el mapa',
@@ -486,6 +500,8 @@ const es = {
       },
     },
     map: {
+      resetNorth: 'Restaurar orientación al Norte',
+      clearSearch: 'Borrar búsqueda',
       campus: 'Campus',
       aria: 'Mapa del campus',
       centerOnMe: 'Centrar en mi ubicación',
@@ -505,6 +521,7 @@ const es = {
       allPlaces: 'Todo',
     },
     events: {
+      clearDate: 'Quitar fecha',
       title: 'Eventos',
       comingSoon: 'El calendario de eventos con RSVP llega en el Sprint 3.',
       onMap: 'Mientras tanto, los eventos ya aparecen como pines en el mapa.',
@@ -543,6 +560,12 @@ const es = {
       attendeesPublic_other: '{{count}} personas apuntadas',
     },
     forum: {
+      voteUp: 'Votar a favor',
+      voteDown: 'Votar en contra',
+      sendComment: 'Enviar comentario',
+      reportThread: 'Reportar hilo',
+      reportReply: 'Reportar respuesta',
+      publishing: 'Publicando...',
       title: 'Foro',
       comingSoon: 'Los hilos por facultad, anuncios y perdidos llegan en el Sprint 3.',
       showMoreReplies: 'Ver más',
@@ -595,6 +618,8 @@ const es = {
       body: 'UDP Map es una iniciativa creada para ayudar a la comunidad UDP a explorar sus campus, compartir información y mantenerse conectada.',
     },
     profile: {
+      voteGroup: 'Votar',
+      adminPanel: 'Panel admin',
       title: 'Perfil',
       role: 'Rol',
       karma: 'Karma',
@@ -642,6 +667,9 @@ const es = {
       eventsPast: 'Ya pasaron',
     },
     common: {
+      prevMonth: 'Mes anterior',
+      nextMonth: 'Mes siguiente',
+      clearSearch: 'Limpiar búsqueda',
       all: 'Todos',
       back: 'Volver',
       cancel: 'Cancelar',
@@ -788,6 +816,12 @@ const es = {
 
 const en = {
   translation: {
+    report: {
+      detailsLabel: 'Optional details',
+      actionLabel: 'Report content',
+    },
+    place: { photoAlt: 'Photo {{n}}' },
+    photo: { tooLarge: 'The photo is larger than {{mb}} MB' },
     nav: { map: 'Map', events: 'Events', forum: 'Forum', profile: 'Profile' },
     admin: {
       // Push en el panel: estado del dispositivo, difusión, autotest y entregas por servicio.
@@ -993,6 +1027,9 @@ const en = {
     },
 
     auth: {
+      saveAndContinue: 'Save and continue',
+      loginToReply: 'Sign in to reply',
+      loginToComment: 'Sign in to comment',
       signIn: 'Sign in',
       signOut: 'Sign out',
       guest: 'Guest',
@@ -1077,6 +1114,7 @@ const en = {
       floor: 'Floor {{n}}',
     },
     comments: {
+      report: 'Report comment',
       title: 'Comments',
       placeholder: 'Write a comment…',
       send: 'Comment',
@@ -1097,6 +1135,9 @@ const en = {
       clear: 'Clear filters',
     },
     indoor: {
+      scrollFloorsRight: 'Show next floors',
+      scrollFloorsLeft: 'Show previous floors',
+      floorN: 'Floor {{n}}',
       title: 'Indoor plans',
       floor: 'Floor {{n}}',
       exit: 'Exit floor plan',
@@ -1164,6 +1205,7 @@ const en = {
       goToMap: 'Go to the map',
     },
     sidebar: {
+      open: 'Open menu',
       settings: 'Settings',
       tutorial: 'Tutorial',
       tutorialRow: 'Practice using the map',
@@ -1257,6 +1299,8 @@ const en = {
       },
     },
     map: {
+      resetNorth: 'Reset north orientation',
+      clearSearch: 'Clear search',
       campus: 'Campus',
       aria: 'Campus map',
       centerOnMe: 'Center on my location',
@@ -1276,6 +1320,7 @@ const en = {
       allPlaces: 'All',
     },
     events: {
+      clearDate: 'Remove date',
       title: 'Events',
       comingSoon: 'The event calendar with RSVP arrives in Sprint 3.',
       onMap: 'Meanwhile, events already show up as pins on the map.',
@@ -1313,6 +1358,12 @@ const en = {
       createEvent: 'Create Event',
     },
     forum: {
+      voteUp: 'Upvote',
+      voteDown: 'Downvote',
+      sendComment: 'Send comment',
+      reportThread: 'Report thread',
+      reportReply: 'Report reply',
+      publishing: 'Publishing...',
       title: 'Forum',
       comingSoon: 'Faculty threads, announcements and lost & found arrive in Sprint 3.',
       showMoreReplies: 'Show more',
@@ -1365,6 +1416,8 @@ const en = {
       body: 'UDP Map is an initiative created to help the UDP community explore its campuses, share information and stay connected.',
     },
     profile: {
+      voteGroup: 'Vote',
+      adminPanel: 'Admin panel',
       title: 'Profile',
       role: 'Role',
       karma: 'Karma',
@@ -1412,6 +1465,9 @@ const en = {
       eventsPast: 'Past',
     },
     common: {
+      prevMonth: 'Previous month',
+      nextMonth: 'Next month',
+      clearSearch: 'Clear search',
       all: 'All',
       back: 'Back',
       cancel: 'Cancel',

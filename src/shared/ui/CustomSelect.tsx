@@ -1,5 +1,6 @@
 import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
+import { useTranslation } from 'react-i18next'
 import { ChevronDown, Check, Search } from 'lucide-react'
 
 interface CustomSelectOption {
@@ -41,6 +42,7 @@ export function CustomSelect({
   searchable = false,
   searchPlaceholder = 'Buscar…',
 }: CustomSelectProps) {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [menuStyle, setMenuStyle] = useState<{
@@ -145,7 +147,9 @@ export function CustomSelect({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full min-w-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border border-[#E6E0D5] bg-white text-xs sm:text-sm font-semibold text-stone-900 outline-none transition-all cursor-pointer shadow-xs active:scale-[0.99] hover:bg-[#FAF8F5] focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:hover:bg-[#252A37] dark:focus:border-[#D93846] ${buttonClassName}`}
+        aria-haspopup="listbox"
+        aria-expanded={isOpen}
+        className={`w-full min-w-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border border-[#E6E0D5] bg-white text-xs sm:text-sm font-semibold text-stone-900 transition-all cursor-pointer shadow-xs active:scale-[0.99] hover:bg-[#FAF8F5] focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:hover:bg-[#252A37] dark:focus:border-[#D93846] ${buttonClassName}`}
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
           {selectedOption?.icon}
@@ -191,6 +195,7 @@ export function CustomSelect({
                   <Search size={13} className="shrink-0 text-stone-400 dark:text-stone-500" />
                   <input
                     autoFocus
+                    aria-label={t('common.search', 'Buscar')}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     onKeyDown={(e) => {
@@ -212,7 +217,10 @@ export function CustomSelect({
             )}
 
             {visibleOptions.length === 0 && (
-              <p className="px-3 py-4 text-center text-xs font-medium text-stone-400 dark:text-stone-500">
+              <p
+                className="px-3 py-4 text-center text-xs font-medium text-stone-500 dark:text-stone-500"
+                role="status"
+              >
                 Nada coincide con «{query.trim()}».
               </p>
             )}

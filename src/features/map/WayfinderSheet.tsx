@@ -6,6 +6,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { useMapping } from '@/features/mapping/useMapping'
 import { floorName } from '@/features/mapping/areaStyles'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
+import { IconButton } from '@/shared/ui/Button'
 
 interface WayfinderSheetProps {
   targetPin: Pin
@@ -161,18 +162,19 @@ export function WayfinderSheet({
       {/* Cabecera holgada */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
-          <button
-            type="button"
+          <IconButton
             onClick={() => {
               const id = targetPin.id
               setRouteTarget(null)
               selectPin(id)
             }}
-            className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 dark:bg-white/[0.08] dark:text-stone-200"
+            variant="subtle"
+            size="md"
+            className="shrink-0"
             aria-label={t('common.back', 'Volver')}
           >
-            <ArrowLeft size={16} />
-          </button>
+            <ArrowLeft size={16} aria-hidden />
+          </IconButton>
 
           <div className="min-w-0">
             <div className="flex items-center gap-2">
@@ -229,7 +231,11 @@ export function WayfinderSheet({
           {origin === 'gps' && (
             <>
               {' '}
-              <button type="button" className="font-semibold underline" onClick={onRetryLocation}>
+              <button
+                type="button"
+                className="cursor-pointer font-semibold underline"
+                onClick={onRetryLocation}
+              >
                 {t('wayfinder.retryLocation', 'Reintentar ubicación')}
               </button>
             </>
@@ -285,7 +291,7 @@ export function WayfinderSheet({
       <button
         type="button"
         onClick={() => setRouteTarget(null)}
-        className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#C22B38] py-3 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 dark:bg-[#D93846]"
+        className="mt-4 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand py-3 text-xs font-semibold text-white shadow-xs transition-opacity hover:opacity-95 ui-press"
       >
         <Check size={15} />
         <span>{t('wayfinder.finish', 'Finalizar recorrido')}</span>

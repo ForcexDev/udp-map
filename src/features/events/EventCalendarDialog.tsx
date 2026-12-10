@@ -69,25 +69,31 @@ export function EventCalendarDialog({
         </h3>
         <div className="flex gap-1">
           <button
+            type="button"
             onClick={() => setCursor(new Date(year, month - 1, 1))}
             aria-label={t('events.prevMonth', 'Mes anterior')}
-            className="cursor-pointer rounded-xl p-2 text-stone-600 transition-colors hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
+            className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-stone-600 transition-colors hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
           >
-            <ChevronLeft size={18} />
+            <ChevronLeft size={18} aria-hidden="true" />
           </button>
           <button
+            type="button"
             onClick={() => setCursor(new Date(year, month + 1, 1))}
             aria-label={t('events.nextMonth', 'Mes siguiente')}
-            className="cursor-pointer rounded-xl p-2 text-stone-600 transition-colors hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
+            className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-stone-600 transition-colors hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
           >
-            <ChevronRight size={18} />
+            <ChevronRight size={18} aria-hidden="true" />
           </button>
         </div>
       </div>
 
       <div className="mb-2 grid grid-cols-7 gap-1 text-center">
         {WEEKDAYS.map((d, i) => (
-          <span key={i} className="text-xs font-semibold text-stone-400 dark:text-stone-500">
+          <span
+            key={i}
+            aria-hidden="true"
+            className="text-xs font-semibold text-stone-500 dark:text-stone-500"
+          >
             {d}
           </span>
         ))}
@@ -107,11 +113,14 @@ export function EventCalendarDialog({
           return (
             <button
               key={day}
+              type="button"
+              aria-pressed={isSelected}
+              aria-current={isToday ? 'date' : undefined}
               onClick={() => {
                 onSelectDay(date)
                 onOpenChange(false)
               }}
-              className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-2xl text-xs font-semibold tabular-nums transition-all ${
+              className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center ui-press rounded-2xl text-xs font-semibold tabular-nums transition-colors ${
                 isSelected
                   ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
                   : isToday
@@ -122,8 +131,9 @@ export function EventCalendarDialog({
               <span className={daysWithEvents.has(day) ? '-translate-y-0.5' : ''}>{day}</span>
               {daysWithEvents.has(day) && (
                 <span
+                  aria-hidden="true"
                   className={`absolute bottom-1 h-1.5 w-1.5 rounded-full ${
-                    isSelected ? 'bg-white dark:bg-stone-950' : 'bg-[#C22B38] dark:bg-[#D93846]'
+                    isSelected ? 'bg-white dark:bg-stone-950' : 'bg-brand'
                   }`}
                 />
               )}

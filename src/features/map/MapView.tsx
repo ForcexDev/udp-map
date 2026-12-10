@@ -1042,7 +1042,7 @@ export function MapView({
         aria-label={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
         // Igual que la cabecera (.pt-safe-hud), baja con el área segura superior:
         // con un top fijo, en la PWA de iOS quedaba tapado por la búsqueda.
-        className="absolute right-3 top-[calc(80px+env(safe-area-inset-top,0px))] sm:right-5 sm:top-[calc(88px+env(safe-area-inset-top,0px))] z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center transition-all duration-300 pointer-events-auto hover:scale-105 active:scale-95 cursor-pointer"
+        className="absolute right-3 top-[calc(80px+env(safe-area-inset-top,0px))] sm:right-5 sm:top-[calc(88px+env(safe-area-inset-top,0px))] z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press pointer-events-auto cursor-pointer"
       >
         {isTrackingLocation ? (
           <LocateFixed size={20} className="text-[#C22B38]" />
@@ -1053,8 +1053,11 @@ export function MapView({
 
       {/* Compass button */}
       <button
+        type="button"
         onClick={handleResetOrientation}
-        aria-label="Restaurar orientación al Norte"
+        aria-label={i18n.t('map.resetNorth', 'Restaurar orientación al Norte')}
+        aria-hidden={isDefaultOrientation || undefined}
+        tabIndex={isDefaultOrientation ? -1 : undefined}
         className={`absolute right-3 top-[calc(132px+env(safe-area-inset-top,0px))] sm:right-5 sm:top-[calc(140px+env(safe-area-inset-top,0px))] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-all duration-300 pointer-events-auto hover:scale-105 active:scale-95 ${
           isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'
         }`}

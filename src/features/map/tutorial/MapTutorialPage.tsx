@@ -223,6 +223,7 @@ export function MapTutorialPage() {
                       size={18}
                       className="text-stone-400 dark:text-stone-500 flex-shrink-0"
                       strokeWidth={2}
+                      aria-hidden="true"
                     />
                     {/* Sin teclado en la práctica: en el teléfono el teclado
                         encoge el viewport y el navegador desplaza la página
@@ -240,7 +241,9 @@ export function MapTutorialPage() {
                       }}
                       onFocus={() => actualizar({ buscadorAbierto: true, pinAbiertoId: null })}
                       placeholder={t('map.searchFaculty', 'Buscar facultad...')}
-                      className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none truncate"
+                      aria-label={t('map.searchFaculty', 'Buscar facultad...')}
+                      aria-expanded={e.buscadorAbierto}
+                      className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 truncate"
                     />
                     {(busqueda || e.buscadorAbierto) && (
                       <button
@@ -250,9 +253,9 @@ export function MapTutorialPage() {
                           setBusqueda('')
                           actualizar({ buscadorAbierto: false })
                         }}
-                        className="text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors cursor-pointer"
+                        className="ui-press -mr-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl text-stone-500 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 cursor-pointer"
                       >
-                        <X size={16} />
+                        <X size={16} aria-hidden="true" />
                       </button>
                     )}
                   </div>
@@ -271,10 +274,15 @@ export function MapTutorialPage() {
                                   f.id === FACULTAD_PRACTICA ? GUIA.resultadoFacultad : undefined
                                 }
                                 onClick={() => elegirFacultad(f.id)}
-                                className="w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] active:scale-[0.98] cursor-pointer"
+                                className="w-full flex items-center gap-3 p-2.5 rounded-xl text-left ui-press hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] cursor-pointer"
                               >
                                 <div className="w-8 h-8 rounded-xl bg-[#C22B38]/10 flex items-center justify-center flex-shrink-0">
-                                  <MapPin size={14} className="text-[#C22B38]" strokeWidth={2.5} />
+                                  <MapPin
+                                    size={14}
+                                    className="text-[#C22B38]"
+                                    strokeWidth={2.5}
+                                    aria-hidden="true"
+                                  />
                                 </div>
                                 <div className="flex flex-col min-w-0">
                                   <span className="text-xs font-bold text-stone-900 dark:text-stone-100 leading-snug">
@@ -289,7 +297,10 @@ export function MapTutorialPage() {
                           })}
                         </div>
                       ) : (
-                        <p className="text-sm text-stone-400 dark:text-stone-500 text-center py-6">
+                        <p
+                          role="status"
+                          className="text-sm text-stone-500 dark:text-stone-500 text-center py-6"
+                        >
                           {t('map.noResults', 'Sin resultados')}
                         </p>
                       )}
@@ -328,6 +339,7 @@ export function MapTutorialPage() {
                   <button
                     type="button"
                     data-guia={GUIA.filtros}
+                    aria-expanded={false}
                     onClick={() =>
                       actualizar({
                         filtrosAbiertos: true,
@@ -335,12 +347,12 @@ export function MapTutorialPage() {
                         buscadorAbierto: false,
                       })
                     }
-                    className="glass-hud flex h-10 items-center gap-2 rounded-2xl px-4 text-xs font-semibold premium-shadow active:scale-95 transition-transform text-stone-700 dark:text-stone-300 cursor-pointer"
+                    className="glass-hud flex h-10 items-center gap-2 rounded-2xl px-4 text-xs font-semibold premium-shadow ui-press text-stone-700 dark:text-stone-300 cursor-pointer"
                   >
-                    <SlidersHorizontal size={15} />
+                    <SlidersHorizontal size={15} aria-hidden="true" />
                     {t('filters.title', 'Filtros')}
                     {e.filtroCategoria && (
-                      <span className="ml-0.5 h-2 w-2 rounded-full bg-[#C22B38] dark:bg-[#D93846]" />
+                      <span aria-hidden="true" className="ml-0.5 h-2 w-2 rounded-full bg-brand" />
                     )}
                   </button>
                 ) : (
@@ -354,9 +366,9 @@ export function MapTutorialPage() {
                         data-guia={GUIA.cerrarFiltros}
                         onClick={() => actualizar({ filtrosAbiertos: false })}
                         aria-label={t('common.close')}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFECE4] text-stone-600 hover:text-stone-900 dark:bg-white/[0.08] dark:text-stone-300 dark:hover:text-stone-100 transition-colors cursor-pointer"
+                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFECE4] text-stone-600 hover:text-stone-900 dark:bg-white/[0.08] dark:text-stone-300 dark:hover:text-stone-100 ui-press cursor-pointer"
                       >
-                        <X size={16} />
+                        <X size={16} aria-hidden="true" />
                       </button>
                     </div>
                     <p className="mb-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
@@ -365,8 +377,9 @@ export function MapTutorialPage() {
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
+                        aria-pressed={e.filtroCategoria === null}
                         onClick={() => actualizar({ filtroCategoria: null })}
-                        className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all ${
+                        className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all cursor-pointer ${
                           e.filtroCategoria === null
                             ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
                             : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
@@ -384,7 +397,7 @@ export function MapTutorialPage() {
                             data-guia={id === CATEGORIA_PRACTICA ? GUIA.filtroCategoria : undefined}
                             aria-pressed={activa}
                             onClick={() => actualizar({ filtroCategoria: id })}
-                            className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 ${
+                            className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                               activa
                                 ? 'text-white shadow-sm'
                                 : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
@@ -392,7 +405,13 @@ export function MapTutorialPage() {
                             style={activa ? { background: c?.color } : {}}
                           >
                             {c?.svgPath && (
-                              <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="12"
+                                height="12"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
                                 <path d={c.svgPath} />
                               </svg>
                             )}
@@ -439,9 +458,9 @@ export function MapTutorialPage() {
                 <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-[#C22B38]/10 text-[#C22B38] rounded-xl flex items-center justify-center flex-shrink-0">
-                      <MapPin size={20} strokeWidth={2.2} />
+                      <MapPin size={20} strokeWidth={2.2} aria-hidden="true" />
                     </div>
-                    <div className="flex flex-col">
+                    <div className="flex min-w-0 flex-col">
                       <span className="text-sm font-bold text-stone-900 dark:text-stone-100 tracking-tight">
                         {t('pin.pickLocation')}
                       </span>
@@ -454,7 +473,7 @@ export function MapTutorialPage() {
                     <button
                       type="button"
                       onClick={() => actualizar({ ubicando: false })}
-                      className="flex-1 h-11 bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs active:scale-95 transition-all cursor-pointer"
+                      className="ui-press flex-1 h-11 bg-subtle text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs cursor-pointer"
                     >
                       {t('common.cancel')}
                     </button>
@@ -462,7 +481,7 @@ export function MapTutorialPage() {
                       type="button"
                       data-guia={GUIA.confirmarUbicacion}
                       onClick={confirmarUbicacion}
-                      className="flex-[2] h-11 bg-[#C22B38] text-white shadow-xs rounded-2xl font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2 cursor-pointer"
+                      className="flex-[2] h-11 bg-[#C22B38] text-white shadow-xs rounded-2xl font-semibold text-xs ui-press flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {t('pin.confirmLocation', 'Confirmar ubicación')}
                     </button>
@@ -484,9 +503,9 @@ export function MapTutorialPage() {
                     type="button"
                     onClick={cancelarFormulario}
                     aria-label={t('common.close')}
-                    className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFECE4] text-stone-600 dark:bg-white/[0.08] dark:text-stone-300 cursor-pointer"
+                    className="ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-600 dark:text-stone-300 cursor-pointer"
                   >
-                    <X size={16} />
+                    <X size={16} aria-hidden="true" />
                   </button>
                 </div>
                 <label className="flex flex-col gap-1.5">
@@ -523,7 +542,13 @@ export function MapTutorialPage() {
                           style={activa ? { background: c?.color } : {}}
                         >
                           {c?.svgPath && (
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor">
+                            <svg
+                              viewBox="0 0 24 24"
+                              width="12"
+                              height="12"
+                              fill="currentColor"
+                              aria-hidden="true"
+                            >
                               <path d={c.svgPath} />
                             </svg>
                           )}
@@ -538,7 +563,7 @@ export function MapTutorialPage() {
                   data-guia={GUIA.enviarPublicacion}
                   onClick={publicar}
                   disabled={!e.categoriaBorrador}
-                  className="h-11 bg-[#C22B38] text-white shadow-xs rounded-2xl font-semibold text-sm active:scale-95 transition-all disabled:opacity-50 cursor-pointer"
+                  className="h-11 bg-[#C22B38] text-white shadow-xs rounded-2xl font-semibold text-sm ui-press disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {t('pin.submit', 'Publicar')}
                 </button>
@@ -555,7 +580,7 @@ export function MapTutorialPage() {
                   className="flex items-center gap-2 glass-hud px-4 py-2.5 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10 text-xs font-semibold text-stone-800 dark:text-stone-200"
                 >
                   Sede: Centro
-                  <ChevronDown size={14} />
+                  <ChevronDown size={14} aria-hidden="true" />
                 </span>
               </div>
               <div className="absolute bottom-5 right-3 sm:right-4 z-30">
@@ -587,9 +612,9 @@ export function MapTutorialPage() {
                     data-guia={GUIA.cerrarFicha}
                     onClick={cerrarPin}
                     aria-label={t('common.close')}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#EFECE4] text-stone-600 dark:bg-white/[0.08] dark:text-stone-300 cursor-pointer"
+                    className="ui-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-600 dark:text-stone-300 cursor-pointer"
                   >
-                    <X size={18} />
+                    <X size={18} aria-hidden="true" />
                   </button>
                 </div>
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
@@ -602,7 +627,7 @@ export function MapTutorialPage() {
                     </span>
                   )}
                   <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
-                    <Clock size={12} />
+                    <Clock size={12} aria-hidden="true" />
                     {t('mapTutorial.expiresIn', 'Vence en 3 h')}
                   </span>
                 </div>
@@ -617,7 +642,7 @@ export function MapTutorialPage() {
                     {t('mapTutorial.minutesAgo', 'hace 20 min')}
                   </span>
                   <span className="flex items-center gap-1 font-semibold">
-                    <ThumbsUp size={13} />
+                    <ThumbsUp size={13} aria-hidden="true" />
                     {pinAbierto.votes_up}
                   </span>
                 </div>
@@ -642,7 +667,7 @@ export function MapTutorialPage() {
             type="button"
             data-guia-volver
             onClick={salir}
-            className="h-11 w-full rounded-2xl bg-[#C22B38] text-sm font-semibold text-white shadow-xs active:scale-95 transition-transform cursor-pointer dark:bg-[#D93846]"
+            className="ui-press h-11 w-full rounded-2xl bg-brand text-sm font-semibold text-white shadow-xs cursor-pointer"
           >
             {t('mapTutorial.goToMap', 'Ir al mapa')}
           </button>

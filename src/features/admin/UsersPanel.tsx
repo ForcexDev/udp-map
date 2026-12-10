@@ -85,8 +85,9 @@ export function UsersPanel() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
+            aria-label={t('admin.searchUsers')}
             placeholder={t('admin.searchUsers')}
-            className="h-11 w-full rounded-full border border-neutral-200 bg-white pl-10 pr-4 text-xs font-semibold text-neutral-900 outline-none transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
+            className="h-11 w-full rounded-full border border-neutral-200 bg-white pl-10 pr-4 text-xs font-semibold text-neutral-900 transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] dark:border-neutral-800 dark:bg-neutral-900 dark:text-white"
           />
         </div>
         <FilterPills

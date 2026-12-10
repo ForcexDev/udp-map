@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Building2, ChevronLeft, ChevronRight, Layers } from 'lucide-react'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { facultyIdAt } from '@/shared/data/facultyStore'
@@ -63,6 +63,7 @@ export function IndoorFields({
   onRoomCodeChange,
 }: IndoorFieldsProps) {
   const { t } = useTranslation()
+  const roomId = useId()
   const { mapping } = useMapping()
   const activeFloor = useUIStore((s) => s.activeFloor)
 
@@ -171,7 +172,7 @@ export function IndoorFields({
                 onClick={() => trackRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
                 disabled={!canScrollLeft}
                 aria-label={t('indoor.floorDown', 'Bajar un piso')}
-                className="flex h-8 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-white text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100"
+                className="ui-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-white text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100"
               >
                 <ChevronLeft size={15} strokeWidth={2.5} />
               </button>
@@ -220,13 +221,13 @@ export function IndoorFields({
                 onClick={() => trackRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
                 disabled={!canScrollRight}
                 aria-label={t('indoor.floorUp', 'Subir un piso')}
-                className="flex h-8 w-7 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-white text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100"
+                className="ui-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-white text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100"
               >
                 <ChevronRight size={15} strokeWidth={2.5} />
               </button>
             )}
           </div>
-          <p className="ml-0.5 text-xs text-stone-400 dark:text-stone-500">
+          <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-500">
             Exterior es para lo que está al aire libre: el patio, la entrada, la calle.
           </p>
         </div>
@@ -234,15 +235,18 @@ export function IndoorFields({
 
       {isRoom && (
         <div className="space-y-2">
-          <label className={LABEL}>{t('pin.roomCode', 'Código de sala')}</label>
+          <label htmlFor={roomId} className={LABEL}>
+            {t('pin.roomCode', 'Código de sala')}
+          </label>
           <input
+            id={roomId}
             value={roomCode}
             onChange={(e) => handleRoomCode(e.target.value)}
             maxLength={40}
             placeholder="E441.1.S101 · SMV-03 · A-302"
-            className="w-full rounded-2xl border border-[#E6E0D5] bg-white px-4 py-3 font-mono text-sm font-bold tabular-nums text-stone-800 shadow-xs outline-none transition-colors focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-200 dark:focus:border-[#D93846]"
+            className="ui-input rounded-2xl px-4 py-3 font-mono font-bold tabular-nums text-stone-800 shadow-xs dark:text-stone-200"
           />
-          <p className="ml-0.5 text-xs text-stone-400 dark:text-stone-500">
+          <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-500">
             Opcional. Si tu sala no tiene código, déjalo vacío.
           </p>
         </div>

@@ -87,8 +87,8 @@ export function ReportContentDialog({
               const isSelected = reason === item.value
               return (
                 <button
-                  key={item.value}
                   type="button"
+                  key={item.value}
                   onClick={() => setReason(item.value)}
                   className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
                     isSelected
@@ -114,17 +114,21 @@ export function ReportContentDialog({
         {/* Detalle opcional */}
         <div className="space-y-1.5">
           <div className="flex justify-between items-center">
-            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400">
-              Detalle opcional
+            <label
+              htmlFor="report-details"
+              className="text-[11px] font-black uppercase tracking-wider text-neutral-400"
+            >
+              {t('report.detailsLabel', 'Detalle opcional')}
             </label>
             <span className="text-[10px] font-bold text-neutral-400">{details.length}/1000</span>
           </div>
           <textarea
+            id="report-details"
             value={details}
             onChange={(event) => setDetails(event.target.value)}
             maxLength={1000}
             rows={3}
-            className="w-full resize-none rounded-2xl border border-neutral-200 dark:border-neutral-700/80 bg-neutral-50 dark:bg-neutral-800/60 px-4 py-3 text-xs font-medium text-neutral-900 dark:text-white placeholder:text-neutral-400 outline-none focus:border-[#D41F2D] focus:bg-white dark:focus:bg-neutral-900 transition-all shadow-sm"
+            className="w-full resize-none rounded-2xl border border-neutral-200 dark:border-neutral-700/80 bg-neutral-50 dark:bg-neutral-800/60 px-4 py-3 text-xs font-medium text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:focus:bg-neutral-900 transition-all shadow-sm"
             placeholder={t(
               'moderation.detailsPlaceholder',
               'Entrega contexto para facilitar la revisión…',

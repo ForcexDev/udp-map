@@ -95,22 +95,22 @@ export function ProfileView({
         hideLeaderboard={!leaderboard}
         showEvents={Boolean(myEvents)}
       >
-        <Tabs.Content value="reports" className="outline-none">
+        <Tabs.Content value="reports" className="animate-fade-in">
           <ReportTimeline pins={pins} loading={pinsLoading} onViewOnMap={onViewOnMap} />
         </Tabs.Content>
 
-        <Tabs.Content value="badges" className="outline-none">
+        <Tabs.Content value="badges" className="animate-fade-in">
           <BadgesGrid badges={badges} userBadges={userBadges} loading={badgesLoading} />
         </Tabs.Content>
 
         {myEvents && (
-          <Tabs.Content value="events" className="outline-none">
+          <Tabs.Content value="events" className="animate-fade-in">
             {myEvents}
           </Tabs.Content>
         )}
 
         {leaderboard && (
-          <Tabs.Content value="leaderboard" className="outline-none">
+          <Tabs.Content value="leaderboard" className="animate-fade-in">
             {leaderboard}
           </Tabs.Content>
         )}

@@ -88,7 +88,7 @@ export function CustomTimePicker({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-label={label}
         aria-expanded={isOpen}
-        className={`flex w-full cursor-pointer items-center gap-2 rounded-2xl border px-3 py-2.5 text-sm font-semibold shadow-xs outline-none transition-all ${
+        className={`flex w-full cursor-pointer items-center gap-2 rounded-2xl border px-3 py-2.5 text-sm font-semibold shadow-xs transition-all ${
           error
             ? 'border-rose-500 bg-rose-50/50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
             : isOpen

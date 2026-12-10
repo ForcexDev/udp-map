@@ -48,7 +48,7 @@ export function AdminLayout() {
             <Link
               to="/mapa"
               aria-label={t('admin.backToMap', 'Volver al mapa')}
-              className="flex h-10 shrink-0 items-center gap-1.5 rounded-2xl px-2.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-[#EFECE4] hover:text-[#C22B38] active:scale-95 dark:text-stone-300 dark:hover:bg-white/[0.08] dark:hover:text-[#D93846] sm:px-3"
+              className="flex h-10 shrink-0 items-center gap-1.5 rounded-2xl px-2.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-[#EFECE4] hover:text-[#C22B38] ui-press dark:text-stone-300 dark:hover:bg-white/[0.08] dark:hover:text-[#D93846] sm:px-3"
             >
               <ArrowLeft size={16} />
               <span className="hidden md:inline">{t('admin.backToMap', 'Volver al mapa')}</span>
@@ -95,17 +95,20 @@ export function AdminLayout() {
           <button
             type="button"
             onClick={() => setPicking(true)}
-            className="flex h-11 w-full items-center justify-between gap-2 rounded-2xl border border-[#E6E0D5] bg-white px-4 text-left transition-colors active:scale-[0.99] dark:border-white/[0.07] dark:bg-[#1E222D] sm:hidden"
+            aria-haspopup="dialog"
+            className="flex h-11 w-full items-center justify-between gap-2 rounded-2xl border border-[#E6E0D5] bg-white px-4 text-left transition-colors ui-press dark:border-white/[0.07] dark:bg-[#1E222D] sm:hidden"
           >
             <span className="flex min-w-0 items-center gap-2">
-              {current && (
-                <current.icon size={15} className="shrink-0 text-[#C22B38] dark:text-[#D93846]" />
-              )}
+              {current && <current.icon size={15} aria-hidden className="shrink-0 text-brand" />}
               <span className="truncate text-xs font-semibold text-stone-900 dark:text-stone-100">
                 {current ? t(current.labelKey) : t('admin.sectionsTitle', 'Secciones')}
               </span>
             </span>
-            <ChevronDown size={15} className="shrink-0 text-stone-400" />
+            <ChevronDown
+              size={15}
+              aria-hidden
+              className="shrink-0 text-stone-500 dark:text-stone-400"
+            />
           </button>
 
           <nav
@@ -118,7 +121,7 @@ export function AdminLayout() {
                 to={section.to}
                 end={section.end}
                 className={({ isActive }) =>
-                  `flex h-10 shrink-0 items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition-colors active:scale-95 ${
+                  `flex h-10 shrink-0 items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition-colors ui-press ${
                     isActive
                       ? 'bg-[#C22B38] text-white shadow-xs dark:bg-[#D93846]'
                       : 'border border-[#E6E0D5] bg-white text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-[#252A37]'

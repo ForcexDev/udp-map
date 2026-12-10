@@ -177,22 +177,29 @@ export function EventsPage() {
             </p>
           </div>
           <button
+            type="button"
             onClick={handleCreateEvent}
-            className="flex w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-[#C22B38] px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] active:scale-95 sm:w-auto dark:bg-[#D93846] dark:hover:bg-[#c22b38]"
+            className="ui-press flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#a8242f] sm:w-auto dark:hover:bg-[#c22b38]"
           >
-            <Plus size={16} />
+            <Plus size={16} aria-hidden="true" />
             {t('events.createEvent', 'Crear Evento')}
           </button>
         </div>
 
         {isLoading && (
-          <div className="flex h-64 items-center justify-center text-sm font-semibold text-stone-500">
+          <div
+            role="status"
+            className="flex h-64 items-center justify-center text-sm font-semibold text-stone-500"
+          >
             {t('common.loading')}
           </div>
         )}
 
         {error && (
-          <div className="flex h-64 items-center justify-center text-sm font-semibold text-red-500">
+          <div
+            role="alert"
+            className="flex h-64 items-center justify-center text-sm font-semibold text-red-500"
+          >
             {t('common.error')}
           </div>
         )}
@@ -215,8 +222,8 @@ export function EventsPage() {
             {/* En vivo: lo primero, porque es lo único accionable ahora mismo */}
             {liveEvents.length > 0 && (
               <section className="mb-5">
-                <h2 className="mb-2.5 flex items-center gap-2 text-xs font-bold text-[#C22B38] dark:text-[#D93846]">
-                  <Radio size={14} />
+                <h2 className="mb-2.5 flex items-center gap-2 text-xs font-bold text-brand">
+                  <Radio size={14} aria-hidden="true" />
                   {t('events.liveNow', 'En vivo ahora')}
                 </h2>
                 <div className="flex flex-col gap-3">
@@ -248,23 +255,27 @@ export function EventsPage() {
               <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
                 {pickedDay ? (
                   <button
+                    type="button"
                     onClick={() => setPickedDay(null)}
-                    className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl bg-stone-900 px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950"
+                    title={t('events.clearDate', 'Quitar fecha')}
+                    className="ui-press flex h-9 shrink-0 animate-scale-in cursor-pointer items-center gap-1.5 rounded-2xl bg-stone-900 px-3.5 text-xs font-semibold text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950"
                   >
                     {pickedDay.toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'es-CL', {
                       day: 'numeric',
                       month: 'short',
                     })}
-                    <X size={13} />
+                    <X size={13} aria-hidden="true" />
                   </button>
                 ) : (
                   RANGES.map((r) => (
                     <button
                       key={r.id}
+                      type="button"
+                      aria-pressed={range === r.id}
                       onClick={() => setRange(r.id)}
-                      className={`shrink-0 cursor-pointer rounded-2xl px-3.5 py-2 text-xs font-semibold transition-all ${
+                      className={`ui-press h-9 shrink-0 cursor-pointer rounded-2xl px-3.5 text-xs font-semibold transition-colors ${
                         range === r.id
-                          ? 'bg-[#C22B38] text-white shadow-xs dark:bg-[#D93846]'
+                          ? 'bg-brand text-white shadow-xs'
                           : 'border border-[#E6E0D5] bg-white text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.04]'
                       }`}
                     >
@@ -275,22 +286,24 @@ export function EventsPage() {
               </div>
 
               <button
+                type="button"
                 onClick={() => setCalendarOpen(true)}
                 aria-label={t('events.goToDate', 'Ir a una fecha')}
                 title={t('events.goToDate', 'Ir a una fecha')}
-                className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-white text-stone-600 transition-colors hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.04] sm:w-auto sm:px-3.5 sm:text-xs sm:font-semibold"
+                className="ui-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-white text-stone-600 transition-colors hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.04] sm:w-auto sm:px-3.5 sm:text-xs sm:font-semibold"
               >
-                <CalendarDays size={16} />
+                <CalendarDays size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{t('events.goToDate', 'Ir a una fecha')}</span>
               </button>
             </div>
 
             {/* Agenda */}
             {groups.length === 0 ? (
-              <div className="mx-auto mt-8 flex max-w-md flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-white p-12 text-center shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
+              <div className="mx-auto mt-8 flex max-w-md animate-fade-up flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-white p-12 text-center shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
                 <CalendarX2
                   size={40}
                   strokeWidth={1.5}
+                  aria-hidden="true"
                   className="text-stone-400 dark:text-stone-600"
                 />
                 <h3 className="mt-2 text-base font-bold text-stone-800 dark:text-stone-200">

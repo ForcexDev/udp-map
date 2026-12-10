@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useTranslation } from 'react-i18next'
 import { Calendar as CalendarIcon, Clock, ChevronLeft, ChevronRight, Check } from 'lucide-react'
 
 interface CustomDateTimePickerProps {
@@ -34,6 +35,7 @@ export function CustomDateTimePicker({
   className = '',
   align = 'left',
 }: CustomDateTimePickerProps) {
+  const { t } = useTranslation()
   const [isOpen, setIsOpen] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
 
@@ -155,7 +157,7 @@ export function CustomDateTimePicker({
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border transition-all cursor-pointer shadow-xs text-sm font-semibold outline-none ${
+        className={`w-full flex items-center justify-between gap-3 px-4 py-3.5 rounded-2xl border transition-all cursor-pointer shadow-xs text-sm font-semibold ${
           error
             ? 'border-rose-500 bg-rose-50/50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
             : isOpen
@@ -191,9 +193,10 @@ export function CustomDateTimePicker({
             <button
               type="button"
               onClick={handlePrevMonth}
+              aria-label={t('common.prevMonth', 'Mes anterior')}
               className="p-1.5 rounded-xl hover:bg-[#EFECE4] dark:hover:bg-white/[0.08] text-stone-600 dark:text-stone-300 transition-colors"
             >
-              <ChevronLeft size={16} />
+              <ChevronLeft size={16} aria-hidden="true" />
             </button>
             <span className="text-xs font-bold text-stone-900 dark:text-stone-100">
               {MONTH_NAMES[month]} {year}
@@ -201,9 +204,10 @@ export function CustomDateTimePicker({
             <button
               type="button"
               onClick={handleNextMonth}
+              aria-label={t('common.nextMonth', 'Mes siguiente')}
               className="p-1.5 rounded-xl hover:bg-[#EFECE4] dark:hover:bg-white/[0.08] text-stone-600 dark:text-stone-300 transition-colors"
             >
-              <ChevronRight size={16} />
+              <ChevronRight size={16} aria-hidden="true" />
             </button>
           </div>
 
@@ -291,7 +295,7 @@ export function CustomDateTimePicker({
               <select
                 value={hours}
                 onChange={(e) => handleHourChange(Number(e.target.value))}
-                className="bg-[#EFECE4] dark:bg-white/[0.08] border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 outline-none cursor-pointer"
+                className="bg-[#EFECE4] dark:bg-white/[0.08] border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 cursor-pointer"
               >
                 {Array.from({ length: 24 }).map((_, h) => (
                   <option key={h} value={h}>
@@ -306,7 +310,7 @@ export function CustomDateTimePicker({
               <select
                 value={minutes}
                 onChange={(e) => handleMinuteChange(Number(e.target.value))}
-                className="bg-[#EFECE4] dark:bg-white/[0.08] border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 outline-none cursor-pointer"
+                className="bg-[#EFECE4] dark:bg-white/[0.08] border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 cursor-pointer"
               >
                 {[0, 15, 30, 45].map((m) => (
                   <option key={m} value={m}>

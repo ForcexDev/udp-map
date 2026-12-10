@@ -57,8 +57,17 @@ function ThreadCard({ thread, onSelect }: { thread: ForumThread; onSelect: (id: 
 
   return (
     <div
+      role="button"
+      tabIndex={0}
       onClick={() => onSelect(thread.id)}
-      className="group relative flex cursor-pointer flex-col gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-5 dark:border-white/[0.07] dark:bg-[#1E222D]"
+      onKeyDown={(e) => {
+        // Solo la tarjeta: Enter/Espacio en los botones de voto no debe abrir el hilo
+        if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
+          e.preventDefault()
+          onSelect(thread.id)
+        }
+      }}
+      className="animate-fade-up group relative flex cursor-pointer flex-col gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-4 shadow-xs transition-all hover:shadow-md sm:p-5 dark:border-white/[0.07] dark:bg-[#1E222D]"
     >
       {/* Header: Author Avatar + Name + Relative Time + Category Badge */}
       <div className="flex items-center justify-between gap-2.5">
@@ -87,7 +96,7 @@ function ThreadCard({ thread, onSelect }: { thread: ForumThread; onSelect: (id: 
                 )}
               </span>
             </span>
-            <span className="mt-0.5 text-[11px] font-medium leading-none text-stone-400 dark:text-stone-500">
+            <span className="mt-0.5 text-[11px] font-medium leading-none text-stone-500 dark:text-stone-500">
               {relTime.value === 0
                 ? 'Ahora'
                 : `hace ${relTime.value} ${relTime.unit === 'day' ? 'd' : relTime.unit === 'hour' ? 'h' : 'min'}`}
@@ -148,35 +157,43 @@ function ThreadCard({ thread, onSelect }: { thread: ForumThread; onSelect: (id: 
           <button
             type="button"
             onClick={(e) => handleCardVote(e, 1)}
+            aria-pressed={userVote === 1}
+            aria-label={t('forum.voteUp', 'Votar a favor')}
             disabled={voteMutation.isPending}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
+            className={`ui-press flex cursor-pointer items-center justify-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
               userVote === 1
                 ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
                 : 'text-stone-500 hover:bg-[#EFECE4] dark:text-stone-400 dark:hover:bg-white/[0.08]'
             }`}
           >
-            <ThumbsUp size={13} strokeWidth={2.2} />
+            <ThumbsUp size={13} strokeWidth={2.2} aria-hidden="true" />
             <span className="tabular-nums">{thread.votes_up}</span>
           </button>
           <div className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
           <button
             type="button"
             onClick={(e) => handleCardVote(e, -1)}
+            aria-pressed={userVote === -1}
+            aria-label={t('forum.voteDown', 'Votar en contra')}
             disabled={voteMutation.isPending}
-            className={`flex cursor-pointer items-center justify-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
+            className={`ui-press flex cursor-pointer items-center justify-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
               userVote === -1
                 ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
                 : 'text-stone-500 hover:bg-[#EFECE4] dark:text-stone-400 dark:hover:bg-white/[0.08]'
             }`}
           >
-            <ThumbsDown size={13} strokeWidth={2.2} />
+            <ThumbsDown size={13} strokeWidth={2.2} aria-hidden="true" />
             <span className="tabular-nums">{thread.votes_down}</span>
           </button>
         </div>
 
         {/* Comment Count Chip */}
         <div className="flex items-center gap-1.5 rounded-xl bg-[#EFECE4] px-3 py-1 text-xs font-semibold text-stone-700 dark:bg-white/[0.08] dark:text-stone-300">
-          <MessageSquare size={13} className="text-stone-400 dark:text-stone-500" />
+          <MessageSquare
+            size={13}
+            className="text-stone-400 dark:text-stone-500"
+            aria-hidden="true"
+          />
           <span className="tabular-nums">{thread.comment_count ?? 0}</span>
           <span className="ml-0.5 hidden text-[11px] font-medium text-stone-500 sm:inline dark:text-stone-400">
             respuestas
@@ -355,14 +372,15 @@ export function ForumPage() {
       {/* ── BARRA SELECTORA DE CANAL EN MÓVIL (Reemplazo de Píldoras Cortadas) ── */}
       <div className="flex items-center justify-between gap-2 border-b border-[#E5DEC9] bg-white p-3 lg:hidden dark:border-white/10 dark:bg-[#1E222D]">
         <button
+          type="button"
           onClick={() => setChannelDrawerOpen(true)}
           className="flex flex-1 cursor-pointer items-center justify-between rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs font-semibold text-stone-900 shadow-xs transition-all hover:bg-[#EFECE4] dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:hover:bg-white/[0.08]"
         >
           <div className="flex min-w-0 items-center gap-2">
             {activeFacultyId === null ? (
-              <Megaphone size={16} className="shrink-0 text-[#C22B38] dark:text-[#D93846]" />
+              <Megaphone size={16} className="shrink-0 text-brand" />
             ) : (
-              <GraduationCap size={16} className="shrink-0 text-[#C22B38] dark:text-[#D93846]" />
+              <GraduationCap size={16} className="shrink-0 text-brand" />
             )}
             <span className="truncate text-[13px]">{activeChannelName}</span>
             {recentActivityMap[activeFacultyId || 'general'] && (
@@ -385,7 +403,7 @@ export function ForumPage() {
         <div className="flex flex-col justify-between gap-3 border-b border-[#E5DEC9] bg-white p-3.5 sm:p-5 lg:flex-row lg:items-center dark:border-white/10 dark:bg-[#1E222D]/30">
           <div>
             <h1 className="hidden items-center gap-2 text-xl font-bold tracking-tight text-stone-900 sm:text-2xl lg:flex dark:text-stone-100">
-              <MessagesSquare className="text-[#C22B38] dark:text-[#D93846]" />
+              <MessagesSquare className="text-brand" />
               {activeChannelName}
             </h1>
             <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
@@ -489,13 +507,14 @@ export function ForumPage() {
         <div className="flex flex-col gap-3 py-2">
           {/* Buscador de Canales */}
           <div className="relative flex items-center">
-            <Search size={15} className="absolute left-3 text-stone-400" />
+            <Search size={15} className="absolute left-3 text-stone-500" aria-hidden="true" />
             <input
               type="text"
               value={channelSearch}
               onChange={(e) => setChannelSearch(e.target.value)}
               placeholder={t('map.searchFaculty', 'Buscar facultad…')}
-              className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] py-2.5 pl-9 pr-3 text-xs font-medium text-stone-900 placeholder:text-stone-400 outline-none transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846]"
+              aria-label={t('map.searchFaculty', 'Buscar facultad…')}
+              className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] py-2.5 pl-9 pr-3 text-xs font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846]"
             />
           </div>
 

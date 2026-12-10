@@ -8,8 +8,8 @@ export function GuestGate() {
   const openLoginModal = useUIStore((s) => s.openLoginModal)
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center bg-[#FAF8F5] dark:bg-[#151820]">
-      <div className="w-20 h-20 rounded-full bg-[#EFECE4] dark:bg-white/[0.08] flex items-center justify-center">
+    <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center bg-sheet">
+      <div className="w-20 h-20 rounded-full bg-subtle flex items-center justify-center">
         <UserRound size={40} className="text-stone-400 dark:text-stone-500" />
       </div>
       <div>

@@ -71,7 +71,7 @@ export function ProfileSetupModal() {
         {/* Facultad */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <MapPin size={16} className="text-[#C22B38] dark:text-[#D93846]" />
+            <MapPin size={16} className="text-brand" />
             {t('auth.faculty', 'Facultad')}
           </label>
           <CustomSelect
@@ -92,7 +92,7 @@ export function ProfileSetupModal() {
         {/* Carrera */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <GraduationCap size={16} className="text-[#C22B38] dark:text-[#D93846]" />
+            <GraduationCap size={16} className="text-brand" />
             {t('auth.career', 'Carrera')}
           </label>
           <CustomSelect
@@ -120,7 +120,9 @@ export function ProfileSetupModal() {
           disabled={!facultyId || (!career && availableCareers.length > 0) || loading}
           className="w-full bg-[#C22B38] hover:bg-[#A82430] dark:bg-[#D93846] dark:hover:bg-[#C22B38] text-white rounded-2xl py-3 text-sm font-semibold shadow-xs transition-opacity"
         >
-          {loading ? t('common.saving', 'Guardando...') : t('common.save', 'Guardar y Continuar')}
+          {loading
+            ? t('common.saving', 'Guardando...')
+            : t('auth.saveAndContinue', 'Guardar y continuar')}
         </Button>
       </div>
     </Dialog>

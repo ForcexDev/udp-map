@@ -64,7 +64,7 @@ const FAVORITE_CIRCLE_INACTIVE =
   'border-[#E6E0D5] bg-white text-stone-600 hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.05]'
 
 const ACTION_CHIP =
-  'flex whitespace-nowrap shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6E0D5] dark:border-white/[0.07] bg-white dark:bg-[#1E222D] px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors hover:bg-[#F4F0E8] dark:hover:bg-[#252A37]'
+  'flex whitespace-nowrap shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6E0D5] dark:border-white/[0.07] bg-card px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors hover:bg-[#F4F0E8] dark:hover:bg-[#252A37]'
 
 function formatEventDate(startsAt: string, endsAt: string) {
   const d1 = new Date(startsAt)
@@ -205,9 +205,9 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               type="button"
               onClick={() => selectPin(null)}
               aria-label={t('common.close', 'Cerrar')}
-              className="flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-[#EFECE4] text-stone-700 transition-colors hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/15"
+              className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
             >
-              <X size={18} />
+              <X size={18} aria-hidden="true" />
             </button>
           </div>
 
@@ -218,7 +218,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
           {(faculty || indoorParts.length > 0 || pin.room_code) && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2 text-xs font-semibold text-stone-600 dark:text-stone-300">
               <div className="flex items-center gap-1.5">
-                <MapPin size={14} className="shrink-0 text-[#C22B38] dark:text-[#D93846]" />
+                <MapPin size={14} className="shrink-0 text-brand" />
                 <span>{localizedName(faculty, i18n.language)}</span>
                 {indoorParts.length > 0 && (
                   <span className="text-stone-500 dark:text-stone-400">
@@ -270,7 +270,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               <div
                 role="group"
                 aria-label={t('pin.voteGroup', 'Votar si es útil')}
-                className="flex h-9 flex-1 items-stretch overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]"
+                className="flex h-10 flex-1 items-stretch overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]"
               >
                 <button
                   type="button"
@@ -283,7 +283,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
                   <ThumbsUp size={14} strokeWidth={2.2} />{' '}
                   <span className="tabular-nums">{pin.votes_up}</span>
                 </button>
-                <div className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
+                <div aria-hidden="true" className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
                 <button
                   type="button"
                   onClick={() => onVote(-1)}
@@ -299,7 +299,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             )}
 
             {pin.type === 'event' && pin.starts_at && pin.ends_at && (
-              <div className="flex h-9 min-w-0 flex-1 items-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-white px-3 text-xs font-semibold text-stone-700 shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300">
+              <div className="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-white px-3 text-xs font-semibold text-stone-700 shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300">
                 <Calendar size={14} className="shrink-0 text-stone-500" />
                 <span className="truncate">{formatEventDate(pin.starts_at, pin.ends_at)}</span>
               </div>
@@ -309,7 +309,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               onClick={onFavorite}
               aria-label={t('pin.favorite', 'Favorito')}
               aria-pressed={isFavorite}
-              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl border shadow-xs transition-colors ${
+              className={`ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border shadow-xs transition-colors ${
                 isFavorite ? FAVORITE_CIRCLE_ACTIVE : FAVORITE_CIRCLE_INACTIVE
               }`}
             >
@@ -323,7 +323,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               type="button"
               onClick={handleShare}
               aria-label={t('pin.share', 'Compartir')}
-              className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl border shadow-xs transition-colors ${FAVORITE_CIRCLE_INACTIVE}`}
+              className={`ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border shadow-xs transition-colors ${FAVORITE_CIRCLE_INACTIVE}`}
             >
               <Share2 size={16} strokeWidth={2} />
             </button>
@@ -332,8 +332,8 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
                 type="button"
                 onClick={() => setReportTarget({ type: 'pin', id: pin.id })}
                 aria-label={t('report.action', 'Reportar')}
-                title={t('report.action', 'Reportar contenido')}
-                className={`flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-2xl border shadow-xs transition-colors hover:border-red-300 hover:text-red-500 dark:hover:border-red-800 ${FAVORITE_CIRCLE_INACTIVE}`}
+                title={t('report.actionLabel', 'Reportar contenido')}
+                className={`ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl border shadow-xs transition-colors hover:border-red-300 hover:text-red-500 dark:hover:border-red-800 ${FAVORITE_CIRCLE_INACTIVE}`}
               >
                 <Flag size={15} strokeWidth={2} />
               </button>
@@ -347,7 +347,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             className={`mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.98] ${
               isOutOfArea
                 ? 'cursor-not-allowed bg-stone-300 text-stone-500 dark:bg-stone-800 dark:text-stone-500'
-                : 'bg-[#C22B38] hover:opacity-95 dark:bg-[#D93846]'
+                : 'bg-brand hover:opacity-95'
             }`}
           >
             <Navigation size={15} strokeWidth={2.2} />
@@ -422,7 +422,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             </div>
           )}
 
-          <hr className="my-4 border-[#E5DEC9] dark:border-white/10" />
+          <hr className="my-4 border-warm" />
           <CommentSection pinId={pin.id} />
         </div>
       </DraggableBottomSheet>

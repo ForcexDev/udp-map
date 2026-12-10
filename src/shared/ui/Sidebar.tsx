@@ -116,7 +116,8 @@ export function Sidebar() {
               <button
                 onClick={close}
                 aria-label={t('common.close')}
-                className="w-9 h-9 flex items-center justify-center bg-[#EFECE4] dark:bg-white/[0.08] text-stone-500 dark:text-stone-400 rounded-full hover:bg-[#E5DEC9] dark:hover:bg-white/[0.12] active:scale-90 transition-all cursor-pointer"
+                type="button"
+                className="ui-press size-10 flex items-center justify-center bg-subtle text-stone-500 dark:text-stone-400 rounded-full hover:bg-[#E5DEC9] dark:hover:bg-white/[0.12] transition-colors cursor-pointer"
               >
                 <X size={18} />
               </button>
@@ -136,7 +137,7 @@ export function Sidebar() {
                   <Tabs.Trigger
                     key={key}
                     value={key}
-                    className="py-2.5 rounded-[14px] text-xs font-bold tracking-wide transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer outline-none text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 data-[state=active]:text-stone-900 dark:data-[state=active]:text-stone-100 focus-visible:ring-2 focus-visible:ring-[#C22B38]"
+                    className="py-2.5 rounded-[14px] text-xs font-bold tracking-wide transition-colors duration-200 flex items-center justify-center gap-1.5 cursor-pointer text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200 data-[state=active]:text-stone-900 dark:data-[state=active]:text-stone-100 focus-visible:ring-2 focus-visible:ring-[#C22B38]"
                   >
                     <Icon size={14} className="flex-shrink-0" />
                     <span className="truncate">{label}</span>
@@ -166,21 +167,23 @@ export function Sidebar() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('sidebar.searchFaculty', 'Buscar facultad...')}
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white dark:bg-[#1E222D] border border-[#E5DEC9] dark:border-white/10 text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-[#C22B38]/20 focus:border-[#C22B38] transition-all"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white dark:bg-[#1E222D] border border-[#E5DEC9] dark:border-white/10 text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:ring-2 focus:ring-[#C22B38]/20 focus:border-[#C22B38] transition-all"
                   />
                   {searchQuery && (
                     <button
+                      type="button"
                       onClick={() => setSearchQuery('')}
-                      className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 cursor-pointer"
+                      aria-label={t('common.clearSearch', 'Limpiar búsqueda')}
+                      className="ui-press absolute right-1.5 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-full text-stone-500 transition-colors hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
                     >
-                      <X size={14} />
+                      <X size={14} aria-hidden />
                     </button>
                   )}
                 </div>
                 <div className="space-y-4">
                   {groupedFaculties.map(({ campus, faculties }) => (
                     <div key={campus.id}>
-                      <p className="text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase tracking-wider mb-2 px-1">
+                      <p className="text-[10px] font-bold text-stone-500 dark:text-stone-500 uppercase tracking-wider mb-2 px-1">
                         {campus.name}
                       </p>
                       <div className="space-y-1.5">
@@ -206,7 +209,7 @@ export function Sidebar() {
                     </div>
                   ))}
                   {groupedFaculties.length === 0 && (
-                    <p className="text-sm text-stone-400 dark:text-stone-500 text-center py-6">
+                    <p className="text-sm text-stone-500 dark:text-stone-500 text-center py-6">
                       {t('sidebar.noResults', 'Sin resultados')}
                     </p>
                   )}

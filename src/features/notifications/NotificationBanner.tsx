@@ -67,14 +67,14 @@ export function NotificationBanner() {
             <button
               type="button"
               onClick={handleView}
-              className="px-3 py-1 rounded-xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38] text-white text-xs font-semibold active:scale-95 transition-all shadow-sm cursor-pointer"
+              className="px-3 py-1 rounded-xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38] text-white text-xs font-semibold h-8 ui-press transition-colors shadow-sm cursor-pointer"
             >
               {t('notifications.bannerView', 'Ver')}
             </button>
             <button
               type="button"
               onClick={() => setActiveBanner(null)}
-              className="px-2.5 py-1 rounded-xl bg-[#EFECE4] dark:bg-white/[0.08] text-stone-600 dark:text-stone-300 text-xs font-semibold hover:bg-[#E2DDD2] dark:hover:bg-white/[0.12] hover:text-stone-900 dark:hover:text-white transition-all cursor-pointer"
+              className="px-2.5 py-1 rounded-xl bg-subtle text-stone-600 dark:text-stone-300 text-xs font-semibold h-8 hover:bg-[#E2DDD2] dark:hover:bg-white/[0.12] hover:text-stone-900 dark:hover:text-white ui-press transition-colors cursor-pointer"
             >
               {t('notifications.bannerDismiss', 'Ignorar')}
             </button>
@@ -84,10 +84,10 @@ export function NotificationBanner() {
         <button
           type="button"
           onClick={() => setActiveBanner(null)}
-          className="text-stone-400 hover:text-stone-600 dark:hover:text-stone-200 transition-colors p-1 cursor-pointer"
+          className="ui-press grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-stone-700 dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-200"
           aria-label={t('common.close', 'Cerrar')}
         >
-          <X size={16} />
+          <X size={16} aria-hidden="true" />
         </button>
       </div>
     </div>

@@ -44,19 +44,21 @@ export function ProfileHeader({
         <div className="mt-4 flex gap-2">
           {onEditProfile && (
             <button
+              type="button"
               onClick={onEditProfile}
-              className="flex-1 cursor-pointer rounded-2xl border border-[#E6E0D5] bg-white px-4 h-9 text-xs font-semibold text-stone-900 shadow-xs transition-all hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:hover:bg-white/[0.04]"
+              className="ui-press flex-1 cursor-pointer rounded-2xl border border-[#E6E0D5] bg-white px-4 h-9 text-xs font-semibold text-stone-900 shadow-xs transition-all hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:hover:bg-white/[0.04]"
             >
               {t('profile.editProfile', 'Editar perfil')}
             </button>
           )}
           {role === 'admin' && onAdminPanel && (
             <button
+              type="button"
               onClick={onAdminPanel}
-              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#C22B38] px-4 h-9 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38]"
+              className="ui-press flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-[#C22B38] px-4 h-9 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38]"
             >
-              <ShieldAlert size={14} />
-              Panel admin
+              <ShieldAlert size={14} aria-hidden="true" />
+              {t('profile.adminPanel', 'Panel admin')}
             </button>
           )}
         </div>

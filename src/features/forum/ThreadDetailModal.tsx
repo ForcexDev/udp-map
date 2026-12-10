@@ -97,7 +97,7 @@ function CommentItem({
             >
               {node.author_name || 'Estudiante UDP'}
             </button>
-            <span className="shrink-0 text-[11px] font-medium text-stone-400 dark:text-stone-500">
+            <span className="shrink-0 text-[11px] font-medium text-stone-500 dark:text-stone-500">
               {relTime.value === 0
                 ? 'Ahora'
                 : `hace ${relTime.value} ${relTime.unit === 'day' ? 'd' : relTime.unit === 'hour' ? 'h' : 'min'}`}
@@ -116,27 +116,31 @@ function CommentItem({
                   setReplyText('')
                 }
               }}
-              className="cursor-pointer rounded-lg p-1 text-stone-400 transition-colors hover:text-stone-700 dark:hover:text-stone-200"
+              className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-stone-700 dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-200"
               title={t('forum.reply', 'Responder')}
+              aria-label={t('forum.reply', 'Responder')}
+              aria-expanded={isReplying}
             >
-              <Reply size={13} />
+              <Reply size={13} aria-hidden="true" />
             </button>
             {user && !isCommentOwner && role !== 'guest' && (
               <button
                 onClick={() => onReport({ type: 'forum_comment', id: node.id })}
-                className="cursor-pointer rounded-lg p-1 text-stone-400 transition-colors hover:text-[#C22B38] dark:hover:text-[#D93846]"
-                title="Reportar respuesta"
+                className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-brand dark:text-stone-400 dark:hover:bg-white/[0.08]"
+                title={t('forum.reportReply', 'Reportar respuesta')}
+                aria-label={t('forum.reportReply', 'Reportar respuesta')}
               >
-                <Flag size={13} />
+                <Flag size={13} aria-hidden="true" />
               </button>
             )}
             {(isCommentOwner || isModerator) && (
               <button
                 onClick={() => onDeleteComment(node.id)}
-                className="cursor-pointer rounded-lg p-1 text-stone-400 transition-colors hover:text-red-500"
+                className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-red-50 hover:text-red-500 dark:text-stone-400 dark:hover:bg-red-950/30"
                 title={t('common.delete', 'Eliminar')}
+                aria-label={t('common.delete', 'Eliminar')}
               >
-                <Trash2 size={13} />
+                <Trash2 size={13} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -149,26 +153,29 @@ function CommentItem({
 
         {/* Inline Reply Form */}
         {isReplying && (
-          <div className="mt-2.5 flex flex-col gap-2 rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] p-3 dark:border-white/[0.07] dark:bg-[#151820]">
+          <div className="animate-fade-up mt-2.5 flex flex-col gap-2 rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] p-3 dark:border-white/[0.07] dark:bg-[#151820]">
             <textarea
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
               placeholder={t('forum.replyPlaceholder', 'Escribe tu respuesta...')}
               rows={2}
               autoFocus
-              className="w-full resize-none rounded-xl border border-[#E6E0D5] bg-white px-3 py-2 text-xs font-medium text-stone-900 outline-none transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:focus:border-[#D93846]"
+              aria-label={t('forum.replyPlaceholder', 'Escribe tu respuesta...')}
+              className="w-full resize-none rounded-xl border border-[#E6E0D5] bg-white px-3 py-2 text-xs font-medium text-stone-900 transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:focus:border-[#D93846]"
             />
             <div className="flex justify-end gap-2">
               <button
+                type="button"
                 onClick={() => setReplyingToId(null)}
-                className="cursor-pointer rounded-xl px-3 py-1.5 text-xs font-semibold text-stone-500 transition-colors hover:bg-[#EFECE4] dark:hover:bg-white/[0.08]"
+                className="ui-press h-8 cursor-pointer rounded-xl px-3 text-xs font-semibold text-stone-500 transition-colors hover:bg-subtle"
               >
                 {t('common.cancel')}
               </button>
               <button
+                type="button"
                 onClick={() => onAddReply(node.id, node.author_name)}
                 disabled={!replyText.trim() || isSubmitting}
-                className="cursor-pointer rounded-xl bg-[#C22B38] px-3.5 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#a8242f] disabled:opacity-50 dark:bg-[#D93846] dark:hover:bg-[#c22b38]"
+                className="ui-press h-8 cursor-pointer rounded-xl bg-brand px-3.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#a8242f] disabled:opacity-50 dark:hover:bg-[#c22b38]"
               >
                 {t('forum.sendReply', 'Responder')}
               </button>
@@ -297,7 +304,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
   const handleAddComment = (e: React.FormEvent) => {
     e.preventDefault()
     if (!user || role === 'guest') {
-      showToast(t('auth.loginRequired', 'Debes iniciar sesión para comentar'))
+      showToast(t('auth.loginToComment', 'Debes iniciar sesión para comentar'))
       return
     }
     if (!newCommentText.trim() || createCommentMutation.isPending) return
@@ -321,7 +328,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
 
   const handleAddReply = (parentId: string, authorName?: string | null) => {
     if (!user || role === 'guest') {
-      showToast(t('auth.loginRequired', 'Debes iniciar sesión para responder'))
+      showToast(t('auth.loginToReply', 'Debes iniciar sesión para responder'))
       return
     }
     if (!replyText.trim() || createCommentMutation.isPending) return
@@ -399,7 +406,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                         )}
                       </span>
                     </button>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-stone-400 dark:text-stone-500">
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-500">
                       <span>
                         {relTime
                           ? relTime.value === 0
@@ -408,7 +415,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                           : ''}
                       </span>
                       <span>•</span>
-                      <span className="font-bold text-[#C22B38] dark:text-[#D93846]">
+                      <span className="font-bold text-brand">
                         {faculty
                           ? localizedName(faculty, i18n.language)
                           : t('forum.general', 'General')}
@@ -422,22 +429,25 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                   {thread.is_pinned && (
                     <span className="flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400">
                       <PinIcon size={11} />
-                      Fijado
+                      {t('forum.pinned', 'Fijado')}
                     </span>
                   )}
                   {user && !isOwner && role !== 'guest' && (
                     <button
+                      type="button"
                       onClick={() => setReportTarget({ type: 'forum_thread', id: thread.id })}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] text-stone-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-500 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-red-900/50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
-                      title="Reportar hilo"
+                      className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] text-stone-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-500 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-red-900/50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                      title={t('forum.reportThread', 'Reportar hilo')}
+                      aria-label={t('forum.reportThread', 'Reportar hilo')}
                     >
-                      <Flag size={15} />
+                      <Flag size={15} aria-hidden="true" />
                     </button>
                   )}
                   {isModerator && (
                     <button
+                      type="button"
                       onClick={handlePinToggle}
-                      className={`flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
+                      className={`ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
                         thread.is_pinned
                           ? 'border-amber-400 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400'
                           : 'border-[#E6E0D5] text-stone-500 hover:text-amber-600 dark:border-white/[0.07] dark:text-stone-400'
@@ -445,17 +455,23 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                       title={
                         thread.is_pinned ? t('forum.unpin', 'Desfijar') : t('forum.pin', 'Fijar')
                       }
+                      aria-label={
+                        thread.is_pinned ? t('forum.unpin', 'Desfijar') : t('forum.pin', 'Fijar')
+                      }
+                      aria-pressed={thread.is_pinned}
                     >
-                      <PinIcon size={15} />
+                      <PinIcon size={15} aria-hidden="true" />
                     </button>
                   )}
                   {(isOwner || isModerator) && (
                     <button
+                      type="button"
                       onClick={handleDeleteThread}
-                      className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] text-stone-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-500 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-red-900/50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
-                      title={t('common.delete')}
+                      className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] text-stone-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-500 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-red-900/50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                      title={t('common.delete', 'Eliminar')}
+                      aria-label={t('common.delete', 'Eliminar')}
                     >
-                      <Trash2 size={15} />
+                      <Trash2 size={15} aria-hidden="true" />
                     </button>
                   )}
                 </div>
@@ -580,14 +596,16 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                 value={newCommentText}
                 onChange={(e) => setNewCommentText(e.target.value)}
                 placeholder={t('forum.addCommentPlaceholder', 'Escribe un comentario...')}
-                className="min-w-0 flex-1 rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 outline-none transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846]"
+                aria-label={t('forum.addCommentPlaceholder', 'Escribe un comentario...')}
+                className="min-w-0 flex-1 rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846]"
               />
               <button
                 type="submit"
                 disabled={createCommentMutation.isPending || !newCommentText.trim()}
-                className="flex shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-[#C22B38] p-2.5 text-white transition-colors hover:bg-[#a8242f] disabled:opacity-50 dark:bg-[#D93846] dark:hover:bg-[#c22b38]"
+                aria-label={t('forum.sendComment', 'Enviar comentario')}
+                className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-brand text-white transition-colors hover:bg-[#a8242f] disabled:opacity-50 dark:hover:bg-[#c22b38]"
               >
-                <Send size={16} />
+                <Send size={16} aria-hidden="true" />
               </button>
             </form>
           </div>

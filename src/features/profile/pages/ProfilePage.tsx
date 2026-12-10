@@ -109,6 +109,7 @@ export function ProfilePage() {
             {t('profile.title', 'Perfil')}
           </h1>
           <button
+            type="button"
             onClick={() => void signOut()}
             className="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-stone-500 transition-colors hover:text-[#C22B38] dark:text-stone-400 dark:hover:text-[#D93846]"
           >

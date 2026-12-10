@@ -79,7 +79,7 @@ export function FloorSelector() {
   }
 
   const ARROW =
-    'flex items-center justify-center py-0.5 text-neutral-500 transition-colors hover:bg-neutral-100/70 disabled:opacity-25 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800/70'
+    'flex h-8 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-100/70 disabled:opacity-25 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800/70'
 
   return (
     <div className="pointer-events-auto absolute right-3 top-1/2 z-20 -translate-y-1/2 sm:right-5">
@@ -88,7 +88,7 @@ export function FloorSelector() {
           comía el mapa, que es justo lo que se está mirando. */}
       <div
         onWheel={onWheel}
-        className="glass-hud flex w-11 flex-col items-stretch overflow-hidden rounded-2xl premium-shadow"
+        className="glass-hud animate-fade-in flex w-11 flex-col items-stretch overflow-hidden rounded-2xl premium-shadow"
       >
         <p
           title={localizedName(faculty, i18n.language)}
@@ -100,13 +100,14 @@ export function FloorSelector() {
         </p>
 
         <button
+          type="button"
           onClick={() => step(-1)}
           disabled={index === 0}
           aria-label={t('indoor.floorUp', 'Subir un piso')}
           title={t('indoor.floorUp', 'Subir un piso')}
           className={ARROW}
         >
-          <ChevronUp size={15} strokeWidth={3} />
+          <ChevronUp size={15} strokeWidth={3} aria-hidden />
         </button>
 
         {/* La ventanilla. `key` fuerza el remontado en cada cambio, que es lo que
@@ -138,26 +139,28 @@ export function FloorSelector() {
         </div>
 
         <button
+          type="button"
           onClick={() => step(1)}
           disabled={index === levels.length - 1}
           aria-label={t('indoor.floorDown', 'Bajar un piso')}
           title={t('indoor.floorDown', 'Bajar un piso')}
           className={ARROW}
         >
-          <ChevronDown size={15} strokeWidth={3} />
+          <ChevronDown size={15} strokeWidth={3} aria-hidden />
         </button>
 
         {/* "Todo" apaga el filtro sin salir de la facultad: cada edificio vuelve
             a su planta por defecto, que es la vista de conjunto. Con la
             ventanilla en "—", es también lo que explica qué significa ese guion. */}
         <button
+          type="button"
           onClick={() => {
             setDir('down')
             setActiveFloor(null)
           }}
           aria-pressed={activeFloor === null}
           title={t('indoor.allFloorsHint', 'Ver todas las plantas')}
-          className={`border-t border-neutral-200/60 px-1 py-1 text-[8.5px] font-black uppercase tracking-tight transition-colors dark:border-neutral-700/60 ${
+          className={`min-h-8 border-t border-neutral-200/60 px-1 py-1 text-[8.5px] font-black uppercase tracking-tight transition-colors dark:border-neutral-700/60 ${
             activeFloor === null
               ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
               : 'text-neutral-500 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70'

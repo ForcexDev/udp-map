@@ -148,9 +148,9 @@ export function ContentPanel() {
                     type="button"
                     onClick={() => setPendingDelete(p)}
                     aria-label={`Eliminar ${p.title}`}
-                    className="grid h-11 w-11 place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-red-50 hover:text-[#D41F2D] active:scale-95 dark:hover:bg-red-950/30"
+                    className="grid h-10 w-10 shrink-0 place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-red-50 hover:text-[#D41F2D] ui-press dark:hover:bg-red-950/30"
                   >
-                    <Trash2 size={16} />
+                    <Trash2 size={16} aria-hidden />
                   </button>
                 </div>
               </article>

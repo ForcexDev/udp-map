@@ -62,8 +62,9 @@ function SearchRow({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-left transition-all hover:bg-[#FAF8F5]/80 active:scale-[0.98] dark:hover:bg-white/[0.05]"
+      className="ui-press flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05]"
     >
       <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">
         {icon}
@@ -265,6 +266,7 @@ export function MapPage() {
   const viewMode = useUIStore((s) => s.viewMode)
   const setViewMode = useUIStore((s) => s.setViewMode)
   const openSidebar = useSidebarStore((s) => s.open)
+  const sidebarOpen = useSidebarStore((s) => s.isOpen)
   const openNotifications = useSidebarStore((s) => s.openNotifications)
   const unreadNotificationsCount = useUnreadCount()
   const queryClient = useQueryClient()
@@ -671,9 +673,10 @@ export function MapPage() {
           <div className="flex items-start justify-between gap-2.5 w-full pointer-events-auto">
             {/* Search Input on Left */}
             <div className="flex-1 max-w-xs sm:max-w-md relative z-40" ref={searchRef}>
-              <div className="glass-hud h-11 rounded-2xl premium-shadow flex items-center gap-3 px-4 w-full">
+              <div className="glass-hud h-11 rounded-2xl premium-shadow flex items-center gap-3 px-4 w-full focus-within:ring-2 focus-within:ring-[#C22B38]/40">
                 <Search
                   size={18}
+                  aria-hidden
                   className="text-stone-400 dark:text-stone-500 flex-shrink-0"
                   strokeWidth={2}
                 />
@@ -692,17 +695,21 @@ export function MapPage() {
                     window.scrollTo(0, 0)
                   }}
                   placeholder={t('map.searchFaculty', 'Buscar facultad...')}
+                  aria-label={t('map.searchFaculty', 'Buscar facultad...')}
+                  aria-expanded={searchOpen}
                   className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none truncate"
                 />
                 {searchQuery && (
                   <button
+                    type="button"
                     onClick={() => {
                       setSearchQuery('')
                       setSearchOpen(false)
                     }}
-                    className="text-stone-400 hover:text-stone-600 dark:text-stone-500 dark:hover:text-stone-300 transition-colors cursor-pointer"
+                    aria-label={t('map.clearSearch', 'Borrar búsqueda')}
+                    className="ui-press -mr-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl text-stone-500 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 transition-colors cursor-pointer"
                   >
-                    <X size={16} />
+                    <X size={16} aria-hidden />
                   </button>
                 )}
               </div>
@@ -717,11 +724,17 @@ export function MapPage() {
                         return (
                           <button
                             key={f.id}
+                            type="button"
                             onClick={() => handleSelectFaculty(f)}
-                            className="w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] active:scale-[0.98] cursor-pointer"
+                            className="ui-press w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] cursor-pointer"
                           >
                             <div className="w-8 h-8 rounded-xl bg-[#C22B38]/10 flex items-center justify-center flex-shrink-0">
-                              <MapPin size={14} className="text-[#C22B38]" strokeWidth={2.5} />
+                              <MapPin
+                                size={14}
+                                aria-hidden
+                                className="text-[#C22B38]"
+                                strokeWidth={2.5}
+                              />
                             </div>
                             <div className="flex flex-col min-w-0">
                               <span className="text-xs font-bold text-stone-900 dark:text-stone-100 leading-snug">
@@ -747,7 +760,10 @@ export function MapPage() {
                   ) : hasMappedResults ? (
                     <div className="max-h-72 overflow-y-auto p-2">{mappedRows}</div>
                   ) : (
-                    <p className="text-sm text-stone-400 dark:text-stone-500 text-center py-6">
+                    <p
+                      role="status"
+                      className="text-sm text-stone-500 dark:text-stone-500 text-center py-6"
+                    >
                       {t('map.noResults', 'Sin resultados')}
                     </p>
                   )}
@@ -761,10 +777,15 @@ export function MapPage() {
               <button
                 type="button"
                 onClick={openNotifications}
-                className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center transition-transform active:scale-90 flex-shrink-0 cursor-pointer"
+                className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
                 aria-label={t('sidebar.notifications', 'Notificaciones')}
               >
-                <Bell size={18} className="text-stone-700 dark:text-stone-300" strokeWidth={2.2} />
+                <Bell
+                  size={18}
+                  aria-hidden
+                  className="text-stone-700 dark:text-stone-300"
+                  strokeWidth={2.2}
+                />
                 {unreadNotificationsCount > 0 && (
                   <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#C22B38] border-2 border-white dark:border-stone-900 text-white text-[9px] font-bold leading-none flex items-center justify-center px-1 shadow-xs">
                     {unreadNotificationsCount}
@@ -776,10 +797,16 @@ export function MapPage() {
               <button
                 type="button"
                 onClick={openSidebar}
-                className="w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center transition-transform active:scale-90 flex-shrink-0 cursor-pointer"
-                aria-label={t('sidebar.settings')}
+                className="w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
+                aria-label={t('sidebar.open', 'Abrir menú')}
+                aria-expanded={sidebarOpen}
               >
-                <Menu size={18} className="text-stone-700 dark:text-stone-300" strokeWidth={2.5} />
+                <Menu
+                  size={18}
+                  aria-hidden
+                  className="text-stone-700 dark:text-stone-300"
+                  strokeWidth={2.5}
+                />
               </button>
             </div>
           </div>
@@ -844,18 +871,21 @@ export function MapPage() {
               </div>
               <div className="flex gap-2.5">
                 <button
+                  type="button"
                   onClick={() => {
                     if (movingPinId) cancelMovingPin()
                     else cancelPickingLocation()
                   }}
-                  className="flex-1 h-11 bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs active:scale-95 transition-all cursor-pointer"
+                  className="flex-1 h-11 bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs ui-press cursor-pointer"
                 >
                   {t('common.cancel')}
                 </button>
                 <button
+                  type="button"
                   onClick={confirmPlacement}
+                  aria-busy={movePin.isPending}
                   disabled={movePin.isPending}
-                  className={`flex-[2] h-11 ${movingPinId ? 'bg-blue-600 text-white shadow-xs' : 'bg-[#C22B38] text-white shadow-xs'} rounded-2xl font-semibold text-xs active:scale-95 transition-all flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer`}
+                  className={`flex-[2] h-11 ${movingPinId ? 'bg-blue-600 text-white shadow-xs' : 'bg-[#C22B38] text-white shadow-xs'} rounded-2xl font-semibold text-xs ui-press flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer`}
                 >
                   {movingPinId ? (
                     movePin.isPending ? (
@@ -909,8 +939,10 @@ export function MapPage() {
           <div className="absolute bottom-5 left-3 sm:left-4 z-30 transition-all duration-300">
             <div className="relative">
               <button
+                type="button"
                 onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
-                className="flex items-center gap-2 glass-hud px-4 py-2.5 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10 text-xs font-semibold text-stone-800 dark:text-stone-200 transition-all duration-200 active:scale-95 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
+                aria-expanded={campusDropdownOpen}
+                className="ui-press flex h-10 items-center gap-2 glass-hud px-4 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10 text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
               >
                 <span>
                   Sede:{' '}
@@ -922,6 +954,7 @@ export function MapPage() {
                 </span>
                 <ChevronDown
                   size={14}
+                  aria-hidden
                   className={`transition-transform duration-200 ${campusDropdownOpen ? 'rotate-180' : ''}`}
                 />
               </button>
@@ -930,6 +963,7 @@ export function MapPage() {
                 <>
                   {/* Backdrop to close when clicking outside */}
                   <div
+                    aria-hidden
                     className="fixed inset-0 z-40"
                     onClick={() => setCampusDropdownOpen(false)}
                   />
@@ -947,11 +981,13 @@ export function MapPage() {
                       return (
                         <button
                           key={c.id}
+                          type="button"
+                          aria-pressed={isActive}
                           onClick={() => {
                             handleSelectCampus(c.id)
                             setCampusDropdownOpen(false)
                           }}
-                          className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                          className={`ui-press w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
                             isActive
                               ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
                               : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#FAF8F5] dark:hover:bg-white/[0.05]'
@@ -971,8 +1007,10 @@ export function MapPage() {
           <div className="absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300">
             <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10">
               <button
+                type="button"
                 onClick={() => setViewMode('2d')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+                aria-pressed={viewMode === '2d'}
+                className={`ui-press h-8 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   viewMode === '2d'
                     ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
                     : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
@@ -981,8 +1019,10 @@ export function MapPage() {
                 2D
               </button>
               <button
+                type="button"
                 onClick={() => setViewMode('3d')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-semibold transition-all duration-200 active:scale-95 cursor-pointer ${
+                aria-pressed={viewMode === '3d'}
+                className={`ui-press h-8 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   viewMode === '3d'
                     ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
                     : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'

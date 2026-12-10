@@ -105,7 +105,7 @@ export function FacultiesPanel() {
               key={faculty.id}
               type="button"
               onClick={() => setEditing(faculty)}
-              className="group flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:shadow-md active:scale-[0.99] dark:border-neutral-800 dark:bg-neutral-900"
+              className="group flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:shadow-md ui-press dark:border-neutral-800 dark:bg-neutral-900"
             >
               <div className="flex items-start gap-3">
                 {faculty.image ? (
@@ -253,14 +253,14 @@ function FacultyDialog({ faculty, saving, onClose, onSave }: FacultyDialogProps)
               setDraft(null)
               onClose()
             }}
-            className="rounded-full px-5 py-2.5 text-xs font-bold text-neutral-500 transition-all hover:bg-neutral-100 active:scale-95 dark:hover:bg-neutral-800"
+            className="h-10 rounded-full px-5 text-xs font-bold text-neutral-500 transition-all hover:bg-neutral-100 ui-press dark:hover:bg-neutral-800"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-full bg-[#D41F2D] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] active:scale-95 disabled:opacity-50"
+            className="rounded-full bg-[#D41F2D] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] ui-press disabled:opacity-50"
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </button>
@@ -271,7 +271,7 @@ function FacultyDialog({ faculty, saving, onClose, onSave }: FacultyDialogProps)
 }
 
 const INPUT =
-  'h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-semibold text-neutral-900 outline-none transition-colors placeholder:font-medium placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900'
+  'h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-semibold text-neutral-900 transition-colors placeholder:font-medium placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900'
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (

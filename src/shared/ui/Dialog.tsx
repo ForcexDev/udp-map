@@ -60,9 +60,9 @@ export function Dialog({
             {!hideClose && (
               <RadixDialog.Close
                 aria-label={t('common.close')}
-                className="rounded-full p-1 text-stone-500 hover:bg-[#EFECE4] dark:hover:bg-white/[0.08] dark:text-stone-400 cursor-pointer"
+                className="ui-press -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-subtle dark:text-stone-400 cursor-pointer"
               >
-                <X size={18} />
+                <X size={18} aria-hidden />
               </RadixDialog.Close>
             )}
           </div>

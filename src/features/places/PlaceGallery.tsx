@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Camera, ChevronLeft, ChevronRight, Loader2, Trash2 } from 'lucide-react'
+import { IconButton } from '@/shared/ui/Button'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
@@ -32,6 +33,7 @@ interface PlaceGalleryProps {
 }
 
 export function PlaceGallery({ owner, fallbackImage, collapsed = false }: PlaceGalleryProps) {
+  const { t } = useTranslation()
   const { photos, isLoading } = usePlacePhotos(owner)
 
   // El respaldo solo aplica a la facultad: un edificio sin fotos no tiene qué
@@ -59,8 +61,16 @@ export function PlaceGallery({ owner, fallbackImage, collapsed = false }: PlaceG
       {items.length > 0 ? (
         <PhotoCarousel photos={items} className="h-32 !rounded-none" />
       ) : (
-        <div className="flex h-32 w-full items-center justify-center bg-neutral-100 dark:bg-neutral-900">
-          <Loader2 size={18} className="animate-spin text-neutral-300 dark:text-neutral-600" />
+        <div
+          role="status"
+          aria-label={t('common.loading', 'Cargando…')}
+          className="flex h-32 w-full items-center justify-center bg-neutral-100 dark:bg-neutral-900"
+        >
+          <Loader2
+            size={18}
+            aria-hidden="true"
+            className="animate-spin text-neutral-300 dark:text-neutral-600"
+          />
         </div>
       )}
     </div>
@@ -86,12 +96,13 @@ export function PlaceGalleryEditButton({ owner }: { owner: PlaceOwner }) {
   return (
     <>
       <button
+        type="button"
         onClick={() => setManaging(true)}
         aria-label={t('place.editPhotos', 'Editar fotos')}
         title={t('place.editPhotos', 'Editar fotos')}
-        className="flex h-8 w-8 items-center justify-center rounded-full bg-black/10 backdrop-blur-sm transition-colors hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20"
+        className="ui-press flex h-8 w-8 items-center justify-center rounded-full bg-black/10 backdrop-blur-sm transition-colors hover:bg-black/20 dark:bg-white/10 dark:hover:bg-white/20"
       >
-        <Camera size={16} />
+        <Camera size={16} aria-hidden="true" />
       </button>
       {managing && <PhotoManager owner={owner} open={managing} onOpenChange={setManaging} />}
     </>
@@ -130,7 +141,9 @@ function PhotoManager({
     if (bad) {
       showToast(
         validatePhoto(bad) === 'too-large'
-          ? t('photo.tooLarge', `La foto supera los ${MAX_PHOTO_BYTES / 1024 / 1024} MB`)
+          ? t('photo.tooLarge', 'La foto supera los {{mb}} MB', {
+              mb: MAX_PHOTO_BYTES / 1024 / 1024,
+            })
           : t('photo.badType', 'Formato no admitido. Usa JPG, PNG o WebP.'),
       )
       return
@@ -163,13 +176,13 @@ function PhotoManager({
       title={t('place.managePhotos', 'Fotos del lugar')}
       description={t('place.managePhotosHint', 'La primera es la portada.')}
     >
-      <div className="flex flex-col gap-3">
+      <div className="ui-stagger flex flex-col gap-3">
         {photos.length === 0 && (
           <div className="py-4 text-center">
             <p className="text-sm text-neutral-500 dark:text-neutral-400">
               {t('place.noPhotos', 'Todavía no hay fotos aquí.')}
             </p>
-            <p className="mt-2 text-xs text-neutral-400 dark:text-neutral-500">
+            <p className="mt-2 text-xs text-neutral-500 dark:text-neutral-500">
               {t(
                 'place.fallbackNotice',
                 'Se está mostrando una foto de respaldo por defecto. Sube fotos para reemplazarla.',
@@ -181,7 +194,11 @@ function PhotoManager({
         {photos.map((photo, i) => (
           <div key={photo.id} className="flex items-center gap-3">
             <div className="relative h-14 w-20 shrink-0 overflow-hidden rounded-lg">
-              <img src={photo.url} alt="" className="h-full w-full object-cover" />
+              <img
+                src={photo.url}
+                alt={t('place.photoAlt', 'Foto {{n}}', { n: i + 1 })}
+                className="h-full w-full object-cover"
+              />
               {i === 0 && (
                 <span className="absolute inset-x-0 bottom-0 bg-black/60 py-0.5 text-center text-[9px] font-black uppercase tracking-wider text-white">
                   {t('place.cover', 'Portada')}
@@ -189,30 +206,34 @@ function PhotoManager({
               )}
             </div>
             <div className="ml-auto flex items-center gap-1">
-              <button
+              <IconButton
+                size="sm"
+                variant="subtle"
                 onClick={() => move(i, -1)}
                 disabled={i === 0 || busy}
                 aria-label={t('place.moveUp', 'Mover antes')}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 transition-colors hover:bg-neutral-200 disabled:opacity-30 dark:bg-neutral-800 dark:text-neutral-400"
               >
-                <ChevronLeft size={16} />
-              </button>
-              <button
+                <ChevronLeft size={16} aria-hidden="true" />
+              </IconButton>
+              <IconButton
+                size="sm"
+                variant="subtle"
                 onClick={() => move(i, 1)}
                 disabled={i === photos.length - 1 || busy}
                 aria-label={t('place.moveDown', 'Mover después')}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-neutral-100 text-neutral-500 transition-colors hover:bg-neutral-200 disabled:opacity-30 dark:bg-neutral-800 dark:text-neutral-400"
               >
-                <ChevronRight size={16} />
-              </button>
-              <button
+                <ChevronRight size={16} aria-hidden="true" />
+              </IconButton>
+              <IconButton
+                size="sm"
+                variant="subtle"
                 onClick={() => remove.mutate(photo.id)}
                 disabled={busy}
                 aria-label={t('common.delete', 'Eliminar')}
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-red-50 text-[#D41F2D] transition-colors hover:bg-red-100 disabled:opacity-30 dark:bg-red-500/10"
+                className="!bg-red-50 !text-[#D41F2D] hover:!bg-red-100 dark:!bg-red-500/10"
               >
-                <Trash2 size={15} />
-              </button>
+                <Trash2 size={15} aria-hidden="true" />
+              </IconButton>
             </div>
           </div>
         ))}
@@ -226,11 +247,12 @@ function PhotoManager({
           onChange={(e) => onPick(e.target.files)}
         />
         <button
+          type="button"
           onClick={() => fileRef.current?.click()}
           disabled={busy || photos.length >= 10}
-          className="mt-1 flex items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-300 py-3 text-[11px] font-black uppercase tracking-wider text-neutral-500 transition-colors hover:border-neutral-400 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-400"
+          className="mt-1 flex items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-300 py-3 text-[11px] font-black uppercase tracking-wider text-neutral-500 transition-colors ui-press hover:border-neutral-400 disabled:opacity-40 dark:border-neutral-600 dark:text-neutral-400"
         >
-          <Camera size={15} />
+          <Camera size={15} aria-hidden="true" />
           {busy
             ? t('common.loading', 'Cargando…')
             : photos.length >= 10

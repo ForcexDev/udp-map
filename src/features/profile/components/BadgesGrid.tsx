@@ -47,7 +47,7 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
               key={badge.id}
               className={`relative flex items-start gap-3.5 p-4 rounded-2xl border transition-all ${
                 isUnlocked
-                  ? 'bg-white dark:bg-[#1E222D] border-[#E6E0D5] dark:border-white/[0.07] shadow-sm'
+                  ? 'bg-card border-[#E6E0D5] dark:border-white/[0.07] shadow-sm'
                   : 'bg-[#FAF8F5]/60 dark:bg-[#151820]/40 border-[#E6E0D5]/70 dark:border-white/[0.04] opacity-50'
               }`}
             >

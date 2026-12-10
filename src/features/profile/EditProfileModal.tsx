@@ -61,7 +61,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
   }
 
   const fieldClass =
-    'w-full p-3 rounded-2xl bg-[#FAF8F5] dark:bg-[#151820] border border-[#E6E0D5] dark:border-white/[0.07] text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:outline-none focus:border-[#C22B38] dark:focus:border-[#D93846] focus:bg-white dark:focus:bg-[#1E222D] transition-all shadow-sm'
+    'w-full p-3 rounded-2xl bg-sheet border border-[#E6E0D5] dark:border-white/[0.07] text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:border-[#C22B38] dark:focus:border-[#D93846] focus:bg-card transition-all shadow-sm'
 
   return (
     <Dialog
@@ -74,11 +74,15 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
       <div className="flex flex-col gap-5 py-2 overflow-x-hidden max-w-full overscroll-x-none touch-pan-y">
         {/* Nombre */}
         <div className="flex flex-col gap-2">
-          <label className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <UserRound size={16} className="text-[#C22B38] dark:text-[#D93846]" />
+          <label
+            htmlFor="profile-name"
+            className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"
+          >
+            <UserRound size={16} className="text-brand" />
             {t('profile.name')}
           </label>
           <input
+            id="profile-name"
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
@@ -91,7 +95,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
         {/* Facultad */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <MapPin size={16} className="text-[#C22B38] dark:text-[#D93846]" />
+            <MapPin size={16} className="text-brand" />
             {t('auth.faculty', 'Facultad')}
           </label>
           <CustomSelect
@@ -112,7 +116,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
         {/* Carrera */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <GraduationCap size={16} className="text-[#C22B38] dark:text-[#D93846]" />
+            <GraduationCap size={16} className="text-brand" />
             {t('auth.career', 'Carrera')}
           </label>
           <CustomSelect
