@@ -5,6 +5,7 @@
 - Mejor compatibilidad con lectores de pantalla en botones, formularios y avisos
 - Paneles y listas con más aire entre elementos y entradas animadas sutiles
 - Si tu sistema pide reducir el movimiento, la aplicación desactiva las animaciones decorativas
+- El tutorial del mapa ya no se traba al elegir la facultad: la lista se desplaza sola hasta ella
 
 ## 1.0.0-alpha.1 — 2026-11-18
 

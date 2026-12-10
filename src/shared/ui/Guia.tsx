@@ -99,15 +99,15 @@ const MEDIDA_VACIA: Medida = {
   vista: { top: 0, height: typeof window === 'undefined' ? 0 : window.innerHeight },
 }
 
-/** ¿Algún ancestro se desplaza de verdad (auto/scroll y con contenido de sobra)? */
-function tieneScroll(el: Element): boolean {
+/** El ancestro que se desplaza de verdad (auto/scroll y con contenido de sobra). */
+function ancestroConScroll(el: Element): Element | null {
   for (let p = el.parentElement; p; p = p.parentElement) {
     const { overflowY } = getComputedStyle(p)
     if ((overflowY === 'auto' || overflowY === 'scroll') && p.scrollHeight > p.clientHeight) {
-      return true
+      return p
     }
   }
-  return false
+  return null
 }
 
 function suscribirMovimiento(oyente: () => void) {
@@ -164,7 +164,7 @@ export function Guia({
   useEffect(() => {
     let frame = 0
     let ultima = ''
-    let ultimoScroll: string | null = null
+    let ultimoScroll: Element | null = null
 
     const medir = () => {
       const oculta = document.querySelector(`[${atributoReal}]`) !== null
@@ -179,20 +179,27 @@ export function Guia({
         if (r.width === 0 && r.height === 0) continue
         const fuera =
           r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth
-        if (fuera) {
-          if (lista[i].scroll === false) continue
-          // Solo si de verdad hay algo que se desplace. Un botón fuera de la
-          // vista casi siempre es una hoja que todavía está subiendo; con
-          // scrollIntoView el navegador desplazaba igual el contenedor
-          // `overflow: hidden` del mapa y lo dejaba corrido 500 px. Sin
-          // ancestro desplazable, el hueco espera a que la hoja llegue.
-          //
-          // Una sola vez por objetivo: si la persona hace scroll de vuelta,
-          // no se le pelea el gesto.
-          if (ultimoScroll !== lista[i].selector && tieneScroll(el)) {
-            ultimoScroll = lista[i].selector
-            el.scrollIntoView({
-              block: 'center',
+        if (fuera && lista[i].scroll === false) continue
+        // Estar dentro de la ventana no basta: en una lista con scroll (los
+        // resultados del buscador) el objetivo puede quedar recortado, y el
+        // hueco caería sobre el mapa sin nada que tocar.
+        //
+        // Solo si de verdad hay algo que se desplace. Un botón fuera de la
+        // vista casi siempre es una hoja que todavía está subiendo; ahí el
+        // hueco espera a que la hoja llegue.
+        //
+        // Una sola vez por elemento: si la persona hace scroll de vuelta, no
+        // se le pelea el gesto; si la lista se cierra y se reabre, es un
+        // elemento nuevo y se vuelve a traer.
+        if (lista[i].scroll !== false && ultimoScroll !== el) {
+          const lienzo = ancestroConScroll(el)
+          const marco = lienzo?.getBoundingClientRect()
+          if (lienzo && marco && (r.top < marco.top || r.bottom > marco.bottom)) {
+            ultimoScroll = el
+            // `scrollBy` y no `scrollIntoView`: este último desplazaba además
+            // el contenedor `overflow: hidden` del mapa y lo dejaba corrido.
+            lienzo.scrollBy({
+              top: r.top - marco.top - (marco.height - r.height) / 2,
               behavior: reducidoRef.current ? 'auto' : 'smooth',
             })
           }
