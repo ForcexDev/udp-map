@@ -62,6 +62,7 @@ import { PinFloorPanel } from './PinFloorPanel'
 import { buildExport, downloadExport } from './export'
 import { draftPolygon, floorKey, useMappingEditor, type Tool } from './editorStore'
 import { floorName } from './areaStyles'
+import { planFloors } from './floorPlan'
 import { foldText } from '@/shared/utils/text'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -238,6 +239,80 @@ export function MappingPage() {
         : null
       : (selectedArea?.polygon ??
         (selectedFloor === null ? (selectedBuilding?.footprint ?? null) : null))
+
+  const viewMode = useMappingEditor((s) => s.viewMode)
+  const activeLevel = useMappingEditor((s) => s.activeLevel)
+
+  // Dónde cae lo que se dibuje, siempre a la vista mientras hay una herramienta
+  // de trazo. Sin esto, una sala dibujada con «Exterior» elegido se guardaba
+  // como patio y nadie lo notaba hasta buscarla en el piso.
+  const drawTarget = (() => {
+    const drawing = tool === 'rect' || tool === 'polygon' || tool === 'trace' || draft !== null
+    if (!drawing || facultyEdit || selectedArea) return null
+    if (drawingBuilding) return 'Dibujando la huella de un edificio'
+    if (viewMode === 'level') {
+      return activeLevel === null
+        ? 'Dibujando en: exterior'
+        : `Dibujando en: ${floorName(activeLevel, null)} · el edificio sale del trazado`
+    }
+    if (!selectedBuilding) return 'Dibujando en: exterior (patios, canchas…)'
+    const name = selectedBuilding.short_name || selectedBuilding.name
+    if (selectedFloor === null) return `Elige un piso de ${name} en el árbol para dibujar salas`
+    const label = mapping.floors.find(
+      (f) => f.building_id === selectedBuilding.id && f.level === selectedFloor,
+    )?.label
+    return `Dibujando en: ${name} · ${floorName(selectedFloor, label ?? null)}`
+  })()
+
+  /**
+   * El área nueva no tiene piso, pero debería: o se dibujó con «Exterior»
+   * elegido encima de un edificio, o con el edificio elegido y ninguna planta.
+   *
+   * Lo primero guardaba como patio lo que era una sala, sin decir nada. Lo
+   * segundo ni siquiera se podía guardar: un área interior lleva edificio y
+   * planta juntos. En la vista por planta no aplica, porque allí el edificio
+   * ya se deduce del trazado.
+   */
+  const floorChoice = useMemo(() => {
+    if (!draft || selectedArea || drawingBuilding || facultyEdit || viewMode !== 'building') {
+      return null
+    }
+    let building = selectedBuilding
+    if (!building) {
+      const polygon = draftPolygon(draft)
+      if (!polygon) return null
+      const [lng, lat] = polygonCentroid(polygon)
+      const match = smallestContaining(
+        mapping.buildings.map((b) => ({ id: b.id, polygon: b.footprint })),
+        lng,
+        lat,
+      )
+      building = mapping.buildings.find((b) => b.id === match?.id) ?? null
+    } else if (selectedFloor !== null) {
+      return null
+    }
+    if (!building) return null
+    const levels = mapping.floors
+      .filter((f) => f.building_id === building.id)
+      .map((f) => f.level)
+      .sort((a, b) => b - a)
+    return {
+      buildingId: building.id,
+      name: building.short_name || building.name,
+      levels,
+      outdoor: selectedBuilding === null,
+    }
+  }, [
+    draft,
+    selectedArea,
+    drawingBuilding,
+    facultyEdit,
+    viewMode,
+    selectedBuilding,
+    selectedFloor,
+    mapping.buildings,
+    mapping.floors,
+  ])
 
   /**
    * Cuánto de la facultad está mapeado, para saber qué falta.
@@ -490,19 +565,28 @@ export function MappingPage() {
         color: values.color.trim() || null,
       })
     },
-    onSuccess: async (building) => {
-      showToast('Edificio guardado.')
+    onSuccess: async (building, values) => {
       setDrawingBuilding(false)
       useMappingEditor.getState().resetHistory()
-      // Un edificio sin plantas no sirve para nada: se le crea la planta baja
-      // en el acto para poder empezar a dibujar dentro.
-      const hasFloors = mapping.floors.some((f) => f.building_id === building.id)
-      if (!hasFloors) {
-        try {
-          await addFloor(building.id, 1, null)
-        } catch (error) {
-          reportError(error, 'El edificio se guardó, pero no se pudo crear su planta baja.')
-        }
+      // Las plantas salen de los contadores del formulario. Un edificio nuevo
+      // nace al menos con el piso 1: sin plantas no se puede dibujar dentro.
+      const plan = planFloors(
+        mapping.floors.filter((f) => f.building_id === building.id),
+        { above: Number(values.floors_above), below: Number(values.floors_below) },
+        (level) => areaCounts.get(floorKey(building.id, level)) ?? 0,
+      )
+      try {
+        // En serie y no en paralelo: si una falla, las anteriores quedan hechas
+        // y el aviso dice la verdad sobre lo que no se aplicó.
+        for (const level of plan.add) await addFloor(building.id, level, null)
+        for (const level of plan.remove) await deleteFloor(building.id, level)
+        showToast(
+          plan.blocked.length > 0
+            ? `Edificio guardado. ${plan.blocked.map((l) => floorName(l, null)).join(', ')} tiene salas y no se quitó: bórralo desde el árbol.`
+            : 'Edificio guardado.',
+        )
+      } catch (error) {
+        reportError(error, 'El edificio se guardó, pero no se pudieron ajustar sus plantas.')
       }
       invalidate()
     },
@@ -946,6 +1030,14 @@ export function MappingPage() {
                     onRoomPlaced={({ lng, lat }) => placeRoom.mutate({ lng, lat })}
                   />
                 )}
+                {drawTarget && (
+                  <div
+                    role="status"
+                    className="pointer-events-none absolute left-4 top-3 z-10 max-w-[60%] truncate rounded-xl border border-neutral-200 bg-white/95 px-3 py-1.5 text-[11px] font-bold text-neutral-600 shadow-lg backdrop-blur dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300"
+                  >
+                    {drawTarget}
+                  </div>
+                )}
               </main>
 
               {tool === 'nav' ? (
@@ -958,8 +1050,21 @@ export function MappingPage() {
                     areas={mapping.areas}
                     selectedArea={selectedArea}
                     selectedBuilding={selectedBuilding}
+                    selectedBuildingLevels={mapping.floors
+                      .filter((f) => f.building_id === selectedBuildingId)
+                      .map((f) => f.level)
+                      .sort((a, b) => a - b)}
                     activePolygon={activePolygon}
                     drawingBuilding={drawingBuilding}
+                    floorChoice={floorChoice}
+                    onMoveDraftToFloor={(buildingId, level) =>
+                      // `setState` directo y no `selectFloor`: aquel descarta el
+                      // borrador, que es justo lo que se quiere conservar.
+                      useMappingEditor.setState({
+                        selectedBuildingId: buildingId,
+                        selectedFloor: level,
+                      })
+                    }
                     onSaveArea={(values) => saveArea.mutate(values)}
                     onSaveBuilding={(values) => saveBuilding.mutate(values)}
                     onSaveFaculty={(values) => saveFaculty.mutate(values)}

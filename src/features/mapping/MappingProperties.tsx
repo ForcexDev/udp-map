@@ -7,6 +7,7 @@ import { facultyPerimeter, useFaculties } from '@/shared/data/facultyStore'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { formatArea, polygonAreaM2, polygonCentroid } from '@/shared/utils/geometry'
 import { draftVertices, useMappingEditor } from './editorStore'
+import { MAX_FLOORS_ABOVE, MAX_FLOORS_BELOW, countFloors } from './floorPlan'
 import { AREA_STYLES, BUILDING_COLOR, INDOOR_KINDS, OUTDOOR_KINDS, floorName } from './areaStyles'
 import {
   hasErrors,
@@ -48,6 +49,9 @@ export interface BuildingFormValues {
   aliases: string
   height_m: string
   color: string
+  /** Pisos sobre el suelo y subterráneos; se aplican al guardar. */
+  floors_above: string
+  floors_below: string
 }
 
 export interface FacultyFormValues {
@@ -61,10 +65,21 @@ interface MappingPropertiesProps {
   areas: Area[]
   selectedArea: Area | null
   selectedBuilding: Building | null
+  /** Niveles que ya tiene el edificio seleccionado, para rellenar los contadores. */
+  selectedBuildingLevels: number[]
   /** Polígono en curso, o el del elemento seleccionado si no se está dibujando. */
   activePolygon: Polygon | null
   /** true cuando lo que se dibuja es la huella de un edificio, no un área. */
   drawingBuilding: boolean
+  /** El área en curso debería ir en un piso y todavía no lo tiene. */
+  floorChoice: {
+    buildingId: string
+    name: string
+    levels: number[]
+    /** true si se dibujó con «Exterior» elegido; false si faltaba la planta. */
+    outdoor: boolean
+  } | null
+  onMoveDraftToFloor: (buildingId: string, level: number) => void
   onSaveArea: (values: AreaFormValues) => void
   onSaveBuilding: (values: BuildingFormValues) => void
   onSaveFaculty: (values: FacultyFormValues) => void
@@ -83,8 +98,11 @@ export function MappingProperties({
   areas,
   selectedArea,
   selectedBuilding,
+  selectedBuildingLevels,
   activePolygon,
   drawingBuilding,
+  floorChoice,
+  onMoveDraftToFloor,
   onSaveArea,
   onSaveBuilding,
   onSaveFaculty,
@@ -119,6 +137,8 @@ export function MappingProperties({
     aliases: '',
     height_m: '',
     color: '',
+    floors_above: '1',
+    floors_below: '0',
   })
   const [splitCount, setSplitCount] = useState(2)
   const [facultyForm, setFacultyForm] = useState<FacultyFormValues>({
@@ -143,8 +163,15 @@ export function MappingProperties({
     }
   }, [selectedArea, draft])
 
+  // Los contadores se leen de las plantas reales, no se guardan aparte: el
+  // número que se ve es siempre el que el edificio tiene.
+  const levelsKey = selectedBuildingLevels.join(',')
   useEffect(() => {
-    if (!selectedBuilding) return
+    if (!selectedBuilding) {
+      setBuildingForm((prev) => ({ ...prev, floors_above: '1', floors_below: '0' }))
+      return
+    }
+    const counts = countFloors(levelsKey === '' ? [] : levelsKey.split(',').map(Number))
     setBuildingForm({
       name: selectedBuilding.name,
       short_name: selectedBuilding.short_name ?? '',
@@ -153,9 +180,11 @@ export function MappingProperties({
       // ("no generes volumen"), y un campo en blanco parece un dato que falta.
       height_m: selectedBuilding.height_m === null ? '0' : String(selectedBuilding.height_m),
       color: selectedBuilding.color ?? '',
+      floors_above: String(Math.max(1, counts.above)),
+      floors_below: String(counts.below),
     })
     setPreviewHeightM(selectedBuilding.height_m)
-  }, [selectedBuilding, setPreviewHeightM])
+  }, [selectedBuilding, levelsKey, setPreviewHeightM])
 
   const faculty = faculties.find((x) => x.id === facultyId)
 
@@ -407,6 +436,33 @@ export function MappingProperties({
           </Field>
         </div>
 
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Pisos" hint="Sobre el suelo, desde el 1">
+            <input
+              className={INPUT}
+              type="number"
+              min="1"
+              max={MAX_FLOORS_ABOVE}
+              value={buildingForm.floors_above}
+              onChange={(e) => setBuildingForm({ ...buildingForm, floors_above: e.target.value })}
+            />
+          </Field>
+          <Field label="Subterráneos" hint="0 si no tiene">
+            <input
+              className={INPUT}
+              type="number"
+              min="0"
+              max={MAX_FLOORS_BELOW}
+              value={buildingForm.floors_below}
+              onChange={(e) => setBuildingForm({ ...buildingForm, floors_below: e.target.value })}
+            />
+          </Field>
+        </div>
+        <p className="-mt-1 text-[10px] leading-snug text-neutral-400">
+          Al guardar se crean o quitan las plantas. Una planta con salas no se quita desde aquí:
+          bórrala en el árbol, que avisa de lo que se pierde.
+        </p>
+
         <Issues issues={issuesFor(buildingIssues, 'shape')} />
 
         <Actions
@@ -448,12 +504,54 @@ export function MappingProperties({
       vertices={vertices}
       onEditShape={onEditShape}
     >
+      {floorChoice && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 dark:border-amber-700/60 dark:bg-amber-950/40"
+        >
+          <p className="text-[11px] font-bold leading-snug text-amber-800 dark:text-amber-200">
+            {floorChoice.outdoor
+              ? `Está dentro de ${floorChoice.name}. ¿Es una sala? Elige su piso:`
+              : `Elige en qué piso de ${floorChoice.name} va:`}
+          </p>
+          {floorChoice.levels.length > 0 ? (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {floorChoice.levels.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => {
+                    // Un tipo de exterior no vale dentro: pasa a «Otro».
+                    if (AREA_STYLES[areaForm.kind].outdoor) {
+                      setAreaForm((prev) => ({ ...prev, kind: 'other' }))
+                    }
+                    onMoveDraftToFloor(floorChoice.buildingId, level)
+                  }}
+                  className="ui-press rounded-full bg-white px-2 py-1 text-[10px] font-bold text-amber-800 shadow-sm hover:bg-amber-100 dark:bg-neutral-800 dark:text-amber-200"
+                >
+                  {floorName(level, null)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-[10px] leading-snug text-amber-700 dark:text-amber-300">
+              Ese edificio no tiene pisos. Ponle pisos en su ficha y vuelve a dibujar.
+            </p>
+          )}
+          {floorChoice.outdoor && (
+            <p className="mt-1.5 text-[10px] leading-snug text-amber-700/80 dark:text-amber-300/80">
+              Si de verdad es exterior, guárdala tal cual.
+            </p>
+          )}
+        </div>
+      )}
+
       <Field label="Nombre" issues={issuesFor(areaIssues, 'name')}>
         <input
           className={INPUT}
           value={areaForm.name}
           onChange={(e) => setAreaForm({ ...areaForm, name: e.target.value })}
-          placeholder={outdoor ? 'Patio central' : 'Hall central'}
+          placeholder={outdoor ? 'Patio central' : 'Sala 101'}
           autoFocus
         />
       </Field>

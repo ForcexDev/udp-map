@@ -27,6 +27,7 @@ import {
 } from './editorStore'
 import type { FacultyMapping } from './api'
 import { useNavEditor } from './navEditorStore'
+import { floorSlabs } from './floorPlan'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El lienzo del editor.
@@ -197,6 +198,13 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         map.addSource(id, { type: 'geojson', data: EMPTY })
       }
       applyMapThemePalette(map, false)
+      // Los edificios de OpenStreetMap se vuelven translúcidos: macizos,
+      // tapaban las losas de los pisos que quedan dentro de ellos.
+      for (const layer of map.getStyle().layers ?? []) {
+        if (layer.type === 'fill-extrusion') {
+          map.setPaintProperty(layer.id, 'fill-extrusion-opacity', 0.35)
+        }
+      }
       map.addSource('pins', { type: 'geojson', data: EMPTY })
       map.addSource('draft-vertices', { type: 'geojson', data: EMPTY })
 
@@ -237,27 +245,32 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
           'line-opacity': ['case', ['get', 'selected'], 1, 0.8],
         },
       })
-      // El volumen 3D que se va a generar, con la MISMA regla que el mapa
-      // público (`buildingHeightM`): solo se levanta lo que tiene altura
-      // asignada, porque el resto ya lo levanta OpenStreetMap y duplicarlo
-      // dibujaría dos veces el mismo edificio.
-      //
-      // Se previsualiza aquí porque la altura era el único dato del editor que
-      // no se podía comprobar sin guardar, ir al mapa y volver.
+      // Los pisos de cada edificio como losas apiladas, no como un bloque
+      // macizo: lo que se mapea en el editor son PLANTAS, y un volumen cerrado
+      // no deja ver cuántas hay ni cuál se está editando. La separación sale de
+      // la altura del edificio repartida entre sus pisos (`floorSlabs`); el
+      // mapa público sigue con su propio volumen.
+      map.addSource('floor-stack', { type: 'geojson', data: EMPTY })
       map.addLayer({
         id: 'buildings-3d',
         type: 'fill-extrusion',
-        source: 'buildings',
-        filter: ['>', ['get', 'height'], 0],
+        source: 'floor-stack',
+        // Arranca cenital; el efecto de `pitched` la enciende al inclinar.
+        layout: { visibility: map.getPitch() > 5 ? 'visible' : 'none' },
         paint: {
-          'fill-extrusion-color': ['get', 'color'],
-          'fill-extrusion-height': ['get', 'height'],
-          'fill-extrusion-base': 0,
-          'fill-extrusion-opacity': 1,
+          'fill-extrusion-color': [
+            'case',
+            ['get', 'active'],
+            BUILDING_COLOR,
+            ['get', 'color'],
+          ],
+          'fill-extrusion-height': ['get', 'top'],
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-opacity': 0.75,
           'fill-extrusion-vertical-gradient': false,
-          // Suaviza el tirón al escribir la altura dígito a dígito: sin esto,
-          // pasar de 4 a 40 es un salto seco que cuesta leer.
+          // Suaviza el tirón al escribir la altura dígito a dígito.
           'fill-extrusion-height-transition': { duration: 180, delay: 0 },
+          'fill-extrusion-base-transition': { duration: 180, delay: 0 },
         },
       })
 
@@ -638,6 +651,31 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       }),
     })
 
+    // Las losas del edificio en edición se espacian con la altura del CAMPO,
+    // no con la guardada, para juzgar el número mientras se escribe. Mientras
+    // se retraza su huella no se pintan: el borrador ya lleva el volumen.
+    setData('floor-stack', {
+      type: 'FeatureCollection',
+      features: data.buildings.flatMap((b) => {
+        const selected = b.id === state.selectedBuildingId
+        if (selected && state.draft !== null) return []
+        const height = selected ? (state.previewHeightM ?? b.height_m) : b.height_m
+        const levels = data.floors.filter((f) => f.building_id === b.id).map((f) => f.level)
+        return floorSlabs(levels, height).map((slab) => ({
+          type: 'Feature' as const,
+          properties: {
+            base: slab.base,
+            top: slab.top,
+            // Las losas en tono claro y la planta elegida en rojo pleno: así se
+            // ve de un vistazo en qué piso se está dibujando.
+            color: b.color ?? '#EBA5AA',
+            active: selected && state.selectedFloor === slab.level,
+          },
+          geometry: b.footprint,
+        }))
+      }),
+    })
+
     const active = activeFloorOf(state)
 
     // En la vista por planta el filtro es SOLO el nivel, así que el piso 1 de
@@ -858,6 +896,15 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     if (!map || !readyRef.current || !map.getLayer('draft-3d')) return
     map.setPaintProperty('draft-3d', 'fill-extrusion-height', previewHeightM ?? 0)
   }, [previewHeightM])
+
+  // Las losas solo con el mapa inclinado. Vistas desde arriba, las de los pisos
+  // altos salen agrandadas por la perspectiva y parecen otra huella desplazada
+  // encima de la real, justo donde se está trazando.
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || !readyRef.current || !map.getLayer('buildings-3d')) return
+    map.setLayoutProperty('buildings-3d', 'visibility', pitched ? 'visible' : 'none')
+  }, [pitched])
 
   // El cursor dice qué va a pasar al hacer clic.
   useEffect(() => {

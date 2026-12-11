@@ -238,6 +238,18 @@ Se retiró deducir altura de las plantas para evitar superponer un volumen
 propio a edificios que el estilo OSM ya representa. La altura manual cubre
 los casos que necesitan esa representación propia, no una segunda copia general.
 
+En el editor, y solo ahí, el 3D no levanta ese volumen: `floorPlan.ts` apila una
+losa por piso sobre la huella (`floorSlabs`), repartiendo `height_m` entre los
+pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en rojo.
+Las losas solo se ven con el mapa inclinado. Los subterráneos no se dibujan.
+El mapa público mantiene el volumen de `buildingHeightM`.
+
+La ficha del edificio fija cuántos pisos y subterráneos tiene. `planFloors` crea
+o quita las plantas al guardar, pero nunca quita una que tenga áreas: borrarla
+se lleva sus salas en cascada, y eso se hace desde el árbol, que lo confirma.
+Un área dibujada con «Exterior» elegido sobre un edificio, o con el edificio
+elegido y sin planta, ofrece elegir uno de sus pisos antes de guardar.
+
 El editor permite selección, rectángulos, polígonos y calco, edición de vértices,
 ajuste a referencias y modo ortogonal, división y copia entre plantas. Consulta
 los handlers de teclado de `MappingPage` y los modos de `editorStore` antes de
