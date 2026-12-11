@@ -489,7 +489,7 @@ export function MapPage() {
             <MapPin size={14} className="text-stone-500 dark:text-stone-400" strokeWidth={2.2} />
           }
           title={a.name}
-          subtitle={a.custom_kind ?? AREA_STYLES[a.kind].label}
+          subtitle={(a.kind === 'other' && a.custom_kind) || AREA_STYLES[a.kind].label}
           onClick={() => handleSelectMapped(a.polygon, a.faculty_id, a.floor)}
         />
       ))}

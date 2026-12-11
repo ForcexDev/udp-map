@@ -171,6 +171,32 @@ export function closestPointOnPolygon(polygon: Polygon, target: Position): EdgeH
   return best
 }
 
+/** El mismo punto si cae dentro del polígono; si no, el más cercano del borde. */
+export function clampToPolygon(polygon: Polygon, point: Position): Position {
+  const proj = projectionForPolygon(polygon)
+  const ring = openRing(polygon.coordinates[0] ?? []).map(proj.toXY)
+  if (ring.length < 3 || pointInRingXY(proj.toXY(point), ring)) return point
+  return closestPointOnPolygon(polygon, point)?.position ?? point
+}
+
+/** Franja de `widthM` de ancho centrada en el segmento a–b. */
+export function bandAround(a: Position, b: Position, widthM: number): Polygon {
+  const proj = localProjection(a[1], a[0])
+  const p = proj.toXY(a)
+  const q = proj.toXY(b)
+  const length = Math.hypot(q.x - p.x, q.y - p.y) || 1
+  const nx = (-(q.y - p.y) / length) * (widthM / 2)
+  const ny = ((q.x - p.x) / length) * (widthM / 2)
+  return polygonFromRing(
+    [
+      { x: p.x + nx, y: p.y + ny },
+      { x: q.x + nx, y: q.y + ny },
+      { x: q.x - nx, y: q.y - ny },
+      { x: p.x - nx, y: p.y - ny },
+    ].map(proj.toPosition),
+  )
+}
+
 // ── Imanes ──────────────────────────────────────────────────────────────────
 
 export interface SnapResult {

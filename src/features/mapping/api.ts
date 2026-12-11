@@ -42,6 +42,8 @@ export interface AreaInput {
   polygon: Polygon
   color: string | null
   sort_order?: number
+  /** Solo se envía en ascensores y escaleras (migración 20261211000000). */
+  height_m?: number | null
 }
 
 /** Todo el mapeo de una facultad en una sola pasada. */

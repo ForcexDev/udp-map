@@ -240,11 +240,24 @@ los casos que necesitan esa representación propia, no una segunda copia general
 
 En el editor, y solo ahí, el 3D no levanta ese volumen: `floorPlan.ts` apila una
 losa por piso sobre la huella (`floorSlabs`), repartiendo `height_m` entre los
-pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en rojo,
+pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en verde,
 con sus áreas encima (`areas-3d`), y las de más arriba no se pintan para no
 taparla. Inclinado, la huella y las áreas interiores planas del suelo se
 ocultan; la huella conserva opacidad 0 para seguir respondiendo al clic.
-Las losas solo se ven con el mapa inclinado. Los subterráneos no se dibujan.
+Ponerse vertical no sale del modo 3D (solo el botón 2D): desde arriba el piso
+se pinta plano y macizo, para que los clics calcen. Al mapear un piso, los
+puntos que caigan fuera del edificio quedan en su borde (`clampToPolygon`).
+Un área interior se puede guardar sin nombre: queda «Sin definir». Al colocar
+una sala del importador sobre ella, toma el nombre de la sala.
+Las escaleras se dibujan con peldaños y descanso (`stairShapes.ts`; diseño en
+`custom_kind`: `u` o `recta`). Poner una puerta en un núcleo crea además su
+nodo de grafo en ese piso y lo une con los pisos vecinos.
+Ascensores y escaleras son áreas `elevator`/`stairs` sin edificio ni planta,
+con `height_m` propio, visibles en todos los pisos. La herramienta Puerta (O)
+crea nodos `door` del grafo en el borde de una sala o de un cubo;
+`doorShapes.ts` los dibuja y, si la puerta de un cubo queda fuera de la huella,
+añade el puente hasta el piso.
+Las losas solo se ven en modo 3D. Los subterráneos no se dibujan.
 El botón «Edificios OSM» oculta las extrusiones del estilo base sin enderezar
 el mapa, y se recuerda en `localStorage`; el calco pide encenderlas.
 El mapa público mantiene el volumen de `buildingHeightM`.

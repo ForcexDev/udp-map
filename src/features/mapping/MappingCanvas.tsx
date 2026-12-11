@@ -3,21 +3,32 @@ import { Box, Building2, Check, Square, X } from 'lucide-react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Feature, FeatureCollection, Polygon, Position } from 'geojson'
-import type { Area, Building, Pin } from '@/shared/types/database'
+import type { Area, Building, NavNodeRow, Pin } from '@/shared/types/database'
 import { facultyPerimeter, useFaculties } from '@/shared/data/facultyStore'
 import { MAP_STYLE_LIGHT, applyMapThemePalette } from '@/features/map/mapConfig'
 import { useUIStore } from '@/shared/stores/uiStore'
 import {
+  clampToPolygon,
   grainAngle,
   openRing,
   polygonFromRing,
   rectangleDims,
+  rectangleFrom,
   rotationFromBearing,
+  metersBetween,
   rotationFromHandle,
   snapToPolygons,
   orthogonalSnap,
 } from '@/shared/utils/geometry'
-import { AREA_STYLES, BUILDING_COLOR, buildingHeightM } from './areaStyles'
+import {
+  AREA_STYLES,
+  BUILDING_COLOR,
+  DEFAULT_CORE_HEIGHT_M,
+  buildingHeightM,
+  isCoreKind,
+} from './areaStyles'
+import { doorFeatures } from './doorShapes'
+import { stairPieces } from './stairShapes'
 import {
   activeFloorOf,
   draftPolygon,
@@ -52,11 +63,17 @@ interface MappingCanvasProps {
   onDraftReady: () => void
   /** Se llama al clicar con la herramienta de sala activa, con el punto elegido. */
   onRoomPlaced: (lngLat: { lng: number; lat: number }) => void
+  doors: NavNodeRow[]
+  onDoorClick: (point: [number, number]) => void
 }
 
 const OSM_BUILDINGS_KEY = 'udpmap.mapping.osmBuildings'
+const OSM_BUILDING_COLOR = '#4B5563'
+// Verde: no se confunde con el color de ningún edificio ni con la selección azul.
+const ACTIVE_FLOOR_COLOR = '#22C55E'
 // Grosor de un área elevada sobre su losa: lo justo para que se lea como suelo.
 const AREA_SLAB_M = 0.15
+const CORE_SIDE_M = 2.5
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 const NAV_NODES_LAYER = 'nav-nodes'
@@ -89,15 +106,30 @@ function buildingFeature(building: Building, height: number): Feature<Polygon> {
   }
 }
 
-export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: MappingCanvasProps) {
+export function MappingCanvas({
+  mapping,
+  pins,
+  doors,
+  onDraftReady,
+  onRoomPlaced,
+  onDoorClick,
+}: MappingCanvasProps) {
+  const onDoorClickRef = useRef(onDoorClick)
+  onDoorClickRef.current = onDoorClick
+  const doorsRef = useRef(doors)
+  doorsRef.current = doors
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const vertexMarkersRef = useRef<maplibregl.Marker[]>([])
   const rotationMarkerRef = useRef<maplibregl.Marker | null>(null)
   const readyRef = useRef(false)
-  // Inclinada o cenital. Se sincroniza con el mapa y no solo con el botón,
-  // porque la brújula de MapLibre también inclina arrastrándola.
+  // Modo 3D. Inclinar con la brújula también lo enciende, pero ponerse
+  // vertical NO lo apaga: solo el botón 2D sale de él.
   const [pitched, setPitched] = useState(false)
+  // Mirando desde arriba dentro del modo 3D: los volúmenes se aplastan contra
+  // el suelo. Se ven igual, pero sin que la perspectiva los agrande y los clics
+  // dejen de calzar.
+  const [overhead, setOverhead] = useState(true)
   // Edificios 3D de OpenStreetMap, aparte de la inclinación: con ellos
   // encendidos, sus volúmenes tapan las losas de los pisos que se mapean.
   // Se recuerda entre visitas porque quien mapea interiores los quiere apagados.
@@ -153,6 +185,15 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     return refs
   }
 
+  /** Al mapear un piso, un punto de fuera se queda en el borde del edificio. */
+  const keepInFloor = (point: Position): Position => {
+    const state = useMappingEditor.getState()
+    const active = activeFloorOf(state)
+    if (state.facultyEdit || active.level === null || !active.buildingId) return point
+    const building = dataRef.current.mapping.buildings.find((b) => b.id === active.buildingId)
+    return building ? clampToPolygon(building.footprint, point) : point
+  }
+
   /** Aplica imán y modo ortogonal a un punto del cursor, en ese orden. */
   const resolvePoint = (lngLat: maplibregl.LngLat, previous?: Position): Position => {
     const state = useMappingEditor.getState()
@@ -162,14 +203,16 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       const snap = snapToPolygons(point, snapReferences(), SNAP_TOLERANCE_M)
       // El imán manda sobre el modo ortogonal: si hay una esquina real ahí, es
       // lo que la persona quiere, aunque rompa el ángulo recto.
-      if (snap) return snap.position
+      if (snap) return keepInFloor(snap.position)
     }
 
-    if (state.ortho && previous) {
-      const ring = state.draft?.kind === 'ring' ? state.draft.ring : []
+    // La primera arista es libre: es la que fija la veta. El ángulo se ajusta
+    // recién desde el tercer punto, medido respecto de ella.
+    const ring = state.draft?.kind === 'ring' ? state.draft.ring : []
+    if (state.ortho && previous && ring.length >= 2) {
       point = orthogonalSnap(previous, point, grainAngle(ring))
     }
-    return point
+    return keepInFloor(point)
   }
 
   // ── Instancia del mapa ──
@@ -203,7 +246,11 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       'top-right',
     )
 
-    map.on('pitchend', () => setPitched(map.getPitch() > 5))
+    map.on('pitchend', () => {
+      const tilted = map.getPitch() > 5
+      setOverhead(!tilted)
+      if (tilted) setPitched(true)
+    })
 
     map.on('load', () => {
       for (const id of ['faculty', 'buildings', 'ghost', 'areas', 'draft'] as const) {
@@ -215,6 +262,12 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       osmExtrusionIdsRef.current = (map.getStyle().layers ?? [])
         .filter((l) => l.type === 'fill-extrusion')
         .map((l) => l.id)
+      // En el editor van en gris oscuro: con el color claro del estilo se
+      // confundían con el suelo crema y no se distinguía dónde había edificio.
+      // Solo aquí; el mapa público conserva su paleta.
+      for (const id of osmExtrusionIdsRef.current) {
+        map.setPaintProperty(id, 'fill-extrusion-color', OSM_BUILDING_COLOR)
+      }
       applyOsmVisibility(map, localStorage.getItem(OSM_BUILDINGS_KEY) !== 'off')
       map.addSource('pins', { type: 'geojson', data: EMPTY })
       map.addSource('draft-vertices', { type: 'geojson', data: EMPTY })
@@ -269,7 +322,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         // Arranca cenital; el efecto de `pitched` la enciende al inclinar.
         layout: { visibility: map.getPitch() > 5 ? 'visible' : 'none' },
         paint: {
-          'fill-extrusion-color': ['case', ['get', 'active'], BUILDING_COLOR, ['get', 'color']],
+          'fill-extrusion-color': ['case', ['get', 'active'], ACTIVE_FLOOR_COLOR, ['get', 'color']],
           'fill-extrusion-height': ['get', 'top'],
           'fill-extrusion-base': ['get', 'base'],
           'fill-extrusion-opacity': 0.75,
@@ -349,6 +402,28 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
           'fill-extrusion-height': ['get', 'top'],
           'fill-extrusion-base': ['get', 'base'],
           'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-vertical-gradient': false,
+        },
+      })
+
+      // Puertas y puentes (ver `doorShapes.ts`).
+      map.addSource('links', { type: 'geojson', data: EMPTY })
+      map.addLayer({
+        id: 'links-flat',
+        type: 'fill',
+        source: 'links',
+        filter: ['==', ['get', 'active'], true],
+        paint: { 'fill-color': ['get', 'color'], 'fill-opacity': 1 },
+      })
+      map.addLayer({
+        id: 'links-3d',
+        type: 'fill-extrusion',
+        source: 'links',
+        layout: { visibility: 'none' },
+        paint: {
+          'fill-extrusion-color': ['get', 'color'],
+          'fill-extrusion-height': ['get', 'top'],
+          'fill-extrusion-base': ['get', 'base'],
           'fill-extrusion-vertical-gradient': false,
         },
       })
@@ -483,6 +558,11 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         return
       }
 
+      if (state.tool === 'door') {
+        onDoorClickRef.current([e.lngLat.lng, e.lngLat.lat])
+        return
+      }
+
       if (state.tool === 'trace') {
         traceBuildingAt(e.point)
         return
@@ -498,6 +578,28 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
 
       if (state.tool === 'rect') {
         const current = state.draft
+        // Ascensor o escalera: un solo clic deja el cubo hecho, centrado ahí.
+        // Otro clic lo mueve; el tamaño y el giro se ajustan con los tiradores.
+        if (state.newCoreKind) {
+          const half = CORE_SIDE_M / 2
+          const rotationRad = rotationFromBearing(map.getBearing())
+          const [lng, lat] = rectangleFrom(
+            [e.lngLat.lng, e.lngLat.lat],
+            -half,
+            -half,
+            rotationRad,
+          ).coordinates[0][2]
+          state.commitDraft({
+            kind: 'rect',
+            anchor: [lng, lat],
+            widthM: CORE_SIDE_M,
+            heightM: CORE_SIDE_M,
+            rotationRad,
+            phase: 'ready',
+          })
+          onDraftReadyRef.current()
+          return
+        }
         if (!current || current.kind !== 'rect' || current.phase === 'ready') {
           const anchor = resolvePoint(e.lngLat)
           state.commitDraft({
@@ -505,9 +607,17 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
             anchor,
             widthM: 0,
             heightM: 0,
-            // Sigue al mapa: si se giró para encuadrar el edificio, el
-            // rectángulo sale alineado con la pantalla y no con el norte.
-            rotationRad: rotationFromBearing(map.getBearing()),
+            rotationRad: 0,
+            phase: 'edge',
+          })
+        } else if (current.phase === 'edge') {
+          const end = resolvePoint(e.lngLat)
+          const widthM = metersBetween(current.anchor, end)
+          if (widthM < 0.01) return
+          state.commitDraft({
+            ...current,
+            widthM,
+            rotationRad: grainAngle([current.anchor, end]),
             phase: 'sizing',
           })
         } else {
@@ -564,7 +674,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       }
       // Un rectángulo a medio abrir solo tiene su primera esquina: quitarla es
       // empezar de nuevo.
-      if (current?.kind === 'rect' && current.phase === 'sizing') state.resetHistory()
+      if (current?.kind === 'rect' && current.phase !== 'ready') state.resetHistory()
     })
 
     // Doble clic cierra el polígono sin tener que apuntar al primer vértice.
@@ -591,8 +701,15 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         return
       }
 
+      if (current.kind === 'rect' && current.phase === 'edge') {
+        drawDraftPreview([current.anchor, resolvePoint(e.lngLat)])
+        return
+      }
+
       if (current.kind === 'rect' && current.phase === 'sizing') {
         const cursor = resolvePoint(e.lngLat)
+        // Los dos primeros puntos fijan la dirección; el cursor decide el largo
+        // y el fondo.
         const dims = rectangleDims(current.anchor, cursor, current.rotationRad)
         // setDraft y no commitDraft: cada píxel del arrastre no es un paso del
         // historial, o "deshacer" retrocedería un milímetro cada vez.
@@ -723,15 +840,29 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     // no con la guardada, para juzgar el número mientras se escribe. Mientras
     // se retraza su huella no se pintan: el borrador ya lleva el volumen.
     const slabTops = new Map<string, number>()
+    // Mientras se dibuja en un piso, ese piso baja a ras de suelo: los clics y
+    // el borrador viven en el suelo, y con la losa en alto el trazo salía
+    // debajo del piso. El resto del mapa sigue en 3D.
+    const drawingOnFloor =
+      state.selectedFloor !== null &&
+      (state.draft !== null || ['rect', 'polygon', 'door', 'room'].includes(state.tool))
     setData('floor-stack', {
       type: 'FeatureCollection',
       features: data.buildings.flatMap((b) => {
         const selected = b.id === state.selectedBuildingId
         const height = selected ? (state.previewHeightM ?? b.height_m) : b.height_m
         const levels = data.floors.filter((f) => f.building_id === b.id).map((f) => f.level)
-        const slabs = floorSlabs(levels, height)
+        const stacked = floorSlabs(levels, height)
+        const slabs =
+          selected && drawingOnFloor
+            ? stacked
+                .filter((slab) => slab.level === state.selectedFloor)
+                .map((slab) => ({ ...slab, base: 0, top: 0.1 }))
+            : stacked
         for (const slab of slabs) slabTops.set(floorKey(b.id, slab.level), slab.top)
-        if (selected && state.draft !== null) return []
+        // Solo al retrazar la huella (sin piso elegido): al dibujar una sala el
+        // edificio tiene que seguir ahí debajo.
+        if (selected && state.draft !== null && state.selectedFloor === null) return []
         // Corte: con un piso elegido, los de encima no se pintan. Tapaban sus
         // salas, y lo que se está mapeando tiene que quedar a la vista.
         const visible =
@@ -743,7 +874,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
           properties: {
             base: slab.base,
             top: slab.top,
-            // Las losas en tono claro y la planta elegida en rojo pleno: así se
+            // Las losas en el color del edificio y la planta elegida en verde: así se
             // ve de un vistazo en qué piso se está dibujando.
             color: b.color ?? '#EBA5AA',
             active: selected && state.selectedFloor === slab.level,
@@ -765,15 +896,17 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
 
     const areaTop = (a: Area) =>
       a.building_id === null ? undefined : slabTops.get(floorKey(a.building_id, a.floor))
+    // Ascensores y escaleras cruzan las plantas: se ven en todas.
+    const shownAreas = data.areas.filter((a) => isCoreKind(a.kind) || onActiveFloor(a))
 
     setData('areas', {
       type: 'FeatureCollection',
-      features: data.areas.filter(onActiveFloor).map((a) => {
+      features: shownAreas.map((a) => {
         const feature = areaFeature(a)
         feature.properties = {
           ...feature.properties,
           selected: a.id === state.selectedAreaId,
-          elevated: areaTop(a) !== undefined,
+          elevated: isCoreKind(a.kind) || areaTop(a) !== undefined,
         }
         return feature
       }),
@@ -781,19 +914,60 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
 
     setData('areas-3d', {
       type: 'FeatureCollection',
-      features: data.areas.filter(onActiveFloor).flatMap((a) => {
-        const base = areaTop(a)
+      features: shownAreas.flatMap((a) => {
+        const core = isCoreKind(a.kind)
+        const base = core ? 0 : areaTop(a)
         if (base === undefined) return []
         const feature = areaFeature(a)
         feature.properties = {
           ...feature.properties,
           selected: a.id === state.selectedAreaId,
           base,
-          top: base + AREA_SLAB_M,
+          top: core ? (a.height_m ?? DEFAULT_CORE_HEIGHT_M) : base + AREA_SLAB_M,
+        }
+        // Una escalera se ve con sus peldaños y descansos, no como un cubo.
+        const pieces =
+          a.kind === 'stairs'
+            ? stairPieces(
+                a.polygon,
+                a.height_m ?? DEFAULT_CORE_HEIGHT_M,
+                a.custom_kind === 'recta' ? 'recta' : 'u',
+              )
+            : null
+        if (pieces) {
+          return pieces.map((piece) => ({
+            ...feature,
+            properties: { ...feature.properties, base: piece.base, top: piece.top },
+            geometry: piece.polygon,
+          }))
         }
         return [feature]
       }),
     })
+
+    setData(
+      'links',
+      doorFeatures(
+        doorsRef.current,
+        data.areas,
+        data.buildings,
+        (buildingId, floor) => {
+          const top = slabTops.get(floorKey(buildingId, floor))
+          return top === undefined ? undefined : top + AREA_SLAB_M
+        },
+        (d) =>
+          active.crossBuilding
+            ? d.floor === active.level
+            : d.building_id === active.buildingId && d.floor === active.level,
+        // El mismo corte que las losas: nada por encima del piso elegido.
+        (d) =>
+          d.building_id === state.selectedBuildingId &&
+          state.selectedFloor !== null &&
+          (drawingOnFloor
+            ? d.floor !== state.selectedFloor
+            : (d.floor ?? 0) > state.selectedFloor),
+      ),
+    )
 
     // Fantasma: la planta inmediatamente inferior a la activa, en línea de
     // puntos. Sirve para calcar — las plantas de un edificio se parecen entre
@@ -850,7 +1024,9 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     redrawAll()
   }, [
     mapping,
+    doors,
     hasDraft,
+    tool,
     previewHeightM,
     pins,
     selectedBuildingId,
@@ -947,7 +1123,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         const snap = state.snapEnabled
           ? snapToPolygons([lng, lat], snapReferences(), SNAP_TOLERANCE_M)
           : null
-        next[index] = snap ? snap.position : [lng, lat]
+        next[index] = keepInFloor(snap ? snap.position : [lng, lat])
         // Mover un vértice suelto convierte el rectángulo en un anillo libre:
         // deja de ser un rectángulo, y el tirador de rotación desaparece.
         state.degradeToRing(next)
@@ -1008,8 +1184,19 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     const map = mapRef.current
     if (!map || !readyRef.current || !map.getLayer('buildings-3d')) return
     const shown = pitched ? 'visible' : 'none'
-    map.setLayoutProperty('buildings-3d', 'visibility', shown)
-    map.setLayoutProperty('areas-3d', 'visibility', shown)
+    for (const id of ['buildings-3d', 'areas-3d', 'links-3d']) {
+      map.setLayoutProperty(id, 'visibility', shown)
+    }
+    map.setLayoutProperty('links-flat', 'visibility', pitched ? 'none' : 'visible')
+    // Desde arriba, cada capa queda a ras de suelo y apilada en su orden:
+    // losas, la planta elegida, las áreas y las puertas.
+    const flatten = (id: string, height: maplibregl.ExpressionSpecification | number) => {
+      map.setPaintProperty(id, 'fill-extrusion-height', overhead ? height : ['get', 'top'])
+      map.setPaintProperty(id, 'fill-extrusion-base', overhead ? 0 : ['get', 'base'])
+    }
+    flatten('buildings-3d', ['case', ['get', 'active'], 0.2, 0.1])
+    flatten('areas-3d', 0.3)
+    flatten('links-3d', 0.4)
     map.setPaintProperty(
       'buildings-fill',
       'fill-opacity',
@@ -1018,9 +1205,11 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     map.setLayoutProperty('buildings-line', 'visibility', pitched ? 'none' : 'visible')
     const flat = pitched ? ['!', ['get', 'elevated']] : null
     for (const id of ['areas-fill', 'areas-line', 'areas-label']) {
-      map.setFilter(id, flat as maplibregl.FilterSpecification | null)
+      // Desde arriba los nombres sí calzan con su área, así que se quedan.
+      const filter = id === 'areas-label' && overhead ? null : flat
+      map.setFilter(id, filter as maplibregl.FilterSpecification | null)
     }
-  }, [pitched])
+  }, [pitched, overhead])
 
   useEffect(() => {
     localStorage.setItem(OSM_BUILDINGS_KEY, osmBuildings ? 'on' : 'off')
@@ -1116,7 +1305,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
   // cuanto hay algo trazado y dice exactamente qué falta.
   const ring = draft?.kind === 'ring' ? draft.ring : []
   const drawingPolygon = draft?.kind === 'ring' && draft.phase === 'drawing'
-  const sizingRect = draft?.kind === 'rect' && draft.phase === 'sizing'
+  const sizingRect = draft?.kind === 'rect' && draft.phase !== 'ready'
   const canClose = drawingPolygon && ring.length >= 3
 
   const closeShape = () => {
@@ -1139,9 +1328,10 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         onClick={() => {
           const map = mapRef.current
           if (!map) return
-          const next = map.getPitch() > 5 ? 0 : 55
+          const next = pitched ? 0 : 55
           map.easeTo({ pitch: next, duration: 500 })
           setPitched(next > 0)
+          setOverhead(next === 0)
         }}
         title={pitched ? 'Volver a la vista cenital' : 'Inclinar para ver los volúmenes 3D'}
         className="ui-press absolute bottom-5 left-4 z-10 flex items-center gap-1.5 rounded-xl border border-neutral-200 bg-white/95 px-3 py-2 text-[11px] font-black uppercase tracking-wider text-neutral-600 shadow-lg backdrop-blur transition-colors hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300"
@@ -1179,7 +1369,9 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
               className="text-[11px] font-bold text-neutral-500 dark:text-neutral-400"
             >
               {sizingRect
-                ? 'Haz clic para fijar la esquina opuesta'
+                ? draft?.kind === 'rect' && draft.phase === 'edge'
+                  ? 'Haz clic para fijar la dirección'
+                  : 'Haz clic para fijar el tamaño'
                 : ring.length < 3
                   ? `${ring.length} de 3 puntos mínimos · clic derecho deshace · WASD mueve`
                   : `${ring.length} puntos trazados · clic derecho deshace · WASD mueve`}

@@ -134,7 +134,7 @@ export function RoomImportPanel({ mapping, pins, building }: RoomImportPanelProp
         <div className="flex items-center gap-2 rounded-xl border border-[#D41F2D]/30 bg-[#D41F2D]/[0.06] px-3 py-2">
           <MapPin size={14} className="shrink-0 text-[#D41F2D]" />
           <p className="m-0 min-w-0 flex-1 text-[11px] font-bold leading-snug text-neutral-700 dark:text-neutral-200">
-            Toca el mapa donde está <span className="font-black">{pendingRoom.code}</span>
+            Toca la pieza donde está <span className="font-black">{pendingRoom.code}</span>
           </p>
           <button
             type="button"
@@ -155,7 +155,11 @@ export function RoomImportPanel({ mapping, pins, building }: RoomImportPanelProp
             exists={taken.has(normalizeRoomCode(room.code))}
             floorDeclared={declaredFloors.has(room.floor)}
             active={pendingRoom?.code === room.code}
-            onPlace={() => setPendingRoom(room)}
+            onPlace={() => {
+              // Se salta a su planta para que se vean las piezas donde puede ir.
+              useMappingEditor.getState().selectFloor(building.id, room.floor)
+              setPendingRoom(room)
+            }}
           />
         ))}
       </ul>

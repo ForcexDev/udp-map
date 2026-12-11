@@ -22,7 +22,7 @@ import type { CatalogRoom } from '@/shared/utils/roomCatalog'
 // sincronía tras una edición libre no tiene una respuesta correcta.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export type Tool = 'select' | 'rect' | 'polygon' | 'trace' | 'room' | 'nav'
+export type Tool = 'select' | 'rect' | 'polygon' | 'trace' | 'room' | 'nav' | 'door'
 
 // La herramienta 'room' es la del importador de salas: no dibuja nada, solo
 // espera un clic para colocar el pin de la sala que se eligió en la lista.
@@ -37,8 +37,12 @@ export type Draft =
       widthM: number
       heightM: number
       rotationRad: number
-      /** `sizing` mientras se arrastra la diagonal; `ready` cuando ya tiene forma. */
-      phase: 'sizing' | 'ready'
+      /**
+       * `edge`: solo está el ancla y se busca el final del primer lado, en el
+       * ángulo que sea. `sizing`: ese lado quedó fijo y se abre el fondo en
+       * perpendicular. `ready`: ya tiene forma.
+       */
+      phase: 'edge' | 'sizing' | 'ready'
     }
   | {
       kind: 'ring'
@@ -148,6 +152,10 @@ interface MappingEditorState {
   tool: Tool
   setTool: (tool: Tool) => void
 
+  /** Se está dibujando un ascensor o una escalera, no un área corriente. */
+  newCoreKind: 'elevator' | 'stairs' | null
+  startCore: (kind: 'elevator' | 'stairs') => void
+
   /** La sala del catálogo que espera un clic en el mapa para nacer como pin. */
   pendingRoom: CatalogRoom | null
   setPendingRoom: (room: CatalogRoom | null) => void
@@ -200,7 +208,7 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
   const clearDraft = () => {
     past = []
     future = []
-    set({ draft: null, canUndo: false, canRedo: false })
+    set({ draft: null, canUndo: false, canRedo: false, newCoreKind: null })
   }
 
   return {
@@ -262,9 +270,10 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
     },
     selectFloor: (buildingId, level) => {
       clearDraft()
-      // El grafo de navegación se edita planta a planta: cambiar de planta no
-      // debe sacar de la herramienta.
-      const tool = get().tool === 'nav' ? 'nav' : 'select'
+      // El grafo de navegación y las puertas se editan planta a planta:
+      // cambiar de planta no debe sacar de la herramienta.
+      const current = get().tool
+      const tool = current === 'nav' || current === 'door' ? current : 'select'
       set({
         selectedBuildingId: buildingId,
         selectedFloor: level,
@@ -287,6 +296,24 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
         facultyEdit: null,
         tool: 'select',
         previewHeightM: null,
+      })
+    },
+
+    newCoreKind: null,
+    startCore: (kind) => {
+      clearDraft()
+      // Fuera de toda planta: el cubo cruza los pisos y puede quedar fuera
+      // del edificio, así que no se recorta a ninguna huella.
+      set({
+        viewMode: 'building',
+        selectedBuildingId: null,
+        selectedFloor: null,
+        selectedAreaId: null,
+        facultyEdit: null,
+        previewHeightM: null,
+        pendingRoom: null,
+        tool: 'rect',
+        newCoreKind: kind,
       })
     },
 

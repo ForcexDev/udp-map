@@ -167,6 +167,8 @@ export type AreaKind =
   | 'sports'
   | 'parking'
   | 'green'
+  | 'elevator'
+  | 'stairs'
   | 'other'
 
 export interface Building {
@@ -204,6 +206,8 @@ export interface Area {
   polygon: Polygon
   color: string | null
   sort_order: number
+  /** Solo ascensores y escaleras: la altura de su cubo, que cruza las plantas. */
+  height_m?: number | null
 }
 
 // ── Navegación interior ─────────────────────────────────────────────────────

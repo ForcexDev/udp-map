@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Copy,
+  DoorOpen,
   Download,
   Grid3x3,
   Layers,
@@ -31,7 +32,9 @@ import { useAuthStore } from '@/features/auth/authStore'
 import { RoomImportPanel } from './RoomImportPanel'
 import { NavEditorPanel } from './NavEditorPanel'
 import {
+  closestPointOnPolygon,
   formatArea,
+  metersBetween,
   openRing,
   polygonAreaM2,
   polygonCentroid,
@@ -52,6 +55,10 @@ import {
   upsertBuilding,
   type AreaInput,
   type BuildingInput,
+  createNavEdges,
+  createNavNodes,
+  deleteNavNodes,
+  fetchNavGraph,
 } from './api'
 import { MappingCanvas } from './MappingCanvas'
 import {
@@ -64,11 +71,11 @@ import { MappingTree } from './MappingTree'
 import { PinFloorPanel } from './PinFloorPanel'
 import { buildExport, downloadExport } from './export'
 import { draftPolygon, floorKey, useMappingEditor, type Tool } from './editorStore'
-import { floorName } from './areaStyles'
+import { DEFAULT_CORE_HEIGHT_M, UNDEFINED_ROOM, floorName, isCoreKind } from './areaStyles'
 import { planFloors } from './floorPlan'
 import { useUndoStack } from './undoStack'
 import { uniqueBuildingId } from './buildingId'
-import type { Area, Building } from '@/shared/types/database'
+import type { Area, Building, NavNodeRow } from '@/shared/types/database'
 import { foldText } from '@/shared/utils/text'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -86,6 +93,7 @@ const TOOLS: { tool: Tool; icon: typeof Square; label: string; key: string }[] =
   { tool: 'rect', icon: Square, label: 'Rectángulo', key: 'R' },
   { tool: 'polygon', icon: PenLine, label: 'Polígono', key: 'P' },
   { tool: 'trace', icon: Copy, label: 'Calcar de OSM', key: 'T' },
+  { tool: 'door', icon: DoorOpen, label: 'Puerta: clic en el borde de una sala o ascensor', key: 'O' },
   { tool: 'nav', icon: Route, label: 'Navegación: puertas, pasillos y núcleos', key: 'N' },
 ]
 
@@ -159,7 +167,7 @@ export function MappingPage() {
   // TTL de 30 días y espera verificación como cualquier otra — un alta desde el
   // editor no es una excepción al ciclo de vida, solo se salta el formulario.
   const placeRoom = useMutation({
-    mutationFn: ({ lng, lat }: { lng: number; lat: number }) => {
+    mutationFn: async ({ lng, lat }: { lng: number; lat: number }) => {
       const room = useMappingEditor.getState().pendingRoom
       const user = useAuthStore.getState().user
       if (!room) throw new Error('SIN_SALA')
@@ -180,7 +188,7 @@ export function MappingPage() {
       if (known && indoorLocationAt(lat, lng, room.floor).buildingId !== target) {
         throw new Error('FUERA_DEL_EDIFICIO')
       }
-      return createPin(
+      const pin = await createPin(
         {
           type: 'report',
           title: `Sala ${room.room}`,
@@ -196,18 +204,30 @@ export function MappingPage() {
         },
         [],
       )
+      // Si el clic cayó en una pieza sin definir, esa pieza pasa a ser la sala.
+      const match = smallestContaining(
+        mapping.areas.filter(
+          (a) => a.building_id === target && a.floor === room.floor && a.name === UNDEFINED_ROOM,
+        ),
+        lng,
+        lat,
+      )
+      if (match) await updateArea(match.id, { name: `Sala ${room.room}` })
+      return { pin, areaId: match?.id ?? null }
     },
-    onSuccess: (pin) => {
+    onSuccess: ({ pin, areaId }) => {
       const room = useMappingEditor.getState().pendingRoom
       pushUndo({
         label: `colocar ${room?.code ?? 'la sala'}`,
         undo: async () => {
           await deletePin(pin)
+          if (areaId) await updateArea(areaId, { name: UNDEFINED_ROOM })
           void pinsQuery.refetch()
         },
       })
       showToast(`${room?.code ?? 'Sala'} colocada.`)
       useMappingEditor.getState().setPendingRoom(null)
+      if (areaId) invalidate()
       void pinsQuery.refetch()
     },
     onError: (error) => {
@@ -277,6 +297,7 @@ export function MappingPage() {
     if (!stillOnIt) setBuildingMode(null)
   }, [buildingMode, selectedBuildingId, selectedFloor])
   const activeLevel = useMappingEditor((s) => s.activeLevel)
+  const newCoreKind = useMappingEditor((s) => s.newCoreKind)
 
   // Dónde cae lo que se dibuje, siempre a la vista mientras hay una herramienta
   // de trazo. Sin esto, una sala dibujada con «Exterior» elegido se guardaba
@@ -285,6 +306,12 @@ export function MappingPage() {
     const drawing = tool === 'rect' || tool === 'polygon' || tool === 'trace' || draft !== null
     if (!drawing || facultyEdit || selectedArea) return null
     if (drawingBuilding) return 'Dibujando la huella de un edificio'
+    if (newCoreKind) {
+      const what = newCoreKind === 'elevator' ? 'el ascensor' : 'la escalera'
+      return draft
+        ? `Ajusta ${what} si hace falta, pon la altura a la derecha y pulsa Enter`
+        : `Haz un clic en el mapa donde va ${what}`
+    }
     if (viewMode === 'level') {
       return activeLevel === null
         ? 'Dibujando en: exterior'
@@ -312,6 +339,8 @@ export function MappingPage() {
     if (!draft || selectedArea || drawingBuilding || facultyEdit || viewMode !== 'building') {
       return null
     }
+    // Un ascensor o una escalera no van en un piso: los cruzan.
+    if (useMappingEditor.getState().newCoreKind) return null
     let building = selectedBuilding
     if (!building) {
       const polygon = draftPolygon(draft)
@@ -508,6 +537,31 @@ export function MappingPage() {
     })
   }, [activePolygon, facultyEdit, selectedBuilding, selectedFloor])
 
+  /**
+   * Empieza un edificio nuevo SIN tirar lo que ya está trazado.
+   *
+   * Antes «Nuevo edificio» vaciaba la selección y con ella el borrador: quien
+   * había dibujado doce vértices creyendo que hacía un edificio, y estaba en
+   * modo área, los perdía todos al corregir el modo. Ahora el trazo pasa tal
+   * cual a ser la huella; solo sin trazo se arma la herramienta de rectángulo.
+   */
+  const startNewBuilding = () => {
+    const editor = useMappingEditor.getState()
+    if (editor.draft) {
+      // `setState` y no `selectBuilding`: aquel descarta el borrador.
+      useMappingEditor.setState({
+        selectedBuildingId: null,
+        selectedFloor: null,
+        selectedAreaId: null,
+        facultyEdit: null,
+      })
+    } else {
+      editor.selectBuilding(null)
+      editor.setTool('rect')
+    }
+    setBuildingMode({ kind: 'new' })
+  }
+
   // ── Mutaciones ──
 
   /**
@@ -569,19 +623,154 @@ export function MappingPage() {
     onError: (error) => reportError(error, 'No se pudo eliminar la facultad.'),
   })
 
+  // ── Puertas ──
+  // Son nodos `door` del grafo de navegación, así que sirven también para las
+  // rutas. Un clic en el borde de una sala o de un cubo la pone; encima de una
+  // que ya existe, la quita.
+  const navQuery = useQuery({
+    queryKey: ['navGraph', facultyId],
+    queryFn: () => fetchNavGraph(facultyId),
+    retry: 1,
+  })
+  const doors = useMemo(
+    () => (navQuery.data?.nodes ?? []).filter((n) => n.kind === 'door'),
+    [navQuery.data],
+  )
+  const refreshDoors = () => queryClient.invalidateQueries({ queryKey: ['navGraph', facultyId] })
+
+  const toggleDoor = useMutation({
+    mutationFn: async (point: [number, number]) => {
+      const { selectedBuildingId: buildingId, selectedFloor: floor } = useMappingEditor.getState()
+      if (!buildingId || floor === null) throw new Error('SIN_PISO')
+
+      const existing = doors.find(
+        (d) =>
+          d.building_id === buildingId &&
+          d.floor === floor &&
+          metersBetween([d.lng, d.lat], point) < 0.8,
+      )
+      if (existing) {
+        await deleteNavNodes([existing.id])
+        return { removed: existing, added: null }
+      }
+
+      // El borde más cercano entre las salas de este piso y los cubos.
+      let best: { areaId: string; position: number[]; distanceM: number } | null = null
+      for (const area of mapping.areas) {
+        const here = area.building_id === buildingId && area.floor === floor
+        if (!here && !isCoreKind(area.kind)) continue
+        const hit = closestPointOnPolygon(area.polygon, point)
+        if (hit && hit.distanceM < (best?.distanceM ?? 3)) {
+          best = { areaId: area.id, position: hit.position, distanceM: hit.distanceM }
+        }
+      }
+      if (!best) throw new Error('SIN_BORDE')
+
+      const [added] = await createNavNodes([
+        {
+          faculty_id: facultyId,
+          building_id: buildingId,
+          floor,
+          kind: 'door',
+          lng: best.position[0],
+          lat: best.position[1],
+          landmark: null,
+          via: null,
+          area_id: best.areaId,
+          room_code: null,
+          shaft: null,
+          width_m: 0.9,
+        },
+      ])
+      // En un ascensor o escalera la puerta además se conecta a las rutas.
+      const core = mapping.areas.find((a) => a.id === best.areaId)
+      if (core && isCoreKind(core.kind)) await linkDoorToCore(added, core)
+      return { removed: null, added }
+    },
+    onSuccess: ({ removed, added }) => {
+      if (added) {
+        pushUndo({ label: 'poner una puerta', undo: () => deleteNavNodes([added.id]) })
+        showToast('Puerta puesta. Otro clic encima la quita.')
+      } else if (removed) {
+        pushUndo({
+          label: 'quitar una puerta',
+          undo: async () => {
+            await createNavNodes([removed])
+          },
+        })
+        showToast('Puerta quitada. Ctrl+Z la restaura.')
+      }
+      void refreshDoors()
+    },
+    onError: (error) => {
+      const message = (error as Error).message
+      if (message === 'SIN_PISO') showToast('Elige primero un edificio y un piso.')
+      else if (message === 'SIN_BORDE') showToast('Haz clic en el borde de una sala o ascensor.')
+      else reportError(error, 'No se pudo guardar la puerta.')
+    },
+  })
+
+  /**
+   * Deja la escalera o ascensor navegable: un nodo del núcleo en este piso,
+   * unido a la puerta y a los pisos vecinos que ya lo tengan. `shaft` es lo
+   * que dice que todos son el mismo núcleo.
+   */
+  const linkDoorToCore = async (door: NavNodeRow, core: Area) => {
+    const kind = core.kind === 'elevator' ? ('elevator' as const) : ('stairs' as const)
+    const shaft = core.id.slice(0, 20)
+    const same = (navQuery.data?.nodes ?? []).filter(
+      (n) => n.shaft === shaft && n.building_id === door.building_id,
+    )
+    let stop = same.find((n) => n.floor === door.floor)
+    const edges: Parameters<typeof createNavEdges>[0] = []
+    if (!stop) {
+      const [lng, lat] = polygonCentroid(core.polygon)
+      ;[stop] = await createNavNodes([
+        { ...door, id: undefined, kind, lng, lat, shaft, width_m: null },
+      ])
+      const floor = door.floor as number
+      const below = same
+        .filter((n) => (n.floor as number) < floor)
+        .sort((a, b) => (b.floor as number) - (a.floor as number))[0]
+      const above = same
+        .filter((n) => (n.floor as number) > floor)
+        .sort((a, b) => (a.floor as number) - (b.floor as number))[0]
+      for (const other of [below, above]) {
+        if (!other) continue
+        edges.push({
+          faculty_id: facultyId,
+          a: stop.id,
+          b: other.id,
+          kind,
+          step_free: kind === 'elevator',
+        })
+      }
+    }
+    edges.push({ faculty_id: facultyId, a: door.id, b: stop.id, kind: 'walk', step_free: true })
+    await createNavEdges(edges)
+  }
+
   const saveArea = useMutation({
     mutationFn: async (values: AreaFormValues) => {
       const polygon = activePolygon
       if (!polygon) throw new Error('SIN_FORMA')
       // El tipo libre solo tiene sentido con kind 'other'; en el resto se
       // limpia, para que no quede un texto huérfano si se cambia de tipo.
+      // En una escalera el mismo campo guarda su diseño.
       const customKind =
-        values.kind === 'other' && values.customKind.trim() ? values.customKind.trim() : null
+        values.kind === 'stairs'
+          ? values.customKind === 'recta'
+            ? 'recta'
+            : 'u'
+          : values.kind === 'other' && values.customKind.trim()
+            ? values.customKind.trim()
+            : null
 
       if (selectedArea) {
         const previous = selectedArea
         const area = await updateArea(selectedArea.id, {
-          name: values.name.trim(),
+          ...coreHeight(values),
+          name: values.name.trim() || UNDEFINED_ROOM,
           kind: values.kind,
           custom_kind: customKind,
           color: values.color,
@@ -593,15 +782,18 @@ export function MappingPage() {
       // En la vista por planta no hay edificio fijado, así que se deduce del
       // punto: el edificio cuya huella contiene el área. Si no cae en ninguno,
       // es exterior.
-      const target = resolveTargetFloor(polygon)
+      const target = isCoreKind(values.kind)
+        ? { buildingId: null, floor: null }
+        : resolveTargetFloor(polygon)
 
       const area = await createArea({
+        ...coreHeight(values),
         faculty_id: facultyId,
         building_id: target.buildingId,
         floor: target.floor,
         kind: values.kind,
         custom_kind: customKind,
-        name: values.name.trim(),
+        name: values.name.trim() || UNDEFINED_ROOM,
         polygon,
         color: values.color,
       })
@@ -613,8 +805,15 @@ export function MappingPage() {
           ? {
               label: `editar «${previous.name}»`,
               undo: async () => {
-                const { name, kind, custom_kind, color, polygon } = previous
-                await updateArea(previous.id, { name, kind, custom_kind, color, polygon })
+                const { name, kind, custom_kind, color, polygon, height_m } = previous
+                await updateArea(previous.id, {
+                  name,
+                  kind,
+                  custom_kind,
+                  color,
+                  polygon,
+                  ...(height_m ? { height_m } : {}),
+                })
               },
             }
           : { label: `crear «${area.name}»`, undo: () => deleteArea(area.id) },
@@ -918,6 +1117,7 @@ export function MappingPage() {
         p: 'polygon',
         t: 'trace',
         n: 'nav',
+        o: 'door',
       }
       const next = shortcut[e.key.toLowerCase()]
       if (next) {
@@ -1064,7 +1264,7 @@ export function MappingPage() {
 
           {/* Sección central: Herramientas de dibujo (Centrado absoluto) */}
           {mode === 'draw' && (
-            <div className="absolute left-1/2 -translate-x-1/2 flex items-center gap-1 rounded-xl bg-neutral-100/90 p-1 dark:bg-neutral-800/90 backdrop-blur-sm border border-neutral-200/60 dark:border-neutral-700/60 shadow-xs">
+            <div className="absolute left-1/2 z-30 -translate-x-1/2 flex items-center gap-1 rounded-xl bg-neutral-100/90 p-1 dark:bg-neutral-800/90 backdrop-blur-sm border border-neutral-200/60 dark:border-neutral-700/60 shadow-xs">
               {TOOLS.map(({ tool: id, icon: Icon, label, key }) => (
                 <ToolButton
                   key={id}
@@ -1193,10 +1393,10 @@ export function MappingPage() {
                     outdoorCount={areaCounts.get(floorKey(null, null)) ?? 0}
                     facultyName={faculty?.name ?? 'Facultad'}
                     hasPerimeter={perimeter !== null}
-                    onAddBuilding={() => {
-                      useMappingEditor.getState().selectBuilding(null)
-                      useMappingEditor.getState().setTool('rect')
-                      setBuildingMode({ kind: 'new' })
+                    onAddBuilding={startNewBuilding}
+                    onAddCore={(kind) => {
+                      setBuildingMode(null)
+                      useMappingEditor.getState().startCore(kind)
                     }}
                     onAddFloor={(buildingId, level) => floorMutation.mutate({ buildingId, level })}
                     onRemoveFloor={(buildingId, level) =>
@@ -1225,6 +1425,8 @@ export function MappingPage() {
                 ) : (
                   <MappingCanvas
                     mapping={mapping}
+                    doors={doors}
+                    onDoorClick={(point) => toggleDoor.mutate(point)}
                     pins={pins}
                     onDraftReady={() => {}}
                     onRoomPlaced={({ lng, lat }) => placeRoom.mutate({ lng, lat })}
@@ -1246,6 +1448,7 @@ export function MappingPage() {
                 </aside>
               ) : (
                 <aside className="flex w-72 shrink-0 flex-col border-l border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
+                  <div className="min-h-0 flex-1">
                   <MappingProperties
                     areas={mapping.areas}
                     selectedArea={selectedArea}
@@ -1294,6 +1497,8 @@ export function MappingPage() {
                     }
                     onSplit={(parts) => splitArea.mutate(parts)}
                     onEditShape={editShape}
+                    onConvertToBuilding={startNewBuilding}
+                    onConvertToArea={() => setBuildingMode(null)}
                     onCancel={() => {
                       useMappingEditor.getState().resetHistory()
                       useMappingEditor.getState().setFacultyEdit(null)
@@ -1307,11 +1512,12 @@ export function MappingPage() {
                       saveFaculty.isPending
                     }
                   />
+                  </div>
 
                   {/* El importador va aquí y no en el modo "pines" porque necesita
                   el mapa delante: la coordenada es lo único que la fuente no
                   trae, y se pone clicando. */}
-                  <div className="border-t border-neutral-200 p-4 dark:border-neutral-800">
+                  <div className="max-h-[45%] shrink-0 overflow-y-auto border-t border-neutral-200 p-4 dark:border-neutral-800">
                     <RoomImportPanel mapping={mapping} pins={pins} building={selectedBuilding} />
                   </div>
                 </aside>
@@ -1400,7 +1606,18 @@ function areaInput(a: Area): AreaInput {
     polygon: a.polygon,
     color: a.color,
     sort_order: a.sort_order,
+    ...(a.height_m ? { height_m: a.height_m } : {}),
   }
+}
+
+/**
+ * La altura solo viaja con ascensores y escaleras: así las demás áreas se
+ * siguen guardando en una base sin la migración 20261211000000.
+ */
+function coreHeight(values: AreaFormValues): { height_m?: number } {
+  if (!isCoreKind(values.kind)) return {}
+  const typed = Number(values.heightM)
+  return { height_m: typed > 0 ? Math.min(typed, 500) : DEFAULT_CORE_HEIGHT_M }
 }
 
 /** 23505 en Postgres; el almacén demo lanza su propio código. */
@@ -1428,17 +1645,23 @@ function ToolButton({
     <button
       type="button"
       onClick={onClick}
-      title={title}
       aria-label={title}
       aria-pressed={active}
       disabled={disabled}
-      className={`ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
+      className={`group relative ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-colors disabled:cursor-not-allowed disabled:opacity-30 ${
         active
           ? 'bg-[#D41F2D] text-white'
           : 'text-neutral-500 hover:bg-neutral-100 dark:text-neutral-400 dark:hover:bg-neutral-800'
       }`}
     >
       {children}
+      {/* Propia y no `title`: la del navegador tarda y casi nadie la ve. */}
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 hidden w-max max-w-56 -translate-x-1/2 rounded-lg bg-neutral-900 px-2 py-1 text-[11px] font-bold leading-snug text-white shadow-lg group-hover:block dark:bg-white dark:text-neutral-900"
+      >
+        {title}
+      </span>
     </button>
   )
 }
