@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Box, Check, Square, X } from 'lucide-react'
+import { Box, Building2, Check, Square, X } from 'lucide-react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Feature, FeatureCollection, Polygon, Position } from 'geojson'
@@ -22,6 +22,7 @@ import {
   activeFloorOf,
   draftPolygon,
   draftVertices,
+  floorKey,
   useMappingEditor,
   type Draft,
 } from './editorStore'
@@ -52,6 +53,10 @@ interface MappingCanvasProps {
   /** Se llama al clicar con la herramienta de sala activa, con el punto elegido. */
   onRoomPlaced: (lngLat: { lng: number; lat: number }) => void
 }
+
+const OSM_BUILDINGS_KEY = 'udpmap.mapping.osmBuildings'
+// Grosor de un área elevada sobre su losa: lo justo para que se lea como suelo.
+const AREA_SLAB_M = 0.15
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 const NAV_NODES_LAYER = 'nav-nodes'
@@ -93,6 +98,13 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
   // Inclinada o cenital. Se sincroniza con el mapa y no solo con el botón,
   // porque la brújula de MapLibre también inclina arrastrándola.
   const [pitched, setPitched] = useState(false)
+  // Edificios 3D de OpenStreetMap, aparte de la inclinación: con ellos
+  // encendidos, sus volúmenes tapan las losas de los pisos que se mapean.
+  // Se recuerda entre visitas porque quien mapea interiores los quiere apagados.
+  const [osmBuildings, setOsmBuildings] = useState(
+    () => localStorage.getItem(OSM_BUILDINGS_KEY) !== 'off',
+  )
+  const osmExtrusionIdsRef = useRef<string[]>([])
 
   const faculties = useFaculties()
   const facultyId = useMappingEditor((s) => s.facultyId)
@@ -198,13 +210,12 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         map.addSource(id, { type: 'geojson', data: EMPTY })
       }
       applyMapThemePalette(map, false)
-      // Los edificios de OpenStreetMap se vuelven translúcidos: macizos,
-      // tapaban las losas de los pisos que quedan dentro de ellos.
-      for (const layer of map.getStyle().layers ?? []) {
-        if (layer.type === 'fill-extrusion') {
-          map.setPaintProperty(layer.id, 'fill-extrusion-opacity', 0.35)
-        }
-      }
+      // Las extrusiones del estilo base son los edificios de OpenStreetMap. Se
+      // anotan ANTES de añadir las propias, que también son extrusiones.
+      osmExtrusionIdsRef.current = (map.getStyle().layers ?? [])
+        .filter((l) => l.type === 'fill-extrusion')
+        .map((l) => l.id)
+      applyOsmVisibility(map, localStorage.getItem(OSM_BUILDINGS_KEY) !== 'off')
       map.addSource('pins', { type: 'geojson', data: EMPTY })
       map.addSource('draft-vertices', { type: 'geojson', data: EMPTY })
 
@@ -329,6 +340,24 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         paint: { 'text-color': '#27272a', 'text-halo-color': '#fff', 'text-halo-width': 1.5 },
       })
 
+      // Las áreas de la planta activa, levantadas sobre su losa. Con el mapa
+      // inclinado, la copia plana del suelo se oculta (ver efecto de `pitched`):
+      // si no, el piso 3 se veía en la calle y no en el piso 3.
+      map.addSource('areas-3d', { type: 'geojson', data: EMPTY })
+      map.addLayer({
+        id: 'areas-3d',
+        type: 'fill-extrusion',
+        source: 'areas-3d',
+        layout: { visibility: 'none' },
+        paint: {
+          'fill-extrusion-color': ['case', ['get', 'selected'], '#2563eb', ['get', 'color']],
+          'fill-extrusion-height': ['get', 'top'],
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-vertical-gradient': false,
+        },
+      })
+
       // Los pines de la planta activa: sirven para comprobar que las áreas
       // quedaron donde debían y para detectar pines mal ubicados.
       map.addLayer({
@@ -442,7 +471,13 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       }
 
       if (state.tool === 'select') {
-        const hits = map.queryRenderedFeatures(e.point, { layers: ['areas-fill'] })
+        // Las elevadas primero: con el mapa inclinado son las que se ven, y la
+        // copia plana está filtrada.
+        const hits = map.queryRenderedFeatures(e.point, {
+          layers: map.getLayoutProperty('areas-3d', 'visibility') === 'visible'
+            ? ['areas-3d', 'areas-fill']
+            : ['areas-fill'],
+        })
         if (hits.length > 0) {
           state.selectArea(String(hits[0].properties?.id))
           return
@@ -551,6 +586,12 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         useUIStore.getState().showToast('El estilo del mapa no trae edificios que calcar.')
         return
       }
+      // Una capa oculta no devuelve nada: sin este aviso el calco fallaría con
+      // «no hay edificio», que sería mentira.
+      if (map.getLayoutProperty(extrusion.id, 'visibility') === 'none') {
+        useUIStore.getState().showToast('Enciende «Edificios OSM» para calcar su huella.')
+        return
+      }
       const hits = map.queryRenderedFeatures(point, { layers: [extrusion.id] })
       const geometry = hits[0]?.geometry
       if (!geometry || geometry.type !== 'Polygon') {
@@ -654,14 +695,23 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     // Las losas del edificio en edición se espacian con la altura del CAMPO,
     // no con la guardada, para juzgar el número mientras se escribe. Mientras
     // se retraza su huella no se pintan: el borrador ya lleva el volumen.
+    const slabTops = new Map<string, number>()
     setData('floor-stack', {
       type: 'FeatureCollection',
       features: data.buildings.flatMap((b) => {
         const selected = b.id === state.selectedBuildingId
-        if (selected && state.draft !== null) return []
         const height = selected ? (state.previewHeightM ?? b.height_m) : b.height_m
         const levels = data.floors.filter((f) => f.building_id === b.id).map((f) => f.level)
-        return floorSlabs(levels, height).map((slab) => ({
+        const slabs = floorSlabs(levels, height)
+        for (const slab of slabs) slabTops.set(floorKey(b.id, slab.level), slab.top)
+        if (selected && state.draft !== null) return []
+        // Corte: con un piso elegido, los de encima no se pintan. Tapaban sus
+        // salas, y lo que se está mapeando tiene que quedar a la vista.
+        const visible =
+          selected && state.selectedFloor !== null
+            ? slabs.filter((slab) => slab.level <= (state.selectedFloor as number))
+            : slabs
+        return visible.map((slab) => ({
           type: 'Feature' as const,
           properties: {
             base: slab.base,
@@ -686,12 +736,35 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         ? area.floor === active.level || area.building_id === null
         : area.building_id === active.buildingId && area.floor === active.level
 
+    const areaTop = (a: Area) =>
+      a.building_id === null ? undefined : slabTops.get(floorKey(a.building_id, a.floor))
+
     setData('areas', {
       type: 'FeatureCollection',
       features: data.areas.filter(onActiveFloor).map((a) => {
         const feature = areaFeature(a)
-        feature.properties = { ...feature.properties, selected: a.id === state.selectedAreaId }
+        feature.properties = {
+          ...feature.properties,
+          selected: a.id === state.selectedAreaId,
+          elevated: areaTop(a) !== undefined,
+        }
         return feature
+      }),
+    })
+
+    setData('areas-3d', {
+      type: 'FeatureCollection',
+      features: data.areas.filter(onActiveFloor).flatMap((a) => {
+        const base = areaTop(a)
+        if (base === undefined) return []
+        const feature = areaFeature(a)
+        feature.properties = {
+          ...feature.properties,
+          selected: a.id === state.selectedAreaId,
+          base,
+          top: base + AREA_SLAB_M,
+        }
+        return [feature]
       }),
     })
 
@@ -900,11 +973,40 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
   // Las losas solo con el mapa inclinado. Vistas desde arriba, las de los pisos
   // altos salen agrandadas por la perspectiva y parecen otra huella desplazada
   // encima de la real, justo donde se está trazando.
+  //
+  // Inclinado, lo plano del suelo cede el sitio a lo elevado: la huella roja
+  // del edificio se vuelve invisible (sigue respondiendo al clic, por eso
+  // opacidad 0 y no `visibility`) y las áreas interiores se ven sobre su losa.
   useEffect(() => {
     const map = mapRef.current
     if (!map || !readyRef.current || !map.getLayer('buildings-3d')) return
-    map.setLayoutProperty('buildings-3d', 'visibility', pitched ? 'visible' : 'none')
+    const shown = pitched ? 'visible' : 'none'
+    map.setLayoutProperty('buildings-3d', 'visibility', shown)
+    map.setLayoutProperty('areas-3d', 'visibility', shown)
+    map.setPaintProperty(
+      'buildings-fill',
+      'fill-opacity',
+      pitched ? 0 : ['case', ['get', 'selected'], 0.35, 0.2],
+    )
+    map.setLayoutProperty('buildings-line', 'visibility', pitched ? 'none' : 'visible')
+    const flat = pitched ? ['!', ['get', 'elevated']] : null
+    for (const id of ['areas-fill', 'areas-line', 'areas-label']) {
+      map.setFilter(id, flat as maplibregl.FilterSpecification | null)
+    }
   }, [pitched])
+
+  useEffect(() => {
+    localStorage.setItem(OSM_BUILDINGS_KEY, osmBuildings ? 'on' : 'off')
+    const map = mapRef.current
+    if (!map || !readyRef.current) return
+    applyOsmVisibility(map, osmBuildings)
+  }, [osmBuildings])
+
+  function applyOsmVisibility(map: maplibregl.Map, visible: boolean) {
+    for (const id of osmExtrusionIdsRef.current) {
+      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+    }
+  }
 
   // El cursor dice qué va a pasar al hacer clic.
   useEffect(() => {
@@ -951,6 +1053,27 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       >
         {pitched ? <Square size={13} aria-hidden /> : <Box size={13} aria-hidden />}
         {pitched ? '2D' : '3D'}
+      </button>
+
+      {/* Apagar los edificios de OSM no endereza el mapa: la inclinación es
+          para ver los pisos apilados, y los volúmenes de OSM los tapaban. */}
+      <button
+        type="button"
+        aria-pressed={osmBuildings}
+        onClick={() => setOsmBuildings((v) => !v)}
+        title={
+          osmBuildings
+            ? 'Ocultar los edificios 3D de OpenStreetMap'
+            : 'Mostrar los edificios 3D de OpenStreetMap'
+        }
+        className={`ui-press absolute bottom-5 left-[5.5rem] z-10 flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-black uppercase tracking-wider shadow-lg backdrop-blur transition-colors ${
+          osmBuildings
+            ? 'border-neutral-200 bg-white/95 text-neutral-600 hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300'
+            : 'border-[#D41F2D] bg-[#D41F2D] text-white'
+        }`}
+      >
+        <Building2 size={13} aria-hidden />
+        {osmBuildings ? 'Edificios OSM' : 'OSM oculto'}
       </button>
 
       {(drawingPolygon || sizingRect) && (

@@ -240,8 +240,13 @@ los casos que necesitan esa representación propia, no una segunda copia general
 
 En el editor, y solo ahí, el 3D no levanta ese volumen: `floorPlan.ts` apila una
 losa por piso sobre la huella (`floorSlabs`), repartiendo `height_m` entre los
-pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en rojo.
+pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en rojo,
+con sus áreas encima (`areas-3d`), y las de más arriba no se pintan para no
+taparla. Inclinado, la huella y las áreas interiores planas del suelo se
+ocultan; la huella conserva opacidad 0 para seguir respondiendo al clic.
 Las losas solo se ven con el mapa inclinado. Los subterráneos no se dibujan.
+El botón «Edificios OSM» oculta las extrusiones del estilo base sin enderezar
+el mapa, y se recuerda en `localStorage`; el calco pide encenderlas.
 El mapa público mantiene el volumen de `buildingHeightM`.
 
 La ficha del edificio fija cuántos pisos y subterráneos tiene. `planFloors` crea
