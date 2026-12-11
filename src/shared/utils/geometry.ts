@@ -179,6 +179,23 @@ export function clampToPolygon(polygon: Polygon, point: Position): Position {
   return closestPointOnPolygon(polygon, point)?.position ?? point
 }
 
+/**
+ * `polygon` con un agujero por cada una de `cuts` que lo pise. Lo que sobresale
+ * se recorta al borde, y el agujero se encoge un pelo para no tocarlo: un anillo
+ * interior que cruza el exterior se pinta roto.
+ */
+export function cutHoles(polygon: Polygon, cuts: Polygon[]): Polygon {
+  const holes = cuts.flatMap((cut) => {
+    const ring = openRing(cut.coordinates[0] ?? [])
+    const clamped = ring.map((v) => clampToPolygon(polygon, v))
+    if (!ring.some((v, i) => clamped[i] === v)) return []
+    const [cx, cy] = polygonCentroid(polygonFromRing(clamped))
+    const inner = clamped.map(([x, y]): Position => [x + (cx - x) * 0.02, y + (cy - y) * 0.02])
+    return [polygonFromRing(inner).coordinates[0]]
+  })
+  return holes.length ? { type: 'Polygon', coordinates: [polygon.coordinates[0], ...holes] } : polygon
+}
+
 /** Franja de `widthM` de ancho centrada en el segmento a–b. */
 export function bandAround(a: Position, b: Position, widthM: number): Polygon {
   const proj = localProjection(a[1], a[0])

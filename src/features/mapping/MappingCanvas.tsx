@@ -9,8 +9,11 @@ import { MAP_STYLE_LIGHT, applyMapThemePalette } from '@/features/map/mapConfig'
 import { useUIStore } from '@/shared/stores/uiStore'
 import {
   clampToPolygon,
+  cutHoles,
   grainAngle,
+  localProjection,
   openRing,
+  polygonCentroid,
   polygonFromRing,
   rectangleDims,
   rectangleFrom,
@@ -28,7 +31,13 @@ import {
   isCoreKind,
 } from './areaStyles'
 import { doorFeatures } from './doorShapes'
-import { stairPieces } from './stairShapes'
+import {
+  elevatorPieces,
+  elevatorValue,
+  parseElevator,
+  parseStair,
+  stairPieces,
+} from './stairShapes'
 import {
   activeFloorOf,
   draftPolygon,
@@ -65,6 +74,7 @@ interface MappingCanvasProps {
   onRoomPlaced: (lngLat: { lng: number; lat: number }) => void
   doors: NavNodeRow[]
   onDoorClick: (point: [number, number]) => void
+  onConnectClick: (buildingId: string | null) => void
 }
 
 const OSM_BUILDINGS_KEY = 'udpmap.mapping.osmBuildings'
@@ -113,7 +123,10 @@ export function MappingCanvas({
   onDraftReady,
   onRoomPlaced,
   onDoorClick,
+  onConnectClick,
 }: MappingCanvasProps) {
+  const onConnectClickRef = useRef(onConnectClick)
+  onConnectClickRef.current = onConnectClick
   const onDoorClickRef = useRef(onDoorClick)
   onDoorClickRef.current = onDoorClick
   const doorsRef = useRef(doors)
@@ -122,6 +135,8 @@ export function MappingCanvas({
   const mapRef = useRef<maplibregl.Map | null>(null)
   const vertexMarkersRef = useRef<maplibregl.Marker[]>([])
   const rotationMarkerRef = useRef<maplibregl.Marker | null>(null)
+  const moveMarkerRef = useRef<maplibregl.Marker | null>(null)
+  const doorSideMarkersRef = useRef<maplibregl.Marker[]>([])
   const readyRef = useRef(false)
   // Modo 3D. Inclinar con la brújula también lo enciende, pero ponerse
   // vertical NO lo apaga: solo el botón 2D sale de él.
@@ -146,6 +161,7 @@ export function MappingCanvas({
   const selectedAreaId = useMappingEditor((s) => s.selectedAreaId)
   const draft = useMappingEditor((s) => s.draft)
   const previewHeightM = useMappingEditor((s) => s.previewHeightM)
+  const previewStairDesign = useMappingEditor((s) => s.previewStairDesign)
   const tool = useMappingEditor((s) => s.tool)
   const showGhostFloor = useMappingEditor((s) => s.showGhostFloor)
   const viewMode = useMappingEditor((s) => s.viewMode)
@@ -398,7 +414,12 @@ export function MappingCanvas({
         source: 'areas-3d',
         layout: { visibility: 'none' },
         paint: {
-          'fill-extrusion-color': ['case', ['get', 'selected'], '#2563eb', ['get', 'color']],
+          'fill-extrusion-color': [
+            'case',
+            ['all', ['get', 'selected'], ['!', ['boolean', ['get', 'keepColor'], false]]],
+            '#2563eb',
+            ['get', 'color'],
+          ],
           'fill-extrusion-height': ['get', 'top'],
           'fill-extrusion-base': ['get', 'base'],
           'fill-extrusion-opacity': 0.9,
@@ -540,6 +561,12 @@ export function MappingCanvas({
         return
       }
 
+      if (state.connectingCoreId) {
+        const [hit] = map.queryRenderedFeatures(e.point, { layers: ['buildings-fill'] })
+        onConnectClickRef.current(hit ? String(hit.properties?.id) : null)
+        return
+      }
+
       if (state.tool === 'select') {
         // Las elevadas primero: con el mapa inclinado son las que se ven, y la
         // copia plana está filtrada.
@@ -581,20 +608,23 @@ export function MappingCanvas({
         // Ascensor o escalera: un solo clic deja el cubo hecho, centrado ahí.
         // Otro clic lo mueve; el tamaño y el giro se ajustan con los tiradores.
         if (state.newCoreKind) {
-          const half = CORE_SIDE_M / 2
-          const rotationRad = rotationFromBearing(map.getBearing())
+          const keep = current?.kind === 'rect' && current.phase === 'ready'
+          const widthM = keep ? current.widthM : CORE_SIDE_M
+          const heightM = keep ? current.heightM : CORE_SIDE_M
+          const rotationRad = keep ? current.rotationRad : rotationFromBearing(map.getBearing())
           const [lng, lat] = rectangleFrom(
             [e.lngLat.lng, e.lngLat.lat],
-            -half,
-            -half,
+            -widthM / 2,
+            -heightM / 2,
             rotationRad,
           ).coordinates[0][2]
           state.commitDraft({
             kind: 'rect',
             anchor: [lng, lat],
-            widthM: CORE_SIDE_M,
-            heightM: CORE_SIDE_M,
+            widthM,
+            heightM,
             rotationRad,
+            square: state.newCoreKind === 'elevator',
             phase: 'ready',
           })
           onDraftReadyRef.current()
@@ -879,7 +909,15 @@ export function MappingCanvas({
             color: b.color ?? '#EBA5AA',
             active: selected && state.selectedFloor === slab.level,
           },
-          geometry: b.footprint,
+          // Hueco para escaleras y ascensores, salvo en la losa de más abajo,
+          // que es donde arrancan.
+          geometry:
+            slab.level === stacked[0]?.level
+              ? b.footprint
+              : cutHoles(
+                  b.footprint,
+                  data.areas.filter((a) => isCoreKind(a.kind)).map((a) => a.polygon),
+                ),
         }))
       }),
     })
@@ -898,6 +936,20 @@ export function MappingCanvas({
       a.building_id === null ? undefined : slabTops.get(floorKey(a.building_id, a.floor))
     // Ascensores y escaleras cruzan las plantas: se ven en todas.
     const shownAreas = data.areas.filter((a) => isCoreKind(a.kind) || onActiveFloor(a))
+    // El núcleo seleccionado usa lo que hay en el formulario, aún sin guardar.
+    const coreHeightOf = (a: Area) =>
+      (a.id === state.selectedAreaId ? state.previewHeightM : null) ??
+      a.height_m ??
+      DEFAULT_CORE_HEIGHT_M
+    const connectedFloors = (a: Area) => {
+      const id = doorsRef.current.find((door) => door.area_id === a.id)?.building_id
+      const building = data.buildings.find((b) => b.id === id)
+      if (!building) return []
+      const levels = data.floors.filter((f) => f.building_id === id).map((f) => f.level)
+      return floorSlabs(levels, building.height_m).map((slab) => slab.top)
+    }
+    const stairDesignOf = (a: Area) =>
+      (a.id === state.selectedAreaId ? state.previewStairDesign : null) ?? a.custom_kind
 
     setData('areas', {
       type: 'FeatureCollection',
@@ -923,21 +975,40 @@ export function MappingCanvas({
           ...feature.properties,
           selected: a.id === state.selectedAreaId,
           base,
-          top: core ? (a.height_m ?? DEFAULT_CORE_HEIGHT_M) : base + AREA_SLAB_M,
+          top: core ? coreHeightOf(a) : base + AREA_SLAB_M,
         }
-        // Una escalera se ve con sus peldaños y descansos, no como un cubo.
+        // Una escalera se ve con sus peldaños y descansos, y un ascensor con sus losas y cabina.
         const pieces =
           a.kind === 'stairs'
             ? stairPieces(
                 a.polygon,
-                a.height_m ?? DEFAULT_CORE_HEIGHT_M,
-                a.custom_kind === 'recta' ? 'recta' : 'u',
+                coreHeightOf(a),
+                parseStair(stairDesignOf(a)).design,
+                parseStair(stairDesignOf(a)).turn,
+                connectedFloors(a),
               )
-            : null
+            : a.kind === 'elevator'
+              ? (() => {
+                  const cfg = parseElevator(stairDesignOf(a))
+                  return elevatorPieces(
+                    a.polygon,
+                    coreHeightOf(a),
+                    cfg.floorsAbove,
+                    connectedFloors(a),
+                    cfg.doorSide,
+                  )
+                })()
+              : null
         if (pieces) {
           return pieces.map((piece) => ({
             ...feature,
-            properties: { ...feature.properties, base: piece.base, top: piece.top },
+            properties: {
+              ...feature.properties,
+              base: piece.base,
+              top: piece.top,
+              ...(piece.color ? { color: piece.color } : {}),
+              ...(piece.keepColor ? { keepColor: true } : {}),
+            },
             geometry: piece.polygon,
           }))
         }
@@ -1028,6 +1099,7 @@ export function MappingCanvas({
     hasDraft,
     tool,
     previewHeightM,
+    previewStairDesign,
     pins,
     selectedBuildingId,
     selectedFloor,
@@ -1059,6 +1131,10 @@ export function MappingCanvas({
     vertexMarkersRef.current = []
     rotationMarkerRef.current?.remove()
     rotationMarkerRef.current = null
+    moveMarkerRef.current?.remove()
+    moveMarkerRef.current = null
+    for (const marker of doorSideMarkersRef.current) marker.remove()
+    doorSideMarkersRef.current = []
 
     const draftSource = map.getSource('draft') as maplibregl.GeoJSONSource | undefined
     const vertexSource = map.getSource('draft-vertices') as maplibregl.GeoJSONSource | undefined
@@ -1100,8 +1176,56 @@ export function MappingCanvas({
       return
     }
 
+    // Mantiene sincronizados el polígono y todos los tiradores durante un arrastre
+    // sin tocar el estado de React: así la rotación, el giro y el movimiento son fluidos.
+    type RectDraft = Extract<Draft, { kind: 'rect' }>
+    let workingRect: RectDraft | null = draft.kind === 'rect' ? draft : null
+
+    const rotateHandlePos = (next: RectDraft, poly: Polygon, ring: Position[]): Position => {
+      const mid: Position = [(ring[1][0] + ring[2][0]) / 2, (ring[1][1] + ring[2][1]) / 2]
+      if (next.square) {
+        const center = polygonCentroid(poly)
+        const cPx = map.project(center as [number, number])
+        const mPx = map.project(mid as [number, number])
+        const dx = mPx.x - cPx.x
+        const dy = mPx.y - cPx.y
+        const len = Math.hypot(dx, dy) || 1
+        const ll = map.unproject([mPx.x + (dx / len) * 22, mPx.y + (dy / len) * 22])
+        return [ll.lng, ll.lat]
+      }
+      return mid
+    }
+
+    const syncRectVisual = (next: RectDraft) => {
+      workingRect = next
+      const nextPoly = draftPolygon(next)
+      if (!nextPoly) return
+      draftSource.setData({ type: 'Feature', properties: {}, geometry: nextPoly })
+      const ring = openRing(nextPoly.coordinates[0])
+      ring.forEach((pos, idx) => {
+        vertexMarkersRef.current[idx]?.setLngLat(pos as [number, number])
+      })
+      if (ring.length >= 4) {
+        rotationMarkerRef.current?.setLngLat(
+          rotateHandlePos(next, nextPoly, ring) as [number, number],
+        )
+        moveMarkerRef.current?.setLngLat(polygonCentroid(nextPoly) as [number, number])
+        doorSideMarkersRef.current.forEach((m, s) => {
+          const a = ring[s]
+          const b = ring[(s + 1) % 4]
+          m.setLngLat([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+        })
+      }
+    }
+
     // Ya cerrado: cada vértice pasa a ser un tirador que se puede arrastrar.
     vertexSource.setData(EMPTY)
+    const CORNER_SIGNS: ReadonlyArray<[number, number]> = [
+      [-1, -1],
+      [1, -1],
+      [1, 1],
+      [-1, 1],
+    ]
     vertices.forEach((position, index) => {
       const el = document.createElement('div')
       el.className = 'mapping-vertex'
@@ -1109,17 +1233,64 @@ export function MappingCanvas({
         .setLngLat(position as [number, number])
         .addTo(map)
 
+      let pinnedOpposite: Position | null = null
+      marker.on('dragstart', () => {
+        if (!workingRect?.square) return
+        const basePoly = draftPolygon(workingRect)
+        const baseRing = basePoly ? openRing(basePoly.coordinates[0]) : []
+        pinnedOpposite = baseRing.length >= 4 ? baseRing[(index + 2) % 4] : null
+      })
+
+      const resizeSquare = (lng: number, lat: number, snap: boolean): RectDraft | null => {
+        const base = workingRect
+        if (!base?.square || !pinnedOpposite) return null
+        const target: Position = snap
+          ? keepInFloor(
+              (useMappingEditor.getState().snapEnabled
+                ? snapToPolygons([lng, lat], snapReferences(), SNAP_TOLERANCE_M)?.position
+                : null) ?? [lng, lat],
+            )
+          : [lng, lat]
+        const proj = localProjection(pinnedOpposite[1], pinnedOpposite[0])
+        const p = proj.toXY(target)
+        const cos = Math.cos(-base.rotationRad)
+        const sin = Math.sin(-base.rotationRad)
+        const lx = p.x * cos - p.y * sin
+        const ly = p.x * sin + p.y * cos
+        const [sx, sy] = CORNER_SIGNS[index % 4]
+        const side = Math.max(1, Math.max(lx * sx, ly * sy))
+        const ox = sx < 0 ? -side : 0
+        const oy = sy < 0 ? -side : 0
+        const rCos = Math.cos(base.rotationRad)
+        const rSin = Math.sin(base.rotationRad)
+        const anchor = proj.toPosition({
+          x: ox * rCos - oy * rSin,
+          y: ox * rSin + oy * rCos,
+        })
+        return { ...base, anchor, widthM: side, heightM: side }
+      }
+
       marker.on('drag', () => {
         const { lng, lat } = marker.getLngLat()
+        if (workingRect?.square) {
+          const next = resizeSquare(lng, lat, false)
+          if (next) syncRectVisual(next)
+          return
+        }
         const next = [...draftVertices(useMappingEditor.getState().draft ?? draft)]
         next[index] = [lng, lat]
         drawDraftPreview(next)
       })
       marker.on('dragend', () => {
         const state = useMappingEditor.getState()
+        const { lng, lat } = marker.getLngLat()
+        if (workingRect?.square) {
+          const next = resizeSquare(lng, lat, true)
+          if (next) state.commitDraft(next)
+          return
+        }
         const current = state.draft ?? draft
         const next = [...draftVertices(current)]
-        const { lng, lat } = marker.getLngLat()
         const snap = state.snapEnabled
           ? snapToPolygons([lng, lat], snapReferences(), SNAP_TOLERANCE_M)
           : null
@@ -1134,8 +1305,8 @@ export function MappingCanvas({
 
     if (draft.kind === 'rect' && polygon) {
       const ring = openRing(polygon.coordinates[0])
-      // A media altura del lado que sale del ancla: es el que marca el giro.
-      const handleAt: Position = [(ring[1][0] + ring[2][0]) / 2, (ring[1][1] + ring[2][1]) / 2]
+      // En ascensores sale un poco del borde para no pisar el selector de puerta.
+      const handleAt = rotateHandlePos(draft, polygon, ring)
       const el = document.createElement('div')
       el.className = 'mapping-rotate-handle'
       el.title = 'Arrastra para girar'
@@ -1143,26 +1314,103 @@ export function MappingCanvas({
         .setLngLat(handleAt as [number, number])
         .addTo(map)
 
-      const applyRotation = (commit: boolean) => {
-        const state = useMappingEditor.getState()
-        const current = state.draft
-        if (current?.kind !== 'rect') return
-        const { lng, lat } = marker.getLngLat()
+      const computeRotated = (lng: number, lat: number): RectDraft | null => {
+        const current = workingRect
+        if (!current) return null
+        if (current.square) {
+          const poly = draftPolygon(current)
+          if (!poly) return null
+          const center = polygonCentroid(poly)
+          const proj = localProjection(center[1], center[0])
+          const v = proj.toXY([lng, lat])
+          const rotationRad = Math.atan2(v.y, v.x)
+          const half = current.widthM / 2
+          const cos = Math.cos(rotationRad)
+          const sin = Math.sin(rotationRad)
+          const anchor = proj.toPosition({
+            x: -half * cos - -half * sin,
+            y: -half * sin + -half * cos,
+          })
+          return { ...current, anchor, rotationRad }
+        }
         const rotationRad = rotationFromHandle(
           current.anchor,
           [lng, lat],
           current.widthM,
           current.heightM,
         )
-        const next: Draft = { ...current, rotationRad }
-        if (commit) state.commitDraft(next)
-        else state.setDraft(next)
+        return { ...current, rotationRad }
       }
-      marker.on('drag', () => applyRotation(false))
-      marker.on('dragend', () => applyRotation(true))
+      marker.on('drag', () => {
+        const { lng, lat } = marker.getLngLat()
+        const next = computeRotated(lng, lat)
+        if (next) syncRectVisual(next)
+      })
+      marker.on('dragend', () => {
+        const { lng, lat } = marker.getLngLat()
+        const next = computeRotated(lng, lat)
+        if (next) useMappingEditor.getState().commitDraft(next)
+      })
       rotationMarkerRef.current = marker
+
+      // Tirador central para mover todo el rectángulo/cuadrado prehecho.
+      const center = polygonCentroid(polygon)
+      const moveEl = document.createElement('div')
+      moveEl.className = 'mapping-move-handle'
+      moveEl.title = 'Arrastra para mover'
+      const moveMarker = new maplibregl.Marker({ element: moveEl, draggable: true })
+        .setLngLat(center as [number, number])
+        .addTo(map)
+      const applyMove = (commit: boolean) => {
+        const current = workingRect
+        if (!current) return
+        const poly = draftPolygon(current)
+        if (!poly) return
+        const prevCenter = polygonCentroid(poly)
+        const { lng, lat } = moveMarker.getLngLat()
+        const anchor: Position = [
+          current.anchor[0] + (lng - prevCenter[0]),
+          current.anchor[1] + (lat - prevCenter[1]),
+        ]
+        const next: RectDraft = { ...current, anchor }
+        if (commit) useMappingEditor.getState().commitDraft(next)
+        else syncRectVisual(next)
+      }
+      moveMarker.on('drag', () => applyMove(false))
+      moveMarker.on('dragend', () => applyMove(true))
+      moveMarkerRef.current = moveMarker
+
+      // En ascensores, cada lado tiene un selector para indicar dónde va la puerta.
+      if (draft.square && ring.length >= 4) {
+        const activeSide = parseElevator(useMappingEditor.getState().previewStairDesign).doorSide
+        for (let s = 0; s < 4; s++) {
+          const a = ring[s]
+          const b = ring[(s + 1) % 4]
+          const sideEl = document.createElement('div')
+          sideEl.className = `mapping-door-side${activeSide === s ? ' is-active' : ''}`
+          sideEl.title = `Puerta en lado ${s + 1}`
+          sideEl.addEventListener('mousedown', (ev) => ev.stopPropagation())
+          sideEl.addEventListener('click', (ev) => {
+            ev.stopPropagation()
+            const st = useMappingEditor.getState()
+            const cfg = parseElevator(st.previewStairDesign)
+            st.setPreviewStairDesign(elevatorValue(cfg.floorsAbove, cfg.floorsBelow, s))
+          })
+          const sideMarker = new maplibregl.Marker({ element: sideEl })
+            .setLngLat([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])
+            .addTo(map)
+          doorSideMarkersRef.current.push(sideMarker)
+        }
+      }
     }
   }, [draft])
+
+  useEffect(() => {
+    const activeSide = parseElevator(previewStairDesign).doorSide
+    doorSideMarkersRef.current.forEach((m, s) => {
+      m.getElement().classList.toggle('is-active', activeSide === s)
+    })
+  }, [previewStairDesign])
 
   // La altura del borrador sigue al campo del formulario. Va por su cuenta y no
   // dentro del efecto del borrador, que recrea todos los tiradores de vértice:

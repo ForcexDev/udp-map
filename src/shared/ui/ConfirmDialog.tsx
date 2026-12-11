@@ -38,6 +38,8 @@ export function ConfirmDialog({
           {cancelText}
         </Button>
         <Button
+          // Con el foco aquí, Enter confirma.
+          autoFocus
           onClick={() => {
             onConfirm()
             onOpenChange(false)

@@ -252,6 +252,8 @@ una sala del importador sobre ella, toma el nombre de la sala.
 Las escaleras se dibujan con peldaños y descanso (`stairShapes.ts`; diseño en
 `custom_kind`: `u` o `recta`). Poner una puerta en un núcleo crea además su
 nodo de grafo en ese piso y lo une con los pisos vecinos.
+«Conectar a edificio» ajusta la altura del núcleo al último piso y pone una
+puerta por planta; rechaza edificios a más de 15 m o sin pisos.
 Ascensores y escaleras son áreas `elevator`/`stairs` sin edificio ni planta,
 con `height_m` propio, visibles en todos los pisos. La herramienta Puerta (O)
 crea nodos `door` del grafo en el borde de una sala o de un cubo;

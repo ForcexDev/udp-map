@@ -37,6 +37,8 @@ export type Draft =
       widthM: number
       heightM: number
       rotationRad: number
+      /** Los ascensores son siempre cuadrados: redimensionar desde una esquina mantiene el cuadrado. */
+      square?: boolean
       /**
        * `edge`: solo está el ancla y se busca el final del primer lado, en el
        * ángulo que sea. `sizing`: ese lado quedó fijo y se abre el fondo en
@@ -154,6 +156,12 @@ interface MappingEditorState {
 
   /** Se está dibujando un ascensor o una escalera, no un área corriente. */
   newCoreKind: 'elevator' | 'stairs' | null
+  /** Ascensor o escalera que espera un clic en el edificio al que conectarse. */
+  connectingCoreId: string | null
+  setConnectingCore: (areaId: string | null) => void
+  /** Diseño de escalera elegido en el formulario y aún sin guardar. */
+  previewStairDesign: string | null
+  setPreviewStairDesign: (design: string | null) => void
   startCore: (kind: 'elevator' | 'stairs') => void
 
   /** La sala del catálogo que espera un clic en el mapa para nacer como pin. */
@@ -208,7 +216,14 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
   const clearDraft = () => {
     past = []
     future = []
-    set({ draft: null, canUndo: false, canRedo: false, newCoreKind: null })
+    set({
+      draft: null,
+      canUndo: false,
+      canRedo: false,
+      newCoreKind: null,
+      connectingCoreId: null,
+      previewStairDesign: null,
+    })
   }
 
   return {
@@ -300,6 +315,10 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
     },
 
     newCoreKind: null,
+    connectingCoreId: null,
+    setConnectingCore: (areaId) => set({ connectingCoreId: areaId }),
+    previewStairDesign: null,
+    setPreviewStairDesign: (design) => set({ previewStairDesign: design }),
     startCore: (kind) => {
       clearDraft()
       // Fuera de toda planta: el cubo cruza los pisos y puede quedar fuera
