@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -24,7 +24,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { Spinner } from '@/shared/ui/Spinner'
-import { createPin, fetchPins } from '@/features/pins/api'
+import { createPin, deletePin, fetchPins } from '@/features/pins/api'
 import { useMapping } from './useMapping'
 import { indoorLocationAt, mappingSnapshot } from './mappingCache'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -43,12 +43,15 @@ import {
   addFloor,
   createArea,
   createAreas,
+  createBuilding,
   deleteArea,
   deleteBuilding,
   deleteFloor,
   fetchFacultyMapping,
   updateArea,
   upsertBuilding,
+  type AreaInput,
+  type BuildingInput,
 } from './api'
 import { MappingCanvas } from './MappingCanvas'
 import {
@@ -63,6 +66,9 @@ import { buildExport, downloadExport } from './export'
 import { draftPolygon, floorKey, useMappingEditor, type Tool } from './editorStore'
 import { floorName } from './areaStyles'
 import { planFloors } from './floorPlan'
+import { useUndoStack } from './undoStack'
+import { uniqueBuildingId } from './buildingId'
+import type { Area, Building } from '@/shared/types/database'
 import { foldText } from '@/shared/utils/text'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -106,7 +112,17 @@ export function MappingPage() {
   const canRedo = useMappingEditor((s) => s.canRedo)
 
   const [mode, setMode] = useState<Mode>('draw')
-  const [drawingBuilding, setDrawingBuilding] = useState(false)
+  // Crear un edificio y retrazar uno existente eran el mismo booleano, y el
+  // guardado decidía cuál era mirando la SELECCIÓN. Elegir otro edificio en el
+  // árbol a mitad de un alta convertía «crear Cofradía» en «sobrescribir E441»:
+  // mismo id, otra huella, otro nombre. Ahora el modo dice qué edificio se toca.
+  const [buildingMode, setBuildingMode] = useState<
+    { kind: 'new' } | { kind: 'reshape'; id: string } | null
+  >(null)
+  const drawingBuilding = buildingMode !== null
+  const setDrawingBuilding = (on: false) => {
+    if (!on) setBuildingMode(null)
+  }
   const [confirmDelete, setConfirmDelete] = useState<
     | { kind: 'building'; id: string; name: string }
     | { kind: 'floor'; buildingId: string; level: number; areas: number }
@@ -181,8 +197,15 @@ export function MappingPage() {
         [],
       )
     },
-    onSuccess: () => {
+    onSuccess: (pin) => {
       const room = useMappingEditor.getState().pendingRoom
+      pushUndo({
+        label: `colocar ${room?.code ?? 'la sala'}`,
+        undo: async () => {
+          await deletePin(pin)
+          void pinsQuery.refetch()
+        },
+      })
       showToast(`${room?.code ?? 'Sala'} colocada.`)
       useMappingEditor.getState().setPendingRoom(null)
       void pinsQuery.refetch()
@@ -241,6 +264,18 @@ export function MappingPage() {
         (selectedFloor === null ? (selectedBuilding?.footprint ?? null) : null))
 
   const viewMode = useMappingEditor((s) => s.viewMode)
+
+  // Elegir otro edificio (o una planta, o el exterior) abandona el alta o el
+  // retrazado en curso. Seguir en el modo con otra selección es lo que hacía
+  // que el guardado cayera sobre el edificio equivocado.
+  useEffect(() => {
+    if (!buildingMode) return
+    const stillOnIt =
+      buildingMode.kind === 'new'
+        ? selectedBuildingId === null
+        : selectedBuildingId === buildingMode.id && selectedFloor === null
+    if (!stillOnIt) setBuildingMode(null)
+  }, [buildingMode, selectedBuildingId, selectedFloor])
   const activeLevel = useMappingEditor((s) => s.activeLevel)
 
   // Dónde cae lo que se dibuje, siempre a la vista mientras hay una herramienta
@@ -366,6 +401,42 @@ export function MappingPage() {
     [showToast],
   )
 
+  // ── Deshacer lo guardado ──
+  const pushUndo = useUndoStack((s) => s.push)
+  const undoEntries = useUndoStack((s) => s.entries)
+  const [undoing, setUndoing] = useState(false)
+
+  // La pila es de esta facultad: deshacer en otra tocaría filas que no se ven.
+  useEffect(() => {
+    useUndoStack.getState().clear()
+  }, [facultyId])
+
+  /**
+   * Ctrl+Z y el botón: primero el borrador en curso (lo que se está dibujando),
+   * y solo sin borrador, lo último que se guardó.
+   */
+  const undoLast = async () => {
+    const editor = useMappingEditor.getState()
+    if (editor.canUndo) return editor.undo()
+    if (undoing) return
+    const entry = useUndoStack.getState().pop()
+    if (!entry) return
+    setUndoing(true)
+    try {
+      await entry.undo()
+      showToast(`Deshecho: ${entry.label}.`)
+    } catch (error) {
+      reportError(error, `No se pudo deshacer: ${entry.label}.`)
+    } finally {
+      setUndoing(false)
+      useMappingEditor.getState().selectArea(null)
+      invalidate()
+    }
+  }
+  // Los atajos se registran una vez; leen la versión viva por aquí.
+  const undoLastRef = useRef(undoLast)
+  undoLastRef.current = undoLast
+
   /**
    * A qué edificio y planta pertenece un área recién trazada.
    *
@@ -427,7 +498,9 @@ export function MappingPage() {
     // Retrazar una huella ES dibujar un edificio. Sin esto, el panel se
     // cambiaría al formulario de área en cuanto apareciera el borrador, porque
     // la rama del edificio exige que no haya ninguno.
-    if (!facultyEdit && selectedBuilding && selectedFloor === null) setDrawingBuilding(true)
+    if (!facultyEdit && selectedBuilding && selectedFloor === null) {
+      setBuildingMode({ kind: 'reshape', id: selectedBuilding.id })
+    }
     useMappingEditor.getState().commitDraft({
       kind: 'ring',
       ring: openRing(polygon.coordinates[0]),
@@ -506,13 +579,15 @@ export function MappingPage() {
         values.kind === 'other' && values.customKind.trim() ? values.customKind.trim() : null
 
       if (selectedArea) {
-        return updateArea(selectedArea.id, {
+        const previous = selectedArea
+        const area = await updateArea(selectedArea.id, {
           name: values.name.trim(),
           kind: values.kind,
           custom_kind: customKind,
           color: values.color,
           polygon,
         })
+        return { area, previous }
       }
 
       // En la vista por planta no hay edificio fijado, así que se deduce del
@@ -520,7 +595,7 @@ export function MappingPage() {
       // es exterior.
       const target = resolveTargetFloor(polygon)
 
-      return createArea({
+      const area = await createArea({
         faculty_id: facultyId,
         building_id: target.buildingId,
         floor: target.floor,
@@ -530,9 +605,21 @@ export function MappingPage() {
         polygon,
         color: values.color,
       })
+      return { area, previous: null }
     },
-    onSuccess: () => {
-      showToast('Área guardada.')
+    onSuccess: ({ area, previous }) => {
+      pushUndo(
+        previous
+          ? {
+              label: `editar «${previous.name}»`,
+              undo: async () => {
+                const { name, kind, custom_kind, color, polygon } = previous
+                await updateArea(previous.id, { name, kind, custom_kind, color, polygon })
+              },
+            }
+          : { label: `crear «${area.name}»`, undo: () => deleteArea(area.id) },
+      )
+      showToast('Área guardada. Ctrl+Z lo deshace.')
       useMappingEditor.getState().resetHistory()
       useMappingEditor.getState().selectArea(null)
       invalidate()
@@ -550,8 +637,18 @@ export function MappingPage() {
       // con un 23514 y el edificio no se guardaba.
       const typed = Number(values.height_m)
       const height = values.height_m.trim() === '' || !(typed > 0) ? null : typed
-      return upsertBuilding({
-        id: selectedBuilding?.id ?? slugify(facultyId, values.short_name || values.name),
+      // El edificio que se toca sale del MODO, nunca de la selección a secas.
+      const previous =
+        buildingMode?.kind === 'new'
+          ? null
+          : (mapping.buildings.find(
+              (b) =>
+                b.id === (buildingMode?.kind === 'reshape' ? buildingMode.id : selectedBuildingId),
+            ) ?? null)
+      const input = {
+        id:
+          previous?.id ??
+          uniqueBuildingId(facultyId, values.short_name || values.name, mapping.buildings),
         faculty_id: facultyId,
         name: values.name.trim(),
         short_name: values.short_name.trim() || null,
@@ -560,12 +657,14 @@ export function MappingPage() {
           .map((a) => a.trim())
           .filter(Boolean),
         footprint: polygon,
-        default_floor: selectedBuilding?.default_floor ?? 1,
+        default_floor: previous?.default_floor ?? 1,
         height_m: height,
         color: values.color.trim() || null,
-      })
+      }
+      const building = previous ? await upsertBuilding(input) : await createBuilding(input)
+      return { building, previous }
     },
-    onSuccess: async (building, values) => {
+    onSuccess: async ({ building, previous }, values) => {
       setDrawingBuilding(false)
       useMappingEditor.getState().resetHistory()
       // Las plantas salen de los contadores del formulario. Un edificio nuevo
@@ -578,19 +677,52 @@ export function MappingPage() {
       try {
         // En serie y no en paralelo: si una falla, las anteriores quedan hechas
         // y el aviso dice la verdad sobre lo que no se aplicó.
+        const removedLabels = new Map(
+          mapping.floors
+            .filter((f) => f.building_id === building.id && plan.remove.includes(f.level))
+            .map((f) => [f.level, f.label]),
+        )
         for (const level of plan.add) await addFloor(building.id, level, null)
         for (const level of plan.remove) await deleteFloor(building.id, level)
+        const name = building.short_name || building.name
+        pushUndo(
+          previous
+            ? {
+                label: `editar el edificio ${previous.short_name || previous.name}`,
+                undo: async () => {
+                  await upsertBuilding(buildingInput(previous))
+                  for (const level of plan.add) await deleteFloor(building.id, level)
+                  for (const level of plan.remove) {
+                    await addFloor(building.id, level, removedLabels.get(level) ?? null)
+                  }
+                },
+              }
+            : {
+                label: `crear el edificio ${name}`,
+                undo: async () => {
+                  useMappingEditor.getState().selectOutdoor()
+                  await deleteBuilding(building.id)
+                },
+              },
+        )
         showToast(
           plan.blocked.length > 0
             ? `Edificio guardado. ${plan.blocked.map((l) => floorName(l, null)).join(', ')} tiene salas y no se quitó: bórralo desde el árbol.`
-            : 'Edificio guardado.',
+            : 'Edificio guardado. Ctrl+Z lo deshace.',
         )
       } catch (error) {
         reportError(error, 'El edificio se guardó, pero no se pudieron ajustar sus plantas.')
       }
       invalidate()
     },
-    onError: (error) => reportError(error, 'No se pudo guardar el edificio.'),
+    onError: (error) => {
+      if (isDuplicateKey(error)) {
+        return showToast(
+          'Ya hay un edificio con ese id. Cambia el nombre corto y vuelve a guardar.',
+        )
+      }
+      reportError(error, 'No se pudo guardar el edificio.')
+    },
   })
 
   const splitArea = useMutation({
@@ -615,6 +747,12 @@ export function MappingPage() {
       )
     },
     onSuccess: (created) => {
+      pushUndo({
+        label: `dividir en ${created.length} áreas`,
+        undo: async () => {
+          for (const area of created) await deleteArea(area.id)
+        },
+      })
       showToast(`${created.length} áreas creadas. Renómbralas una a una.`)
       useMappingEditor.getState().resetHistory()
       invalidate()
@@ -645,6 +783,12 @@ export function MappingPage() {
       )
     },
     onSuccess: (created) => {
+      pushUndo({
+        label: `copiar ${created.length} áreas de planta`,
+        undo: async () => {
+          for (const area of created) await deleteArea(area.id)
+        },
+      })
       showToast(`${created.length} áreas copiadas. Ajusta las que cambien.`)
       invalidate()
     },
@@ -658,26 +802,76 @@ export function MappingPage() {
   const floorMutation = useMutation({
     mutationFn: ({ buildingId, level }: { buildingId: string; level: number }) =>
       addFloor(buildingId, level, null),
-    onSuccess: () => invalidate(),
+    onSuccess: (_floor, { buildingId, level }) => {
+      pushUndo({
+        label: `agregar ${floorName(level, null)}`,
+        undo: () => deleteFloor(buildingId, level),
+      })
+      invalidate()
+    },
     onError: (error) => reportError(error, 'No se pudo agregar la planta.'),
   })
 
   const removeMutation = useMutation({
     mutationFn: async (target: NonNullable<typeof confirmDelete>) => {
-      if (target.kind === 'building') return deleteBuilding(target.id)
-      if (target.kind === 'floor') return deleteFloor(target.buildingId, target.level)
+      // La foto se toma ANTES de borrar: es lo único con lo que se puede
+      // reconstruir después, porque la cascada se lleva plantas y áreas.
+      if (target.kind === 'building') {
+        const building = mapping.buildings.find((b) => b.id === target.id)
+        const floors = mapping.floors.filter((f) => f.building_id === target.id)
+        const areas = mapping.areas.filter((a) => a.building_id === target.id)
+        await deleteBuilding(target.id)
+        if (building) {
+          pushUndo({
+            label: `borrar el edificio ${building.short_name || building.name}`,
+            undo: async () => {
+              await createBuilding(buildingInput(building))
+              for (const f of floors) await addFloor(f.building_id, f.level, f.label)
+              await createAreas(areas.map(areaInput))
+            },
+          })
+        }
+        return
+      }
+      if (target.kind === 'floor') {
+        const label =
+          mapping.floors.find(
+            (f) => f.building_id === target.buildingId && f.level === target.level,
+          )?.label ?? null
+        const areas = mapping.areas.filter(
+          (a) => a.building_id === target.buildingId && a.floor === target.level,
+        )
+        await deleteFloor(target.buildingId, target.level)
+        pushUndo({
+          label: `borrar ${floorName(target.level, label)}`,
+          undo: async () => {
+            await addFloor(target.buildingId, target.level, label)
+            await createAreas(areas.map(areaInput))
+          },
+        })
+        return
+      }
       if (target.kind === 'faculty') return removeFaculty.mutateAsync(target.id)
-      return deleteArea(target.id)
+      const area = mapping.areas.find((a) => a.id === target.id)
+      await deleteArea(target.id)
+      if (area) {
+        pushUndo({
+          label: `borrar «${area.name}»`,
+          undo: async () => {
+            await createArea(areaInput(area))
+          },
+        })
+      }
     },
     onSuccess: (_data, target) => {
       // La facultad ya avisó y ya reseleccionó en su propia mutación.
       if (target.kind === 'faculty') return
       showToast(
         target.kind === 'building'
-          ? 'Edificio eliminado.'
+          ? 'Edificio eliminado. Ctrl+Z lo restaura.'
           : target.kind === 'floor'
-            ? 'Planta eliminada.'
-            : 'Área eliminada.',
+            ? 'Planta eliminada. Ctrl+Z la restaura.'
+            : 'Área eliminada. Ctrl+Z la restaura.',
       )
       setConfirmDelete(null)
       useMappingEditor.getState().resetHistory()
@@ -708,7 +902,7 @@ export function MappingPage() {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
         e.preventDefault()
         if (e.shiftKey) state.redo()
-        else state.undo()
+        else void undoLastRef.current()
         return
       }
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
@@ -915,9 +1109,15 @@ export function MappingPage() {
               />
 
               <ToolButton
-                disabled={!canUndo}
-                onClick={() => useMappingEditor.getState().undo()}
-                title="Deshacer (Ctrl+Z)"
+                disabled={undoing || (!canUndo && undoEntries.length === 0)}
+                onClick={() => void undoLast()}
+                title={
+                  canUndo
+                    ? 'Deshacer el último trazo (Ctrl+Z)'
+                    : undoEntries.length > 0
+                      ? `Deshacer: ${undoEntries[undoEntries.length - 1].label} (Ctrl+Z)`
+                      : 'Nada que deshacer'
+                }
               >
                 <Undo2 size={15} />
               </ToolButton>
@@ -996,7 +1196,7 @@ export function MappingPage() {
                     onAddBuilding={() => {
                       useMappingEditor.getState().selectBuilding(null)
                       useMappingEditor.getState().setTool('rect')
-                      setDrawingBuilding(true)
+                      setBuildingMode({ kind: 'new' })
                     }}
                     onAddFloor={(buildingId, level) => floorMutation.mutate({ buildingId, level })}
                     onRemoveFloor={(buildingId, level) =>
@@ -1172,12 +1372,41 @@ function facultySlug(name: string): string {
 }
 
 /** id estable y legible a partir del código o el nombre. */
-function slugify(facultyId: string, source: string): string {
-  const slug = foldText(source)
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    .slice(0, 40)
-  return `${facultyId}-${slug || Date.now().toString(36)}`
+/** Lo necesario para volver a crear un edificio idéntico (mismo id). */
+function buildingInput(b: Building): BuildingInput {
+  return {
+    id: b.id,
+    faculty_id: b.faculty_id,
+    name: b.name,
+    short_name: b.short_name,
+    aliases: b.aliases,
+    footprint: b.footprint,
+    default_floor: b.default_floor,
+    height_m: b.height_m,
+    color: b.color,
+    sort_order: b.sort_order,
+  }
+}
+
+/** Lo necesario para volver a crear un área (con id nuevo). */
+function areaInput(a: Area): AreaInput {
+  return {
+    faculty_id: a.faculty_id,
+    building_id: a.building_id,
+    floor: a.floor,
+    kind: a.kind,
+    custom_kind: a.custom_kind,
+    name: a.name,
+    polygon: a.polygon,
+    color: a.color,
+    sort_order: a.sort_order,
+  }
+}
+
+/** 23505 en Postgres; el almacén demo lanza su propio código. */
+function isDuplicateKey(error: unknown): boolean {
+  const e = error as { code?: string; message?: string } | null
+  return e?.code === '23505' || e?.message === 'BUILDING_ID_TAKEN'
 }
 
 function ToolButton({

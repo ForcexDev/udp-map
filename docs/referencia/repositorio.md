@@ -255,6 +255,20 @@ se lleva sus salas en cascada, y eso se hace desde el árbol, que lo confirma.
 Un área dibujada con «Exterior» elegido sobre un edificio, o con el edificio
 elegido y sin planta, ofrece elegir uno de sus pisos antes de guardar.
 
+Crear y retrazar un edificio son modos distintos en `MappingPage`
+(`buildingMode`), y elegir otro edificio abandona el que esté en curso. Antes
+el guardado tomaba el id de la selección, y elegir un edificio a mitad de un
+alta sobrescribía ese edificio. Un alta usa `createBuilding` (INSERT, nunca
+upsert) con un id libre de `buildingId.ts`.
+
+`undoStack.ts` guarda la inversa de cada operación ya guardada: crear, editar
+y borrar edificios, plantas y áreas, dividir, copiar planta y colocar salas.
+Ctrl+Z deshace primero el borrador y, sin borrador, lo último guardado. La pila
+se vacía al cambiar de facultad. Restaurar lo borrado crea filas nuevas, así que
+las áreas cambian de id y no vuelve lo que colgaba de ellas, como nodos de
+navegación o el `area_id` de un pin. El grafo de navegación y las facultades
+no entran en la pila.
+
 El editor permite selección, rectángulos, polígonos y calco, edición de vértices,
 ajuste a referencias y modo ortogonal, división y copia entre plantas. Consulta
 los handlers de teclado de `MappingPage` y los modos de `editorStore` antes de

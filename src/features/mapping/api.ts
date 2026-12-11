@@ -117,6 +117,26 @@ export async function upsertBuilding(input: BuildingInput): Promise<Building> {
   return data as Building
 }
 
+/**
+ * Crea un edificio y FALLA si el id ya existe.
+ *
+ * El id sale del nombre, así que dos edificios con nombre parecido chocan. Con
+ * `upsert` el nuevo sobrescribía al viejo sin avisar: el de al lado tomaba la
+ * huella y el nombre del recién dibujado y «desaparecía». Un alta nunca debe
+ * poder pisar otra fila.
+ */
+export async function createBuilding(input: BuildingInput): Promise<Building> {
+  if (!supabase) return mappingDemoDb.createBuilding(input)
+
+  const { data, error } = await supabase
+    .from('buildings')
+    .insert({ ...input, sort_order: input.sort_order ?? 0 })
+    .select()
+    .single()
+  if (error) throw error
+  return data as Building
+}
+
 /** Borra el edificio y, en cascada, sus plantas y las áreas de esas plantas. */
 export async function deleteBuilding(buildingId: string): Promise<void> {
   if (!supabase) return mappingDemoDb.deleteBuilding(buildingId)

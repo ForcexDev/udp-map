@@ -357,7 +357,7 @@ export function MappingProperties({
   if (drawingBuilding || (selectedBuilding && selectedFloor === null && !draft)) {
     return (
       <Panel
-        title={drawingBuilding ? 'Edificio nuevo' : 'Edificio'}
+        title={drawingBuilding && !selectedBuilding ? 'Edificio nuevo' : 'Edificio'}
         polygon={activePolygon}
         vertices={vertices}
         onEditShape={onEditShape}

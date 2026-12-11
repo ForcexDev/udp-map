@@ -269,12 +269,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         // Arranca cenital; el efecto de `pitched` la enciende al inclinar.
         layout: { visibility: map.getPitch() > 5 ? 'visible' : 'none' },
         paint: {
-          'fill-extrusion-color': [
-            'case',
-            ['get', 'active'],
-            BUILDING_COLOR,
-            ['get', 'color'],
-          ],
+          'fill-extrusion-color': ['case', ['get', 'active'], BUILDING_COLOR, ['get', 'color']],
           'fill-extrusion-height': ['get', 'top'],
           'fill-extrusion-base': ['get', 'base'],
           'fill-extrusion-opacity': 0.75,
@@ -474,9 +469,10 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         // Las elevadas primero: con el mapa inclinado son las que se ven, y la
         // copia plana está filtrada.
         const hits = map.queryRenderedFeatures(e.point, {
-          layers: map.getLayoutProperty('areas-3d', 'visibility') === 'visible'
-            ? ['areas-3d', 'areas-fill']
-            : ['areas-fill'],
+          layers:
+            map.getLayoutProperty('areas-3d', 'visibility') === 'visible'
+              ? ['areas-3d', 'areas-fill']
+              : ['areas-fill'],
         })
         if (hits.length > 0) {
           state.selectArea(String(hits[0].properties?.id))
@@ -538,6 +534,37 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         const point = resolvePoint(e.lngLat, ring[ring.length - 1])
         state.commitDraft({ kind: 'ring', ring: [...ring, point], phase: 'drawing' })
       }
+    })
+
+    // ── Clic derecho: deshace el último punto ──
+    // Ctrl+Z ya deshacía, pero obliga a soltar el ratón; trazando un polígono
+    // largo, el error se corrige sin dejar de apuntar. Arrastrar con el botón
+    // derecho sigue girando el mapa: solo cuenta como clic si apenas se movió.
+    let rightDownAt: maplibregl.Point | null = null
+    map.on('mousedown', (e) => {
+      rightDownAt = e.originalEvent.button === 2 ? e.point : null
+    })
+    map.on('contextmenu', (e) => {
+      e.preventDefault()
+      const start = rightDownAt
+      rightDownAt = null
+      if (start && Math.hypot(start.x - e.point.x, start.y - e.point.y) > 4) return
+
+      const state = useMappingEditor.getState()
+      const current = state.draft
+      if (current?.kind === 'ring' && current.phase === 'drawing') {
+        const ring = current.ring.slice(0, -1)
+        if (ring.length === 0) {
+          state.resetHistory()
+          return
+        }
+        state.commitDraft({ kind: 'ring', ring, phase: 'drawing' })
+        drawDraftPreview([...ring, resolvePoint(e.lngLat, ring[ring.length - 1])])
+        return
+      }
+      // Un rectángulo a medio abrir solo tiene su primera esquina: quitarla es
+      // empezar de nuevo.
+      if (current?.kind === 'rect' && current.phase === 'sizing') state.resetHistory()
     })
 
     // Doble clic cierra el polígono sin tener que apuntar al primer vértice.
@@ -1008,6 +1035,74 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
     }
   }
 
+  // ── WASD: mover el mapa sin soltar el ratón ──
+  // Trazando con zoom alto, el siguiente punto suele quedar fuera de pantalla.
+  // Arrastrar para desplazarse corta el trazo; con el teclado la mano del ratón
+  // sigue apuntando. Se mueve mientras la tecla está pulsada, a velocidad
+  // constante en píxeles, así que respeta el giro del mapa: W es «arriba en la
+  // pantalla», no el norte.
+  useEffect(() => {
+    const PAN_PX_PER_S = 700
+    const held = new Set<string>()
+    let frame = 0
+    let last = 0
+
+    const isTyping = (target: EventTarget | null) =>
+      target instanceof HTMLElement &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)
+
+    const step = (now: number) => {
+      const map = mapRef.current
+      if (!map || held.size === 0) {
+        frame = 0
+        return
+      }
+      const dt = last ? Math.min(now - last, 50) / 1000 : 0
+      last = now
+      const dx = (held.has('d') ? 1 : 0) - (held.has('a') ? 1 : 0)
+      const dy = (held.has('s') ? 1 : 0) - (held.has('w') ? 1 : 0)
+      if (dx || dy) map.panBy([dx * PAN_PX_PER_S * dt, dy * PAN_PX_PER_S * dt], { duration: 0 })
+      frame = requestAnimationFrame(step)
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      const key = e.key.toLowerCase()
+      if (!['w', 'a', 's', 'd'].includes(key)) return
+      if (e.ctrlKey || e.metaKey || e.altKey || isTyping(e.target)) return
+      e.preventDefault()
+      // Un toque corto también mueve: sin este empujón inicial, pulsar y soltar
+      // en el mismo fotograma no desplazaba nada.
+      if (!e.repeat && !held.has(key)) {
+        const nudge = 60
+        mapRef.current?.panBy(
+          [
+            key === 'd' ? nudge : key === 'a' ? -nudge : 0,
+            key === 's' ? nudge : key === 'w' ? -nudge : 0,
+          ],
+          { duration: 120 },
+        )
+      }
+      held.add(key)
+      if (!frame) {
+        last = 0
+        frame = requestAnimationFrame(step)
+      }
+    }
+    const onKeyUp = (e: KeyboardEvent) => held.delete(e.key.toLowerCase())
+    // Soltar la ventana con una tecla pulsada dejaría el mapa deslizándose solo.
+    const onBlur = () => held.clear()
+
+    window.addEventListener('keydown', onKeyDown)
+    window.addEventListener('keyup', onKeyUp)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      window.removeEventListener('keydown', onKeyDown)
+      window.removeEventListener('keyup', onKeyUp)
+      window.removeEventListener('blur', onBlur)
+      cancelAnimationFrame(frame)
+    }
+  }, [])
+
   // El cursor dice qué va a pasar al hacer clic.
   useEffect(() => {
     const map = mapRef.current
@@ -1066,7 +1161,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
             ? 'Ocultar los edificios 3D de OpenStreetMap'
             : 'Mostrar los edificios 3D de OpenStreetMap'
         }
-        className={`ui-press absolute bottom-5 left-[5.5rem] z-10 flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-black uppercase tracking-wider shadow-lg backdrop-blur transition-colors ${
+        className={`ui-press absolute bottom-[4.25rem] left-4 z-10 flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-black uppercase tracking-wider shadow-lg backdrop-blur transition-colors ${
           osmBuildings
             ? 'border-neutral-200 bg-white/95 text-neutral-600 hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300'
             : 'border-[#D41F2D] bg-[#D41F2D] text-white'
@@ -1086,8 +1181,8 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
               {sizingRect
                 ? 'Haz clic para fijar la esquina opuesta'
                 : ring.length < 3
-                  ? `${ring.length} de 3 puntos mínimos`
-                  : `${ring.length} puntos trazados`}
+                  ? `${ring.length} de 3 puntos mínimos · clic derecho deshace · WASD mueve`
+                  : `${ring.length} puntos trazados · clic derecho deshace · WASD mueve`}
             </span>
 
             {drawingPolygon && (
