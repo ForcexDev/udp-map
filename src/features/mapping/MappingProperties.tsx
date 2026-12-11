@@ -209,7 +209,7 @@ export function MappingProperties({
             ? elevatorValue(2, 0, null)
             : newCoreKind === 'stairs'
               ? 'u'
-              : prev.customKind,
+              : '',
       }))
     }
   }, [selectedArea, hasDraft, newCoreKind])
@@ -351,7 +351,7 @@ export function MappingProperties({
     : activePolygon
       ? activePolygon.coordinates[0].length - 1
       : 0
-  const canSplit = Boolean(draft && vertices === 4)
+  const canSplit = Boolean(draft && vertices === 4 && !core)
 
   // ── Facultad ──
   if (facultyEdit) {

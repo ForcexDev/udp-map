@@ -651,6 +651,7 @@ export function MappingCanvas({
             phase: 'sizing',
           })
         } else {
+          if (Math.abs(current.widthM) < 0.05 || Math.abs(current.heightM) < 0.05) return
           state.commitDraft({ ...current, phase: 'ready' })
           onDraftReadyRef.current()
         }

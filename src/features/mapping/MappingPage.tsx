@@ -1402,8 +1402,8 @@ export function MappingPage() {
       </div>
 
       <div className="hidden h-full w-full flex-col overflow-hidden lg:flex">
-        {/* ── Barra de herramientas unificada y centrada ── */}
-        <div className="relative flex min-h-14 shrink-0 items-center justify-between border-b border-neutral-200 bg-white px-4 dark:border-neutral-800 dark:bg-neutral-900">
+        {/* ── Barra de herramientas unificada ── */}
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-2 border-b border-neutral-200 bg-white px-4 py-2 dark:border-neutral-800 dark:bg-neutral-900">
           {/* Sección izquierda: Selección de Facultad y Modo */}
           <div className="flex items-center gap-3">
             <div className="w-64 shrink-0">
@@ -1448,9 +1448,9 @@ export function MappingPage() {
             </div>
           </div>
 
-          {/* Sección central: Herramientas de dibujo (Centrado absoluto) */}
+          {/* Sección central: Herramientas de dibujo */}
           {mode === 'draw' && (
-            <div className="absolute left-1/2 z-30 -translate-x-1/2 flex items-center gap-1 rounded-xl bg-neutral-100/90 p-1 dark:bg-neutral-800/90 backdrop-blur-sm border border-neutral-200/60 dark:border-neutral-700/60 shadow-xs">
+            <div className="flex items-center gap-1 rounded-xl border border-neutral-200/60 bg-neutral-100/90 p-1 shadow-xs dark:border-neutral-700/60 dark:bg-neutral-800/90">
               {TOOLS.map(({ tool: id, icon: Icon, label, key }) => (
                 <ToolButton
                   key={id}
@@ -1687,9 +1687,10 @@ export function MappingPage() {
                     onConvertToBuilding={startNewBuilding}
                     onConvertToArea={() => setBuildingMode(null)}
                     onCancel={() => {
-                      useMappingEditor.getState().resetHistory()
-                      useMappingEditor.getState().setFacultyEdit(null)
-                      useMappingEditor.getState().selectArea(null)
+                      const editor = useMappingEditor.getState()
+                      editor.resetHistory()
+                      if (editor.facultyEdit) editor.setFacultyEdit(null)
+                      editor.selectArea(null)
                       setDrawingBuilding(false)
                     }}
                     saving={
