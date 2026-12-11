@@ -277,6 +277,35 @@ export function rotatedRectangle(a: Position, b: Position, rotationRad = 0): Pol
   return rectangleFrom(a, widthM, heightM, rotationRad)
 }
 
+/**
+ * Giro del rectángulo que hace que sus lados vayan paralelos a la pantalla con
+ * el mapa girado `bearingDeg`. Quien gira el mapa para encuadrar un edificio
+ * espera que el rectángulo siga lo que ve, no el norte que ya no tiene delante.
+ *
+ * El rumbo de MapLibre es horario desde el norte y `rotationRad` es antihorario
+ * desde el este: el horizontal de la pantalla queda en −rumbo.
+ */
+export function rotationFromBearing(bearingDeg: number): number {
+  return (-bearingDeg * Math.PI) / 180
+}
+
+/**
+ * Giro que deja el tirador de rotación bajo el cursor. El tirador va a media
+ * altura del lado opuesto al ancla, en (ancho, alto/2) del marco girado; tomar
+ * directamente el ángulo del cursor hacía saltar el rectángulo al primer
+ * arrastre, tanto más cuanto más alto respecto del ancho.
+ */
+export function rotationFromHandle(
+  anchor: Position,
+  handle: Position,
+  widthM: number,
+  heightM: number,
+): number {
+  const proj = localProjection(anchor[1], anchor[0])
+  const v = proj.toXY(handle)
+  return Math.atan2(v.y, v.x) - Math.atan2(heightM / 2, widthM)
+}
+
 // ── Modo ortogonal ──────────────────────────────────────────────────────────
 
 const QUARTER_TURN = Math.PI / 4

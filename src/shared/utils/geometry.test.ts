@@ -17,6 +17,8 @@ import {
   rectangleDims,
   rectangleFrom,
   rotatedRectangle,
+  rotationFromBearing,
+  rotationFromHandle,
   smallestContaining,
   snapToPolygons,
   splitQuadIntoN,
@@ -137,6 +139,28 @@ describe('rectángulo rotado', () => {
     const { widthM, heightM } = rectangleDims(a, cursor, Math.PI / 4)
     expect(widthM).toBeCloseTo(20, 2)
     expect(heightM).toBeCloseTo(0, 2)
+  })
+
+  it('con el mapa girado, el rectángulo sale alineado con la pantalla', () => {
+    // Rumbo 90°: el este queda arriba, así que el horizontal de la pantalla
+    // apunta al sur (−90° desde el este).
+    expect(rotationFromBearing(0)).toBeCloseTo(0, 10)
+    expect(rotationFromBearing(90)).toBeCloseTo(-Math.PI / 2, 10)
+    expect(rotationFromBearing(-30)).toBeCloseTo(Math.PI / 6, 10)
+  })
+
+  it('soltar el tirador donde ya estaba no gira el rectángulo', () => {
+    // Sin descontar su desfase, el primer arrastre hacía saltar el giro.
+    const proj = localProjection(LAT, LNG)
+    const a: Position = [LNG, LAT]
+    for (const giro of [0, Math.PI / 5, -Math.PI / 2]) {
+      const ring = openRing(rectangleFrom(a, 30, 10, giro).coordinates[0])
+      const tirador = proj.toPosition({
+        x: (proj.toXY(ring[1]).x + proj.toXY(ring[2]).x) / 2,
+        y: (proj.toXY(ring[1]).y + proj.toXY(ring[2]).y) / 2,
+      })
+      expect(rotationFromHandle(a, tirador, 30, 10)).toBeCloseTo(giro, 4)
+    }
   })
 
   it('acepta arrastrar hacia atrás', () => {

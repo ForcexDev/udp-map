@@ -12,6 +12,8 @@ import {
   openRing,
   polygonFromRing,
   rectangleDims,
+  rotationFromBearing,
+  rotationFromHandle,
   snapToPolygons,
   orthogonalSnap,
 } from '@/shared/utils/geometry'
@@ -172,7 +174,7 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
       // pegada a la fachada correcta ni qué edificio tapa a cuál, y revisar eso
       // es la mitad del trabajo. El trazado no sufre porque unproject() ya
       // tiene en cuenta el ángulo de la cámara: el clic cae donde se ve, esté
-      // el mapa girado o no.
+      // el mapa girado o no. Girar además orienta el rectángulo nuevo.
       pitch: 0,
       bearing: 0,
       maxPitch: 70,
@@ -459,7 +461,9 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
             anchor,
             widthM: 0,
             heightM: 0,
-            rotationRad: 0,
+            // Sigue al mapa: si se giró para encuadrar el edificio, el
+            // rectángulo sale alineado con la pantalla y no con el norte.
+            rotationRad: rotationFromBearing(map.getBearing()),
             phase: 'sizing',
           })
         } else {
@@ -830,8 +834,12 @@ export function MappingCanvas({ mapping, pins, onDraftReady, onRoomPlaced }: Map
         const current = state.draft
         if (current?.kind !== 'rect') return
         const { lng, lat } = marker.getLngLat()
-        const dims = rectangleDims(current.anchor, [lng, lat], 0)
-        const rotationRad = Math.atan2(dims.heightM, dims.widthM)
+        const rotationRad = rotationFromHandle(
+          current.anchor,
+          [lng, lat],
+          current.widthM,
+          current.heightM,
+        )
         const next: Draft = { ...current, rotationRad }
         if (commit) state.commitDraft(next)
         else state.setDraft(next)
