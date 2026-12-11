@@ -1,6 +1,7 @@
 import { supabase } from '@/shared/lib/supabase'
 import type { Profile, Pin, UserBadge, Badge } from '@/shared/types/database'
 import { demoDb } from '../pins/demoStore'
+import { isLivePin } from '@/shared/utils/expiry'
 
 // Perfil público — solo campos seguros, sin email
 const PROFILE_PUBLIC_FIELDS =
@@ -38,11 +39,6 @@ export async function fetchPublicProfile(userId: string): Promise<Profile | null
 }
 
 /** Mismo criterio de "vivo" que el mapa (fetchPins): permanente o sin vencer. */
-function isLivePin(p: Pin, now = Date.now()): boolean {
-  if (p.is_permanent || !p.expires_at) return true
-  return new Date(p.expires_at).getTime() > now
-}
-
 /**
  * El perfil muestra lo que la persona tiene publicado *ahora*, no su historial
  * completo: un reporte vencido ya no existe en el mapa, así que listarlo en el

@@ -46,7 +46,7 @@ const LABEL = 'text-xs font-semibold text-stone-500 dark:text-stone-400 ml-0.5'
 const CHIP_BASE =
   'shrink-0 snap-center cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-bold tabular-nums transition-all'
 const CHIP_OFF =
-  'border border-[#E6E0D5] bg-white text-stone-600 hover:text-stone-900 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100'
+  'border border-[#E6E0D5] bg-card text-stone-600 hover:text-stone-900 dark:border-white/[0.07] dark:text-stone-400 dark:hover:text-stone-100'
 const CHIP_EXTERIOR_ON =
   'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
 const CHIP_FLOOR_ON =
@@ -172,7 +172,7 @@ export function IndoorFields({
                 onClick={() => trackRef.current?.scrollBy({ left: -160, behavior: 'smooth' })}
                 disabled={!canScrollLeft}
                 aria-label={t('indoor.floorDown', 'Bajar un piso')}
-                className="ui-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-white text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100"
+                className="ui-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-card text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:text-stone-400 dark:hover:text-stone-100"
               >
                 <ChevronLeft size={15} strokeWidth={2.5} />
               </button>
@@ -221,7 +221,7 @@ export function IndoorFields({
                 onClick={() => trackRef.current?.scrollBy({ left: 160, behavior: 'smooth' })}
                 disabled={!canScrollRight}
                 aria-label={t('indoor.floorUp', 'Subir un piso')}
-                className="ui-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-white text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:text-stone-100"
+                className="ui-press flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] bg-card text-stone-500 transition-opacity hover:text-stone-900 disabled:pointer-events-none disabled:opacity-25 dark:border-white/[0.07] dark:text-stone-400 dark:hover:text-stone-100"
               >
                 <ChevronRight size={15} strokeWidth={2.5} />
               </button>
@@ -254,7 +254,7 @@ export function IndoorFields({
 
       {/* Comprobación antes de publicar: dice dónde va a quedar el pin. */}
       {breadcrumb.length > 0 && (
-        <div className="flex items-center gap-2.5 rounded-2xl border border-[#E6E0D5] bg-white px-4 py-3 shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
+        <div className="flex items-center gap-2.5 rounded-2xl border border-[#E6E0D5] bg-card px-4 py-3 shadow-xs dark:border-white/[0.07]">
           <Building2 size={16} className="shrink-0 text-stone-400 dark:text-stone-500" />
           <span className="min-w-0 flex-1 truncate text-xs font-semibold text-stone-700 dark:text-stone-300">
             {breadcrumb.join(' · ')}

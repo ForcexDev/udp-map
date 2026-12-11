@@ -9,6 +9,7 @@ import { useFaculties } from '@/shared/data/facultyStore'
 import { useGuard } from '@/features/auth/useGuard'
 import type { PinType } from '@/shared/types/database'
 import { IconButton } from '@/shared/ui/Button'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 const TYPE_KEYS: { type: PinType; key: string }[] = [
   { type: 'place', key: 'filters.places' },
@@ -66,7 +67,7 @@ export function FiltersPanel() {
           {t('filters.title')}
         </button>
       ) : (
-        <div className="glass-hud w-72 max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-120px)] overflow-y-auto rounded-[24px] p-4.5 premium-shadow animate-scale-in border border-[#E5DEC9] dark:border-white/10 [&::-webkit-scrollbar]:hidden sm:[&::-webkit-scrollbar]:block sm:[&::-webkit-scrollbar]:w-1.5 sm:[&::-webkit-scrollbar-track]:bg-transparent sm:[&::-webkit-scrollbar-thumb]:bg-stone-300 dark:sm:[&::-webkit-scrollbar-thumb]:bg-stone-600 sm:[&::-webkit-scrollbar-thumb]:rounded-full">
+        <div className="glass-hud w-72 max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-120px)] overflow-y-auto rounded-[24px] p-4.5 premium-shadow animate-scale-in border border-warm [&::-webkit-scrollbar]:hidden sm:[&::-webkit-scrollbar]:block sm:[&::-webkit-scrollbar]:w-1.5 sm:[&::-webkit-scrollbar-track]:bg-transparent sm:[&::-webkit-scrollbar-thumb]:bg-stone-300 dark:sm:[&::-webkit-scrollbar-thumb]:bg-stone-600 sm:[&::-webkit-scrollbar-thumb]:rounded-full">
           <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
             <h2 className="text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100">
               {t('filters.title')}
@@ -81,9 +82,9 @@ export function FiltersPanel() {
             </IconButton>
           </div>
 
-          <p className="mb-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
+          <SectionLabel as="p" variant="filter">
             {t('filters.types')}
-          </p>
+          </SectionLabel>
           <div className="mb-4 flex flex-wrap gap-1.5">
             {TYPE_KEYS.map(({ type, key }) => (
               <button
@@ -102,9 +103,9 @@ export function FiltersPanel() {
             ))}
           </div>
 
-          <p className="mb-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
+          <SectionLabel as="p" variant="filter">
             {t('filters.category')}
-          </p>
+          </SectionLabel>
           <div className="mb-4 flex flex-wrap gap-1.5">
             <button
               type="button"
@@ -145,16 +146,16 @@ export function FiltersPanel() {
             ))}
           </div>
 
-          <p className="mb-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
+          <SectionLabel as="p" variant="filter">
             {t('filters.faculty')}
-          </p>
+          </SectionLabel>
           <div className="relative mb-4">
             <button
               type="button"
               onClick={() => setFacultyDropdownOpen(!facultyDropdownOpen)}
               aria-expanded={facultyDropdownOpen}
               aria-haspopup="listbox"
-              className="w-full rounded-xl border border-[#E5DEC9] bg-card dark:border-white/10 px-3.5 py-2 text-xs font-medium text-stone-800 dark:text-stone-200 flex justify-between items-center transition-colors cursor-pointer"
+              className="w-full rounded-xl border border-warm bg-card px-3.5 py-2 text-xs font-medium text-stone-800 dark:text-stone-200 flex justify-between items-center transition-colors cursor-pointer"
             >
               <span className="truncate">
                 {facultyId
@@ -181,7 +182,7 @@ export function FiltersPanel() {
             </button>
 
             {facultyDropdownOpen && (
-              <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-2xl glass-hud border border-[#E5DEC9] dark:border-white/10 premium-shadow overflow-hidden animate-scale-in">
+              <div className="absolute top-full left-0 right-0 mt-1.5 z-50 rounded-2xl glass-hud border border-warm premium-shadow overflow-hidden animate-scale-in">
                 <div className="max-h-48 overflow-y-auto p-1 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-stone-300 dark:[&::-webkit-scrollbar-thumb]:bg-stone-600 [&::-webkit-scrollbar-thumb]:rounded-full">
                   <button
                     type="button"

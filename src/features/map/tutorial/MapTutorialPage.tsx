@@ -33,6 +33,9 @@ import {
 import { ESTADO_INICIAL, GUIA, etapaActual, etapas, objetivos, sel } from './etapas'
 import type { EstadoPractica } from './etapas'
 import { marcarVisto } from './tutorialOffer'
+import { foldText } from '@/shared/utils/text'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
+import { IconButton } from '@/shared/ui/Button'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // /mapa/tutorial — práctica guiada de la pantalla del mapa.
@@ -93,10 +96,9 @@ export function MapTutorialPage() {
   )
 
   const resultados = useMemo(() => {
-    const normalizar = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
-    const q = normalizar(busqueda.trim())
+    const q = foldText(busqueda.trim())
     if (!q) return faculties
-    return faculties.filter((f) => normalizar(localizedName(f, i18n.language)).includes(q))
+    return faculties.filter((f) => foldText(localizedName(f, i18n.language)).includes(q))
   }, [faculties, busqueda, i18n.language])
 
   const guiaDePin = useCallback(
@@ -261,7 +263,7 @@ export function MapTutorialPage() {
                   </div>
 
                   {e.buscadorAbierto && (
-                    <div className="absolute top-14 left-0 right-0 glass-hud rounded-2xl premium-shadow animate-scale-in overflow-hidden border border-[#E5DEC9] dark:border-white/10">
+                    <div className="absolute top-14 left-0 right-0 glass-hud rounded-2xl premium-shadow animate-scale-in overflow-hidden border border-warm">
                       {resultados.length > 0 ? (
                         <div className="max-h-72 overflow-y-auto p-2">
                           {resultados.map((f) => {
@@ -356,24 +358,24 @@ export function MapTutorialPage() {
                     )}
                   </button>
                 ) : (
-                  <div className="glass-hud w-72 rounded-[24px] p-4.5 premium-shadow animate-scale-in border border-[#E5DEC9] dark:border-white/10">
+                  <div className="glass-hud w-72 rounded-[24px] p-4.5 premium-shadow animate-scale-in border border-warm">
                     <div className="mb-4 flex items-center justify-between">
                       <h2 className="text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100">
                         {t('filters.title')}
                       </h2>
-                      <button
-                        type="button"
+                      <IconButton
                         data-guia={GUIA.cerrarFiltros}
                         onClick={() => actualizar({ filtrosAbiertos: false })}
                         aria-label={t('common.close')}
-                        className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#EFECE4] text-stone-600 hover:text-stone-900 dark:bg-white/[0.08] dark:text-stone-300 dark:hover:text-stone-100 ui-press cursor-pointer"
+                        variant="subtle"
+                        size="sm"
                       >
                         <X size={16} aria-hidden="true" />
-                      </button>
+                      </IconButton>
                     </div>
-                    <p className="mb-2 text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    <SectionLabel as="p" variant="filter">
                       {t('filters.category')}
-                    </p>
+                    </SectionLabel>
                     <div className="flex flex-wrap gap-1.5">
                       <button
                         type="button"
@@ -455,7 +457,7 @@ export function MapTutorialPage() {
               </div>
 
               <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
-                <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-4">
+                <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 bg-[#C22B38]/10 text-[#C22B38] rounded-xl flex items-center justify-center flex-shrink-0">
                       <MapPin size={20} strokeWidth={2.2} aria-hidden="true" />
@@ -494,19 +496,20 @@ export function MapTutorialPage() {
           {/* ── Formulario de práctica ── */}
           {e.formularioAbierto && (
             <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
-              <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-4">
+              <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">
                     {t('mapTutorial.formTitle', '¿Qué hay aquí?')}
                   </span>
-                  <button
-                    type="button"
+                  <IconButton
                     onClick={cancelarFormulario}
                     aria-label={t('common.close')}
-                    className="ui-press flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-600 dark:text-stone-300 cursor-pointer"
+                    variant="subtle"
+                    shape="square"
+                    size="sm"
                   >
                     <X size={16} aria-hidden="true" />
-                  </button>
+                  </IconButton>
                 </div>
                 <label className="flex flex-col gap-1.5">
                   <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
@@ -516,7 +519,7 @@ export function MapTutorialPage() {
                     type="text"
                     value={titulo}
                     onChange={(ev) => setTitulo(ev.target.value)}
-                    className="w-full rounded-xl border border-[#E5DEC9] bg-white px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none focus:ring-2 focus:ring-[#C22B38]/40 dark:border-white/10 dark:bg-[#1E222D] dark:text-stone-100"
+                    className="w-full rounded-xl border border-warm bg-card px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none focus:ring-2 focus:ring-[#C22B38]/40 dark:text-stone-100"
                   />
                 </label>
                 <div className="flex flex-col gap-1.5">
@@ -577,7 +580,7 @@ export function MapTutorialPage() {
               <div className="absolute bottom-5 left-3 sm:left-4 z-30">
                 <span
                   data-guia={GUIA.sede}
-                  className="flex items-center gap-2 glass-hud px-4 py-2.5 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10 text-xs font-semibold text-stone-800 dark:text-stone-200"
+                  className="flex items-center gap-2 glass-hud px-4 py-2.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200"
                 >
                   Sede: Centro
                   <ChevronDown size={14} aria-hidden="true" />
@@ -586,7 +589,7 @@ export function MapTutorialPage() {
               <div className="absolute bottom-5 right-3 sm:right-4 z-30">
                 <div
                   data-guia={GUIA.vista}
-                  className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10"
+                  className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm"
                 >
                   <span className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs">
                     2D
@@ -607,15 +610,15 @@ export function MapTutorialPage() {
                   <h2 className="text-xl font-bold leading-snug tracking-tight text-stone-900 dark:text-stone-100">
                     {pinAbierto.title}
                   </h2>
-                  <button
-                    type="button"
+                  <IconButton
                     data-guia={GUIA.cerrarFicha}
                     onClick={cerrarPin}
                     aria-label={t('common.close')}
-                    className="ui-press flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-600 dark:text-stone-300 cursor-pointer"
+                    variant="subtle"
+                    shape="square"
                   >
                     <X size={18} aria-hidden="true" />
-                  </button>
+                  </IconButton>
                 </div>
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   {pinAbierto.category_id && (

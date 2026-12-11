@@ -9,6 +9,7 @@ import { ProfileView } from './components/ProfileView'
 import { fetchPublicProfile, fetchUserPins, fetchUserBadges, fetchBadges } from './publicProfileApi'
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { IconButton } from '@/shared/ui/Button'
 
 interface PublicProfileModalProps {
   userId: string | null
@@ -84,18 +85,22 @@ function PublicProfileModalContent({ userId, onClose }: { userId: string; onClos
             <RadixDialog.Title className="text-base sm:text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100 m-0">
               {t('profile.title', 'Perfil')}
             </RadixDialog.Title>
-            <RadixDialog.Close
-              aria-label={t('common.close', 'Cerrar')}
-              className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-600 dark:text-stone-300 hover:bg-[#E2DDD2] dark:hover:bg-white/[0.12] hover:text-stone-900 dark:hover:text-white transition-all cursor-pointer border-none"
-            >
-              <X size={16} strokeWidth={2.2} />
+            <RadixDialog.Close asChild>
+              <IconButton
+                variant="subtle"
+                shape="square"
+                size="sm"
+                aria-label={t('common.close', 'Cerrar')}
+              >
+                <X size={16} strokeWidth={2.2} />
+              </IconButton>
             </RadixDialog.Close>
           </div>
 
           <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y hide-scrollbar pb-safe">
             {loading ? (
               <div className="flex justify-center items-center h-40">
-                <div className="w-6 h-6 border-2 border-[#C22B38] dark:border-[#D93846] border-t-transparent rounded-full animate-spin" />
+                <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
               </div>
             ) : profile ? (
               <ProfileView

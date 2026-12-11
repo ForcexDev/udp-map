@@ -33,7 +33,7 @@ export function FilterPills<T extends string>({
           className={`flex h-10 shrink-0 items-center rounded-2xl px-3.5 text-xs font-semibold transition-colors cursor-pointer ui-press ${
             value === option.value
               ? 'bg-brand text-white shadow-xs'
-              : 'border border-[#E5DEC9] bg-white text-stone-600 hover:bg-[#FAF8F5] dark:border-white/10 dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-[#252A37]'
+              : 'border border-warm bg-card text-stone-600 hover:bg-[#FAF8F5] dark:text-stone-300 dark:hover:bg-[#252A37]'
           }`}
         >
           {option.label}

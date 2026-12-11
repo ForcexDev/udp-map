@@ -65,7 +65,7 @@ export function ProfileSetupModal() {
         'auth.setupProfileDesc',
         'Cuéntanos de qué facultad eres para personalizar tu experiencia.',
       )}
-      contentClassName="!bg-[#FAF8F5] dark:!bg-[#151820] sm:max-w-md border border-[#E5DEC9] dark:border-white/10 rounded-3xl premium-shadow"
+      contentClassName="sm:max-w-md"
     >
       <div className="flex flex-col gap-5 py-2">
         {/* Facultad */}
@@ -114,11 +114,11 @@ export function ProfileSetupModal() {
         </div>
       </div>
 
-      <div className="mt-6 flex flex-col gap-2 pt-3 border-t border-[#E5DEC9] dark:border-white/10">
+      <div className="mt-6 flex flex-col gap-2 pt-3 border-t border-warm">
         <Button
           onClick={handleSave}
           disabled={!facultyId || (!career && availableCareers.length > 0) || loading}
-          className="w-full bg-[#C22B38] hover:bg-[#A82430] dark:bg-[#D93846] dark:hover:bg-[#C22B38] text-white rounded-2xl py-3 text-sm font-semibold shadow-xs transition-opacity"
+          className="w-full bg-brand hover:bg-[#A82430] dark:hover:bg-[#C22B38] text-white rounded-2xl py-3 text-sm font-semibold shadow-xs transition-opacity"
         >
           {loading
             ? t('common.saving', 'Guardando...')

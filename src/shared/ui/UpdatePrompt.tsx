@@ -91,9 +91,9 @@ export function UpdatePrompt() {
       {/* animate-fade-in es la de la casa (index.css). Antes había aquí
           `animate-in slide-in-from-bottom-4`, de tailwindcss-animate, que este
           proyecto no usa: eran clases muertas y el aviso aparecía de golpe. */}
-      <div className="w-full max-w-[340px] sm:max-w-[400px] max-h-[70dvh] rounded-3xl p-5 premium-shadow flex flex-col gap-4 bg-[#FAF8F5] dark:bg-[#151820] animate-fade-in border border-[#E5DEC9] dark:border-white/10 overflow-hidden pointer-events-auto">
+      <div className="w-full max-w-[340px] sm:max-w-[400px] max-h-[70dvh] rounded-3xl p-5 premium-shadow flex flex-col gap-4 bg-sheet animate-fade-in border border-warm overflow-hidden pointer-events-auto">
         <div className="flex flex-col items-center text-center mt-1 gap-2.5 flex-shrink-0">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-[#EFECE4] dark:bg-white/[0.08] text-stone-900 dark:text-stone-100">
+          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-subtle text-stone-900 dark:text-stone-100">
             <ArrowDownToLine size={24} strokeWidth={2} />
           </div>
           <div>
@@ -108,14 +108,14 @@ export function UpdatePrompt() {
           </div>
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto bg-white dark:bg-[#1E222D] rounded-2xl p-3.5 border border-[#E6E0D5] dark:border-white/[0.07] pr-2">
+        <div className="flex-1 min-h-0 overflow-y-auto bg-card rounded-2xl p-3.5 border border-[#E6E0D5] dark:border-white/[0.07] pr-2">
           <ul className="flex flex-col gap-2.5">
             {info.improvements.length > 0 ? (
               info.improvements.map((item, idx) => (
                 <li key={idx} className="flex items-start gap-2">
                   <CheckCircle2
                     size={16}
-                    className="text-[#C22B38] dark:text-[#D93846] mt-0.5 flex-shrink-0"
+                    className="text-brand mt-0.5 flex-shrink-0"
                     strokeWidth={2.5}
                   />
                   <span className="text-xs font-medium text-stone-700 dark:text-stone-300 leading-snug">
@@ -145,7 +145,7 @@ export function UpdatePrompt() {
             }}
             disabled={isUpdating}
             aria-busy={isUpdating}
-            className="w-full py-3 px-4 bg-[#C22B38] hover:bg-[#A82430] dark:bg-[#D93846] dark:hover:bg-[#C22B38] text-white rounded-2xl text-sm font-semibold transition-all active:scale-95 shadow-xs disabled:cursor-wait disabled:opacity-70"
+            className="w-full py-3 px-4 bg-brand hover:bg-[#A82430] dark:hover:bg-[#C22B38] text-white rounded-2xl text-sm font-semibold transition-all active:scale-95 shadow-xs disabled:cursor-wait disabled:opacity-70"
           >
             {isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
           </button>

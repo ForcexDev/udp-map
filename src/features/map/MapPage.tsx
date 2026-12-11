@@ -48,6 +48,7 @@ import { IndoorScene } from '@/features/wayfinding/IndoorScene'
 import { resolveTarget } from '@/features/wayfinding/resolveTarget'
 import { useNavGraph } from '@/features/wayfinding/useNavGraph'
 import { useLingeringValue } from '@/shared/lib/useLingeringValue'
+import { foldText } from '@/shared/utils/text'
 
 function SearchRow({
   icon,
@@ -316,12 +317,7 @@ export function MapPage() {
   // Filter faculties for search dropdown
   const faculties = useFaculties()
   const filteredFaculties = useMemo(() => {
-    const normalize = (s: string) =>
-      s
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-    const q = normalize(searchQuery.trim())
+    const q = foldText(searchQuery.trim())
     const all = faculties
     if (!q) return all
 
@@ -330,7 +326,7 @@ export function MapPage() {
       const campus = CAMPUSES.find((c) => c.id === f.campus_id)
       const campusName = campus ? campus.name : ''
 
-      return normalize(name).includes(q) || normalize(campusName).includes(q)
+      return foldText(name).includes(q) || foldText(campusName).includes(q)
     })
   }, [faculties, searchQuery, i18n.language])
 
@@ -342,22 +338,17 @@ export function MapPage() {
    * tape el mapa entero.
    */
   const searchResults = useMemo(() => {
-    const normalize = (s: string) =>
-      s
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .toLowerCase()
-    const q = normalize(searchQuery.trim())
+    const q = foldText(searchQuery.trim())
     if (q.length < 2) return { buildings: [], areas: [], rooms: [] }
 
     const buildings = mapping.buildings
       .filter((b) =>
-        [b.name, b.short_name ?? '', ...b.aliases].some((label) => normalize(label).includes(q)),
+        [b.name, b.short_name ?? '', ...b.aliases].some((label) => foldText(label).includes(q)),
       )
       .slice(0, 5)
 
     const areas = mapping.areas
-      .filter((a) => normalize(a.name).includes(q) || normalize(a.custom_kind ?? '').includes(q))
+      .filter((a) => foldText(a.name).includes(q) || foldText(a.custom_kind ?? '').includes(q))
       .slice(0, 8)
 
     // Las salas son pines con `room_code`, y hasta ahora no se buscaban:
@@ -716,7 +707,7 @@ export function MapPage() {
 
               {/* Search Dropdown */}
               {searchOpen && (
-                <div className="absolute top-14 left-0 right-0 glass-hud rounded-2xl premium-shadow animate-scale-in overflow-hidden border border-[#E5DEC9] dark:border-white/10">
+                <div className="absolute top-14 left-0 right-0 glass-hud rounded-2xl premium-shadow animate-scale-in overflow-hidden border border-warm">
                   {filteredFaculties.length > 0 ? (
                     <div className="max-h-72 overflow-y-auto p-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-stone-300 dark:[&::-webkit-scrollbar-thumb]:bg-stone-600 [&::-webkit-scrollbar-thumb]:rounded-full">
                       {filteredFaculties.map((f) => {
@@ -752,7 +743,7 @@ export function MapPage() {
                           de las facultades porque son más específicos: quien
                           escribe "ingeniería" quiere la facultad, no una sala. */}
                       {hasMappedResults && (
-                        <div className="mt-1 border-t border-[#E5DEC9] pt-1 dark:border-white/10">
+                        <div className="mt-1 border-t border-warm pt-1">
                           {mappedRows}
                         </div>
                       )}
@@ -851,7 +842,7 @@ export function MapPage() {
 
           {/* Placement bottom sheet */}
           <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
-            <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-4">
+            <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
               <div className="flex items-center gap-3">
                 <div
                   className={`w-10 h-10 ${movingPinId ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'bg-[#C22B38]/10 text-[#C22B38]'} rounded-xl flex items-center justify-center flex-shrink-0`}
@@ -876,7 +867,7 @@ export function MapPage() {
                     if (movingPinId) cancelMovingPin()
                     else cancelPickingLocation()
                   }}
-                  className="flex-1 h-11 bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs ui-press cursor-pointer"
+                  className="flex-1 h-11 bg-subtle text-stone-700 dark:text-stone-300 rounded-2xl font-semibold text-xs ui-press cursor-pointer"
                 >
                   {t('common.cancel')}
                 </button>
@@ -942,7 +933,7 @@ export function MapPage() {
                 type="button"
                 onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
                 aria-expanded={campusDropdownOpen}
-                className="ui-press flex h-10 items-center gap-2 glass-hud px-4 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10 text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
+                className="ui-press flex h-10 items-center gap-2 glass-hud px-4 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
               >
                 <span>
                   Sede:{' '}
@@ -969,7 +960,7 @@ export function MapPage() {
                   />
 
                   {/* Pop up menu (above the button) - Aligned to left */}
-                  <div className="absolute bottom-full mb-2 left-0 z-50 w-44 glass-hud p-1.5 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-1 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                  <div className="absolute bottom-full mb-2 left-0 z-50 w-44 glass-hud p-1.5 rounded-2xl premium-shadow border border-warm flex flex-col gap-1 animate-in fade-in slide-in-from-bottom-2 duration-200">
                     {CAMPUSES.map((c) => {
                       const displayName =
                         c.id === 'ejercito'
@@ -1005,7 +996,7 @@ export function MapPage() {
 
           {/* 2D / 3D Selector (Right) */}
           <div className="absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300">
-            <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-[#E5DEC9] dark:border-white/10">
+            <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm">
               <button
                 type="button"
                 onClick={() => setViewMode('2d')}

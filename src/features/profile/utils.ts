@@ -30,5 +30,5 @@ export const ROLE_COLORS: Record<Role, string> = {
   guest: 'text-stone-500',
   student: 'text-blue-600 dark:text-blue-400',
   moderator: 'text-amber-600 dark:text-amber-500',
-  admin: 'text-[#C22B38] dark:text-[#D93846]',
+  admin: 'text-brand',
 }

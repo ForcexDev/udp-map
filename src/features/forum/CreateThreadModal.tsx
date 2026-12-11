@@ -11,6 +11,7 @@ import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { BadgeCheck, GraduationCap, Type, AlignLeft, Tag, Send } from 'lucide-react'
 
 import type { ForumThread } from '@/shared/types/database'
+import { Button } from '@/shared/ui/Button'
 
 interface CreateThreadModalProps {
   open: boolean
@@ -101,7 +102,7 @@ export function CreateThreadModal({
         'forum.createThreadDesc',
         'Inicia una conversación en tu facultad o en el tablón general.',
       )}
-      contentClassName="!bg-white dark:!bg-[#1E222D] border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-lg shadow-2xl rounded-3xl"
+      contentClassName="!bg-card border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-lg shadow-2xl rounded-3xl"
     >
       <form onSubmit={handleSubmit} className="mt-2 flex flex-col gap-4">
         {error && (
@@ -145,7 +146,7 @@ export function CreateThreadModal({
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={t('forum.titlePlaceholder', 'Ej: Dudas con el certamen de Cálculo...')}
-            className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
+            className="w-full rounded-2xl border border-[#E6E0D5] bg-sheet px-3.5 py-2.5 text-xs sm:text-sm font-semibold text-stone-900 placeholder:text-stone-400 transition-all focus:border-brand focus:bg-card dark:border-white/[0.07] dark:text-stone-100 shadow-xs"
           />
         </div>
 
@@ -164,7 +165,7 @@ export function CreateThreadModal({
             onChange={(e) => setContent(e.target.value)}
             placeholder={t('forum.contentPlaceholder', 'Escribe tu publicación aquí...')}
             rows={4}
-            className="w-full resize-none rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
+            className="w-full resize-none rounded-2xl border border-[#E6E0D5] bg-sheet px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-brand focus:bg-card dark:border-white/[0.07] dark:text-stone-100 shadow-xs"
           />
         </div>
 
@@ -183,7 +184,7 @@ export function CreateThreadModal({
             value={tagsInput}
             onChange={(e) => setTagsInput(e.target.value)}
             placeholder={t('forum.tagsPlaceholder', 'Ej: calculo, certamen, ayuda')}
-            className="w-full rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-[#C22B38] focus:bg-white dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846] dark:focus:bg-[#1E222D] shadow-xs"
+            className="w-full rounded-2xl border border-[#E6E0D5] bg-sheet px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-brand focus:bg-card dark:border-white/[0.07] dark:text-stone-100 shadow-xs"
           />
         </div>
 
@@ -210,24 +211,21 @@ export function CreateThreadModal({
           </div>
         )}
 
-        <div className="mt-3 flex items-center justify-end gap-2 border-t border-[#E5DEC9] pt-3 dark:border-white/10">
-          <button
-            type="button"
-            onClick={onClose}
-            className="ui-press h-10 cursor-pointer rounded-2xl px-5 text-xs font-semibold text-stone-600 transition-all hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
-          >
+        <div className="mt-3 flex items-center justify-end gap-2 border-t border-warm pt-3">
+          <Button onClick={onClose} variant="ghost" size="pill">
             {t('common.cancel', 'Cancelar')}
-          </button>
-          <button
+          </Button>
+          <Button
             type="submit"
             disabled={createThreadMutation.isPending}
-            className="ui-press flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl bg-brand px-5 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] disabled:opacity-50 dark:hover:bg-[#c22b38]"
+            size="pill"
+            className="shadow-xs"
           >
             <Send size={13} aria-hidden="true" />
             {createThreadMutation.isPending
               ? t('forum.publishing', 'Publicando...')
               : t('forum.publish', 'Publicar Hilo')}
-          </button>
+          </Button>
         </div>
       </form>
     </Dialog>

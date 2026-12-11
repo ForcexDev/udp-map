@@ -161,14 +161,14 @@ export function CustomDateTimePicker({
           error
             ? 'border-rose-500 bg-rose-50/50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
             : isOpen
-              ? 'border-[#C22B38] ring-4 ring-[#C22B38]/10 bg-white dark:bg-[#1E222D] text-stone-900 dark:text-stone-100 dark:border-[#D93846]'
-              : 'border-[#E6E0D5] dark:border-white/[0.07] bg-white dark:bg-[#1E222D] text-stone-800 dark:text-stone-200 hover:border-stone-300 dark:hover:border-white/20'
+              ? 'border-brand ring-4 ring-[#C22B38]/10 bg-card text-stone-900 dark:text-stone-100'
+              : 'border-[#E6E0D5] dark:border-white/[0.07] bg-card text-stone-800 dark:text-stone-200 hover:border-stone-300 dark:hover:border-white/20'
         }`}
       >
         <span className="flex items-center gap-2.5 truncate">
           <CalendarIcon
             size={16}
-            className={selectedDate ? 'text-[#C22B38] dark:text-[#D93846]' : 'text-stone-400'}
+            className={selectedDate ? 'text-brand' : 'text-stone-400'}
           />
           <span
             className={
@@ -186,7 +186,7 @@ export function CustomDateTimePicker({
       {/* Popover Panel */}
       {isOpen && (
         <div
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-2 z-50 w-full sm:w-[320px] bg-white dark:bg-[#1E222D] border border-[#E6E0D5] dark:border-white/[0.09] rounded-2xl premium-shadow p-4 animate-scale-in`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full mt-2 z-50 w-full sm:w-[320px] bg-card border border-[#E6E0D5] dark:border-white/[0.09] rounded-2xl premium-shadow p-4 animate-scale-in`}
         >
           {/* Header Mes y Año */}
           <div className="flex items-center justify-between mb-3 pb-2 border-b border-[#E6E0D5] dark:border-white/[0.07]">
@@ -194,7 +194,7 @@ export function CustomDateTimePicker({
               type="button"
               onClick={handlePrevMonth}
               aria-label={t('common.prevMonth', 'Mes anterior')}
-              className="p-1.5 rounded-xl hover:bg-[#EFECE4] dark:hover:bg-white/[0.08] text-stone-600 dark:text-stone-300 transition-colors"
+              className="p-1.5 rounded-xl hover:bg-subtle text-stone-600 dark:text-stone-300 transition-colors"
             >
               <ChevronLeft size={16} aria-hidden="true" />
             </button>
@@ -205,7 +205,7 @@ export function CustomDateTimePicker({
               type="button"
               onClick={handleNextMonth}
               aria-label={t('common.nextMonth', 'Mes siguiente')}
-              className="p-1.5 rounded-xl hover:bg-[#EFECE4] dark:hover:bg-white/[0.08] text-stone-600 dark:text-stone-300 transition-colors"
+              className="p-1.5 rounded-xl hover:bg-subtle text-stone-600 dark:text-stone-300 transition-colors"
             >
               <ChevronRight size={16} aria-hidden="true" />
             </button>
@@ -216,21 +216,21 @@ export function CustomDateTimePicker({
             <button
               type="button"
               onClick={() => handleQuickSelect(0)}
-              className="flex-1 py-1.5 px-2 text-xs font-semibold rounded-xl bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 hover:bg-[#C22B38] hover:text-white dark:hover:bg-[#D93846] transition-all text-center"
+              className="flex-1 py-1.5 px-2 text-xs font-semibold rounded-xl bg-subtle text-stone-700 dark:text-stone-300 hover:bg-brand hover:text-white transition-all text-center"
             >
               Hoy
             </button>
             <button
               type="button"
               onClick={() => handleQuickSelect(1)}
-              className="flex-1 py-1.5 px-2 text-xs font-semibold rounded-xl bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 hover:bg-[#C22B38] hover:text-white dark:hover:bg-[#D93846] transition-all text-center"
+              className="flex-1 py-1.5 px-2 text-xs font-semibold rounded-xl bg-subtle text-stone-700 dark:text-stone-300 hover:bg-brand hover:text-white transition-all text-center"
             >
               Mañana
             </button>
             <button
               type="button"
               onClick={() => handleQuickSelect(7)}
-              className="flex-1 py-1.5 px-2 text-xs font-semibold rounded-xl bg-[#EFECE4] dark:bg-white/[0.08] text-stone-700 dark:text-stone-300 hover:bg-[#C22B38] hover:text-white dark:hover:bg-[#D93846] transition-all text-center"
+              className="flex-1 py-1.5 px-2 text-xs font-semibold rounded-xl bg-subtle text-stone-700 dark:text-stone-300 hover:bg-brand hover:text-white transition-all text-center"
             >
               En 1 sem
             </button>
@@ -271,10 +271,10 @@ export function CustomDateTimePicker({
                   onClick={() => handleDaySelect(day)}
                   className={`h-8 rounded-xl text-xs font-semibold tabular-nums flex items-center justify-center transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-[#C22B38] text-white shadow-xs font-bold scale-105 dark:bg-[#D93846]'
+                      ? 'bg-brand text-white shadow-xs font-bold scale-105'
                       : isToday
-                        ? 'border border-[#C22B38] text-[#C22B38] dark:border-[#D93846] dark:text-[#D93846] font-bold'
-                        : 'text-stone-800 dark:text-stone-200 hover:bg-[#EFECE4] dark:hover:bg-white/[0.08]'
+                        ? 'border border-brand text-brand font-bold'
+                        : 'text-stone-800 dark:text-stone-200 hover:bg-subtle'
                   }`}
                 >
                   {day}
@@ -286,7 +286,7 @@ export function CustomDateTimePicker({
           {/* Selector de Hora y Minutos */}
           <div className="pt-3 border-t border-[#E6E0D5] dark:border-white/[0.07] flex items-center justify-between gap-3">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400">
-              <Clock size={14} className="text-[#C22B38] dark:text-[#D93846]" />
+              <Clock size={14} className="text-brand" />
               Hora:
             </div>
 
@@ -295,7 +295,7 @@ export function CustomDateTimePicker({
               <select
                 value={hours}
                 onChange={(e) => handleHourChange(Number(e.target.value))}
-                className="bg-[#EFECE4] dark:bg-white/[0.08] border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 cursor-pointer"
+                className="bg-subtle border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 cursor-pointer"
               >
                 {Array.from({ length: 24 }).map((_, h) => (
                   <option key={h} value={h}>
@@ -310,7 +310,7 @@ export function CustomDateTimePicker({
               <select
                 value={minutes}
                 onChange={(e) => handleMinuteChange(Number(e.target.value))}
-                className="bg-[#EFECE4] dark:bg-white/[0.08] border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 cursor-pointer"
+                className="bg-subtle border border-[#E6E0D5] dark:border-white/[0.09] rounded-xl px-2 py-1 text-xs font-semibold tabular-nums text-stone-900 dark:text-stone-100 cursor-pointer"
               >
                 {[0, 15, 30, 45].map((m) => (
                   <option key={m} value={m}>
@@ -323,7 +323,7 @@ export function CustomDateTimePicker({
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                className="ml-1 bg-[#C22B38] hover:bg-[#A82430] dark:bg-[#D93846] dark:hover:bg-[#C22B38] text-white p-1.5 rounded-xl transition-colors cursor-pointer shadow-xs"
+                className="ml-1 bg-brand hover:bg-[#A82430] dark:hover:bg-[#C22B38] text-white p-1.5 rounded-xl transition-colors cursor-pointer shadow-xs"
               >
                 <Check size={14} />
               </button>

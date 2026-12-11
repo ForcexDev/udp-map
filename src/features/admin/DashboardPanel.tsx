@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { fetchDashboardStats } from './api'
 import { AdminError, AdminLoading, AdminScreen } from './AdminScreen'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 export function DashboardPanel() {
   const { t } = useTranslation()
@@ -67,9 +68,9 @@ export function DashboardPanel() {
           )}
 
           <section>
-            <h2 className="mb-2.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
+            <SectionLabel as="h2" variant="admin">
               {t('admin.community')}
-            </h2>
+            </SectionLabel>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <StatCard
                 label={t('admin.totalUsers')}
@@ -99,9 +100,9 @@ export function DashboardPanel() {
           </section>
 
           <section>
-            <h2 className="mb-2.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
+            <SectionLabel as="h2" variant="admin">
               {t('admin.theMap')}
-            </h2>
+            </SectionLabel>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
               <StatCard
                 label={t('admin.activePins')}
@@ -161,9 +162,9 @@ export function DashboardPanel() {
           </section>
 
           <section>
-            <h2 className="mb-2.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
+            <SectionLabel as="h2" variant="admin">
               {t('admin.tools')}
-            </h2>
+            </SectionLabel>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               <ToolLink
                 to="/admin/mapeo"

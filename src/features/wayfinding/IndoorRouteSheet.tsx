@@ -49,6 +49,7 @@ import { escapeHtml } from './shapes'
 import { chooseEntrance, originOptions } from './resolveTarget'
 import { PLAYBACK_SPEEDS, usePlayback, type PlaybackSpeed } from './usePlayback'
 import type { IndoorModel } from './useNavGraph'
+import { IconButton } from '@/shared/ui/Button'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // "Cómo llegar" por dentro: la hoja de navegación giro a giro.
@@ -485,7 +486,7 @@ export function IndoorRouteSheet({
   return (
     <div
       ref={sheetRef}
-      className="pointer-events-auto absolute bottom-0 left-0 right-0 z-30 flex max-h-[52vh] flex-col rounded-t-3xl border-t border-[#E5DEC9] bg-[#FAF8F5] shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:max-h-[calc(100dvh-180px)] sm:w-[380px] sm:rounded-3xl sm:border dark:border-white/10 dark:bg-[#151820]"
+      className="pointer-events-auto absolute bottom-0 left-0 right-0 z-30 flex max-h-[52vh] flex-col rounded-t-3xl border-t border-warm bg-sheet shadow-lg sm:bottom-4 sm:left-auto sm:right-4 sm:max-h-[calc(100dvh-180px)] sm:w-[380px] sm:rounded-3xl sm:border"
     >
       <div className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-stone-300 sm:hidden dark:bg-stone-700" />
 
@@ -493,14 +494,14 @@ export function IndoorRouteSheet({
         {/* Cabecera */}
         <div className="flex items-start justify-between gap-3">
           <div className="flex min-w-0 items-start gap-3">
-            <button
-              type="button"
+            <IconButton
               onClick={back}
               aria-label={t('common.back', 'Volver')}
-              className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 dark:text-stone-200"
+              variant="subtle"
+              shape="square"
             >
               <ArrowLeft size={16} aria-hidden="true" />
-            </button>
+            </IconButton>
             <div className="min-w-0">
               <div className="truncate text-sm font-bold text-stone-900 dark:text-stone-100">
                 {t('wayfinder.indoor.title', 'Cómo llegar · {{target}}', {
@@ -522,14 +523,14 @@ export function IndoorRouteSheet({
               </p>
             </div>
           </div>
-          <button
-            type="button"
+          <IconButton
             onClick={close}
             aria-label={t('common.close', 'Cerrar')}
-            className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 dark:text-stone-200"
+            variant="subtle"
+            shape="square"
           >
             <X size={16} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
 
         {/* Microdirección */}
@@ -575,7 +576,7 @@ export function IndoorRouteSheet({
             className={`ui-press flex h-10 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-xs font-semibold ${
               accessibleRoute
                 ? 'border border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300'
-                : 'border border-[#E6E0D5] bg-white text-stone-600 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400'
+                : 'border border-[#E6E0D5] bg-card text-stone-600 dark:border-white/[0.07] dark:text-stone-400'
             }`}
           >
             <Accessibility size={15} aria-hidden="true" />
@@ -632,7 +633,7 @@ export function IndoorRouteSheet({
 
             {/* Una superficie estable evita destellos al avanzar. */}
             <div
-              className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-3.5 text-stone-900 dark:border-white/10 dark:bg-[#1E222D] dark:text-stone-100"
+              className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 text-stone-900 dark:border-white/10 dark:text-stone-100"
               aria-live="polite"
             >
               <StepGlyph icon={current.icon} large />

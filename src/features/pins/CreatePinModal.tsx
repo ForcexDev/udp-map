@@ -490,7 +490,7 @@ export function CreatePinModal() {
                   className="w-full text-base sm:text-lg font-bold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 bg-transparent border-none outline-none focus:ring-0 p-0 tracking-tight truncate"
                   autoComplete="off"
                 />
-                <div className="h-1 w-full bg-[#E5DEC9] dark:bg-white/10 rounded-full overflow-hidden">
+                <div className="h-1 w-full bg-warm rounded-full overflow-hidden">
                   <div
                     className={`h-full bg-brand transition-all duration-700 ease-out ${title.length > 0 ? 'w-full' : 'w-0'}`}
                   />

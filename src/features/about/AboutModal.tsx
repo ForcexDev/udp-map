@@ -35,10 +35,10 @@ export function AboutModal() {
       onOpenChange={(nextOpen) => !nextOpen && close()}
       title={t('about.title', 'Sobre nosotros')}
       description={t('about.description', 'Conoce al equipo detrás de UDP Map.')}
-      contentClassName="!bg-[#FAF8F5] dark:!bg-[#151820] border border-[#E5DEC9] dark:border-white/10 sm:max-w-lg max-h-[85dvh] overflow-y-auto p-4 sm:p-6 rounded-3xl premium-shadow"
+      contentClassName="sm:max-w-lg max-h-[85dvh] p-4 sm:p-6"
     >
       <div className="flex flex-col gap-3.5">
-        <div className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-3.5 sm:p-4 dark:border-white/[0.07] dark:bg-[#1E222D]">
+        <div className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 sm:p-4 dark:border-white/[0.07]">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-xs">
             <UsersRound size={19} />
           </div>
@@ -54,7 +54,7 @@ export function AboutModal() {
           {TEAM.map((member) => (
             <article
               key={member.handle}
-              className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E6E0D5] bg-white p-2.5 sm:p-3.5 dark:border-white/[0.07] dark:bg-[#1E222D]"
+              className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E6E0D5] bg-card p-2.5 sm:p-3.5 dark:border-white/[0.07]"
             >
               <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
                 <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBECEB] text-[11px] sm:text-xs font-bold text-[#B02330] dark:bg-[#D93846]/15 dark:text-rose-300">
@@ -78,7 +78,7 @@ export function AboutModal() {
                   target="_blank"
                   rel="noreferrer"
                   aria-label={`${member.name} en GitHub`}
-                  className="rounded-xl p-1.5 sm:p-2 text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-stone-900 dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-100"
+                  className="rounded-xl p-1.5 sm:p-2 text-stone-500 transition-colors hover:bg-subtle hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
                 >
                   <Github size={16} className="sm:w-[17px] sm:h-[17px]" />
                 </a>

@@ -13,7 +13,7 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="w-6 h-6 border-2 border-[#C22B38] dark:border-[#D93846] border-t-transparent rounded-full animate-spin" />
+        <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
       </div>
     )
   }

@@ -41,10 +41,10 @@ export function ReportTimeline({ pins, loading, onViewOnMap }: ReportTimelinePro
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#C22B38] border-t-transparent dark:border-[#D93846]" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
         </div>
       ) : pins.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-white px-6 py-12 text-center shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
+        <div className="flex flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-card px-6 py-12 text-center shadow-xs dark:border-white/[0.07]">
           <MapPinned size={36} strokeWidth={1.5} className="text-stone-300 dark:text-stone-600" />
           <p className="m-0 mt-1 text-xs font-medium text-stone-500 dark:text-stone-400">
             {t('profile.noActivePosts', 'No hay publicaciones activas.')}

@@ -101,7 +101,7 @@ export function ProfilePage() {
   }
 
   return (
-    <div className="h-full w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-x-none bg-[#FAF8F5] touch-pan-y dark:bg-[#151820]">
+    <div className="h-full w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-x-none bg-sheet touch-pan-y">
       <div className="mx-auto min-h-full w-full max-w-2xl overflow-x-hidden pt-safe pb-16">
         {/* Topbar */}
         <div className="flex items-center justify-between px-5 py-3.5">
@@ -111,7 +111,7 @@ export function ProfilePage() {
           <button
             type="button"
             onClick={() => void signOut()}
-            className="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-stone-500 transition-colors hover:text-[#C22B38] dark:text-stone-400 dark:hover:text-[#D93846]"
+            className="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-stone-500 transition-colors hover:text-brand dark:text-stone-400"
           >
             {t('auth.signOut', 'Cerrar sesión')}
           </button>

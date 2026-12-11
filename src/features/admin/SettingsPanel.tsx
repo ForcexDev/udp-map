@@ -13,6 +13,7 @@ import {
 } from './api'
 import type { PushServiceStat } from './api'
 import { AdminScreen } from './AdminScreen'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Ajustes del panel.
@@ -78,9 +79,9 @@ export function SettingsPanel() {
     >
       <div className="flex flex-col gap-6">
         <section>
-          <h2 className="mb-2.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
+          <SectionLabel as="h2" variant="admin">
             {t('admin.thisDevice')}
-          </h2>
+          </SectionLabel>
           <div className="flex flex-col gap-3">
             <PushCard />
 
@@ -120,19 +121,19 @@ export function SettingsPanel() {
         </section>
 
         <section>
-          <h2 className="mb-2.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
+          <SectionLabel as="h2" variant="admin">
             {t('admin.push.stats.title', {
               days: PUSH_STATS_DAYS,
               defaultValue: `Entregas de los últimos ${PUSH_STATS_DAYS} días por servicio`,
             })}
-          </h2>
+          </SectionLabel>
           <DeliveryStatsCard />
         </section>
 
         <section>
-          <h2 className="mb-2.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
+          <SectionLabel as="h2" variant="admin">
             {t('admin.theMap')}
-          </h2>
+          </SectionLabel>
           <button
             type="button"
             onClick={() => setDevUnlockMap(!devUnlockMap)}

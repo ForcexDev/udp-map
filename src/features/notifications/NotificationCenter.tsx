@@ -17,6 +17,7 @@ import {
 import { groupNotifications, notificationLook } from './notificationMeta'
 import { PushCard } from './PushCard'
 import { NotificationPreferences } from './NotificationPreferences'
+import { Button } from '@/shared/ui/Button'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El centro de avisos.
@@ -115,7 +116,7 @@ function NotificationRow({
               : t('notifications.markRead', 'Marcar como leída')
           }
           aria-pressed={!isRead}
-          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-400 transition-colors hover:bg-[#EFECE4] hover:text-stone-600 dark:text-stone-600 dark:hover:bg-white/[0.08] dark:hover:text-stone-400"
+          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-400 transition-colors hover:bg-subtle hover:text-stone-600 dark:text-stone-600 dark:hover:text-stone-400"
         >
           {isRead ? (
             <Circle size={13} aria-hidden="true" />
@@ -129,7 +130,7 @@ function NotificationRow({
           onClick={() => onDelete(notification.id)}
           title={t('notifications.delete', 'Eliminar aviso')}
           aria-label={t('notifications.delete', 'Eliminar aviso')}
-          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-[#FBECEB] hover:text-[#C22B38] dark:text-stone-500 dark:hover:bg-[#D93846]/20 dark:hover:text-[#D93846]"
+          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-[#FBECEB] hover:text-brand dark:text-stone-500 dark:hover:bg-[#D93846]/20"
         >
           <Trash2 size={16} aria-hidden="true" />
         </button>
@@ -227,13 +228,9 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
               'Revisa tu conexión. Si acabas de volver, puede que tu sesión haya caducado.',
             )}
           </p>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            className="mt-4 h-10 cursor-pointer rounded-2xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] px-5 text-xs font-semibold text-white transition-colors active:scale-95"
-          >
+          <Button onClick={() => void refetch()} size="pill" className="mt-4">
             {t('notifications.retry', 'Reintentar')}
-          </button>
+          </Button>
         </div>
       ) : (
         <>
@@ -281,7 +278,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
                     className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition-colors active:scale-95 ${
                       active
                         ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-sm'
-                        : 'border border-[#E6E0D5] bg-white text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.08] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.05]'
+                        : 'border border-[#E6E0D5] bg-card text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.08] dark:text-stone-300 dark:hover:bg-white/[0.05]'
                     }`}
                   >
                     {option.label}
@@ -317,7 +314,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
                 type="button"
                 onClick={() => setClearing(true)}
                 disabled={deleteAll.isPending}
-                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#E6E0D5] bg-white text-xs font-semibold text-stone-500 transition-colors hover:border-[#FBECEB] hover:bg-[#FBECEB] hover:text-[#C22B38] active:scale-[0.98] disabled:opacity-50 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400 dark:hover:border-[#D93846]/20 dark:hover:bg-[#D93846]/10 dark:hover:text-[#D93846]"
+                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#E6E0D5] bg-card text-xs font-semibold text-stone-500 transition-colors hover:border-[#FBECEB] hover:bg-[#FBECEB] hover:text-brand active:scale-[0.98] disabled:opacity-50 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-[#D93846]/20 dark:hover:bg-[#D93846]/10"
               >
                 <Trash2 size={14} />
                 {t('notifications.clearAll', 'Vaciar todo')}

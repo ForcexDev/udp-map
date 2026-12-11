@@ -4,6 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import type { Pin } from '@/shared/types/database'
 import { eventTouchesDay } from '@/shared/utils/eventState'
+import { IconButton } from '@/shared/ui/Button'
 
 interface EventCalendarDialogProps {
   open: boolean
@@ -61,29 +62,27 @@ export function EventCalendarDialog({
       open={open}
       onOpenChange={onOpenChange}
       title={t('events.goToDate', 'Ir a una fecha')}
-      contentClassName="!bg-white dark:!bg-[#1E222D] border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-sm rounded-3xl"
+      contentClassName="!bg-card border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-sm rounded-3xl"
     >
       <div className="mb-4 flex items-center justify-between">
         <h3 className="m-0 text-base font-bold capitalize text-stone-900 dark:text-stone-100">
           {monthName}
         </h3>
         <div className="flex gap-1">
-          <button
-            type="button"
+          <IconButton
             onClick={() => setCursor(new Date(year, month - 1, 1))}
             aria-label={t('events.prevMonth', 'Mes anterior')}
-            className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-stone-600 transition-colors hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
+            shape="square"
           >
             <ChevronLeft size={18} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
+          </IconButton>
+          <IconButton
             onClick={() => setCursor(new Date(year, month + 1, 1))}
             aria-label={t('events.nextMonth', 'Mes siguiente')}
-            className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl text-stone-600 transition-colors hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]"
+            shape="square"
           >
             <ChevronRight size={18} aria-hidden="true" />
-          </button>
+          </IconButton>
         </div>
       </div>
 
@@ -125,7 +124,7 @@ export function EventCalendarDialog({
                   ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
                   : isToday
                     ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                    : 'text-stone-700 hover:bg-[#EFECE4] dark:text-stone-300 dark:hover:bg-white/[0.08]'
+                    : 'text-stone-700 hover:bg-subtle dark:text-stone-300'
               }`}
             >
               <span className={daysWithEvents.has(day) ? '-translate-y-0.5' : ''}>{day}</span>

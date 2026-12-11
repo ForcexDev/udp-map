@@ -28,12 +28,11 @@ export function ConfirmDialog({
       onOpenChange={onOpenChange}
       title={title}
       description={description}
-      contentClassName="!bg-[#FAF8F5] dark:!bg-[#151820] border border-[#E5DEC9] dark:border-white/10 rounded-3xl premium-shadow"
     >
       <div className="mt-6 flex justify-end gap-3">
         <Button
           variant="secondary"
-          className="rounded-2xl font-semibold bg-[#EFECE4] text-stone-700 hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/[0.12]"
+          className="rounded-2xl font-semibold bg-subtle text-stone-700 hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/[0.12]"
           onClick={() => onOpenChange(false)}
         >
           {cancelText}

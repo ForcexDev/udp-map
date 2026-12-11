@@ -156,7 +156,7 @@ export function WayfinderSheet({
   ]
 
   return (
-    <div className="pointer-events-auto absolute bottom-0 left-0 right-0 z-30 rounded-t-[32px] border-t border-[#E5DEC9] bg-[#FAF8F5] p-5 shadow-[0_-14px_38px_rgba(28,25,23,0.10)] sm:left-auto sm:right-4 sm:bottom-4 sm:w-[410px] sm:rounded-[32px] sm:border dark:border-white/10 dark:bg-[#151820]">
+    <div className="pointer-events-auto absolute bottom-0 left-0 right-0 z-30 rounded-t-[32px] border-t border-warm bg-sheet p-5 shadow-[0_-14px_38px_rgba(28,25,23,0.10)] sm:left-auto sm:right-4 sm:bottom-4 sm:w-[410px] sm:rounded-[32px] sm:border">
       <div className="mx-auto -mt-1 mb-3 h-1 w-10 rounded-full bg-stone-300 dark:bg-stone-700 sm:hidden" />
 
       {/* Cabecera holgada */}
@@ -201,7 +201,7 @@ export function WayfinderSheet({
           className={`flex shrink-0 cursor-pointer items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
             accessibleRoute
               ? 'border border-sky-500/30 bg-sky-500/15 text-sky-700 dark:text-sky-300'
-              : 'border border-[#E6E0D5] bg-white text-stone-600 dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-400'
+              : 'border border-[#E6E0D5] bg-card text-stone-600 dark:border-white/[0.07] dark:text-stone-400'
           }`}
         >
           <Accessibility size={15} />
@@ -264,7 +264,7 @@ export function WayfinderSheet({
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold tabular-nums ${
                       isAct
                         ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
-                        : 'bg-[#EFECE4] text-stone-700 dark:bg-white/[0.08] dark:text-stone-200'
+                        : 'bg-subtle text-stone-700 dark:text-stone-200'
                     }`}
                   >
                     {st.num}
@@ -279,7 +279,7 @@ export function WayfinderSheet({
                   </div>
                 </div>
 
-                <span className="shrink-0 rounded-lg bg-[#EFECE4] px-2.5 py-1 text-xs font-semibold tabular-nums text-stone-700 dark:bg-white/[0.08] dark:text-stone-200">
+                <span className="shrink-0 rounded-lg bg-subtle px-2.5 py-1 text-xs font-semibold tabular-nums text-stone-700 dark:text-stone-200">
                   {st.badge}
                 </span>
               </button>

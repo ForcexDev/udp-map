@@ -25,7 +25,7 @@ export interface ReportCardProps {
 const VOTE_SEGMENT =
   'px-3 flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer'
 const VOTE_INACTIVE =
-  'text-stone-500 hover:bg-[#EFECE4] dark:text-stone-400 dark:hover:bg-white/[0.08]'
+  'text-stone-500 hover:bg-subtle dark:text-stone-400'
 const LIKE_ACTIVE = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
 const DISLIKE_ACTIVE =
   'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
@@ -49,11 +49,11 @@ export function ReportCard({
   const { t } = useTranslation()
 
   return (
-    <article className="flex flex-col gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-4 shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
+    <article className="flex flex-col gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-4 shadow-xs dark:border-white/[0.07]">
       {/* Meta: categoría + antigüedad. El autor es siempre el dueño del perfil,
           así que repetirlo en cada tarjeta no aporta nada. */}
       <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-1.5 rounded-xl bg-[#EFECE4] px-2.5 py-1 text-xs font-semibold text-stone-700 dark:bg-white/[0.08] dark:text-stone-300">
+        <span className="flex min-w-0 items-center gap-1.5 rounded-xl bg-subtle px-2.5 py-1 text-xs font-semibold text-stone-700 dark:text-stone-300">
           <span
             className="h-1.5 w-1.5 rounded-full shrink-0"
             style={{ backgroundColor: categoryColor ?? '#a3a3a3' }}
@@ -99,12 +99,12 @@ export function ReportCard({
       )}
 
       {/* Pie: votos + comentarios + acción */}
-      <div className="flex items-center justify-between gap-2 border-t border-[#E5DEC9] pt-2.5 dark:border-white/10">
+      <div className="flex items-center justify-between gap-2 border-t border-warm pt-2.5">
         <div className="flex min-w-0 items-center gap-2">
           <div
             role="group"
             aria-label={t('profile.voteGroup', 'Votar')}
-            className="flex h-8 shrink-0 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#151820]"
+            className="flex h-8 shrink-0 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-sheet dark:border-white/[0.07]"
           >
             <button
               type="button"
@@ -128,7 +128,7 @@ export function ReportCard({
           </div>
 
           <div
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-[#EFECE4] px-2.5 text-xs font-semibold text-stone-700 dark:bg-white/[0.08] dark:text-stone-300"
+            className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-subtle px-2.5 text-xs font-semibold text-stone-700 dark:text-stone-300"
             title={t('comments.title', 'Comentarios')}
           >
             <MessageSquare
@@ -145,7 +145,7 @@ export function ReportCard({
             type="button"
             onClick={onViewOnMap}
             aria-label={t('profile.viewOnMap', 'Ver en mapa')}
-            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#EFECE4] px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#e4dfd4] dark:bg-white/[0.08] dark:text-stone-300 dark:hover:bg-white/[0.12]"
+            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-subtle px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#e4dfd4] dark:text-stone-300 dark:hover:bg-white/[0.12]"
           >
             <MapPin size={13} />
             {t('profile.viewOnMap', 'Ver en mapa')}

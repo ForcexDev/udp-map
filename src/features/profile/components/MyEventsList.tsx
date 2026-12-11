@@ -77,7 +77,7 @@ export function MyEventsList({ events, loading, onViewOnMap }: MyEventsListProps
 
   if (events.length === 0) {
     return (
-      <div className="mx-5 flex flex-col items-center gap-2 rounded-3xl border border-dashed border-[#E5DEC9] p-10 text-center dark:border-white/10">
+      <div className="mx-5 flex flex-col items-center gap-2 rounded-3xl border border-dashed border-warm p-10 text-center">
         <CalendarDays size={34} strokeWidth={1.5} className="text-stone-300 dark:text-stone-600" />
         <p className="mt-1 font-bold text-stone-700 dark:text-stone-300">
           {t('profile.noEvents', 'Todavía no marcaste ningún evento')}
@@ -142,13 +142,13 @@ function Section({
               <button
                 type="button"
                 onClick={() => onViewOnMap(pin)}
-                className="flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-3.5 text-left shadow-xs transition-all hover:shadow-md active:scale-[0.99] dark:border-white/[0.07] dark:bg-[#1E222D]"
+                className="flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 text-left shadow-xs transition-all hover:shadow-md active:scale-[0.99] dark:border-white/[0.07]"
               >
                 <span
                   className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
                     status === 'going'
                       ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                      : 'bg-[#EFECE4] text-stone-600 dark:bg-white/[0.08] dark:text-stone-300'
+                      : 'bg-subtle text-stone-600 dark:text-stone-300'
                   }`}
                 >
                   {status === 'going' ? <CalendarCheck size={18} /> : <Star size={18} />}

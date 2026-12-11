@@ -32,6 +32,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { useQueryClient } from '@tanstack/react-query'
 import { AdminScreen } from './AdminScreen'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Difusión.
@@ -223,12 +224,9 @@ export function BroadcastPanel() {
 
         <div className="flex flex-col gap-4 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:p-5">
           <div>
-            <label
-              htmlFor="broadcast-title"
-              className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-neutral-400"
-            >
+            <SectionLabel as="label" htmlFor="broadcast-title" variant="field">
               Título
-            </label>
+            </SectionLabel>
             <input
               id="broadcast-title"
               type="text"
@@ -241,12 +239,9 @@ export function BroadcastPanel() {
           </div>
 
           <div>
-            <label
-              htmlFor="broadcast-body"
-              className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-neutral-400"
-            >
+            <SectionLabel as="label" htmlFor="broadcast-body" variant="field">
               Mensaje
-            </label>
+            </SectionLabel>
             <textarea
               id="broadcast-body"
               value={body}
@@ -265,10 +260,10 @@ export function BroadcastPanel() {
               Opcional a propósito: "el casino cierra a las 18:00" no apunta a
               ningún pin, y obligar a elegir uno inventaría un destino. */}
           <div>
-            <span className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-neutral-400">
+            <SectionLabel variant="field">
               Lleva a un pin{' '}
               <span className="normal-case tracking-normal text-neutral-400">(opcional)</span>
-            </span>
+            </SectionLabel>
 
             {linkedPin ? (
               <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-700/80 dark:bg-neutral-800/60">
@@ -361,9 +356,7 @@ export function BroadcastPanel() {
               teléfono en la mano, no en un formulario. */}
           {ready && (
             <div>
-              <span className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-neutral-400">
-                Así se verá
-              </span>
+              <SectionLabel variant="field">Así se verá</SectionLabel>
               <div className="flex items-start gap-3 rounded-2xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50">
                 <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D41F2D] text-white">
                   <Bell size={16} />

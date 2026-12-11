@@ -79,7 +79,7 @@ function CommentItem({
 
   return (
     <div
-      className={`relative flex gap-3 ${depth > 0 ? 'mt-2.5' : 'border-b border-[#E5DEC9] pb-3.5 last:border-0 dark:border-white/10'}`}
+      className={`relative flex gap-3 ${depth > 0 ? 'mt-2.5' : 'border-b border-warm pb-3.5 last:border-0'}`}
     >
       <UserAvatar
         name={node.author_name}
@@ -116,7 +116,7 @@ function CommentItem({
                   setReplyText('')
                 }
               }}
-              className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-stone-700 dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-200"
+              className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-subtle hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200"
               title={t('forum.reply', 'Responder')}
               aria-label={t('forum.reply', 'Responder')}
               aria-expanded={isReplying}
@@ -126,7 +126,7 @@ function CommentItem({
             {user && !isCommentOwner && role !== 'guest' && (
               <button
                 onClick={() => onReport({ type: 'forum_comment', id: node.id })}
-                className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-brand dark:text-stone-400 dark:hover:bg-white/[0.08]"
+                className="ui-press flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-stone-500 transition-colors hover:bg-subtle hover:text-brand dark:text-stone-400"
                 title={t('forum.reportReply', 'Reportar respuesta')}
                 aria-label={t('forum.reportReply', 'Reportar respuesta')}
               >
@@ -153,7 +153,7 @@ function CommentItem({
 
         {/* Inline Reply Form */}
         {isReplying && (
-          <div className="animate-fade-up mt-2.5 flex flex-col gap-2 rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] p-3 dark:border-white/[0.07] dark:bg-[#151820]">
+          <div className="animate-fade-up mt-2.5 flex flex-col gap-2 rounded-2xl border border-[#E6E0D5] bg-sheet p-3 dark:border-white/[0.07]">
             <textarea
               value={replyText}
               onChange={(e) => setReplyText(e.target.value)}
@@ -161,7 +161,7 @@ function CommentItem({
               rows={2}
               autoFocus
               aria-label={t('forum.replyPlaceholder', 'Escribe tu respuesta...')}
-              className="w-full resize-none rounded-xl border border-[#E6E0D5] bg-white px-3 py-2 text-xs font-medium text-stone-900 transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:focus:border-[#D93846]"
+              className="w-full resize-none rounded-xl border border-[#E6E0D5] bg-card px-3 py-2 text-xs font-medium text-stone-900 transition-all focus:border-brand dark:border-white/[0.07] dark:text-stone-100"
             />
             <div className="flex justify-end gap-2">
               <button
@@ -192,7 +192,7 @@ function CommentItem({
               <button
                 type="button"
                 onClick={() => setShowAllReplies((current) => !current)}
-                className="my-1 flex cursor-pointer items-center gap-1.5 self-start rounded-xl bg-[#EFECE4] px-3 py-1 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#e4dfd4] dark:bg-white/[0.08] dark:text-stone-300 dark:hover:bg-white/[0.12]"
+                className="my-1 flex cursor-pointer items-center gap-1.5 self-start rounded-xl bg-subtle px-3 py-1 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#e4dfd4] dark:text-stone-300 dark:hover:bg-white/[0.12]"
                 aria-expanded={showAllReplies}
               >
                 {showAllReplies
@@ -364,7 +364,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
       open={true}
       onOpenChange={(o) => !o && onClose()}
       title={t('forum.threadDetail', 'Hilo de Foro')}
-      contentClassName="!bg-white dark:!bg-[#1E222D] border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-xl flex flex-col !overflow-hidden h-[90dvh] max-h-[90dvh] sm:h-[650px] sm:max-h-[85dvh] !rounded-t-[32px] sm:!rounded-3xl max-sm:fixed max-sm:bottom-0 max-sm:left-0 max-sm:right-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:top-auto max-sm:w-full"
+      contentClassName="!bg-card border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-xl flex flex-col !overflow-hidden h-[90dvh] max-h-[90dvh] sm:h-[650px] sm:max-h-[85dvh] !rounded-t-[32px] sm:!rounded-3xl max-sm:fixed max-sm:bottom-0 max-sm:left-0 max-sm:right-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:top-auto max-sm:w-full"
     >
       {isLoadingThread && !thread ? (
         <div className="flex h-48 items-center justify-center text-sm font-semibold text-stone-500">
@@ -376,7 +376,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
             {/* Scrollable Area (Body, Vote bar, Comments) */}
             <div className="-mx-6 flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-20">
               {/* Header info / Meta */}
-              <div className="flex items-center justify-between gap-3 border-b border-[#E5DEC9] pb-3.5 dark:border-white/10">
+              <div className="flex items-center justify-between gap-3 border-b border-warm pb-3.5">
                 <div className="flex min-w-0 items-center gap-3">
                   <UserAvatar
                     name={thread.author_name}
@@ -483,7 +483,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                   {thread.title}
                 </h2>
                 {thread.content && (
-                  <div className="rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] p-4 dark:border-white/[0.07] dark:bg-[#151820]">
+                  <div className="rounded-2xl border border-[#E6E0D5] bg-sheet p-4 dark:border-white/[0.07]">
                     <span className="mb-1 block text-xs font-bold text-stone-500 dark:text-stone-400">
                       {t('forum.description', 'Descripción')}
                     </span>
@@ -500,7 +500,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                   {thread.tags.map((tag) => (
                     <span
                       key={tag}
-                      className="rounded-xl bg-[#EFECE4] px-2.5 py-0.5 text-xs font-semibold text-stone-700 dark:bg-white/[0.08] dark:text-stone-300"
+                      className="rounded-xl bg-subtle px-2.5 py-0.5 text-xs font-semibold text-stone-700 dark:text-stone-300"
                     >
                       #{tag}
                     </span>
@@ -513,7 +513,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                 <div
                   role="group"
                   aria-label={t('forum.voteGroup', 'Votar hilo')}
-                  className="flex h-9 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#151820]"
+                  className="flex h-9 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-sheet dark:border-white/[0.07]"
                 >
                   <button
                     type="button"
@@ -522,7 +522,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                     className={`flex cursor-pointer items-center justify-center gap-1.5 px-4 text-xs font-semibold transition-colors ${
                       userVote === 1
                         ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                        : 'text-stone-500 hover:bg-[#EFECE4] dark:text-stone-400 dark:hover:bg-white/[0.08]'
+                        : 'text-stone-500 hover:bg-subtle dark:text-stone-400'
                     }`}
                   >
                     <ThumbsUp size={14} strokeWidth={2.2} />
@@ -536,7 +536,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                     className={`flex cursor-pointer items-center justify-center gap-1.5 px-4 text-xs font-semibold transition-colors ${
                       userVote === -1
                         ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                        : 'text-stone-500 hover:bg-[#EFECE4] dark:text-stone-400 dark:hover:bg-white/[0.08]'
+                        : 'text-stone-500 hover:bg-subtle dark:text-stone-400'
                     }`}
                   >
                     <ThumbsDown size={14} strokeWidth={2.2} />
@@ -546,7 +546,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
               </div>
 
               {/* Comments Section Header (Matching PinDetail) */}
-              <div className="mt-4 flex items-center justify-between border-t border-[#E5DEC9] pt-4 dark:border-white/10">
+              <div className="mt-4 flex items-center justify-between border-t border-warm pt-4">
                 <h3 className="text-[16px] font-bold text-stone-900 sm:text-[17px] dark:text-stone-100">
                   {t('forum.repliesCount', {
                     defaultValue: 'Comentarios ({{count}})',
@@ -589,7 +589,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
             {/* Fixed Bottom Reply Input Bar (Matching CommentSection.tsx rectangular style) */}
             <form
               onSubmit={handleAddComment}
-              className="-mx-6 -mb-6 mt-auto flex shrink-0 items-center gap-2 overflow-hidden rounded-b-[32px] border-t border-[#E5DEC9] bg-white px-6 pt-3.5 pb-4 sm:rounded-b-3xl dark:border-white/10 dark:bg-[#1E222D]"
+              className="-mx-6 -mb-6 mt-auto flex shrink-0 items-center gap-2 overflow-hidden rounded-b-[32px] border-t border-warm bg-card px-6 pt-3.5 pb-4 sm:rounded-b-3xl"
             >
               <input
                 type="text"
@@ -597,7 +597,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                 onChange={(e) => setNewCommentText(e.target.value)}
                 placeholder={t('forum.addCommentPlaceholder', 'Escribe un comentario...')}
                 aria-label={t('forum.addCommentPlaceholder', 'Escribe un comentario...')}
-                className="min-w-0 flex-1 rounded-2xl border border-[#E6E0D5] bg-[#FAF8F5] px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 transition-all focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#151820] dark:text-stone-100 dark:focus:border-[#D93846]"
+                className="min-w-0 flex-1 rounded-2xl border border-[#E6E0D5] bg-sheet px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 transition-all focus:border-brand dark:border-white/[0.07] dark:text-stone-100"
               />
               <button
                 type="submit"

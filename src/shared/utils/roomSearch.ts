@@ -1,4 +1,5 @@
 import type { Pin } from '@/shared/types/database'
+import { foldText } from '@/shared/utils/text'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Buscar una sala.
@@ -21,7 +22,7 @@ import type { Pin } from '@/shared/types/database'
 
 /** Sin tildes, en minúscula y sin espacios. Los puntos se conservan: separan. */
 export function normalizeRoomQuery(value: string): string {
-  return value.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().replace(/\s+/g, '')
+  return foldText(value).replace(/\s+/g, '')
 }
 
 /** La parte de sala de un código posicional: `E441.1.S106` → `s106`. */

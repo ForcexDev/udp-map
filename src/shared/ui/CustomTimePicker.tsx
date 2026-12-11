@@ -92,14 +92,14 @@ export function CustomTimePicker({
           error
             ? 'border-rose-500 bg-rose-50/50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
             : isOpen
-              ? 'border-[#C22B38] bg-white ring-4 ring-[#C22B38]/10 dark:bg-[#1E222D] dark:border-[#D93846]'
-              : 'border-[#E6E0D5] bg-white hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:hover:bg-[#252A37]'
+              ? 'border-brand bg-card ring-4 ring-[#C22B38]/10'
+              : 'border-[#E6E0D5] bg-card hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:hover:bg-[#252A37]'
         }`}
       >
         <Clock
           size={14}
           className={
-            value ? 'shrink-0 text-[#C22B38] dark:text-[#D93846]' : 'shrink-0 text-stone-400'
+            value ? 'shrink-0 text-brand' : 'shrink-0 text-stone-400'
           }
         />
         <span
@@ -113,7 +113,7 @@ export function CustomTimePicker({
 
       {isOpen && (
         <div
-          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full z-50 mt-2 w-[188px] animate-scale-in rounded-2xl border border-[#E6E0D5] bg-white p-3 premium-shadow dark:border-white/[0.09] dark:bg-[#1E222D]`}
+          className={`absolute ${align === 'right' ? 'right-0' : 'left-0'} top-full z-50 mt-2 w-[188px] animate-scale-in rounded-2xl border border-[#E6E0D5] bg-card p-3 premium-shadow dark:border-white/[0.09]`}
         >
           <div className="mb-2 flex gap-2 text-center text-xs font-semibold text-stone-400 dark:text-stone-500">
             <span className="flex-1">Hora</span>
@@ -132,8 +132,8 @@ export function CustomTimePicker({
                     onClick={() => pickHour(h)}
                     className={`${OPTION} ${
                       selected
-                        ? 'bg-[#C22B38] font-bold text-white shadow-xs dark:bg-[#D93846]'
-                        : 'text-stone-800 hover:bg-[#EFECE4] dark:text-stone-200 dark:hover:bg-white/[0.08]'
+                        ? 'bg-brand font-bold text-white shadow-xs'
+                        : 'text-stone-800 hover:bg-subtle dark:text-stone-200'
                     }`}
                   >
                     {h}
@@ -153,8 +153,8 @@ export function CustomTimePicker({
                     onClick={() => pickMinute(m)}
                     className={`${OPTION} ${
                       selected
-                        ? 'bg-[#C22B38] font-bold text-white shadow-xs dark:bg-[#D93846]'
-                        : 'text-stone-800 hover:bg-[#EFECE4] dark:text-stone-200 dark:hover:bg-white/[0.08]'
+                        ? 'bg-brand font-bold text-white shadow-xs'
+                        : 'text-stone-800 hover:bg-subtle dark:text-stone-200'
                     }`}
                   >
                     {m}
@@ -172,7 +172,7 @@ export function CustomTimePicker({
                   onChange('')
                   setIsOpen(false)
                 }}
-                className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#EFECE4] py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-300 dark:hover:bg-white/[0.12]"
+                className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-subtle py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-white/[0.12]"
               >
                 <X size={12} /> Sin hora
               </button>
@@ -180,7 +180,7 @@ export function CustomTimePicker({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-[#C22B38] py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#A82430] dark:bg-[#D93846] dark:hover:bg-[#C22B38] shadow-xs"
+              className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-brand py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#A82430] dark:hover:bg-[#C22B38] shadow-xs"
             >
               <Check size={12} /> Listo
             </button>

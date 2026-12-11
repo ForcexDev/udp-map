@@ -45,3 +45,12 @@ export function expiresAtFromTtl(
   if (ttlHours === null || ttlHours <= 0) return null
   return new Date(from + ttlHours * 60 * 60 * 1000).toISOString()
 }
+
+/** Sigue publicado: es permanente, no vence o todavía no vence. */
+export function isLivePin(
+  p: { is_permanent?: boolean | null; expires_at?: string | null },
+  now = Date.now(),
+): boolean {
+  if (p.is_permanent || !p.expires_at) return true
+  return new Date(p.expires_at).getTime() > now
+}

@@ -2,6 +2,7 @@ import { useState, useRef, useEffect, useMemo, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
 import { ChevronDown, Check, Search } from 'lucide-react'
+import { foldText } from '@/shared/utils/text'
 
 interface CustomSelectOption {
   value: string
@@ -24,11 +25,6 @@ interface CustomSelectProps {
    */
   searchable?: boolean
   searchPlaceholder?: string
-}
-
-/** Sin tildes y en minúsculas: "psicologia" tiene que encontrar "Psicología". */
-function normalize(text: string): string {
-  return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 }
 
 export function CustomSelect({
@@ -58,8 +54,8 @@ export function CustomSelect({
 
   const visibleOptions = useMemo(() => {
     if (!searchable || !query.trim()) return options
-    const q = normalize(query.trim())
-    return options.filter((opt) => normalize(opt.label).includes(q))
+    const q = foldText(query.trim())
+    return options.filter((opt) => foldText(opt.label).includes(q))
   }, [options, query, searchable])
 
   // La búsqueda se descarta al cerrar. Reabrir el menú y encontrarlo filtrado
@@ -149,7 +145,7 @@ export function CustomSelect({
         onClick={() => setIsOpen((prev) => !prev)}
         aria-haspopup="listbox"
         aria-expanded={isOpen}
-        className={`w-full min-w-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border border-[#E6E0D5] bg-white text-xs sm:text-sm font-semibold text-stone-900 transition-all cursor-pointer shadow-xs active:scale-[0.99] hover:bg-[#FAF8F5] focus:border-[#C22B38] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-100 dark:hover:bg-[#252A37] dark:focus:border-[#D93846] ${buttonClassName}`}
+        className={`w-full min-w-0 flex items-center justify-between gap-2.5 px-3.5 py-2.5 rounded-2xl border border-[#E6E0D5] bg-card text-xs sm:text-sm font-semibold text-stone-900 transition-all cursor-pointer shadow-xs active:scale-[0.99] hover:bg-[#FAF8F5] focus:border-brand dark:border-white/[0.07] dark:text-stone-100 dark:hover:bg-[#252A37] ${buttonClassName}`}
       >
         <span className="flex min-w-0 items-center gap-2 truncate">
           {selectedOption?.icon}
@@ -185,13 +181,13 @@ export function CustomSelect({
             // (z-4510) de Radix Dialog. Con z-50 el menú quedaba pintado DETRÁS
             // del overlay cuando el CustomSelect vivía dentro de un modal
             // (ProfileSetupModal), así que "no dejaba seleccionar la facultad".
-            className={`z-[4520] max-h-60 overflow-y-auto bg-white dark:bg-[#1E222D] border border-[#E6E0D5] dark:border-white/[0.09] rounded-2xl premium-shadow p-1.5 animate-scale-in hide-scrollbar ${dropdownClassName}`}
+            className={`z-[4520] max-h-60 overflow-y-auto bg-card border border-[#E6E0D5] dark:border-white/[0.09] rounded-2xl premium-shadow p-1.5 animate-scale-in hide-scrollbar ${dropdownClassName}`}
           >
             {searchable && (
               // `sticky` y no fuera del contenedor con scroll: así el campo se
               // queda a la vista mientras recorres una lista larga.
-              <div className="sticky top-0 z-10 -m-1.5 mb-1 border-b border-[#E6E0D5] bg-white p-2 dark:border-white/[0.07] dark:bg-[#1E222D]">
-                <div className="flex items-center gap-2 rounded-xl bg-[#EFECE4] px-2.5 py-1.5 dark:bg-white/[0.08]">
+              <div className="sticky top-0 z-10 -m-1.5 mb-1 border-b border-[#E6E0D5] bg-card p-2 dark:border-white/[0.07]">
+                <div className="flex items-center gap-2 rounded-xl bg-subtle px-2.5 py-1.5">
                   <Search size={13} className="shrink-0 text-stone-400 dark:text-stone-500" />
                   <input
                     autoFocus
@@ -237,8 +233,8 @@ export function CustomSelect({
                   }}
                   className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left cursor-pointer my-0.5 ${
                     isSelected
-                      ? 'bg-[#C22B38] text-white shadow-xs dark:bg-[#D93846]'
-                      : 'text-stone-700 dark:text-stone-200 hover:bg-[#EFECE4] dark:hover:bg-white/[0.08]'
+                      ? 'bg-brand text-white shadow-xs'
+                      : 'text-stone-700 dark:text-stone-200 hover:bg-subtle'
                   }`}
                 >
                   <span className="flex items-center gap-2 truncate">

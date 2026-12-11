@@ -12,6 +12,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { AdminEmpty, AdminError, AdminLoading, AdminScreen } from './AdminScreen'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Los datos de una facultad.
@@ -276,9 +277,7 @@ const INPUT =
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1.5 block text-[11px] font-black uppercase tracking-wider text-neutral-400">
-        {label}
-      </span>
+      <SectionLabel variant="field">{label}</SectionLabel>
       {children}
     </label>
   )

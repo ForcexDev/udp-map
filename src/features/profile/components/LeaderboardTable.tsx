@@ -53,13 +53,13 @@ export function LeaderboardTable({
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-[#C22B38] border-t-transparent dark:border-[#D93846]" />
+          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
+        <div className="overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card shadow-xs dark:border-white/[0.07]">
           <table className="w-full border-collapse text-left">
             <thead>
-              <tr className="border-b border-[#E5DEC9] bg-[#FAF8F5] text-xs font-semibold text-stone-500 dark:border-white/10 dark:bg-white/[0.04] dark:text-stone-400">
+              <tr className="border-b border-warm bg-[#FAF8F5] text-xs font-semibold text-stone-500 dark:bg-white/[0.04] dark:text-stone-400">
                 <th className="w-10 px-4 py-3 text-center">#</th>
                 <th className="px-4 py-3">{t('profile.user', 'Usuario')}</th>
                 <th className="px-4 py-3 pr-6 text-right">{t('profile.karma', 'Karma')}</th>

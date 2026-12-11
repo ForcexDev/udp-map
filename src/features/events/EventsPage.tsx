@@ -16,6 +16,7 @@ import { EventAttendeesDialog } from './EventAttendeesDialog'
 import { useAuthStore } from '@/features/auth/authStore'
 
 import type { Pin } from '@/shared/types/database'
+import { Button } from '@/shared/ui/Button'
 
 type Range = 'today' | 'week' | 'month' | 'all'
 
@@ -164,10 +165,10 @@ export function EventsPage() {
   ]
 
   return (
-    <div className="h-full overflow-y-auto bg-[#FAF8F5] pb-16 dark:bg-[#151820]">
+    <div className="h-full overflow-y-auto bg-sheet pb-16">
       <div className="mx-auto w-full max-w-3xl px-4 pt-safe-page">
         {/* Cabecera */}
-        <div className="mb-5 flex flex-col gap-4 border-b border-[#E5DEC9] pb-4 dark:border-white/10 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mb-5 flex flex-col gap-4 border-b border-warm pb-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="pr-2">
             <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
               {t('events.title', 'Eventos')}
@@ -176,14 +177,10 @@ export function EventsPage() {
               {t('events.subtitle', 'Descubre y asiste a las actividades de los campus UDP')}
             </p>
           </div>
-          <button
-            type="button"
-            onClick={handleCreateEvent}
-            className="ui-press flex h-10 w-full shrink-0 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-[#a8242f] sm:w-auto dark:hover:bg-[#c22b38]"
-          >
+          <Button onClick={handleCreateEvent} size="pill" className="w-full shadow-xs sm:w-auto">
             <Plus size={16} aria-hidden="true" />
             {t('events.createEvent', 'Crear Evento')}
-          </button>
+          </Button>
         </div>
 
         {isLoading && (
@@ -211,7 +208,7 @@ export function EventsPage() {
                 decirlo, pero UNA vez: puesto en cada tarjeta —como estaba— se
                 repetía tantas veces como eventos hubiera y dejaba de leerse. */}
             {userId && (
-              <p className="mb-4 rounded-2xl bg-[#EFECE4] px-4 py-2.5 text-xs font-medium leading-snug text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">
+              <p className="mb-4 rounded-2xl bg-subtle px-4 py-2.5 text-xs font-medium leading-snug text-stone-600 dark:text-stone-300">
                 {t(
                   'events.rsvpVisibility',
                   'Al marcar “Asistiré” o “Me interesa”, quien organiza el evento verá tu nombre.',
@@ -276,7 +273,7 @@ export function EventsPage() {
                       className={`ui-press h-9 shrink-0 cursor-pointer rounded-2xl px-3.5 text-xs font-semibold transition-colors ${
                         range === r.id
                           ? 'bg-brand text-white shadow-xs'
-                          : 'border border-[#E6E0D5] bg-white text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.04]'
+                          : 'border border-[#E6E0D5] bg-card text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:text-stone-300 dark:hover:bg-white/[0.04]'
                       }`}
                     >
                       {r.label}
@@ -290,7 +287,7 @@ export function EventsPage() {
                 onClick={() => setCalendarOpen(true)}
                 aria-label={t('events.goToDate', 'Ir a una fecha')}
                 title={t('events.goToDate', 'Ir a una fecha')}
-                className="ui-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-white text-stone-600 transition-colors hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.04] sm:w-auto sm:px-3.5 sm:text-xs sm:font-semibold"
+                className="ui-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-card text-stone-600 transition-colors hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:text-stone-300 dark:hover:bg-white/[0.04] sm:w-auto sm:px-3.5 sm:text-xs sm:font-semibold"
               >
                 <CalendarDays size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{t('events.goToDate', 'Ir a una fecha')}</span>
@@ -299,7 +296,7 @@ export function EventsPage() {
 
             {/* Agenda */}
             {groups.length === 0 ? (
-              <div className="mx-auto mt-8 flex max-w-md animate-fade-up flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-white p-12 text-center shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]">
+              <div className="mx-auto mt-8 flex max-w-md animate-fade-up flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-card p-12 text-center shadow-xs dark:border-white/[0.07]">
                 <CalendarX2
                   size={40}
                   strokeWidth={1.5}
@@ -319,7 +316,7 @@ export function EventsPage() {
               <div className="flex flex-col gap-6">
                 {groups.map((group) => (
                   <section key={dayKey(group.date)}>
-                    <h2 className="sticky top-0 z-10 -mx-4 mb-2.5 bg-[#FAF8F5]/90 px-4 py-1.5 text-xs font-bold text-stone-500 backdrop-blur-md dark:bg-[#151820]/90 dark:text-stone-400">
+                    <h2 className="sticky top-0 z-10 -mx-4 mb-2.5 bg-sheet/90 px-4 py-1.5 text-xs font-bold text-stone-500 backdrop-blur-md dark:text-stone-400">
                       {groupLabel(group.date)}
                     </h2>
                     <div className="flex flex-col gap-3">

@@ -44,7 +44,7 @@ const LOOKS: Record<NotificationCategory, CategoryLook> = {
   },
   moderation: {
     icon: ShieldAlert,
-    fg: 'text-[#C22B38] dark:text-[#D93846]',
+    fg: 'text-brand',
     bg: 'bg-red-100 dark:bg-red-950/50',
   },
   // Tu contenido en el mapa: te verificaron un pin, o alguien lo comentó.
@@ -55,7 +55,7 @@ const LOOKS: Record<NotificationCategory, CategoryLook> = {
   },
   system: {
     icon: Megaphone,
-    fg: 'text-[#C22B38] dark:text-[#D93846]',
+    fg: 'text-brand',
     bg: 'bg-red-100 dark:bg-red-950/50',
   },
 }
@@ -63,7 +63,7 @@ const LOOKS: Record<NotificationCategory, CategoryLook> = {
 const FALLBACK: CategoryLook = {
   icon: Bell,
   fg: 'text-stone-500 dark:text-stone-400',
-  bg: 'bg-[#EFECE4] dark:bg-white/[0.08]',
+  bg: 'bg-subtle',
 }
 
 /**

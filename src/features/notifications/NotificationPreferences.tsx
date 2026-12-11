@@ -74,7 +74,7 @@ export function NotificationPreferences() {
   if (!userId) return null
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white dark:border-white/[0.07] dark:bg-[#1E222D]">
+    <div className="overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card dark:border-white/[0.07]">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

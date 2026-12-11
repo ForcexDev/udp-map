@@ -361,9 +361,23 @@ En `@layer components` viven las clases de solo estilo: `ui-card`, `ui-sheet`,
 bloque `prefers-reduced-motion` que apaga las animaciones decorativas. Nada de
 esto se aplica a los marcadores de MapLibre, cuyo `transform` es de la librería.
 
-`shared/ui/Button` exporta `Button` (variantes y tamaños `sm` 32 px, `md` 40 px
-y `lg` 48 px) e `IconButton` (32, 40 o 44 px, con `aria-label` obligatorio en el
-tipo). Un botón nuevo debería partir de ellos antes de repetir clases.
+El borde `#E6E0D5` / `white/[0.07]` de muchas tarjetas no es `border-warm`
+(`#E5DEC9` / `white/[0.09]`): son tonos distintos y siguen escritos a mano.
+
+`shared/ui/Button` exporta `Button` (variantes y tamaños `sm` 32 px, `md` 40 px,
+`lg` 48 px y `pill`, la acción de 40 px con texto `xs` y radio `2xl` de hojas y
+paneles) e `IconButton` (32, 40 o 44 px, con `aria-label` obligatorio en el
+tipo; forma `round` o `square` —radio `xl`, el de las cabeceras de hoja— y
+variante `muted` para cerrar o descartar). Un botón nuevo debería partir de
+ellos antes de repetir clases. Pasar en `className` una utilidad que choca con
+las del componente (otro radio, alto o color) no es fiable: Tailwind ordena las
+utilidades del mismo tipo por nombre, no por su posición en la cadena. Si hace
+falta otra forma o tamaño, añádelo como prop.
+
+`shared/ui/SectionLabel` pinta los títulos de sección y rótulos repetidos
+(`admin`, `field`, `menu`, `filter`). Para buscar sin tildes está `foldText` en
+`shared/utils/text`, y `isLivePin` (si un pin sigue publicado) vive en
+`shared/utils/expiry`.
 
 ## Límites entre dominios
 

@@ -61,7 +61,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
   }
 
   const fieldClass =
-    'w-full p-3 rounded-2xl bg-sheet border border-[#E6E0D5] dark:border-white/[0.07] text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:border-[#C22B38] dark:focus:border-[#D93846] focus:bg-card transition-all shadow-sm'
+    'w-full p-3 rounded-2xl bg-sheet border border-[#E6E0D5] dark:border-white/[0.07] text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:border-brand focus:bg-card transition-all shadow-sm'
 
   return (
     <Dialog
@@ -69,7 +69,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
       onOpenChange={onOpenChange}
       title={t('profile.editProfile')}
       description={t('profile.editProfileDesc')}
-      contentClassName="!bg-white dark:!bg-[#1E222D] sm:max-w-md shadow-2xl rounded-3xl border border-[#E6E0D5] dark:border-white/[0.07] overflow-x-hidden max-w-full overscroll-x-none touch-pan-y"
+      contentClassName="!bg-card sm:max-w-md shadow-2xl rounded-3xl border border-[#E6E0D5] dark:border-white/[0.07] overflow-x-hidden max-w-full overscroll-x-none touch-pan-y"
     >
       <div className="flex flex-col gap-5 py-2 overflow-x-hidden max-w-full overscroll-x-none touch-pan-y">
         {/* Nombre */}
@@ -149,7 +149,7 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
         <Button
           onClick={handleSave}
           disabled={!canSave || loading}
-          className="flex-1 bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38] text-white rounded-2xl"
+          className="flex-1 bg-brand hover:bg-[#a8242f] dark:hover:bg-[#c22b38] text-white rounded-2xl"
         >
           {loading ? t('common.saving', 'Guardando...') : t('common.save', 'Guardar')}
         </Button>

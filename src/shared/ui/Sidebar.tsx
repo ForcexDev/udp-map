@@ -26,6 +26,7 @@ import { useFaculties } from '@/shared/data/facultyStore'
 import { ThemeSwitcher } from '@/shared/ui/ThemeSwitcher'
 import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 export function Sidebar() {
   const { t, i18n } = useTranslation()
@@ -93,7 +94,7 @@ export function Sidebar() {
       />
 
       {/* Panel */}
-      <div className="sidebar-panel relative w-full max-w-sm sm:max-w-md h-full bg-[#FAF8F5] dark:bg-[#151820] flex flex-col shadow-[0_0_80px_rgba(0,0,0,0.1)] border-l border-[#E5DEC9] dark:border-white/10">
+      <div className="sidebar-panel relative w-full max-w-sm sm:max-w-md h-full bg-sheet flex flex-col shadow-[0_0_80px_rgba(0,0,0,0.1)] border-l border-warm">
         <Tabs.Root
           value={tab}
           onValueChange={(v) => setTab(v as SidebarTab)}
@@ -106,7 +107,7 @@ export function Sidebar() {
                 <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100 tracking-tight mt-1">
                   {t('nav.map', 'Mapa')}
                 </h2>
-                <div className="w-[2px] h-7 rounded-full bg-[#E5DEC9] dark:bg-white/10"></div>
+                <div className="w-[2px] h-7 rounded-full bg-warm"></div>
                 <img
                   src="/udp-logo-full.png"
                   alt="Universidad Diego Portales"
@@ -126,7 +127,7 @@ export function Sidebar() {
             {/* Tabs Menu on Top with Sliding Animation */}
             <div className="relative mt-2 p-1 bg-[#EFECE4] dark:bg-white/[0.06] rounded-2xl w-full select-none">
               <div
-                className="absolute top-1 bottom-1 bg-white dark:bg-[#1E222D] rounded-[14px] shadow-xs transition-all duration-300 ease-out pointer-events-none"
+                className="absolute top-1 bottom-1 bg-card rounded-[14px] shadow-xs transition-all duration-300 ease-out pointer-events-none"
                 style={{
                   width: 'calc((100% - 8px) / 3)',
                   left: `calc(4px + ${tabActiveIndex} * ((100% - 8px) / 3))`,
@@ -142,7 +143,7 @@ export function Sidebar() {
                     <Icon size={14} className="flex-shrink-0" />
                     <span className="truncate">{label}</span>
                     {key === 'notifications' && unreadNotifications > 0 && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-[#C22B38] dark:bg-[#D93846] flex-shrink-0 animate-pulse" />
+                      <span className="w-1.5 h-1.5 rounded-full bg-brand flex-shrink-0 animate-pulse" />
                     )}
                   </Tabs.Trigger>
                 ))}
@@ -154,9 +155,9 @@ export function Sidebar() {
           <div className="sidebar-content min-h-0 flex-1 overflow-y-auto px-6 sm:px-8 py-6 no-scrollbar">
             <Tabs.Content value="places" className="outline-none">
               <div className="space-y-6 pb-12">
-                <h4 className="text-xs font-bold text-stone-900 dark:text-stone-200 uppercase tracking-wider mb-1">
+                <SectionLabel as="h4" variant="menu" className="mb-1">
                   {t('sidebar.faculties', 'Facultades')}
-                </h4>
+                </SectionLabel>
                 <div className="relative">
                   <Search
                     size={16}
@@ -167,7 +168,7 @@ export function Sidebar() {
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     placeholder={t('sidebar.searchFaculty', 'Buscar facultad...')}
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-white dark:bg-[#1E222D] border border-[#E5DEC9] dark:border-white/10 text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:ring-2 focus:ring-[#C22B38]/20 focus:border-[#C22B38] transition-all"
+                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-card border border-warm text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:ring-2 focus:ring-[#C22B38]/20 focus:border-[#C22B38] transition-all"
                   />
                   {searchQuery && (
                     <button
@@ -191,7 +192,7 @@ export function Sidebar() {
                           <button
                             key={f.id}
                             onClick={() => handleSelectFaculty(f)}
-                            className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all border border-transparent hover:bg-white dark:hover:bg-[#1E222D] hover:border-[#E5DEC9] dark:hover:border-white/10 active:scale-[0.98] cursor-pointer"
+                            className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all border border-transparent hover:bg-card hover:border-warm active:scale-[0.98] cursor-pointer"
                           >
                             <div className="w-8 h-8 flex items-center justify-center flex-shrink-0">
                               <img
@@ -225,12 +226,12 @@ export function Sidebar() {
               <div className="space-y-8 pb-12">
                 {/* Language toggle */}
                 <section className="space-y-4">
-                  <h4 className="text-xs font-bold text-stone-900 dark:text-stone-200 uppercase tracking-wider">
+                  <SectionLabel as="h4" variant="menu">
                     {t('common.language')}
-                  </h4>
+                  </SectionLabel>
                   <div className="relative flex p-1.5 bg-[#EFECE4] dark:bg-white/[0.06] rounded-2xl w-full select-none">
                     <div
-                      className="absolute top-1.5 bottom-1.5 left-1.5 bg-white dark:bg-[#1E222D] rounded-[14px] shadow-xs transition-transform duration-300 ease-out pointer-events-none"
+                      className="absolute top-1.5 bottom-1.5 left-1.5 bg-card rounded-[14px] shadow-xs transition-transform duration-300 ease-out pointer-events-none"
                       style={{
                         width: 'calc((100% - 12px) / 2)',
                         transform: `translateX(${langActiveIndex * 100}%)`,
@@ -261,18 +262,18 @@ export function Sidebar() {
 
                 {/* Theme toggle */}
                 <section className="space-y-4">
-                  <h4 className="text-xs font-bold text-stone-900 dark:text-stone-200 uppercase tracking-wider">
+                  <SectionLabel as="h4" variant="menu">
                     {t('common.theme')}
-                  </h4>
+                  </SectionLabel>
                   <ThemeSwitcher />
                 </section>
 
                 {/* Tutorial: la práctica guiada del mapa, repetible cuando se quiera. */}
                 <section className="space-y-4">
-                  <h4 className="text-xs font-bold text-stone-900 dark:text-stone-200 uppercase tracking-wider">
+                  <SectionLabel as="h4" variant="menu">
                     {t('sidebar.tutorial', 'Tutorial')}
-                  </h4>
-                  <div className="w-full p-4 rounded-2xl bg-white dark:bg-[#1E222D] border border-[#E5DEC9] dark:border-white/10 flex items-center gap-3">
+                  </SectionLabel>
+                  <div className="ui-card w-full p-4 flex items-center gap-3">
                     <GraduationCap
                       size={18}
                       className="shrink-0 text-stone-700 dark:text-stone-300"
@@ -287,7 +288,7 @@ export function Sidebar() {
                         close()
                         navigate('/mapa/tutorial')
                       }}
-                      className="shrink-0 h-9 px-3.5 rounded-xl bg-[#C22B38] dark:bg-[#D93846] text-white text-xs font-semibold active:scale-95 transition-transform cursor-pointer"
+                      className="shrink-0 h-9 px-3.5 rounded-xl bg-brand text-white text-xs font-semibold active:scale-95 transition-transform cursor-pointer"
                     >
                       {t('sidebar.showTutorial', 'Ver tutorial')}
                     </button>
@@ -296,15 +297,15 @@ export function Sidebar() {
 
                 {/* Help */}
                 <section className="space-y-4">
-                  <h4 className="text-xs font-bold text-stone-900 dark:text-stone-200 uppercase tracking-wider">
+                  <SectionLabel as="h4" variant="menu">
                     {t('sidebar.help', 'Ayuda')}
-                  </h4>
+                  </SectionLabel>
                   <button
                     onClick={() => {
                       openTutorial()
                       close()
                     }}
-                    className="w-full p-4 rounded-2xl bg-white dark:bg-[#1E222D] border border-[#E5DEC9] dark:border-white/10 flex items-center gap-3 font-semibold text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#252A37] active:scale-[0.98] transition-all cursor-pointer"
+                    className="ui-card w-full p-4 flex items-center gap-3 font-semibold text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#252A37] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <HelpCircle size={18} />
                     <span className="text-sm">
@@ -316,7 +317,7 @@ export function Sidebar() {
                       openAbout()
                       close()
                     }}
-                    className="w-full p-4 rounded-2xl bg-white dark:bg-[#1E222D] border border-[#E5DEC9] dark:border-white/10 flex items-center gap-3 font-semibold text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#252A37] active:scale-[0.98] transition-all cursor-pointer"
+                    className="ui-card w-full p-4 flex items-center gap-3 font-semibold text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#252A37] active:scale-[0.98] transition-all cursor-pointer"
                   >
                     <Info size={18} />
                     <span className="text-sm">{t('sidebar.aboutUs', 'Sobre nosotros')}</span>
@@ -326,9 +327,9 @@ export function Sidebar() {
                 {/* Administración */}
                 {role === 'admin' && (
                   <section className="space-y-4">
-                    <h4 className="text-xs font-bold text-stone-900 dark:text-stone-200 uppercase tracking-wider">
+                    <SectionLabel as="h4" variant="menu">
                       Administrador
-                    </h4>
+                    </SectionLabel>
                     <button
                       onClick={() => {
                         navigate('/admin')
@@ -374,7 +375,7 @@ export function Sidebar() {
                         openLoginModal()
                         close()
                       }}
-                      className="w-full p-4 rounded-2xl bg-[#C22B38] text-white font-bold flex items-center justify-center gap-3 shadow-xs hover:bg-[#9E1F2A] active:scale-[0.97] transition-all cursor-pointer dark:bg-[#D93846]"
+                      className="w-full p-4 rounded-2xl bg-brand text-white font-bold flex items-center justify-center gap-3 shadow-xs hover:bg-[#9E1F2A] active:scale-[0.97] transition-all cursor-pointer"
                     >
                       {t('auth.signIn')}
                     </button>

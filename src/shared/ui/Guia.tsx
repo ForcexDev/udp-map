@@ -352,7 +352,7 @@ export function Guia({
               transition: transicion,
             }}
           >
-            <div className="guia-latido absolute inset-0 rounded-[18px] border-[3px] border-[#C22B38] dark:border-[#D93846]" />
+            <div className="guia-latido absolute inset-0 rounded-[18px] border-[3px] border-brand" />
           </div>
 
           {/* Cuatro bloqueadores alrededor: solo el hueco recibe toques. */}
@@ -409,7 +409,7 @@ export function Guia({
         aria-label={titulo}
         data-guia-tarjeta
         data-posicion={posicion}
-        className="fixed inset-x-3 mx-auto max-w-md rounded-[24px] border border-[#E5DEC9] bg-[#FAF8F5] p-4 shadow-2xl dark:border-white/10 dark:bg-[#151820]"
+        className="fixed inset-x-3 mx-auto max-w-md rounded-[24px] border border-warm bg-sheet p-4 shadow-2xl"
         style={{
           pointerEvents: 'auto',
           // Todo en `top` y relativo a la vista visible: con `bottom` la
@@ -434,7 +434,7 @@ export function Guia({
             aria-valuenow={indice + 1}
           >
             <div
-              className="h-full rounded-full bg-[#C22B38] transition-[width] duration-500 motion-reduce:transition-none dark:bg-[#D93846]"
+              className="h-full rounded-full bg-brand transition-[width] duration-500 motion-reduce:transition-none"
               style={{ width: `${progreso * 100}%` }}
             />
           </div>
@@ -457,7 +457,7 @@ export function Guia({
         <p
           aria-live="polite"
           data-guia-instruccion
-          className="mt-3 flex items-start gap-2 rounded-2xl bg-white px-3 py-2.5 text-sm font-semibold leading-snug text-stone-900 dark:bg-[#1E222D] dark:text-stone-100"
+          className="mt-3 flex items-start gap-2 rounded-2xl bg-card px-3 py-2.5 text-sm font-semibold leading-snug text-stone-900 dark:text-stone-100"
         >
           {/* La key reinicia la animación de entrada en cada instrucción nueva. */}
           <span key={instruccion} className="guia-entra flex items-start gap-2">
@@ -467,7 +467,7 @@ export function Guia({
               return (
                 <Icono
                   size={16}
-                  className="mt-0.5 shrink-0 text-[#C22B38] dark:text-[#D93846]"
+                  className="mt-0.5 shrink-0 text-brand"
                   aria-hidden
                 />
               )
@@ -490,7 +490,7 @@ export function Guia({
                 className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
                   atajo?.selector === a.selector
                     ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
-                    : 'bg-[#EFECE4] text-stone-600 dark:bg-white/[0.08] dark:text-stone-300'
+                    : 'bg-subtle text-stone-600 dark:text-stone-300'
                 }`}
               >
                 {a.etiqueta}
@@ -500,7 +500,7 @@ export function Guia({
               <button
                 type="button"
                 onClick={() => setAtajo(null)}
-                className="ml-auto cursor-pointer rounded-full bg-[#C22B38] px-3 py-1 text-[11px] font-bold text-white dark:bg-[#D93846]"
+                className="ml-auto cursor-pointer rounded-full bg-brand px-3 py-1 text-[11px] font-bold text-white"
               >
                 {t('guide.continue', 'Seguir')}
               </button>

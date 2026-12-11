@@ -22,7 +22,7 @@ export function GuestGate() {
       </div>
       <Button
         onClick={openLoginModal}
-        className="mt-2 px-8 rounded-2xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] text-white"
+        className="mt-2 px-8 rounded-2xl bg-brand hover:bg-[#a8242f] text-white"
       >
         {t('auth.signIn', 'Iniciar sesión')}
       </Button>

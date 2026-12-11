@@ -32,7 +32,7 @@ export function TutorialOfferSheet({ blocked }: TutorialOfferSheetProps) {
       data-tutorial-offer
       className="absolute bottom-4 left-3 right-3 z-[60] animate-fade-up sm:left-auto sm:right-4 sm:w-96"
     >
-      <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-[#E5DEC9] dark:border-white/10 flex flex-col gap-4">
+      <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 bg-[#C22B38]/10 text-[#C22B38] dark:text-[#F08A93] rounded-xl flex items-center justify-center flex-shrink-0">
             <GraduationCap size={20} strokeWidth={2.2} aria-hidden="true" />

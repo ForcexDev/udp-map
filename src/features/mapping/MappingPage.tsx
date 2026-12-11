@@ -62,6 +62,7 @@ import { PinFloorPanel } from './PinFloorPanel'
 import { buildExport, downloadExport } from './export'
 import { draftPolygon, floorKey, useMappingEditor, type Tool } from './editorStore'
 import { floorName } from './areaStyles'
+import { foldText } from '@/shared/utils/text'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Editor de mapeo. Tres paneles: árbol, lienzo y propiedades.
@@ -1057,10 +1058,7 @@ export function MappingPage() {
  * exactamente la forma de los 17 ids que ya existen.
  */
 function facultySlug(name: string): string {
-  const base = name
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  const base = foldText(name)
     .replace(/^(facultad|instituto|escuela)\s+(de|del)?\s*/, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
@@ -1070,10 +1068,7 @@ function facultySlug(name: string): string {
 
 /** id estable y legible a partir del código o el nombre. */
 function slugify(facultyId: string, source: string): string {
-  const slug = source
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .toLowerCase()
+  const slug = foldText(source)
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '')
     .slice(0, 40)

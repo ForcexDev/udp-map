@@ -53,7 +53,7 @@ export function BottomNav({ onCreate, practice = false }: BottomNavProps) {
   return (
     <nav
       aria-label="Principal"
-      className="bottom-nav z-30 grid grid-cols-5 items-center gap-1 border-t border-[#E5DEC9] bg-[#FAF8F5] px-3 py-1.5 dark:border-white/10 dark:bg-[#151820]"
+      className="bottom-nav z-30 grid grid-cols-5 items-center gap-1 border-t border-warm bg-sheet px-3 py-1.5"
     >
       {tab(TABS[0])}
       {tab(TABS[1])}

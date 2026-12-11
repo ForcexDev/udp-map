@@ -90,7 +90,7 @@ export function EventCard({
       }}
       className={`group flex cursor-pointer flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-shadow hover:shadow-md animate-fade-up ${
         phase === 'live'
-          ? 'border-[#C22B38]/40 ring-1 ring-[#C22B38]/20 dark:border-[#D93846]/40 dark:ring-[#D93846]/20'
+          ? 'border-brand/40 ring-1 ring-brand/20'
           : 'border-[#E6E0D5] dark:border-white/[0.07]'
       }`}
     >
@@ -102,7 +102,7 @@ export function EventCard({
             className="mt-0.5 shrink-0"
             style={{ color: cat?.color }}
           />
-          <h3 className="m-0 text-left text-[15px] font-bold leading-snug text-stone-900 transition-colors group-hover:text-[#C22B38] dark:text-stone-100 dark:group-hover:text-[#D93846]">
+          <h3 className="m-0 text-left text-[15px] font-bold leading-snug text-stone-900 transition-colors group-hover:text-brand dark:text-stone-100">
             {/* La tarjeta entera responde al ratón; este botón da el mismo acceso
                 por teclado sin anidar los botones de RSVP dentro de otro botón. */}
             <button
@@ -198,7 +198,7 @@ export function EventCard({
         )}
       </div>
 
-      <div className="flex gap-2 border-t border-[#E5DEC9] pt-3 dark:border-white/10">
+      <div className="flex gap-2 border-t border-warm pt-3">
         <button
           type="button"
           aria-pressed={userStatus === 'going'}
@@ -209,7 +209,7 @@ export function EventCard({
           className={`ui-press flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
             userStatus === 'going'
               ? 'bg-brand text-white shadow-xs'
-              : 'bg-[#EFECE4] text-stone-700 hover:bg-[#e6e2d8] dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/[0.12]'
+              : 'bg-subtle text-stone-700 hover:bg-[#e6e2d8] dark:text-stone-200 dark:hover:bg-white/[0.12]'
           }`}
         >
           {userStatus === 'going' && (
@@ -227,7 +227,7 @@ export function EventCard({
           className={`ui-press flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
             userStatus === 'interested'
               ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-              : 'bg-[#EFECE4] text-stone-700 hover:bg-[#e6e2d8] dark:bg-white/[0.08] dark:text-stone-200 dark:hover:bg-white/[0.12]'
+              : 'bg-subtle text-stone-700 hover:bg-[#e6e2d8] dark:text-stone-200 dark:hover:bg-white/[0.12]'
           }`}
         >
           {userStatus === 'interested' && (

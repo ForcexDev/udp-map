@@ -22,6 +22,7 @@ import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
 import { useSheetState } from '@/shared/ui/sheetState'
 import { PlaceGallery, PlaceGalleryEditButton } from '@/features/places/PlaceGallery'
 import type { PlaceOwner } from '@/features/places/placePhotos'
+import { IconButton } from '@/shared/ui/Button'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La ÚNICA ficha de contenido del mapa: los posts de una facultad.
@@ -293,8 +294,8 @@ export function FacultyDetail() {
         title={pin.title}
         className={
           photo
-            ? 'group relative flex aspect-square w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white text-left transition-all hover:border-stone-400 dark:border-white/[0.07] dark:bg-[#1E222D] dark:hover:border-white/20'
-            : 'group relative flex aspect-square w-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white p-3.5 text-left transition-all hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:bg-[#1E222D] dark:hover:bg-[#252A37]'
+            ? 'group relative flex aspect-square w-full cursor-pointer flex-col overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card text-left transition-all hover:border-stone-400 dark:border-white/[0.07] dark:hover:border-white/20'
+            : 'group relative flex aspect-square w-full cursor-pointer flex-col justify-between overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card p-3.5 text-left transition-all hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:hover:bg-[#252A37]'
         }
       >
         {photo ? (
@@ -425,7 +426,7 @@ export function FacultyDetail() {
         />
 
         {/* Cabecera pegajosa con arquitectura de 2 filas desahogadas */}
-        <div className="sticky top-0 z-10 glass-hud border-b border-[#E5DEC9] dark:border-white/10">
+        <div className="sticky top-0 z-10 glass-hud border-b border-warm">
           {/* Fila 1: Subtítulo contextual + Nombre de facultad a la izquierda, botones holgados a la derecha */}
           <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5">
             <div className="flex min-w-0 flex-1 flex-col">
@@ -438,36 +439,36 @@ export function FacultyDetail() {
             </div>
             <div className="flex shrink-0 items-center gap-1.5">
               <PlaceGalleryEditButton owner={galleryOwner} />
-              <button
-                type="button"
+              <IconButton
                 onClick={() => {
                   selectFaculty(null)
                   startPickingLocation()
                 }}
                 aria-label={t('pin.create', 'Publicar')}
                 title={t('pin.create', 'Publicar')}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors ui-press hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
+                variant="subtle"
+                shape="square"
               >
                 <Plus size={18} aria-hidden />
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <IconButton
                 onClick={handleShare}
                 aria-label={t('common.share', 'Compartir')}
                 title={t('common.share', 'Compartir')}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors ui-press hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
+                variant="subtle"
+                shape="square"
               >
                 <Share2 size={16} aria-hidden />
-              </button>
-              <button
-                type="button"
+              </IconButton>
+              <IconButton
                 onClick={() => selectFaculty(null)}
                 aria-label={t('common.close', 'Cerrar')}
                 title={t('common.close', 'Cerrar')}
-                className="flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors ui-press hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
+                variant="subtle"
+                shape="square"
               >
                 <X size={18} aria-hidden />
-              </button>
+              </IconButton>
             </div>
           </div>
 
@@ -558,7 +559,7 @@ export function FacultyDetail() {
                   <button
                     type="button"
                     onClick={() => setSort(sort === 'recent' ? 'confirmed' : 'recent')}
-                    className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-[#EFECE4] px-2.5 py-1 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-200 dark:bg-white/[0.08] dark:text-stone-300 dark:hover:bg-white/15"
+                    className="ml-auto flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-subtle px-2.5 py-1 text-xs font-semibold text-stone-700 transition-colors hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-white/15"
                   >
                     <ArrowUpDown size={12} strokeWidth={2.2} />
                     {sort === 'confirmed'

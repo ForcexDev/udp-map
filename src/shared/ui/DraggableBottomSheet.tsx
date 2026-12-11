@@ -190,7 +190,7 @@ export function DraggableBottomSheet({
     >
       <div
         ref={innerRef}
-        className="pointer-events-auto w-full flex flex-col rounded-t-[32px] border-t border-[#E5DEC9] bg-[#FAF8F5] shadow-[0_-14px_38px_rgba(28,25,23,0.10)] sm:rounded-[32px] sm:border dark:border-white/10 dark:bg-[#151820] overflow-hidden max-h-full"
+        className="pointer-events-auto w-full flex flex-col rounded-t-[32px] border-t border-warm bg-sheet shadow-[0_-14px_38px_rgba(28,25,23,0.10)] sm:rounded-[32px] sm:border overflow-hidden max-h-full"
       >
         {/* Drag Handle */}
         <div

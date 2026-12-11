@@ -6,6 +6,7 @@ import type { AppNotification } from '@/shared/types/database'
 import { useSetNotificationRead, useNotificationRealtime } from './useNotifications'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { notificationLook } from './notificationMeta'
+import { IconButton } from '@/shared/ui/Button'
 
 export function NotificationBanner() {
   const { t } = useTranslation()
@@ -48,7 +49,7 @@ export function NotificationBanner() {
       className="fixed left-3 right-3 z-[3500] pointer-events-auto sm:left-auto sm:right-4 sm:w-96 animate-fade-up"
       style={{ top: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
     >
-      <div className="glass-hud p-4 rounded-2xl shadow-2xl border border-[#E6E0D5] dark:border-white/[0.08] flex items-start gap-3 bg-white/95 dark:bg-[#1E222D]/95 backdrop-blur-md">
+      <div className="glass-hud p-4 rounded-2xl shadow-2xl border border-[#E6E0D5] dark:border-white/[0.08] flex items-start gap-3 bg-card/95 backdrop-blur-md">
         <div
           className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${look.bg} ${look.fg}`}
         >
@@ -67,7 +68,7 @@ export function NotificationBanner() {
             <button
               type="button"
               onClick={handleView}
-              className="px-3 py-1 rounded-xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38] text-white text-xs font-semibold h-8 ui-press transition-colors shadow-sm cursor-pointer"
+              className="px-3 py-1 rounded-xl bg-brand hover:bg-[#a8242f] dark:hover:bg-[#c22b38] text-white text-xs font-semibold h-8 ui-press transition-colors shadow-sm cursor-pointer"
             >
               {t('notifications.bannerView', 'Ver')}
             </button>
@@ -81,14 +82,15 @@ export function NotificationBanner() {
           </div>
         </div>
 
-        <button
-          type="button"
+        <IconButton
           onClick={() => setActiveBanner(null)}
-          className="ui-press grid h-8 w-8 shrink-0 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-[#EFECE4] hover:text-stone-700 dark:text-stone-400 dark:hover:bg-white/[0.08] dark:hover:text-stone-200"
+          variant="muted"
+          shape="square"
+          size="sm"
           aria-label={t('common.close', 'Cerrar')}
         >
           <X size={16} aria-hidden="true" />
-        </button>
+        </IconButton>
       </div>
     </div>
   )

@@ -41,6 +41,7 @@ import { PhotoCarousel } from '@/shared/ui/PhotoCarousel'
 import { BOUNDARY_RECT } from '@/features/map/campusBoundary'
 import { ReportContentDialog, type ReportTarget } from '@/features/moderation/ReportContentDialog'
 import { RoomMicroaddress } from '@/features/wayfinding/RoomMicroaddress'
+import { IconButton } from '@/shared/ui/Button'
 
 interface PinDetailProps {
   pin: Pin
@@ -61,7 +62,7 @@ const DISLIKE_ACTIVE = 'bg-[#FBECEB] text-[#B02330] dark:bg-[#D93846]/20 dark:te
 const FAVORITE_CIRCLE_ACTIVE =
   'border-amber-300 bg-amber-50 text-amber-600 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-400'
 const FAVORITE_CIRCLE_INACTIVE =
-  'border-[#E6E0D5] bg-white text-stone-600 hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.05]'
+  'border-[#E6E0D5] bg-card text-stone-600 hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:text-stone-300 dark:hover:bg-white/[0.05]'
 
 const ACTION_CHIP =
   'flex whitespace-nowrap shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#E6E0D5] dark:border-white/[0.07] bg-card px-3 py-1.5 text-xs font-semibold text-stone-700 dark:text-stone-200 transition-colors hover:bg-[#F4F0E8] dark:hover:bg-[#252A37]'
@@ -201,14 +202,14 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             <h2 className="text-xl font-bold leading-snug tracking-tight text-stone-900 sm:text-2xl dark:text-stone-100">
               {pin.title}
             </h2>
-            <button
-              type="button"
+            <IconButton
               onClick={() => selectPin(null)}
               aria-label={t('common.close', 'Cerrar')}
-              className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-subtle text-stone-700 transition-colors hover:bg-stone-200 dark:text-stone-200 dark:hover:bg-white/15"
+              variant="subtle"
+              shape="square"
             >
               <X size={18} aria-hidden="true" />
-            </button>
+            </IconButton>
           </div>
 
           <PinBadges pin={pin} />
@@ -240,7 +241,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
           <RoomMicroaddress pin={pin} />
 
           {pin.description && (
-            <div className="mt-4 rounded-2xl border border-[#E6E0D5] bg-white p-3.5 dark:border-white/[0.07] dark:bg-[#1E222D]">
+            <div className="mt-4 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 dark:border-white/[0.07]">
               <h3 className="mb-1 text-xs font-semibold text-stone-500 dark:text-stone-400">
                 {t('pin.description', 'Descripción')}
               </h3>
@@ -270,7 +271,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               <div
                 role="group"
                 aria-label={t('pin.voteGroup', 'Votar si es útil')}
-                className="flex h-10 flex-1 items-stretch overflow-hidden rounded-2xl border border-[#E6E0D5] bg-white shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D]"
+                className="flex h-10 flex-1 items-stretch overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card shadow-xs dark:border-white/[0.07]"
               >
                 <button
                   type="button"
@@ -299,7 +300,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             )}
 
             {pin.type === 'event' && pin.starts_at && pin.ends_at && (
-              <div className="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-white px-3 text-xs font-semibold text-stone-700 shadow-xs dark:border-white/[0.07] dark:bg-[#1E222D] dark:text-stone-300">
+              <div className="flex h-10 min-w-0 flex-1 items-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-card px-3 text-xs font-semibold text-stone-700 shadow-xs dark:border-white/[0.07] dark:text-stone-300">
                 <Calendar size={14} className="shrink-0 text-stone-500" />
                 <span className="truncate">{formatEventDate(pin.starts_at, pin.ends_at)}</span>
               </div>

@@ -4,6 +4,7 @@ import { BellOff, BellRing, Loader2, TriangleAlert } from 'lucide-react'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { usePushSubscription } from './usePushSubscription'
+import { Button } from '@/shared/ui/Button'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El interruptor de las notificaciones push, en un solo sitio.
@@ -46,7 +47,7 @@ export function PushCard() {
 
   if (state === 'unknown') {
     return (
-      <div className="flex items-center gap-3 rounded-2xl border border-[#E6E0D5] bg-white p-4 dark:border-white/[0.07] dark:bg-[#1E222D]">
+      <div className="flex items-center gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-4 dark:border-white/[0.07]">
         <div className="h-11 w-11 shrink-0 animate-pulse rounded-xl bg-subtle" />
         <div className="min-w-0 flex-1 space-y-1.5">
           <div className="h-3 w-32 animate-pulse rounded-full bg-subtle" />
@@ -99,7 +100,7 @@ export function PushCard() {
           ? 'border-emerald-300/60 bg-emerald-50/70 dark:border-emerald-900/50 dark:bg-emerald-950/20'
           : blocked
             ? 'border-amber-300/60 bg-amber-50/70 dark:border-amber-900/50 dark:bg-amber-950/20'
-            : 'border-[#E6E0D5] bg-white dark:border-white/[0.07] dark:bg-[#1E222D]'
+            : 'border-[#E6E0D5] bg-card dark:border-white/[0.07]'
       }`}
     >
       <div className="flex items-center gap-3">
@@ -109,7 +110,7 @@ export function PushCard() {
               ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-400'
               : blocked
                 ? 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-400'
-                : 'bg-[#EFECE4] text-stone-500 dark:bg-white/[0.08] dark:text-stone-400'
+                : 'bg-subtle text-stone-500 dark:text-stone-400'
           }`}
         >
           {busy ? (
@@ -137,28 +138,23 @@ export function PushCard() {
             lo que hace falta es la instrucción, y está en el subtítulo. */}
         {!blocked &&
           (iosPending ? (
-            <button
-              type="button"
-              onClick={openTutorial}
-              className="h-10 shrink-0 rounded-2xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38] px-4 text-xs font-semibold text-white transition-colors active:scale-95"
-            >
+            <Button onClick={openTutorial} size="pill">
               {t('notifications.push.install', 'Cómo instalar')}
-            </button>
+            </Button>
           ) : on ? (
             <button
               type="button"
               onClick={() => void unsubscribe()}
               disabled={busy}
-              className="h-10 shrink-0 rounded-2xl border border-[#E6E0D5] bg-white px-4 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#FAF8F5] active:scale-95 disabled:opacity-40 dark:border-white/[0.08] dark:bg-[#1E222D] dark:text-stone-300 dark:hover:bg-white/[0.05]"
+              className="h-10 shrink-0 rounded-2xl border border-[#E6E0D5] bg-card px-4 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#FAF8F5] active:scale-95 disabled:opacity-40 dark:border-white/[0.08] dark:text-stone-300 dark:hover:bg-white/[0.05]"
             >
               {t('notifications.push.disable', 'Desactivar')}
             </button>
           ) : (
-            <button
-              type="button"
+            <Button
               onClick={() => void (state === 'error' ? retry() : subscribe())}
               disabled={busy}
-              className="h-10 shrink-0 rounded-2xl bg-[#C22B38] hover:bg-[#a8242f] dark:bg-[#D93846] dark:hover:bg-[#c22b38] px-4 text-xs font-semibold text-white transition-colors active:scale-95 disabled:opacity-40"
+              size="pill"
             >
               {busy
                 ? operation === 'unsubscribe'
@@ -167,7 +163,7 @@ export function PushCard() {
                 : state === 'error'
                   ? t('notifications.push.retry', 'Reintentar')
                   : t('notifications.push.enable', 'Activar')}
-            </button>
+            </Button>
           ))}
       </div>
 

@@ -9,7 +9,7 @@ import type {
 } from '@/shared/types/database'
 import type { Bounds } from '@/shared/utils/geo'
 import { isInBounds } from '@/shared/utils/geo'
-import { expiresAtFromTtl } from '@/shared/utils/expiry'
+import { expiresAtFromTtl, isLivePin } from '@/shared/utils/expiry'
 import { categoryById } from '@/shared/data/campusData'
 import { facultyIdAt } from '@/shared/data/facultyStore'
 import { indoorLocationAt, mappingSnapshot } from '@/features/mapping/mappingCache'
@@ -56,11 +56,6 @@ interface CreatePinInput {
 }
 
 const nowIso = () => new Date().toISOString()
-
-function isLivePin(p: Pin, now = Date.now()): boolean {
-  if (p.is_permanent || !p.expires_at) return true
-  return new Date(p.expires_at).getTime() > now
-}
 
 // ── Lectura limitada a 300 pines, con bounds opcionales (docs/referencia/repositorio.md, pines) ──
 

@@ -2,6 +2,7 @@ import * as RadixDialog from '@radix-ui/react-dialog'
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
+import { IconButton } from './Button'
 
 interface DialogProps {
   open: boolean
@@ -44,7 +45,7 @@ export function Dialog({
             avisar de algo aunque haya un modal abierto. */}
         <RadixDialog.Overlay className="fixed inset-0 z-[4500] bg-black/50 backdrop-blur-sm" />
         <RadixDialog.Content
-          className={`fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-3xl border border-[#E5DEC9] bg-[#FAF8F5] p-6 premium-shadow animate-scale-in dark:border-white/10 dark:bg-[#151820] ${contentClassName || ''}`}
+          className={`fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-md -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-3xl border border-warm bg-sheet p-6 premium-shadow animate-scale-in ${contentClassName || ''}`}
           aria-describedby={description ? undefined : ''}
           onInteractOutside={(e) => {
             if (hideClose) e.preventDefault()
@@ -58,11 +59,15 @@ export function Dialog({
               {title}
             </RadixDialog.Title>
             {!hideClose && (
-              <RadixDialog.Close
-                aria-label={t('common.close')}
-                className="ui-press -mr-1 flex size-8 shrink-0 items-center justify-center rounded-full text-stone-500 transition-colors hover:bg-subtle dark:text-stone-400 cursor-pointer"
-              >
-                <X size={18} aria-hidden />
+              <RadixDialog.Close asChild>
+                <IconButton
+                  variant="muted"
+                  size="sm"
+                  className="-mr-1"
+                  aria-label={t('common.close')}
+                >
+                  <X size={18} aria-hidden />
+                </IconButton>
               </RadixDialog.Close>
             )}
           </div>

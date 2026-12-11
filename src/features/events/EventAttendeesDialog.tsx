@@ -121,7 +121,7 @@ function Group({ icon, label, people, accent, onSelectPerson }: GroupProps) {
                   className="h-7 w-7 shrink-0 rounded-full object-cover"
                 />
               ) : (
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-[#EFECE4] text-stone-500 dark:bg-white/[0.08] dark:text-stone-400">
+                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-subtle text-stone-500 dark:text-stone-400">
                   <UserRound size={14} aria-hidden="true" />
                 </span>
               )}
