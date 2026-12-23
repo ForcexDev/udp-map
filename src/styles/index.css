@@ -899,6 +899,33 @@ body {
   cursor: alias;
 }
 
+.mapping-move-handle {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #2563eb;
+  border: 2.5px solid #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.35);
+  cursor: move;
+}
+
+.mapping-door-side {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #fff;
+  border: 2px solid #eab308;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.3);
+  cursor: pointer;
+}
+
+.mapping-door-side.is-active {
+  width: 15px;
+  height: 15px;
+  background: #facc15;
+  border-color: #713f12;
+}
+
 /* Insignia de planta sobre el marcador. Sin ella, dos pines de pisos distintos
    en la misma vertical son indistinguibles cuando se ven todas las plantas. */
 .pin-marker__floor {

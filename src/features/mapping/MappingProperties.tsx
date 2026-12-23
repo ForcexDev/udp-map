@@ -1,5 +1,15 @@
 import { cloneElement, isValidElement, useEffect, useId, useMemo, useState } from 'react'
-import { AlertTriangle, Check, Info, Move, Ruler, Scissors, Trash2, X } from 'lucide-react'
+import {
+  AlertTriangle,
+  ArrowLeftRight,
+  Check,
+  Info,
+  Move,
+  Ruler,
+  Scissors,
+  Trash2,
+  X,
+} from 'lucide-react'
 import type { Polygon } from 'geojson'
 import type { Area, AreaKind, Building } from '@/shared/types/database'
 import { CAMPUSES } from '@/shared/data/campusData'
@@ -7,7 +17,25 @@ import { facultyPerimeter, useFaculties } from '@/shared/data/facultyStore'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { formatArea, polygonAreaM2, polygonCentroid } from '@/shared/utils/geometry'
 import { draftVertices, useMappingEditor } from './editorStore'
-import { AREA_STYLES, BUILDING_COLOR, INDOOR_KINDS, OUTDOOR_KINDS, floorName } from './areaStyles'
+import { elevatorValue, parseElevator, parseStair, stairValue } from './stairShapes'
+import { useUIStore } from '@/shared/stores/uiStore'
+import {
+  DEFAULT_FLOOR_HEIGHT_M,
+  MAX_FLOORS_ABOVE,
+  MAX_FLOORS_BELOW,
+  countFloors,
+} from './floorPlan'
+import {
+  AREA_STYLES,
+  BUILDING_COLOR,
+  CORE_KINDS,
+  DEFAULT_CORE_HEIGHT_M,
+  INDOOR_KINDS,
+  OUTDOOR_KINDS,
+  UNDEFINED_ROOM,
+  floorName,
+  isCoreKind,
+} from './areaStyles'
 import {
   hasErrors,
   issuesFor,
@@ -40,6 +68,8 @@ export interface AreaFormValues {
   /** Nombre del tipo cuando `kind` es 'other'. La lista cerrada se queda corta. */
   customKind: string
   color: string | null
+  /** Altura del cubo; solo la usan ascensores y escaleras. */
+  heightM: string
 }
 
 export interface BuildingFormValues {
@@ -48,6 +78,9 @@ export interface BuildingFormValues {
   aliases: string
   height_m: string
   color: string
+  /** Pisos sobre el suelo y subterráneos; se aplican al guardar. */
+  floors_above: string
+  floors_below: string
 }
 
 export interface FacultyFormValues {
@@ -61,10 +94,21 @@ interface MappingPropertiesProps {
   areas: Area[]
   selectedArea: Area | null
   selectedBuilding: Building | null
+  /** Niveles que ya tiene el edificio seleccionado, para rellenar los contadores. */
+  selectedBuildingLevels: number[]
   /** Polígono en curso, o el del elemento seleccionado si no se está dibujando. */
   activePolygon: Polygon | null
   /** true cuando lo que se dibuja es la huella de un edificio, no un área. */
   drawingBuilding: boolean
+  /** El área en curso debería ir en un piso y todavía no lo tiene. */
+  floorChoice: {
+    buildingId: string
+    name: string
+    levels: number[]
+    /** true si se dibujó con «Exterior» elegido; false si faltaba la planta. */
+    outdoor: boolean
+  } | null
+  onMoveDraftToFloor: (buildingId: string, level: number) => void
   onSaveArea: (values: AreaFormValues) => void
   onSaveBuilding: (values: BuildingFormValues) => void
   onSaveFaculty: (values: FacultyFormValues) => void
@@ -75,6 +119,10 @@ interface MappingPropertiesProps {
   onSplit: (parts: number) => void
   /** Convierte la forma ya guardada en borrador editable. */
   onEditShape: () => void
+  /** Pasa el trazo en curso a ser la huella de un edificio nuevo. */
+  onConvertToBuilding: () => void
+  /** Al revés: el trazo de un edificio nuevo pasa a ser un área. */
+  onConvertToArea: () => void
   onCancel: () => void
   saving: boolean
 }
@@ -83,8 +131,11 @@ export function MappingProperties({
   areas,
   selectedArea,
   selectedBuilding,
+  selectedBuildingLevels,
   activePolygon,
   drawingBuilding,
+  floorChoice,
+  onMoveDraftToFloor,
   onSaveArea,
   onSaveBuilding,
   onSaveFaculty,
@@ -93,6 +144,8 @@ export function MappingProperties({
   onDeleteFaculty,
   onSplit,
   onEditShape,
+  onConvertToBuilding,
+  onConvertToArea,
   onCancel,
   saving,
 }: MappingPropertiesProps) {
@@ -103,22 +156,27 @@ export function MappingProperties({
   const selectedFloor = useMappingEditor((s) => s.selectedFloor)
   const draft = useMappingEditor((s) => s.draft)
   const setPreviewHeightM = useMappingEditor((s) => s.setPreviewHeightM)
+  const newCoreKind = useMappingEditor((s) => s.newCoreKind)
 
   const outdoor = selectedBuildingId === null
-  const kinds = outdoor ? OUTDOOR_KINDS : INDOOR_KINDS
 
   const [areaForm, setAreaForm] = useState<AreaFormValues>({
     name: '',
     kind: outdoor ? 'courtyard' : 'other',
     customKind: '',
     color: null,
+    heightM: String(DEFAULT_CORE_HEIGHT_M),
   })
+  const core = newCoreKind !== null || (selectedArea !== null && isCoreKind(selectedArea.kind))
+  const kinds = core ? CORE_KINDS : outdoor ? OUTDOOR_KINDS : INDOOR_KINDS
   const [buildingForm, setBuildingForm] = useState<BuildingFormValues>({
     name: '',
     short_name: '',
     aliases: '',
     height_m: '',
     color: '',
+    floors_above: '1',
+    floors_below: '0',
   })
   const [splitCount, setSplitCount] = useState(2)
   const [facultyForm, setFacultyForm] = useState<FacultyFormValues>({
@@ -130,6 +188,7 @@ export function MappingProperties({
 
   // El formulario sigue a la selección: al elegir otra área hay que ver SUS
   // datos, no los de la anterior a medio editar.
+  const hasDraft = draft !== null
   useEffect(() => {
     if (selectedArea) {
       setAreaForm({
@@ -137,14 +196,33 @@ export function MappingProperties({
         kind: selectedArea.kind,
         customKind: selectedArea.custom_kind ?? '',
         color: selectedArea.color,
+        heightM: String(selectedArea.height_m ?? DEFAULT_CORE_HEIGHT_M),
       })
-    } else if (draft) {
-      setAreaForm((prev) => ({ ...prev, name: '' }))
+    } else if (hasDraft) {
+      setAreaForm((prev) => ({
+        ...prev,
+        name: newCoreKind ? AREA_STYLES[newCoreKind].label : '',
+        // Sin cubo en curso, no se arrastra el tipo del último que se dibujó.
+        kind: newCoreKind ?? (isCoreKind(prev.kind) ? 'other' : prev.kind),
+        customKind:
+          newCoreKind === 'elevator'
+            ? elevatorValue(2, 0, null)
+            : newCoreKind === 'stairs'
+              ? 'u'
+              : '',
+      }))
     }
-  }, [selectedArea, draft])
+  }, [selectedArea, hasDraft, newCoreKind])
 
+  // Los contadores se leen de las plantas reales, no se guardan aparte: el
+  // número que se ve es siempre el que el edificio tiene.
+  const levelsKey = selectedBuildingLevels.join(',')
   useEffect(() => {
-    if (!selectedBuilding) return
+    if (!selectedBuilding) {
+      setBuildingForm((prev) => ({ ...prev, floors_above: '1', floors_below: '0' }))
+      return
+    }
+    const counts = countFloors(levelsKey === '' ? [] : levelsKey.split(',').map(Number))
     setBuildingForm({
       name: selectedBuilding.name,
       short_name: selectedBuilding.short_name ?? '',
@@ -153,11 +231,48 @@ export function MappingProperties({
       // ("no generes volumen"), y un campo en blanco parece un dato que falta.
       height_m: selectedBuilding.height_m === null ? '0' : String(selectedBuilding.height_m),
       color: selectedBuilding.color ?? '',
+      floors_above: String(Math.max(1, counts.above)),
+      floors_below: String(counts.below),
     })
     setPreviewHeightM(selectedBuilding.height_m)
-  }, [selectedBuilding, setPreviewHeightM])
+  }, [selectedBuilding, levelsKey, setPreviewHeightM])
 
   const faculty = faculties.find((x) => x.id === facultyId)
+
+  // La altura y el diseño de un núcleo se ven en el mapa antes de guardar.
+  const setPreviewStairDesign = useMappingEditor((s) => s.setPreviewStairDesign)
+  useEffect(() => {
+    if (!core) return
+    const metres = Number(areaForm.heightM)
+    setPreviewHeightM(metres > 0 ? Math.min(metres, 500) : null)
+    const fallback = areaForm.kind === 'elevator' ? elevatorValue(2, 0, null) : 'u'
+    setPreviewStairDesign(areaForm.customKind || fallback)
+  }, [
+    core,
+    areaForm.kind,
+    areaForm.heightM,
+    areaForm.customKind,
+    draft,
+    selectedArea,
+    setPreviewHeightM,
+    setPreviewStairDesign,
+  ])
+
+  // Si se elige el lado de la puerta desde el mapa, sincroniza el formulario sin bucle.
+  useEffect(
+    () =>
+      useMappingEditor.subscribe((state, prev) => {
+        if (state.previewStairDesign === prev.previewStairDesign) return
+        const next = state.previewStairDesign
+        if (!next?.startsWith('e:')) return
+        setAreaForm((form) =>
+          form.kind === 'elevator' && form.customKind !== next
+            ? { ...form, customKind: next }
+            : form,
+        )
+      }),
+    [],
+  )
 
   // El formulario de la facultad se rellena al entrar a editarla, y se vacía al
   // crear una nueva. Depende de `facultyEdit` y no solo de `faculty`: volver a
@@ -191,8 +306,12 @@ export function MappingProperties({
 
   const areaIssues = useMemo<ValidationIssue[]>(() => {
     if (drawingBuilding || (!draft && !selectedArea)) return []
-    return validateArea(areaForm.name, activePolygon, {
-      container: outdoor ? facultyPerimeter(facultyId) : (selectedBuilding?.footprint ?? null),
+    // Una pieza interior se puede guardar sin nombre: queda «Sin definir».
+    const name = areaForm.name.trim() || (outdoor || core ? '' : UNDEFINED_ROOM)
+    return validateArea(name, activePolygon, {
+      // Un ascensor o escalera puede quedar fuera del edificio.
+      container:
+        outdoor || core ? facultyPerimeter(facultyId) : (selectedBuilding?.footprint ?? null),
       containerLabel: outdoor ? 'el perímetro de la facultad' : 'la huella del edificio',
       siblings: areas
         .filter((a) => a.building_id === selectedBuildingId && a.floor === selectedFloor)
@@ -203,6 +322,7 @@ export function MappingProperties({
     // lectura de la caché de módulo— puede haber cambiado.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
+    core,
     areaForm.name,
     activePolygon,
     areas,
@@ -231,7 +351,7 @@ export function MappingProperties({
     : activePolygon
       ? activePolygon.coordinates[0].length - 1
       : 0
-  const canSplit = Boolean(draft && vertices === 4)
+  const canSplit = Boolean(draft && vertices === 4 && !core)
 
   // ── Facultad ──
   if (facultyEdit) {
@@ -328,11 +448,15 @@ export function MappingProperties({
   if (drawingBuilding || (selectedBuilding && selectedFloor === null && !draft)) {
     return (
       <Panel
-        title={drawingBuilding ? 'Edificio nuevo' : 'Edificio'}
+        title={drawingBuilding && !selectedBuilding ? 'Edificio nuevo' : 'Edificio'}
         polygon={activePolygon}
         vertices={vertices}
         onEditShape={onEditShape}
       >
+        {drawingBuilding && !selectedBuilding && draft && (
+          <ConvertButton onClick={onConvertToArea}>Era un área, no un edificio</ConvertButton>
+        )}
+
         <Field label="Nombre" issues={issuesFor(buildingIssues, 'name')}>
           <input
             className={INPUT}
@@ -407,6 +531,33 @@ export function MappingProperties({
           </Field>
         </div>
 
+        <div className="grid grid-cols-2 gap-2">
+          <Field label="Pisos" hint="Sobre el suelo, desde el 1">
+            <input
+              className={INPUT}
+              type="number"
+              min="1"
+              max={MAX_FLOORS_ABOVE}
+              value={buildingForm.floors_above}
+              onChange={(e) => setBuildingForm({ ...buildingForm, floors_above: e.target.value })}
+            />
+          </Field>
+          <Field label="Subterráneos" hint="0 si no tiene">
+            <input
+              className={INPUT}
+              type="number"
+              min="0"
+              max={MAX_FLOORS_BELOW}
+              value={buildingForm.floors_below}
+              onChange={(e) => setBuildingForm({ ...buildingForm, floors_below: e.target.value })}
+            />
+          </Field>
+        </div>
+        <p className="-mt-1 text-[10px] leading-snug text-neutral-400">
+          Al guardar se crean o quitan las plantas. Una planta con salas no se quita desde aquí:
+          bórrala en el árbol, que avisa de lo que se pierde.
+        </p>
+
         <Issues issues={issuesFor(buildingIssues, 'shape')} />
 
         <Actions
@@ -448,12 +599,60 @@ export function MappingProperties({
       vertices={vertices}
       onEditShape={onEditShape}
     >
+      {/* Equivocarse de modo no cuesta el trazo: se cambia aquí y la forma
+          dibujada se queda como está. */}
+      {!selectedArea && draft && (
+        <ConvertButton onClick={onConvertToBuilding}>Es un edificio, no un área</ConvertButton>
+      )}
+
+      {floorChoice && (
+        <div
+          role="status"
+          className="rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-2 dark:border-amber-700/60 dark:bg-amber-950/40"
+        >
+          <p className="text-[11px] font-bold leading-snug text-amber-800 dark:text-amber-200">
+            {floorChoice.outdoor
+              ? `Está dentro de ${floorChoice.name}. ¿Es una sala? Elige su piso:`
+              : `Elige en qué piso de ${floorChoice.name} va:`}
+          </p>
+          {floorChoice.levels.length > 0 ? (
+            <div className="mt-1.5 flex flex-wrap gap-1">
+              {floorChoice.levels.map((level) => (
+                <button
+                  key={level}
+                  type="button"
+                  onClick={() => {
+                    // Un tipo de exterior no vale dentro: pasa a «Otro».
+                    if (AREA_STYLES[areaForm.kind].outdoor) {
+                      setAreaForm((prev) => ({ ...prev, kind: 'other' }))
+                    }
+                    onMoveDraftToFloor(floorChoice.buildingId, level)
+                  }}
+                  className="ui-press rounded-full bg-white px-2 py-1 text-[10px] font-bold text-amber-800 shadow-sm hover:bg-amber-100 dark:bg-neutral-800 dark:text-amber-200"
+                >
+                  {floorName(level, null)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-1 text-[10px] leading-snug text-amber-700 dark:text-amber-300">
+              Ese edificio no tiene pisos. Ponle pisos en su ficha y vuelve a dibujar.
+            </p>
+          )}
+          {floorChoice.outdoor && (
+            <p className="mt-1.5 text-[10px] leading-snug text-amber-700/80 dark:text-amber-300/80">
+              Si de verdad es exterior, guárdala tal cual.
+            </p>
+          )}
+        </div>
+      )}
+
       <Field label="Nombre" issues={issuesFor(areaIssues, 'name')}>
         <input
           className={INPUT}
           value={areaForm.name}
           onChange={(e) => setAreaForm({ ...areaForm, name: e.target.value })}
-          placeholder={outdoor ? 'Patio central' : 'Hall central'}
+          placeholder={outdoor ? 'Patio central' : 'Vacío = sin definir'}
           autoFocus
         />
       </Field>
@@ -488,6 +687,148 @@ export function MappingProperties({
             onChange={(e) => setAreaForm({ ...areaForm, customKind: e.target.value })}
             placeholder="Escribe el tipo"
             maxLength={40}
+          />
+        </Field>
+      )}
+
+      {areaForm.kind === 'stairs' && (
+        <Field label="Diseño">
+          <div className="flex gap-1">
+            {(
+              [
+                ['u', 'En U con descanso'],
+                ['recta', 'Recta con descanso'],
+              ] as const
+            ).map(([design, label]) => {
+              const stair = parseStair(areaForm.customKind)
+              const active = stair.design === design
+              return (
+                <button
+                  key={design}
+                  type="button"
+                  aria-pressed={active}
+                  onClick={() =>
+                    setAreaForm({ ...areaForm, customKind: stairValue(design, stair.turn) })
+                  }
+                  className={`rounded-full px-2 py-1 text-[10px] font-bold ${
+                    active
+                      ? 'bg-[#D41F2D] text-white'
+                      : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
+                  }`}
+                >
+                  {label}
+                </button>
+              )
+            })}
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              const { design, turn } = parseStair(areaForm.customKind)
+              setAreaForm({ ...areaForm, customKind: stairValue(design, (turn + 1) % 4) })
+            }}
+            className="ui-press mt-1.5 rounded-lg border border-neutral-300 px-2.5 py-1.5 text-[11px] font-bold text-neutral-600 hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700 dark:text-neutral-300"
+          >
+            Dar vuelta
+          </button>
+        </Field>
+      )}
+
+      {areaForm.kind === 'elevator' &&
+        (() => {
+          const elev = parseElevator(areaForm.customKind)
+          return (
+            <>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Pisos" hint="Sobre el suelo, desde el 1">
+                  <input
+                    className={INPUT}
+                    type="number"
+                    min={1}
+                    max={MAX_FLOORS_ABOVE}
+                    value={elev.floorsAbove}
+                    onChange={(e) => {
+                      const above = Math.max(
+                        1,
+                        Math.min(MAX_FLOORS_ABOVE, Number(e.target.value) || 1),
+                      )
+                      setAreaForm({
+                        ...areaForm,
+                        customKind: elevatorValue(above, elev.floorsBelow, elev.doorSide),
+                        heightM: String(Math.round(above * DEFAULT_FLOOR_HEIGHT_M * 10) / 10),
+                      })
+                    }}
+                  />
+                </Field>
+                <Field label="Subterráneos" hint="0 si no tiene">
+                  <input
+                    className={INPUT}
+                    type="number"
+                    min={0}
+                    max={MAX_FLOORS_BELOW}
+                    value={elev.floorsBelow}
+                    onChange={(e) => {
+                      const below = Math.max(
+                        0,
+                        Math.min(MAX_FLOORS_BELOW, Number(e.target.value) || 0),
+                      )
+                      setAreaForm({
+                        ...areaForm,
+                        customKind: elevatorValue(elev.floorsAbove, below, elev.doorSide),
+                      })
+                    }}
+                  />
+                </Field>
+              </div>
+
+              <Field
+                label="Puerta del ascensor"
+                hint="También puedes hacer clic en un borde del cuadrado en el mapa"
+              >
+                {elev.doorSide === null && (
+                  <p className="mb-1.5 rounded-lg border border-amber-300 bg-amber-50 px-2 py-1.5 text-[10px] font-bold leading-snug text-amber-800 dark:border-amber-700/60 dark:bg-amber-950/40 dark:text-amber-200">
+                    ¿Dónde está la puerta? Elige el lado hacia el edificio o pasillo.
+                  </p>
+                )}
+                <div className="grid grid-cols-4 gap-1">
+                  {([0, 1, 2, 3] as const).map((side) => {
+                    const active = elev.doorSide === side
+                    return (
+                      <button
+                        key={side}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() =>
+                          setAreaForm({
+                            ...areaForm,
+                            customKind: elevatorValue(elev.floorsAbove, elev.floorsBelow, side),
+                          })
+                        }
+                        className={`rounded-lg px-2 py-1.5 text-[10px] font-bold transition-colors ${
+                          active
+                            ? 'bg-amber-400 text-neutral-900'
+                            : 'bg-neutral-100 text-neutral-600 hover:bg-neutral-200 dark:bg-neutral-800 dark:text-neutral-300'
+                        }`}
+                      >
+                        Lado {side + 1}
+                      </button>
+                    )
+                  })}
+                </div>
+              </Field>
+            </>
+          )
+        })()}
+
+      {core && (
+        <Field label="Altura (m)" hint="Hasta dónde sube el cubo">
+          <input
+            className={INPUT}
+            type="number"
+            min={1}
+            max={500}
+            value={areaForm.heightM}
+            onChange={(e) => setAreaForm({ ...areaForm, heightM: e.target.value })}
           />
         </Field>
       )}
@@ -530,6 +871,13 @@ export function MappingProperties({
               onChange={(e) =>
                 setSplitCount(Math.max(2, Math.min(30, Number(e.target.value) || 2)))
               }
+              // Aquí Enter divide, no guarda: es el botón que acompaña al campo.
+              onKeyDown={(e) => {
+                if (e.key !== 'Enter') return
+                e.preventDefault()
+                e.stopPropagation()
+                onSplit(splitCount)
+              }}
               className={`${INPUT} w-16`}
             />
             <button
@@ -544,6 +892,19 @@ export function MappingProperties({
 
       <Issues issues={issuesFor(areaIssues, 'shape')} />
 
+      {selectedArea && isCoreKind(selectedArea.kind) && (
+        <button
+          type="button"
+          onClick={() => {
+            useMappingEditor.getState().setConnectingCore(selectedArea.id)
+            useUIStore.getState().showToast('Toca el edificio al que se conecta.')
+          }}
+          className="ui-press rounded-lg border border-[#D41F2D] px-3 py-2 text-[11px] font-black uppercase tracking-wider text-[#D41F2D] hover:bg-[#D41F2D]/10"
+        >
+          Conectar a edificio
+        </button>
+      )}
+
       <Actions
         onSave={() => onSaveArea(areaForm)}
         onCancel={onCancel}
@@ -553,6 +914,24 @@ export function MappingProperties({
         deleteLabel="Eliminar área"
       />
     </Panel>
+  )
+}
+
+function ConvertButton({
+  onClick,
+  children,
+}: {
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="ui-press flex items-center justify-center gap-1.5 rounded-lg border border-dashed border-neutral-300 px-2 py-1.5 text-[11px] font-bold text-neutral-600 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700 dark:text-neutral-300"
+    >
+      <ArrowLeftRight size={12} aria-hidden /> {children}
+    </button>
   )
 }
 
@@ -577,7 +956,22 @@ function Panel({
   const draft = useMappingEditor((s) => s.draft)
 
   return (
-    <div className="flex h-full flex-col gap-3 overflow-y-auto p-3">
+    // Enter en un campo de texto guarda, como en cualquier formulario. No es un
+    // <form> porque los campos viven en componentes sueltos; se delega en el
+    // botón Guardar para respetar exactamente sus mismas condiciones (si está
+    // deshabilitado por un error de validación, Enter tampoco guarda).
+    <div
+      className="flex h-full flex-col gap-3 overflow-y-auto p-3"
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+        const target = e.target as HTMLElement
+        if (!(target instanceof HTMLInputElement) || target.type === 'color') return
+        const save = e.currentTarget.querySelector<HTMLButtonElement>('button[data-save]')
+        if (!save || save.disabled) return
+        e.preventDefault()
+        save.click()
+      }}
+    >
       <div>
         <h2 className="text-sm font-black tracking-tight text-neutral-900 dark:text-white">
           {title}
@@ -695,6 +1089,7 @@ function Actions({
           <X size={14} />
         </button>
         <button
+          data-save
           onClick={onSave}
           disabled={disabled}
           className="flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#D41F2D] px-3 py-2 text-[11px] font-black uppercase tracking-wider text-white transition-all hover:bg-[#b01a25] disabled:cursor-not-allowed disabled:opacity-40"

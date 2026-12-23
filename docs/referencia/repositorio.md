@@ -238,6 +238,52 @@ Se retiró deducir altura de las plantas para evitar superponer un volumen
 propio a edificios que el estilo OSM ya representa. La altura manual cubre
 los casos que necesitan esa representación propia, no una segunda copia general.
 
+En el editor, y solo ahí, el 3D no levanta ese volumen: `floorPlan.ts` apila una
+losa por piso sobre la huella (`floorSlabs`), repartiendo `height_m` entre los
+pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en verde,
+con sus áreas encima (`areas-3d`), y las de más arriba no se pintan para no
+taparla. Inclinado, la huella y las áreas interiores planas del suelo se
+ocultan; la huella conserva opacidad 0 para seguir respondiendo al clic.
+Ponerse vertical no sale del modo 3D (solo el botón 2D): desde arriba el piso
+se pinta plano y macizo, para que los clics calcen. Al mapear un piso, los
+puntos que caigan fuera del edificio quedan en su borde (`clampToPolygon`).
+Un área interior se puede guardar sin nombre: queda «Sin definir». Al colocar
+una sala del importador sobre ella, toma el nombre de la sala.
+Las escaleras se dibujan con peldaños y descanso (`stairShapes.ts`; diseño en
+`custom_kind`: `u` o `recta`). Poner una puerta en un núcleo crea además su
+nodo de grafo en ese piso y lo une con los pisos vecinos.
+«Conectar a edificio» ajusta la altura del núcleo al último piso y pone una
+puerta por planta; rechaza edificios a más de 15 m o sin pisos.
+Ascensores y escaleras son áreas `elevator`/`stairs` sin edificio ni planta,
+con `height_m` propio, visibles en todos los pisos. La herramienta Puerta (O)
+crea nodos `door` del grafo en el borde de una sala o de un cubo;
+`doorShapes.ts` los dibuja y, si la puerta de un cubo queda fuera de la huella,
+añade el puente hasta el piso.
+Las losas solo se ven en modo 3D. Los subterráneos no se dibujan.
+El botón «Edificios OSM» oculta las extrusiones del estilo base sin enderezar
+el mapa, y se recuerda en `localStorage`; el calco pide encenderlas.
+El mapa público mantiene el volumen de `buildingHeightM`.
+
+La ficha del edificio fija cuántos pisos y subterráneos tiene. `planFloors` crea
+o quita las plantas al guardar, pero nunca quita una que tenga áreas: borrarla
+se lleva sus salas en cascada, y eso se hace desde el árbol, que lo confirma.
+Un área dibujada con «Exterior» elegido sobre un edificio, o con el edificio
+elegido y sin planta, ofrece elegir uno de sus pisos antes de guardar.
+
+Crear y retrazar un edificio son modos distintos en `MappingPage`
+(`buildingMode`), y elegir otro edificio abandona el que esté en curso. Antes
+el guardado tomaba el id de la selección, y elegir un edificio a mitad de un
+alta sobrescribía ese edificio. Un alta usa `createBuilding` (INSERT, nunca
+upsert) con un id libre de `buildingId.ts`.
+
+`undoStack.ts` guarda la inversa de cada operación ya guardada: crear, editar
+y borrar edificios, plantas y áreas, dividir, copiar planta y colocar salas.
+Ctrl+Z deshace primero el borrador y, sin borrador, lo último guardado. La pila
+se vacía al cambiar de facultad. Restaurar lo borrado crea filas nuevas, así que
+las áreas cambian de id y no vuelve lo que colgaba de ellas, como nodos de
+navegación o el `area_id` de un pin. El grafo de navegación y las facultades
+no entran en la pila.
+
 El editor permite selección, rectángulos, polígonos y calco, edición de vértices,
 ajuste a referencias y modo ortogonal, división y copia entre plantas. Consulta
 los handlers de teclado de `MappingPage` y los modos de `editorStore` antes de

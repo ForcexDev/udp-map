@@ -61,7 +61,9 @@ begin
       'sports',     -- cancha                  (exterior)
       'parking',    -- estacionamiento         (exterior)
       'green',      -- jardín                  (exterior)
-      'other'
+      'other',
+      'elevator',   -- cubo de ascensor, con altura propia
+      'stairs'      -- cubo de escalera, con altura propia
     );
   end if;
 end $$;
@@ -175,6 +177,8 @@ create table if not exists public.areas (
   sort_order   integer      not null default 0,
   created_at   timestamptz  not null default now(),
   updated_at   timestamptz  not null default now(),
+  -- Solo ascensores y escaleras (migración 20261211000000).
+  height_m     numeric      check (height_m is null or (height_m > 0 and height_m <= 500)),
 
   constraint areas_floor_coherent check (
     (building_id is null and floor is null) or

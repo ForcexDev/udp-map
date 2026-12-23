@@ -32,13 +32,26 @@ export const AREA_STYLES: Record<AreaKind, AreaStyle> = {
   sports: { label: 'Cancha', color: '#0EA5E9', opacity: 0.18, outdoor: true },
   parking: { label: 'Estacionamiento', color: '#78716C', opacity: 0.16, outdoor: true },
   green: { label: 'Área verde', color: '#84CC16', opacity: 0.15, outdoor: true },
+  elevator: { label: 'Ascensor', color: '#7C3AED', opacity: 0.45, outdoor: false },
+  stairs: { label: 'Escalera', color: '#0F766E', opacity: 0.45, outdoor: false },
   other: { label: 'Otro', color: '#A1A1AA', opacity: 0.16, outdoor: false },
 }
 
 export const AREA_KINDS = Object.keys(AREA_STYLES) as AreaKind[]
 
 /** Los tipos que tienen sentido dentro de un edificio, y los del exterior. */
-export const INDOOR_KINDS = AREA_KINDS.filter((k) => !AREA_STYLES[k].outdoor)
+/**
+ * Ascensores y escaleras no son un área de una planta sino un cubo con altura
+ * propia, que puede estar fuera del edificio y se conecta a él por sus puertas.
+ */
+export const CORE_KINDS: AreaKind[] = ['elevator', 'stairs']
+export const isCoreKind = (kind: AreaKind) => CORE_KINDS.includes(kind)
+export const DEFAULT_CORE_HEIGHT_M = 15
+
+/** Nombre de una pieza trazada a la que todavía no se le asignó sala. */
+export const UNDEFINED_ROOM = 'Sin definir'
+
+export const INDOOR_KINDS = AREA_KINDS.filter((k) => !AREA_STYLES[k].outdoor && !isCoreKind(k))
 export const OUTDOOR_KINDS = AREA_KINDS.filter((k) => AREA_STYLES[k].outdoor)
 
 export function areaColor(kind: AreaKind, override: string | null): string {

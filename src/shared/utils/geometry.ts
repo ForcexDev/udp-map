@@ -171,6 +171,49 @@ export function closestPointOnPolygon(polygon: Polygon, target: Position): EdgeH
   return best
 }
 
+/** El mismo punto si cae dentro del polígono; si no, el más cercano del borde. */
+export function clampToPolygon(polygon: Polygon, point: Position): Position {
+  const proj = projectionForPolygon(polygon)
+  const ring = openRing(polygon.coordinates[0] ?? []).map(proj.toXY)
+  if (ring.length < 3 || pointInRingXY(proj.toXY(point), ring)) return point
+  return closestPointOnPolygon(polygon, point)?.position ?? point
+}
+
+/**
+ * `polygon` con un agujero por cada una de `cuts` que lo pise. Lo que sobresale
+ * se recorta al borde, y el agujero se encoge un pelo para no tocarlo: un anillo
+ * interior que cruza el exterior se pinta roto.
+ */
+export function cutHoles(polygon: Polygon, cuts: Polygon[]): Polygon {
+  const holes = cuts.flatMap((cut) => {
+    const ring = openRing(cut.coordinates[0] ?? [])
+    const clamped = ring.map((v) => clampToPolygon(polygon, v))
+    if (!ring.some((v, i) => clamped[i] === v)) return []
+    const [cx, cy] = polygonCentroid(polygonFromRing(clamped))
+    const inner = clamped.map(([x, y]): Position => [x + (cx - x) * 0.02, y + (cy - y) * 0.02])
+    return [polygonFromRing(inner).coordinates[0]]
+  })
+  return holes.length ? { type: 'Polygon', coordinates: [polygon.coordinates[0], ...holes] } : polygon
+}
+
+/** Franja de `widthM` de ancho centrada en el segmento a–b. */
+export function bandAround(a: Position, b: Position, widthM: number): Polygon {
+  const proj = localProjection(a[1], a[0])
+  const p = proj.toXY(a)
+  const q = proj.toXY(b)
+  const length = Math.hypot(q.x - p.x, q.y - p.y) || 1
+  const nx = (-(q.y - p.y) / length) * (widthM / 2)
+  const ny = ((q.x - p.x) / length) * (widthM / 2)
+  return polygonFromRing(
+    [
+      { x: p.x + nx, y: p.y + ny },
+      { x: q.x + nx, y: q.y + ny },
+      { x: q.x - nx, y: q.y - ny },
+      { x: p.x - nx, y: p.y - ny },
+    ].map(proj.toPosition),
+  )
+}
+
 // ── Imanes ──────────────────────────────────────────────────────────────────
 
 export interface SnapResult {
@@ -275,6 +318,35 @@ export function rectangleDims(
 export function rotatedRectangle(a: Position, b: Position, rotationRad = 0): Polygon {
   const { widthM, heightM } = rectangleDims(a, b, rotationRad)
   return rectangleFrom(a, widthM, heightM, rotationRad)
+}
+
+/**
+ * Giro del rectángulo que hace que sus lados vayan paralelos a la pantalla con
+ * el mapa girado `bearingDeg`. Quien gira el mapa para encuadrar un edificio
+ * espera que el rectángulo siga lo que ve, no el norte que ya no tiene delante.
+ *
+ * El rumbo de MapLibre es horario desde el norte y `rotationRad` es antihorario
+ * desde el este: el horizontal de la pantalla queda en −rumbo.
+ */
+export function rotationFromBearing(bearingDeg: number): number {
+  return (-bearingDeg * Math.PI) / 180
+}
+
+/**
+ * Giro que deja el tirador de rotación bajo el cursor. El tirador va a media
+ * altura del lado opuesto al ancla, en (ancho, alto/2) del marco girado; tomar
+ * directamente el ángulo del cursor hacía saltar el rectángulo al primer
+ * arrastre, tanto más cuanto más alto respecto del ancho.
+ */
+export function rotationFromHandle(
+  anchor: Position,
+  handle: Position,
+  widthM: number,
+  heightM: number,
+): number {
+  const proj = localProjection(anchor[1], anchor[0])
+  const v = proj.toXY(handle)
+  return Math.atan2(v.y, v.x) - Math.atan2(heightM / 2, widthM)
 }
 
 // ── Modo ortogonal ──────────────────────────────────────────────────────────

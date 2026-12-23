@@ -162,6 +162,9 @@ los eventos usan estado temporal propio.
 nunca son cero. `areas.id` es UUID, no texto.
 `area_kind` admite `other` con `custom_kind`: la taxonomía no obliga a
 inventar un tipo SQL para cada recinto.
+`elevator` y `stairs` sí son tipos propios: son cubos sin edificio ni planta,
+con su altura en `areas.height_m`, y sus puertas son nodos `door` de
+`nav_nodes` con `area_id` (migración `20261211000000_indoor_cores`).
 
 Un área interior tiene edificio y planta juntos; la FK compuesta exige que esa
 planta exista y borra en cascada al eliminarla. Un área exterior lleva ambos

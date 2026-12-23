@@ -30,6 +30,7 @@ interface MappingTreeProps {
   /** true si ya tiene perímetro trazado; si no, es lo primero que falta. */
   hasPerimeter: boolean
   onAddBuilding: () => void
+  onAddCore: (kind: 'elevator' | 'stairs') => void
   onAddFloor: (buildingId: string, level: number) => void
   onRemoveFloor: (buildingId: string, level: number) => void
 }
@@ -48,6 +49,7 @@ export function MappingTree({
   facultyName,
   hasPerimeter,
   onAddBuilding,
+  onAddCore,
   onAddFloor,
   onRemoveFloor,
 }: MappingTreeProps) {
@@ -202,7 +204,10 @@ export function MappingTree({
                   </div>
                 ))}
 
-                <div className="mt-1 flex gap-1">
+                <p className="m-0 mt-2 px-1 text-[10px] font-medium leading-snug text-neutral-400">
+        Escaleras y ascensores: elige uno y haz un clic en el mapa.
+      </p>
+      <div className="mt-1 flex gap-1">
                   <TinyButton onClick={() => onAddFloor(building.id, nextUp)}>
                     <Plus size={10} /> Piso {nextUp}
                   </TinyButton>
@@ -223,6 +228,18 @@ export function MappingTree({
       >
         <Plus size={12} aria-hidden /> Nuevo edificio
       </button>
+      <div className="mt-1 flex gap-1">
+        {(['elevator', 'stairs'] as const).map((kind) => (
+          <button
+            key={kind}
+            type="button"
+            onClick={() => onAddCore(kind)}
+            className="ui-press flex flex-1 items-center justify-center gap-1 rounded-lg border border-dashed border-neutral-300 px-2 py-2 text-[11px] font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700"
+          >
+            <Plus size={12} aria-hidden /> {kind === 'elevator' ? 'Ascensor' : 'Escalera'}
+          </button>
+        ))}
+      </div>
     </div>
   )
 }

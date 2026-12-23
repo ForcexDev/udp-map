@@ -113,7 +113,9 @@ interface UIState {
   setPlaceFocus: (place: PlaceFocus | null) => void
 
   toast: string | null
-  showToast: (msg: string) => void
+  /** Botón opcional del aviso; con él, el aviso sale abajo y dura más. */
+  toastAction: { label: string; onClick: () => void } | null
+  showToast: (msg: string, action?: { label: string; onClick: () => void }) => void
   clearToast: () => void
 
   viewMode: '2d' | '3d'
@@ -242,10 +244,14 @@ export const useUIStore = create<UIState>((set) => {
     setPlaceFocus: (place) => set({ placeFocus: place }),
 
     toast: null,
-    showToast: (msg) => {
+    toastAction: null,
+    showToast: (msg, action) => {
       clearTimeout(toastTimer)
-      set({ toast: msg })
-      toastTimer = setTimeout(() => set({ toast: null }), msg.length > 80 ? 6500 : 3500)
+      set({ toast: msg, toastAction: action ?? null })
+      toastTimer = setTimeout(
+        () => set({ toast: null }),
+        action || msg.length > 80 ? 6500 : 3500,
+      )
     },
     clearToast: () => set({ toast: null }),
 

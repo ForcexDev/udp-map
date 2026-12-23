@@ -4,12 +4,18 @@ import { Info } from 'lucide-react'
 
 export function Toast() {
   const toast = useUIStore((s) => s.toast)
+  const action = useUIStore((s) => s.toastAction)
+  const clearToast = useUIStore((s) => s.clearToast)
   if (!toast) return null
 
   return createPortal(
     <div
       className="pointer-events-none fixed left-0 right-0 z-[99999] flex justify-center px-4 animate-fade-down"
-      style={{ top: 'calc(1.25rem + env(safe-area-inset-top, 0px))' }}
+      style={
+        action
+          ? { bottom: 'calc(5rem + env(safe-area-inset-bottom, 0px))' }
+          : { top: 'calc(1.25rem + env(safe-area-inset-top, 0px))' }
+      }
     >
       <div
         role="status"
@@ -18,6 +24,18 @@ export function Toast() {
       >
         <Info size={18} className="flex-shrink-0 text-brand" aria-hidden />
         <span className="leading-snug">{toast}</span>
+        {action && (
+          <button
+            type="button"
+            onClick={() => {
+              clearToast()
+              action.onClick()
+            }}
+            className="shrink-0 rounded-lg bg-brand px-3 py-1.5 text-xs font-bold text-white hover:bg-brand-dark"
+          >
+            {action.label}
+          </button>
+        )}
       </div>
     </div>,
     document.body,

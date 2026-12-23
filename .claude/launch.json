@@ -16,6 +16,13 @@
       "autoPort": false
     },
     {
+      "name": "udp-map-lan-5181",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--host", "--port", "5181", "--strictPort"],
+      "port": 5181,
+      "autoPort": false
+    },
+    {
       "name": "udp-map-preview",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "preview"],

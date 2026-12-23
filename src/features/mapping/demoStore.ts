@@ -57,6 +57,13 @@ export const mappingDemoDb = {
     return { ...building }
   },
 
+  createBuilding(input: BuildingInput): Building {
+    if (buildings.some((b) => b.id === input.id)) throw new Error('BUILDING_ID_TAKEN')
+    const building: Building = { ...input, sort_order: input.sort_order ?? 0 }
+    buildings.push(building)
+    return { ...building }
+  },
+
   deleteBuilding(buildingId: string): void {
     remove(buildings, (b) => b.id === buildingId)
     remove(floors, (f) => f.building_id === buildingId)

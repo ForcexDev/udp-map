@@ -42,6 +42,8 @@ export interface AreaInput {
   polygon: Polygon
   color: string | null
   sort_order?: number
+  /** Solo se envía en ascensores y escaleras (migración 20261211000000). */
+  height_m?: number | null
 }
 
 /** Todo el mapeo de una facultad en una sola pasada. */
@@ -111,6 +113,26 @@ export async function upsertBuilding(input: BuildingInput): Promise<Building> {
   const { data, error } = await supabase
     .from('buildings')
     .upsert({ ...input, sort_order: input.sort_order ?? 0 })
+    .select()
+    .single()
+  if (error) throw error
+  return data as Building
+}
+
+/**
+ * Crea un edificio y FALLA si el id ya existe.
+ *
+ * El id sale del nombre, así que dos edificios con nombre parecido chocan. Con
+ * `upsert` el nuevo sobrescribía al viejo sin avisar: el de al lado tomaba la
+ * huella y el nombre del recién dibujado y «desaparecía». Un alta nunca debe
+ * poder pisar otra fila.
+ */
+export async function createBuilding(input: BuildingInput): Promise<Building> {
+  if (!supabase) return mappingDemoDb.createBuilding(input)
+
+  const { data, error } = await supabase
+    .from('buildings')
+    .insert({ ...input, sort_order: input.sort_order ?? 0 })
     .select()
     .single()
   if (error) throw error
