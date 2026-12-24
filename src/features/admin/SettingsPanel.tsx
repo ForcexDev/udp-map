@@ -14,22 +14,6 @@ import {
 } from './api'
 import type { PushServiceStat } from './api'
 import { AdminScreen } from './AdminScreen'
-import { SectionLabel } from '@/shared/ui/SectionLabel'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Ajustes del panel.
-//
-// Existe por la decisión de administración en docs/decisiones/arquitectura.md: si es una herramienta de
-// administración, vive en /admin y en ningún otro sitio. "Desbloquear mapa"
-// estaba en los Ajustes del sidebar, o sea en la misma pantalla donde un
-// estudiante elige idioma y tema, escondido tras un `role === 'admin'`. Ahí no
-// lo encontraba quien lo necesitaba y no pintaba nada quien no.
-//
-// La prueba de push también acabó aquí y no en Difusión a propósito: Difusión
-// es "escribir algo y mandárselo a la universidad", y esto es "comprobar mi
-// teléfono". Mezclarlas fue lo que produjo el botón que mandaba una prueba a
-// todo el mundo.
-// ─────────────────────────────────────────────────────────────────────────────
 
 const DELIVERY_STATS_KEY = ['admin', 'push-delivery-stats'] as const
 
@@ -63,7 +47,6 @@ export function SettingsPanel() {
           )
           .join(' '),
       )
-      // La prueba acaba de crear entregas: la tarjeta de abajo las cuenta.
       void queryClient.invalidateQueries({ queryKey: DELIVERY_STATS_KEY })
     } catch (err) {
       showToast(
@@ -82,42 +65,33 @@ export function SettingsPanel() {
       description={t('admin.sections.settingsHint')}
       width="narrow"
     >
-      <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-10">
+        {/* Este dispositivo */}
         <section>
-          <SectionLabel as="h2" variant="admin">
-            {t('admin.thisDevice')}
-          </SectionLabel>
+          <h2 className="admin-label mb-3">{t('admin.thisDevice')}</h2>
           <div className="flex flex-col gap-3">
             <PushCard />
 
-            <div className="flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:flex-row sm:items-center sm:justify-between">
+            <div className="admin-line flex flex-col gap-3 border-y py-4 sm:flex-row sm:items-center sm:justify-between">
               <div className="min-w-0">
-                <p className="text-sm font-bold text-neutral-900 dark:text-white">
-                  {t('admin.testPushHere')}
-                </p>
-                <p className="mt-0.5 text-xs font-medium leading-snug text-neutral-500 dark:text-neutral-400">
-                  {t('admin.testPushHint')}
-                </p>
+                <p className="text-sm font-semibold">{t('admin.testPushHere')}</p>
+                <p className="admin-muted mt-0.5 text-xs leading-snug">{t('admin.testPushHint')}</p>
               </div>
               <button
                 type="button"
                 onClick={() => void runSelfTest()}
                 disabled={testing || pushState !== 'subscribed'}
-                className="flex h-11 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-full border border-neutral-200 bg-white px-4 text-xs font-bold text-neutral-700 transition-colors hover:bg-neutral-100 ui-press disabled:cursor-not-allowed disabled:opacity-40 dark:border-neutral-700 dark:bg-neutral-900 dark:text-neutral-300 dark:hover:bg-neutral-800"
+                className="admin-btn-ghost flex h-10 shrink-0 cursor-pointer items-center justify-center gap-2 px-4 text-xs ui-press disabled:cursor-not-allowed disabled:opacity-40"
               >
-                {testing ? <Loader2 size={15} className="animate-spin" /> : <Send size={14} />}
+                {testing ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} aria-hidden />}
                 {testing ? t('admin.sending') : t('admin.sendTest')}
               </button>
             </div>
 
-            {/* El endpoint es el dato con el que se depura de verdad "a mí no me
-                llega": dice si este navegador está registrado y con qué
-                servicio. Se enseña recortado porque es largo y no hace falta
-                entero para reconocerlo. */}
             {endpoint && (
-              <p className="px-1 text-[11px] font-medium leading-relaxed text-neutral-400">
+              <p className="admin-muted text-xs leading-relaxed">
                 {t('admin.registeredEndpoint')}{' '}
-                <code className="break-all font-mono text-[10px] text-neutral-500 dark:text-neutral-400">
+                <code className="break-all font-mono text-[11px]">
                   {endpoint.length > 72 ? `${endpoint.slice(0, 72)}…` : endpoint}
                 </code>
               </p>
@@ -125,56 +99,47 @@ export function SettingsPanel() {
           </div>
         </section>
 
+        {/* Entregas por servicio */}
         <section>
-          <SectionLabel as="h2" variant="admin">
+          <h2 className="admin-label mb-3">
             {t('admin.push.stats.title', {
               days: PUSH_STATS_DAYS,
               defaultValue: `Entregas de los últimos ${PUSH_STATS_DAYS} días por servicio`,
             })}
-          </SectionLabel>
+          </h2>
           <DeliveryStatsCard />
         </section>
 
+        {/* Mapa */}
         <section>
-          <SectionLabel as="h2" variant="admin">
-            {t('admin.theMap')}
-          </SectionLabel>
+          <h2 className="admin-label mb-3">{t('admin.theMap')}</h2>
           <button
             type="button"
             onClick={() => setDevUnlockMap(!devUnlockMap)}
             aria-pressed={devUnlockMap}
-            className={`flex w-full cursor-pointer items-center gap-4 rounded-3xl border p-4 text-left shadow-sm transition-colors ui-press ${
-              devUnlockMap
-                ? 'border-amber-200 bg-amber-50/60 dark:border-amber-900/60 dark:bg-amber-950/20'
-                : 'border-neutral-200 bg-white hover:bg-neutral-50 dark:border-neutral-800 dark:bg-neutral-900 dark:hover:bg-neutral-800/60'
-            }`}
+            className="admin-line admin-row-hover flex w-full cursor-pointer items-center gap-4 border-y px-1 py-4 text-left ui-press"
           >
-            <span
-              className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${
-                devUnlockMap
-                  ? 'bg-amber-100 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
-                  : 'bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500'
-              }`}
-            >
-              <MapPinOff size={22} strokeWidth={2.2} />
-            </span>
+            <MapPinOff
+              size={19}
+              strokeWidth={1.8}
+              className={devUnlockMap ? 'shrink-0 text-[var(--admin-red)]' : 'admin-muted shrink-0'}
+              aria-hidden
+            />
             <span className="min-w-0 flex-1">
-              <span className="block text-sm font-bold text-neutral-900 dark:text-white">
+              <span className="block text-sm font-semibold">
                 {devUnlockMap ? t('admin.mapUnlocked') : t('admin.unlockMap')}
               </span>
-              <span className="mt-0.5 block text-xs font-medium leading-snug text-neutral-500 dark:text-neutral-400">
+              <span className="admin-muted mt-0.5 block text-xs leading-snug">
                 {t('admin.unlockMapHint')}
               </span>
             </span>
             <span
               className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-                devUnlockMap
-                  ? 'bg-amber-400 dark:bg-amber-500'
-                  : 'bg-neutral-300 dark:bg-neutral-600'
+                devUnlockMap ? 'bg-[var(--admin-red)]' : 'bg-[var(--admin-line)]'
               }`}
             >
               <span
-                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-md transition-transform ${
+                className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow-xs transition-transform ${
                   devUnlockMap ? 'translate-x-5' : 'translate-x-0'
                 }`}
               />
@@ -182,52 +147,42 @@ export function SettingsPanel() {
           </button>
         </section>
 
+        {/* Vista previa de inicio */}
         <section>
-          <SectionLabel as="h2" variant="admin">
+          <h2 className="admin-label mb-1">
             {t('admin.previewOnboarding', 'Vista previa de inicio')}
-          </SectionLabel>
-          <div className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-            <p className="m-0 border-b border-neutral-100 px-4 py-3 text-xs font-medium leading-snug text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
-              {t(
-                'admin.previewOnboardingHint',
-                'Abre estos flujos en el mapa sin tocar tu perfil, tu sesión ni la base de datos.',
-              )}
-            </p>
-            <div className="grid gap-2 p-3 sm:grid-cols-3">
-              <button
-                type="button"
-                onClick={() => {
-                  openProfileSetupPreview()
-                  navigate('/mapa')
-                }}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-left text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 ui-press dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800"
-              >
-                <UserPlus size={15} className="shrink-0 text-brand" aria-hidden />
-                <span>{t('admin.previewProfileSetup', 'Elegir facultad')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  openLoginModal()
-                  navigate('/mapa')
-                }}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-left text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 ui-press dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800"
-              >
-                <LogIn size={15} className="shrink-0 text-brand" aria-hidden />
-                <span>{t('admin.previewLogin', 'Inicio de sesión')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  openTutorial()
-                  navigate('/mapa')
-                }}
-                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-left text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 ui-press dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800"
-              >
-                <BookOpen size={15} className="shrink-0 text-brand" aria-hidden />
-                <span>{t('admin.previewWelcome', 'Bienvenida')}</span>
-              </button>
-            </div>
+          </h2>
+          <p className="admin-muted mb-3 text-xs leading-relaxed">
+            {t(
+              'admin.previewOnboardingHint',
+              'Abre estos flujos en el mapa sin tocar tu perfil, tu sesión ni la base de datos.',
+            )}
+          </p>
+          <div className="admin-line divide-y divide-[var(--admin-line)] border-y">
+            <PreviewRow
+              icon={UserPlus}
+              label={t('admin.previewProfileSetup', 'Elegir facultad')}
+              onClick={() => {
+                openProfileSetupPreview()
+                navigate('/mapa')
+              }}
+            />
+            <PreviewRow
+              icon={LogIn}
+              label={t('admin.previewLogin', 'Inicio de sesión')}
+              onClick={() => {
+                openLoginModal()
+                navigate('/mapa')
+              }}
+            />
+            <PreviewRow
+              icon={BookOpen}
+              label={t('admin.previewWelcome', 'Bienvenida')}
+              onClick={() => {
+                openTutorial()
+                navigate('/mapa')
+              }}
+            />
           </div>
         </section>
       </div>
@@ -235,21 +190,32 @@ export function SettingsPanel() {
   )
 }
 
-// Una columna de la fila: el número y qué cuenta. Los ceros se apagan para que
-// lo que NO es cero —lo que hay que mirar— sea lo único con color.
+function PreviewRow({
+  icon: Icon,
+  label,
+  onClick,
+}: {
+  icon: typeof UserPlus
+  label: string
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="admin-row-hover flex w-full cursor-pointer items-center gap-3.5 px-1 py-3.5 text-left text-sm font-semibold ui-press"
+    >
+      <Icon size={16} strokeWidth={1.85} className="shrink-0 text-[var(--admin-red)]" aria-hidden />
+      <span className="flex-1">{label}</span>
+    </button>
+  )
+}
+
 function StatCell({ label, value, tone }: { label: string; value: number; tone: string }) {
   return (
-    // dt antes que dd, como manda <dl>: un lector de pantalla lee la etiqueta y
-    // luego el número. El número sigue pintándose arriba con flex-col-reverse.
     <div className="flex min-w-0 flex-col-reverse">
-      <dt className="mt-1 truncate text-[10px] font-bold uppercase tracking-wider text-neutral-400">
-        {label}
-      </dt>
-      <dd
-        className={`m-0 text-lg font-black tabular-nums leading-none ${value > 0 ? tone : 'text-neutral-300 dark:text-neutral-600'}`}
-      >
-        {value}
-      </dd>
+      <dt className="admin-muted mt-1 truncate text-[11px] font-medium">{label}</dt>
+      <dd className={`admin-metric m-0 text-xl ${value > 0 ? tone : 'opacity-30'}`}>{value}</dd>
     </div>
   )
 }
@@ -261,14 +227,9 @@ function DeliveryStatsCard() {
     queryFn: () => fetchPushDeliveryStats(PUSH_STATS_DAYS),
   })
 
-  const cardClass =
-    'rounded-3xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900'
-  const noteClass =
-    'm-0 p-4 text-xs font-medium leading-snug text-neutral-500 dark:text-neutral-400'
-
   if (isPending) {
     return (
-      <div className={`${cardClass} flex items-center gap-2 ${noteClass}`}>
+      <div className="admin-line admin-muted flex items-center gap-2 border-y py-4 text-xs font-medium">
         <Loader2 size={14} className="animate-spin" />
         {t('admin.loading', 'Cargando…')}
       </div>
@@ -277,18 +238,16 @@ function DeliveryStatsCard() {
 
   if (isError) {
     return (
-      <p className={`${cardClass} ${noteClass}`}>
+      <p className="admin-line admin-muted m-0 border-y py-4 text-xs">
         {t('admin.push.stats.loadFailed', 'No se pudieron cargar las entregas.')}
       </p>
     )
   }
 
-  // `null` es "la función no existe": sin la migración no hay nada que contar, y
-  // una lista vacía se leería como "no ha salido ninguna entrega".
   if (data === null) {
     const migration = '20261021000100'
     return (
-      <p className={`${cardClass} ${noteClass}`}>
+      <p className="admin-line admin-muted m-0 border-y py-4 text-xs leading-relaxed">
         {t('admin.push.stats.missingMigration', {
           migration,
           defaultValue: `Para ver las entregas por servicio, aplica la migración ${migration} en Supabase (SQL Editor).`,
@@ -299,7 +258,7 @@ function DeliveryStatsCard() {
 
   if (data.length === 0) {
     return (
-      <p className={`${cardClass} ${noteClass}`}>
+      <p className="admin-line admin-muted m-0 border-y py-4 text-xs">
         {t('admin.push.stats.empty', {
           days: PUSH_STATS_DAYS,
           defaultValue: `No ha salido ninguna entrega en los últimos ${PUSH_STATS_DAYS} días.`,
@@ -319,19 +278,16 @@ function DeliveryStatsCard() {
       : null
 
   return (
-    <div className={`${cardClass} overflow-hidden`}>
-      <ul className="m-0 list-none divide-y divide-neutral-100 p-0 dark:divide-neutral-800">
+    <div>
+      <ul className="admin-line m-0 list-none divide-y divide-[var(--admin-line)] border-y p-0">
         {data.map((stat) => (
-          <li key={stat.host} className="flex flex-col gap-3 p-4">
+          <li key={stat.host} className="flex flex-col gap-3 py-4">
             <div className="flex items-baseline justify-between gap-3">
-              <code
-                className="min-w-0 truncate font-mono text-xs font-bold text-neutral-800 dark:text-neutral-200"
-                title={stat.host}
-              >
+              <code className="min-w-0 truncate font-mono text-xs font-semibold" title={stat.host}>
                 {stat.host}
               </code>
               {when(stat) && (
-                <span className="shrink-0 text-[10px] font-medium text-neutral-400">
+                <span className="admin-muted shrink-0 text-[11px] tabular-nums">
                   {t('admin.push.stats.lastAt', {
                     when: when(stat),
                     defaultValue: `Última: ${when(stat)}`,
@@ -340,35 +296,35 @@ function DeliveryStatsCard() {
               )}
             </div>
 
-            <dl className="m-0 grid grid-cols-4 gap-2">
+            <dl className="m-0 grid grid-cols-4 gap-3">
               <StatCell
                 label={t('admin.push.stats.colSent', 'Enviadas')}
                 value={stat.sent}
-                tone="text-emerald-600 dark:text-emerald-400"
+                tone="text-emerald-700 dark:text-emerald-400"
               />
               <StatCell
                 label={t('admin.push.stats.colFailed', 'Fallidas')}
                 value={stat.failed}
-                tone="text-[#D41F2D] dark:text-red-400"
+                tone="text-[var(--admin-red)]"
               />
               <StatCell
                 label={t('admin.push.stats.colExpired', 'Caducadas')}
                 value={stat.expired}
-                tone="text-amber-600 dark:text-amber-400"
+                tone="text-amber-700 dark:text-amber-400"
               />
               <StatCell
                 label={t('admin.push.stats.colPending', 'Pendientes')}
                 value={stat.pending}
-                tone="text-neutral-700 dark:text-neutral-200"
+                tone=""
               />
             </dl>
 
             {stat.lastError && (
               <p
-                className="m-0 line-clamp-2 break-words rounded-xl bg-red-50 px-3 py-2 text-[11px] font-medium leading-snug text-red-700 dark:bg-red-950/30 dark:text-red-300"
+                className="m-0 line-clamp-2 break-words rounded-xl bg-[var(--admin-red-soft)] px-3 py-2 text-xs text-[var(--admin-red)]"
                 title={stat.lastError}
               >
-                <span className="font-bold">
+                <span className="font-semibold">
                   {t('admin.push.stats.lastError', 'Último error:')}
                 </span>{' '}
                 {stat.lastError}
@@ -377,7 +333,7 @@ function DeliveryStatsCard() {
           </li>
         ))}
       </ul>
-      <p className="m-0 border-t border-neutral-100 px-4 py-2.5 text-[11px] font-medium leading-snug text-neutral-400 dark:border-neutral-800">
+      <p className="admin-muted m-0 pt-2.5 text-xs leading-snug">
         {t(
           'admin.push.stats.hint',
           'Cuenta entregas, no dispositivos. «Caducadas» son suscripciones que el servicio dio por muertas.',

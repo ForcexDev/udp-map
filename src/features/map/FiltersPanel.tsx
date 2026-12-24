@@ -48,7 +48,11 @@ export function FiltersPanel() {
     clear,
   } = useFilterStore()
 
-  const reportCategories = CATEGORIES.filter((c) => c.kind === 'report')
+  const reportCategories = CATEGORIES.filter((c) => c.kind === 'report').sort((a, b) =>
+    localizedName(a, i18n.language).localeCompare(localizedName(b, i18n.language), i18n.language, {
+      sensitivity: 'base',
+    }),
+  )
 
   return (
     <div ref={panelRef} className="pointer-events-auto relative z-20">
@@ -67,7 +71,7 @@ export function FiltersPanel() {
           {t('filters.title')}
         </button>
       ) : (
-        <div className="glass-hud w-72 max-h-[calc(100dvh-220px)] sm:max-h-[calc(100dvh-120px)] overflow-y-auto rounded-[24px] p-4.5 premium-shadow animate-scale-in border border-warm [&::-webkit-scrollbar]:hidden sm:[&::-webkit-scrollbar]:block sm:[&::-webkit-scrollbar]:w-1.5 sm:[&::-webkit-scrollbar-track]:bg-transparent sm:[&::-webkit-scrollbar-thumb]:bg-stone-300 dark:sm:[&::-webkit-scrollbar-thumb]:bg-stone-600 sm:[&::-webkit-scrollbar-thumb]:rounded-full">
+        <div className="glass-hud w-72 max-h-[calc(100dvh-230px)] sm:max-h-[calc(100dvh-235px)] overflow-y-auto rounded-[24px] p-4.5 premium-shadow animate-scale-in border border-warm [&::-webkit-scrollbar]:hidden sm:[&::-webkit-scrollbar]:block sm:[&::-webkit-scrollbar]:w-1.5 sm:[&::-webkit-scrollbar-track]:bg-transparent sm:[&::-webkit-scrollbar-thumb]:bg-stone-300 dark:sm:[&::-webkit-scrollbar-thumb]:bg-stone-600 sm:[&::-webkit-scrollbar-thumb]:rounded-full">
           <div className="mb-4 flex shrink-0 items-center justify-between gap-3">
             <h2 className="text-sm font-bold tracking-tight text-stone-900 dark:text-stone-100">
               {t('filters.title')}
@@ -132,14 +136,10 @@ export function FiltersPanel() {
                 }`}
                 style={categoryId === c.id ? { background: c.color } : {}}
               >
-                {c.svgPath ? (
+                {c.svgPath && (
                   <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden>
                     <path d={c.svgPath} />
                   </svg>
-                ) : (
-                  <span className="text-[10px]" aria-hidden>
-                    {c.emoji}
-                  </span>
                 )}
                 {localizedName(c, i18n.language)}
               </button>

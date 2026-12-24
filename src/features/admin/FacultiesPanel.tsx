@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, ImageOff, PenTool, Shapes } from 'lucide-react'
+import { ArrowRight, Building2, ImageOff, PenTool } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import type { Faculty } from '@/shared/types/database'
 import { fetchFaculties, upsertFaculty } from '@/shared/data/facultiesApi'
@@ -12,23 +12,6 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { AdminEmpty, AdminError, AdminLoading, AdminScreen } from './AdminScreen'
-import { SectionLabel } from '@/shared/ui/SectionLabel'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Los datos de una facultad.
-//
-// Existían solo dentro de `/admin/mapeo`, que es una herramienta de trazado y
-// exige un computador. Corregir una tilde en el nombre de una facultad obligaba
-// a sentarse delante de un escritorio y abrir el editor de polígonos. Aquí están
-// los datos, y nada más que los datos.
-//
-// ⚠️ `upsertFaculty` recibe el registro ENTERO, `polygon`, `lat` y `lng`
-// incluidos. Este formulario NO los expone y los reenvía tal cual venían de la
-// base. Mandar `polygon: null` borraría el perímetro, y los perímetros viven
-// SOLO en la base: no hay copia en el repositorio de la que recuperarlos. Ya se
-// perdieron una vez (ver CLAUDE.md). El centroide tampoco se toca aquí: sale
-// del perímetro y lo recalcula el editor.
-// ─────────────────────────────────────────────────────────────────────────────
 
 const CAMPUS_OPTIONS = CAMPUSES.map((c) => ({ value: c.id, label: c.name }))
 
@@ -55,7 +38,7 @@ export function FacultiesPanel() {
         name_en: values.name_en,
         campus_id: values.campus_id,
         image: values.image,
-        // Los tres que este formulario no edita y tiene que devolver intactos.
+        // Preservar perímetro y centroide intactos: viven solo en la base.
         lat: values.lat,
         lng: values.lng,
         polygon: values.polygon,
@@ -63,9 +46,6 @@ export function FacultiesPanel() {
     onSuccess: async () => {
       showToast('Facultad actualizada.')
       setEditing(null)
-      // El catálogo vive además en una caché de módulo que leen los ~26
-      // archivos que hacen `FACULTIES.find(...)`. Sin republicarlo, el mapa
-      // seguiría enseñando el nombre viejo hasta recargar.
       const rows = await queryClient.fetchQuery({
         queryKey: FACULTIES_QUERY_KEY,
         queryFn: fetchFaculties,
@@ -82,6 +62,7 @@ export function FacultiesPanel() {
     <AdminScreen
       title={t('admin.sections.faculties')}
       description={t('admin.sections.facultiesHint')}
+      width="narrow"
     >
       {isLoading ? (
         <AdminLoading />
@@ -91,65 +72,62 @@ export function FacultiesPanel() {
         <AdminEmpty
           icon={
             <Building2
-              size={40}
-              strokeWidth={1.5}
-              className="text-neutral-300 dark:text-neutral-700"
+              size={34}
+              strokeWidth={1.4}
+              className="admin-muted opacity-50"
+              aria-hidden
             />
           }
           title={t('admin.noFaculties')}
           hint={t('admin.noFacultiesHint')}
         />
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        <ul className="admin-line m-0 list-none divide-y divide-[var(--admin-line)] border-y p-0">
           {faculties.map((faculty) => (
-            <button
-              key={faculty.id}
-              type="button"
-              onClick={() => setEditing(faculty)}
-              className="group flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-white p-4 text-left shadow-sm transition-all hover:shadow-md ui-press dark:border-neutral-800 dark:bg-neutral-900"
-            >
-              <div className="flex items-start gap-3">
+            <li key={faculty.id}>
+              <button
+                type="button"
+                onClick={() => setEditing(faculty)}
+                className="admin-row-hover group flex w-full cursor-pointer items-center gap-3.5 px-1 py-3.5 text-left"
+              >
                 {faculty.image ? (
                   <img
                     src={faculty.image}
                     alt=""
-                    className="h-12 w-12 shrink-0 rounded-2xl object-cover"
+                    className="h-11 w-11 shrink-0 rounded-xl object-cover"
                   />
                 ) : (
-                  <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-neutral-100 text-neutral-300 dark:bg-neutral-800 dark:text-neutral-600">
-                    <ImageOff size={20} />
+                  <span className="admin-muted grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-[var(--admin-subtle)]">
+                    <ImageOff size={17} aria-hidden />
                   </span>
                 )}
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-extrabold leading-snug text-neutral-900 transition-colors group-hover:text-[#D41F2D] dark:text-white">
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-[15px] font-semibold leading-snug tracking-[-0.015em]">
                     {faculty.name}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs font-medium text-neutral-400">
-                    {faculty.name_en}
+                  <span className="admin-muted mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
+                    <span>{campusName(faculty.campus_id)}</span>
+                    <span>·</span>
+                    <span
+                      className={
+                        faculty.polygon
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-[var(--admin-red)]'
+                      }
+                    >
+                      {faculty.polygon ? 'Con perímetro' : 'Sin trazar'}
+                    </span>
                   </span>
-                </span>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-neutral-100 pt-3 text-[11px] font-medium text-neutral-400 dark:border-neutral-800">
-                <span>{campusName(faculty.campus_id)}</span>
-                <span className="text-neutral-300 dark:text-neutral-700">·</span>
-                {/* Que un perímetro esté sin trazar es un dato, no un fallo:
-                    significa que esa facultad no captura pines ni se puede
-                    mapear por dentro. */}
-                <span
-                  className={`flex items-center gap-1 ${
-                    faculty.polygon
-                      ? 'text-emerald-600 dark:text-emerald-400'
-                      : 'text-amber-600 dark:text-amber-500'
-                  }`}
-                >
-                  <Shapes size={11} />
-                  {faculty.polygon ? 'Con perímetro' : 'Sin trazar'}
-                </span>
-              </div>
-            </button>
+                </div>
+                <ArrowRight
+                  size={15}
+                  className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--admin-ink)]"
+                  aria-hidden
+                />
+              </button>
+            </li>
           ))}
-        </div>
+        </ul>
       )}
 
       <FacultyDialog
@@ -162,18 +140,19 @@ export function FacultiesPanel() {
   )
 }
 
-interface FacultyDialogProps {
+function FacultyDialog({
+  faculty,
+  saving,
+  onClose,
+  onSave,
+}: {
   faculty: Faculty | null
   saving: boolean
   onClose: () => void
   onSave: (values: Faculty) => void
-}
-
-function FacultyDialog({ faculty, saving, onClose, onSave }: FacultyDialogProps) {
+}) {
   const { t } = useTranslation()
   const [draft, setDraft] = useState<Faculty | null>(null)
-  // El borrador se siembra con la facultad que se acaba de abrir. `key` en el
-  // Dialog fuerza el remontaje, que es más simple que sincronizar con efectos.
   const values = draft ?? faculty
 
   if (!faculty || !values) return null
@@ -190,7 +169,7 @@ function FacultyDialog({ faculty, saving, onClose, onSave }: FacultyDialogProps)
       }}
       title={faculty.name}
       description={t('admin.facultyEditHint')}
-      contentClassName="!bg-white dark:!bg-neutral-900"
+      contentClassName="admin-shell !bg-[var(--admin-paper)] !border-[var(--admin-line)]"
     >
       <form
         className="flex flex-col gap-4"
@@ -199,86 +178,75 @@ function FacultyDialog({ faculty, saving, onClose, onSave }: FacultyDialogProps)
           onSave(values)
         }}
       >
-        <Field label={t('admin.fieldName')}>
+        <label className="block">
+          <span className="admin-label mb-1.5 block">{t('admin.fieldName')}</span>
           <input
             value={values.name}
             onChange={(e) => setDraft({ ...values, name: e.target.value })}
             required
-            className={INPUT}
+            className="admin-input h-11 px-3.5 text-sm font-medium"
           />
-        </Field>
+        </label>
 
-        <Field label={t('admin.fieldNameEn')}>
+        <label className="block">
+          <span className="admin-label mb-1.5 block">{t('admin.fieldNameEn')}</span>
           <input
             value={values.name_en}
             onChange={(e) => setDraft({ ...values, name_en: e.target.value })}
             required
-            className={INPUT}
+            className="admin-input h-11 px-3.5 text-sm font-medium"
           />
-        </Field>
+        </label>
 
-        <Field label={t('admin.fieldCampus')}>
+        <div>
+          <span className="admin-label mb-1.5 block">{t('admin.fieldCampus')}</span>
           <CustomSelect
             options={CAMPUS_OPTIONS}
             value={values.campus_id}
             onChange={(next) => setDraft({ ...values, campus_id: next })}
           />
-        </Field>
+        </div>
 
-        <Field label={t('admin.fieldImage')}>
+        <label className="block">
+          <span className="admin-label mb-1.5 block">{t('admin.fieldImage')}</span>
           <input
             value={values.image ?? ''}
             onChange={(e) => setDraft({ ...values, image: e.target.value.trim() || null })}
             placeholder="https://…"
-            className={INPUT}
+            className="admin-input h-11 px-3.5 text-sm font-medium"
           />
-        </Field>
+        </label>
 
-        <div className="flex items-center gap-2 rounded-xl bg-neutral-50 p-3 text-[11px] font-medium leading-snug text-neutral-500 dark:bg-neutral-800/50 dark:text-neutral-400">
-          <PenTool size={14} className="shrink-0 text-neutral-400" />
+        <p className="admin-muted flex items-center gap-2 text-xs">
+          <PenTool size={13} className="shrink-0" aria-hidden />
           <span>
             ¿Hay que corregir el contorno?{' '}
-            <Link
-              to="/admin/mapeo"
-              className="font-bold text-[#D41F2D] underline decoration-[#D41F2D]/30 underline-offset-2"
-            >
+            <Link to="/admin/mapeo" className="font-semibold text-[var(--admin-red)] underline underline-offset-2">
               Editor de mapeo
             </Link>
           </span>
-        </div>
+        </p>
 
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+        <div className="admin-line flex justify-end gap-2 border-t pt-4">
           <button
             type="button"
             onClick={() => {
               setDraft(null)
               onClose()
             }}
-            className="h-10 rounded-full px-5 text-xs font-bold text-neutral-500 transition-all hover:bg-neutral-100 ui-press dark:hover:bg-neutral-800"
+            className="admin-btn-ghost h-10 cursor-pointer px-5 text-xs ui-press"
           >
             Cancelar
           </button>
           <button
             type="submit"
             disabled={saving}
-            className="rounded-full bg-[#D41F2D] px-6 py-2.5 text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] ui-press disabled:opacity-50"
+            className="admin-btn-primary h-10 cursor-pointer px-5 text-xs ui-press disabled:opacity-50"
           >
             {saving ? 'Guardando…' : 'Guardar'}
           </button>
         </div>
       </form>
     </Dialog>
-  )
-}
-
-const INPUT =
-  'h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-semibold text-neutral-900 transition-colors placeholder:font-medium placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900'
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <label className="block">
-      <SectionLabel variant="field">{label}</SectionLabel>
-      {children}
-    </label>
   )
 }

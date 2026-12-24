@@ -157,12 +157,19 @@ export function IndoorFields({
 
   const breadcrumb = [building?.short_name || building?.name, area?.name].filter(Boolean)
 
-  // Sin interior mapeado no hay nada que preguntar, salvo el código de sala.
-  if (levels.length === 0 && !isRoom) return null
+  // Sin plantas cargadas: explicar por qué no aparece el selector en lugar de desaparecer.
+  if (levels.length === 0 && !isRoom) {
+    if (!facultyId) return null
+    return (
+      <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-400">
+        {t('indoor.noFloorsYet', 'Esta facultad aún no tiene pisos cargados en el mapa.')}
+      </p>
+    )
+  }
 
   return (
     <div className="space-y-5">
-      {levels.length > 0 && (
+      {levels.length > 0 ? (
         <div className="space-y-2.5">
           <label className={LABEL}>Piso</label>
           <div className="flex items-center gap-1">
@@ -231,6 +238,12 @@ export function IndoorFields({
             Exterior es para lo que está al aire libre: el patio, la entrada, la calle.
           </p>
         </div>
+      ) : (
+        facultyId && (
+          <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-400">
+            {t('indoor.noFloorsYet', 'Esta facultad aún no tiene pisos cargados en el mapa.')}
+          </p>
+        )
       )}
 
       {isRoom && (

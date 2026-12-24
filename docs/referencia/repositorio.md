@@ -428,6 +428,10 @@ de inicio (`profileSetupPreview`, `LoginModal` con `useOneTap={!user}` y
 bienvenida) para probar sobre `/mapa` sin modificar el perfil ni la base;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque
 parte de su alcance aún no se aplica a todas las RPC/interfaz.
+El diseño editorial de `/admin` vive en `admin/admin.css` (ámbito `.admin-shell`,
+papel/tinta y `DM Sans Variable` compartidos con la bienvenida); `AdminLayout`
+muestra navegación lateral en escritorio (`lg+`) y la oculta en `/admin/mapeo`
+para preservar el ancho del lienzo.
 El contrato de sesiones y avisos está en [notificaciones](notificaciones.md).
 
 ## Base visual compartida

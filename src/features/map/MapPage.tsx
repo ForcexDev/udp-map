@@ -651,6 +651,7 @@ export function MapPage() {
         userLocation={userLocation}
         userHeading={userHeading}
         isTrackingLocation={isTracking}
+        placementMode={Boolean(pickingLocation || movingPinId)}
         onRequestLocation={requestLocation}
       />
 
@@ -811,51 +812,49 @@ export function MapPage() {
       {/* ── PLACEMENT MODE ──────────────────────────────── */}
       {(pickingLocation || movingPinId) && (
         <>
-          {/* Center crosshair (user drags map under it) */}
+          {/* Retícula central estilizada (el usuario mueve el mapa debajo) */}
           <div className="absolute inset-0 z-[500] pointer-events-none flex items-center justify-center">
-            <div className="relative flex flex-col items-center -mt-10">
-              <div className="reticle-float flex flex-col items-center">
+            <div className="relative flex flex-col items-center -mt-[38px]">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 28 38"
+                width="28"
+                height="38"
+                className="reticle-float drop-shadow-[0_6px_12px_rgba(28,25,23,0.28)]"
+              >
+                <path
+                  d="M14 1.5C7.1 1.5 1.5 7.1 1.5 14c0 9 11.4 21.1 12 21.7a.7.7 0 0 0 1 0c.6-.6 12-12.7 12-21.7C26.5 7.1 20.9 1.5 14 1.5Z"
+                  fill={movingPinId ? '#2563eb' : '#d1232a'}
+                  stroke="#fff"
+                  strokeWidth="2"
+                />
+                <circle cx="14" cy="14" r="4.2" fill="#fff" />
+              </svg>
+              <div className="relative -mt-0.5 h-1.5 w-4">
                 <div
-                  className="bg-[#C22B38] border-[2.5px] border-white flex items-center justify-center shadow-[0_8px_32px_rgba(194,43,56,0.4)]"
-                  style={{
-                    width: '38px',
-                    height: '38px',
-                    borderRadius: '50% 50% 50% 0',
-                    transform: 'rotate(-45deg)', // Rotate so the point faces exactly DOWN
-                  }}
-                >
-                  <div
-                    className="w-3.5 h-3.5 bg-white rounded-full"
-                    style={{ transform: 'rotate(45deg)' }}
-                  />
-                </div>
-              </div>
-              <div className="relative w-8 h-2 -mt-0.5">
-                <div className="absolute inset-0 bg-[#C22B38] rounded-full opacity-20 blur-[3px]" />
-                <div className="absolute inset-[-4px] bg-[#C22B38] rounded-full reticle-pulse-ring" />
+                  className={`absolute inset-0 rounded-full opacity-30 ${movingPinId ? 'bg-blue-600' : 'bg-[#d1232a]'}`}
+                />
+                <div
+                  className={`absolute inset-[-3px] rounded-full reticle-pulse-ring ${movingPinId ? 'bg-blue-600' : 'bg-[#d1232a]'}`}
+                />
               </div>
             </div>
           </div>
 
-          {/* Placement bottom sheet */}
+          {/* Hoja inferior de confirmación (sin icono duplicado y texto acorde al gesto) */}
           <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
             <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-10 h-10 ${movingPinId ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400' : 'bg-[#C22B38]/10 text-[#C22B38]'} rounded-xl flex items-center justify-center flex-shrink-0`}
-                >
-                  <MapPin size={20} strokeWidth={2.2} />
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-sm font-bold text-stone-900 dark:text-stone-100 tracking-tight">
-                    {movingPinId ? t('pin.relocateTitle', 'Reubicar pin') : t('pin.pickLocation')}
-                  </span>
-                  <span className="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5">
-                    {movingPinId
-                      ? t('pin.relocateHint', 'Mueve el mapa para reubicar este pin')
-                      : t('pin.pickLocationHint', 'Mueve el mapa para ajustar la ubicación')}
-                  </span>
-                </div>
+              <div className="flex flex-col">
+                <span className="text-[15px] font-bold text-stone-900 dark:text-stone-100 tracking-tight">
+                  {movingPinId
+                    ? t('pin.relocateTitle', 'Reubicar pin')
+                    : t('pin.pickLocationTitle', 'Ubica el pin')}
+                </span>
+                <span className="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5">
+                  {movingPinId
+                    ? t('pin.relocateHint', 'Mueve el mapa para reubicar este pin')
+                    : t('pin.pickLocationHint', 'Mueve el mapa para ajustar la ubicación')}
+                </span>
               </div>
               <div className="flex gap-2.5">
                 <button
@@ -873,7 +872,7 @@ export function MapPage() {
                   onClick={confirmPlacement}
                   aria-busy={movePin.isPending}
                   disabled={movePin.isPending}
-                  className={`flex-[2] h-11 ${movingPinId ? 'bg-blue-600 text-white shadow-xs' : 'bg-[#C22B38] text-white shadow-xs'} rounded-2xl font-semibold text-xs ui-press flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer`}
+                  className={`flex-[2] h-11 ${movingPinId ? 'bg-blue-600 text-white shadow-xs' : 'bg-brand text-white shadow-xs'} rounded-2xl font-semibold text-xs ui-press flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer`}
                 >
                   {movingPinId ? (
                     movePin.isPending ? (

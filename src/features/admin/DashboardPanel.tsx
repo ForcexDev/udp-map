@@ -1,22 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import {
-  Award,
-  BellRing,
-  CalendarDays,
-  ChevronRight,
-  Flame,
-  MapPin,
-  PenTool,
-  ShieldAlert,
-  Sparkles,
-  Users,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowRight, Building2, PenTool, ShieldAlert } from 'lucide-react'
 import { fetchDashboardStats } from './api'
 import { AdminError, AdminLoading, AdminScreen } from './AdminScreen'
-import { SectionLabel } from '@/shared/ui/SectionLabel'
 
 export function DashboardPanel() {
   const { t } = useTranslation()
@@ -39,142 +26,100 @@ export function DashboardPanel() {
       ) : error || !stats ? (
         <AdminError message={t('admin.statsFailed')} />
       ) : (
-        <div className="flex flex-col gap-6">
-          {/* Lo que necesita una decisión va primero y es un ENLACE, no un
-              número. Antes «Reportes pendientes» era una cifra muerta: te decía
-              que había trabajo y no te llevaba a hacerlo — la cola vivía en otra
-              ruta que el panel ni mencionaba. */}
+        <div className="flex flex-col gap-10">
+          {/* Alerta accionable: solo aparece cuando hay denuncias por revisar. */}
           {stats.pendingReports > 0 && (
             <Link
               to="/admin/moderacion"
-              className="group flex items-center gap-4 rounded-3xl border border-[#D41F2D]/40 bg-white p-4 shadow-sm ring-1 ring-[#D41F2D]/20 transition-all hover:shadow-md ui-press dark:bg-neutral-900"
+              className="group flex items-center gap-4 rounded-2xl border border-[var(--admin-red)]/35 bg-[var(--admin-red-soft)] px-5 py-4 transition-opacity hover:opacity-90 ui-press"
             >
-              <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-red-50 text-[#D41F2D] dark:bg-red-950/30">
-                <ShieldAlert size={24} strokeWidth={2.2} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-extrabold leading-snug text-neutral-900 dark:text-white">
+              <ShieldAlert
+                size={20}
+                strokeWidth={2}
+                className="shrink-0 text-[var(--admin-red)]"
+                aria-hidden
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[15px] font-semibold tracking-[-0.015em]">
                   {t('admin.pendingReports', { count: stats.pendingReports })}
-                </span>
-                <span className="block text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  {t('admin.pendingReportsHint')}
-                </span>
-              </span>
-              <ChevronRight
-                size={18}
-                className="shrink-0 text-neutral-300 transition-colors group-hover:text-[#D41F2D] dark:text-neutral-600"
+                </p>
+                <p className="admin-muted mt-0.5 text-xs">{t('admin.pendingReportsHint')}</p>
+              </div>
+              <ArrowRight
+                size={17}
+                className="shrink-0 text-[var(--admin-red)] transition-transform group-hover:translate-x-0.5"
+                aria-hidden
               />
             </Link>
           )}
 
+          {/* Comunidad */}
           <section>
-            <SectionLabel as="h2" variant="admin">
-              {t('admin.community')}
-            </SectionLabel>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <StatCard
+            <h2 className="admin-label mb-3">{t('admin.community')}</h2>
+            <dl className="admin-line m-0 grid grid-cols-2 divide-x divide-y divide-[var(--admin-line)] border-y sm:grid-cols-3 sm:divide-y-0">
+              <MetricCell
                 label={t('admin.totalUsers')}
                 value={stats.totalUsers}
-                icon={Users}
-                tone="text-blue-500"
-                bg="bg-blue-50 dark:bg-blue-950/30"
                 to="/admin/usuarios"
               />
-              <StatCard
-                label={t('admin.totalKarma')}
-                value={stats.totalKarma}
-                icon={Flame}
-                tone="text-amber-500"
-                bg="bg-amber-50 dark:bg-amber-950/30"
-              />
-              <StatCard
+              <MetricCell label={t('admin.totalKarma')} value={stats.totalKarma} />
+              <MetricCell
                 label={t('admin.pushSubscribers')}
                 value={stats.pushSubscribers}
-                sub={t('admin.pushSubscribersHint')}
-                icon={BellRing}
-                tone="text-purple-500"
-                bg="bg-purple-50 dark:bg-purple-950/30"
+                hint={t('admin.pushSubscribersHint')}
                 to="/admin/difusion"
+                className="col-span-2 sm:col-span-1"
               />
-            </div>
+            </dl>
           </section>
 
+          {/* Mapa */}
           <section>
-            <SectionLabel as="h2" variant="admin">
-              {t('admin.theMap')}
-            </SectionLabel>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              <StatCard
+            <h2 className="admin-label mb-3">{t('admin.theMap')}</h2>
+            <dl className="admin-line m-0 grid grid-cols-2 divide-x divide-y divide-[var(--admin-line)] border-y sm:grid-cols-3 sm:divide-y-0">
+              <MetricCell
                 label={t('admin.activePins')}
                 value={stats.activePins}
-                sub={t('admin.activePinsHint', { count: stats.totalPins })}
-                icon={MapPin}
-                tone="text-emerald-500"
-                bg="bg-emerald-50 dark:bg-emerald-950/30"
+                hint={t('admin.activePinsHint', { count: stats.totalPins })}
                 to="/admin/contenido"
               />
-              {/* `pinsToday` se calculaba en `api.ts` y no se pintaba en ningún
-                  sitio. Es la única cifra que dice si la app se está usando HOY. */}
-              <StatCard
+              <MetricCell
                 label={t('admin.pinsToday')}
                 value={stats.pinsToday}
-                icon={Sparkles}
-                tone="text-[#D41F2D]"
-                bg="bg-red-50 dark:bg-red-950/30"
+                accent={stats.pinsToday > 0}
               />
-              <StatCard
+              <MetricCell
                 label={t('admin.upcomingEvents')}
                 value={stats.upcomingEvents}
-                icon={CalendarDays}
-                tone="text-indigo-500"
-                bg="bg-indigo-50 dark:bg-indigo-950/30"
+                className="col-span-2 sm:col-span-1"
               />
-            </div>
+            </dl>
           </section>
 
+          {/* Distribución de roles */}
           <section>
-            <h2 className="mb-2.5 flex items-center gap-1.5 text-[11px] font-black uppercase tracking-widest text-neutral-400">
-              <Award size={13} />
-              {t('admin.roles')}
-            </h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <RoleBox
-                label={t('admin.students')}
-                value={stats.roleCounts.student}
-                tone="text-blue-600 dark:text-blue-400"
-              />
-              <RoleBox
-                label={t('admin.moderators')}
-                value={stats.roleCounts.moderator}
-                tone="text-amber-600 dark:text-amber-500"
-              />
-              <RoleBox
-                label={t('admin.admins')}
-                value={stats.roleCounts.admin}
-                tone="text-[#D41F2D] dark:text-red-400"
-              />
-              <RoleBox
-                label={t('admin.guests')}
-                value={stats.roleCounts.guest}
-                tone="text-neutral-500"
-              />
-            </div>
+            <h2 className="admin-label mb-3">{t('admin.roles')}</h2>
+            <dl className="admin-line m-0 grid grid-cols-2 divide-x divide-y divide-[var(--admin-line)] border-y sm:grid-cols-4 sm:divide-y-0">
+              <RoleCell label={t('admin.students')} value={stats.roleCounts.student} />
+              <RoleCell label={t('admin.moderators')} value={stats.roleCounts.moderator} />
+              <RoleCell label={t('admin.admins')} value={stats.roleCounts.admin} highlight />
+              <RoleCell label={t('admin.guests')} value={stats.roleCounts.guest} />
+            </dl>
           </section>
 
+          {/* Accesos rápidos */}
           <section>
-            <SectionLabel as="h2" variant="admin">
-              {t('admin.tools')}
-            </SectionLabel>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <ToolLink
+            <h2 className="admin-label mb-3">{t('admin.tools')}</h2>
+            <div className="admin-line divide-y divide-[var(--admin-line)] border-y">
+              <ToolRow
                 to="/admin/mapeo"
                 icon={PenTool}
                 label={t('admin.mappingTool')}
                 hint={t('admin.mappingToolHint')}
               />
-              <ToolLink
+              <ToolRow
                 to="/admin/facultades"
-                icon={Award}
+                icon={Building2}
                 label={t('admin.facultiesTool')}
                 hint={t('admin.facultiesToolHint')}
               />
@@ -186,86 +131,100 @@ export function DashboardPanel() {
   )
 }
 
-interface StatCardProps {
+function MetricCell({
+  label,
+  value,
+  hint,
+  to,
+  accent = false,
+  className = '',
+}: {
   label: string
   value: number
-  sub?: string
-  icon: LucideIcon
-  tone: string
-  bg: string
-  /** Si la cifra tiene una pantalla detrás, la tarjeta lleva a ella. */
+  hint?: string
   to?: string
-}
-
-function StatCard({ label, value, sub, icon: Icon, tone, bg, to }: StatCardProps) {
-  const body = (
-    <>
-      <span className={`grid h-12 w-12 shrink-0 place-items-center rounded-2xl ${bg} ${tone}`}>
-        <Icon size={24} strokeWidth={2.2} />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[11px] font-black uppercase tracking-wider text-neutral-400">
-          {label}
-        </span>
-        <span className="block text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
-          {value}
-        </span>
-        {sub && (
-          <span className="mt-0.5 block text-[10px] font-medium text-neutral-400">{sub}</span>
+  accent?: boolean
+  className?: string
+}) {
+  const inner = (
+    <div className="flex flex-col-reverse gap-1.5">
+      <dt className="admin-muted flex items-end justify-between gap-2 text-[13px] font-medium leading-snug">
+        <span>{label}</span>
+        {to && (
+          <ArrowRight
+            size={14}
+            className="mb-0.5 shrink-0 opacity-45 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+            aria-hidden
+          />
         )}
-      </span>
-    </>
+      </dt>
+      <dd
+        className={`admin-metric m-0 text-[clamp(2rem,4vw,2.65rem)] ${
+          accent ? 'text-[var(--admin-red)]' : ''
+        }`}
+      >
+        {value}
+      </dd>
+      {hint && <span className="admin-muted order-first text-[11.5px] leading-snug">{hint}</span>}
+    </div>
   )
 
-  const shell =
-    'flex items-center gap-4 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900'
-
-  if (!to) return <div className={shell}>{body}</div>
-
+  if (!to) {
+    return <div className={`px-4 py-5 first:pl-0 sm:px-6 ${className}`}>{inner}</div>
+  }
   return (
-    <Link to={to} className={`${shell} transition-all hover:shadow-md ui-press`}>
-      {body}
+    <Link
+      to={to}
+      className={`admin-row-hover group block px-4 py-5 sm:px-6 ${className}`}
+    >
+      {inner}
     </Link>
   )
 }
 
-function RoleBox({ label, value, tone }: { label: string; value: number; tone: string }) {
+function RoleCell({
+  label,
+  value,
+  highlight = false,
+}: {
+  label: string
+  value: number
+  highlight?: boolean
+}) {
   return (
-    <div className="rounded-2xl border border-neutral-200 bg-white p-3.5 shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
-      <span className="block text-[10px] font-black uppercase tracking-wider text-neutral-400">
-        {label}
-      </span>
-      <p className={`mt-0.5 text-xl font-black tracking-tight ${tone}`}>{value}</p>
+    <div className="flex flex-col-reverse gap-1 px-4 py-4 sm:px-5">
+      <dt className="admin-muted text-xs font-medium">{label}</dt>
+      <dd
+        className={`admin-metric m-0 text-2xl ${highlight ? 'text-[var(--admin-red)]' : ''}`}
+      >
+        {value}
+      </dd>
     </div>
   )
 }
 
-function ToolLink({
+function ToolRow({
   to,
   icon: Icon,
   label,
   hint,
 }: {
   to: string
-  icon: LucideIcon
+  icon: typeof PenTool
   label: string
   hint: string
 }) {
   return (
-    <Link
-      to={to}
-      className="group flex items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:shadow-md ui-press dark:border-neutral-800 dark:bg-neutral-900"
-    >
-      <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400">
-        <Icon size={18} />
-      </span>
+    <Link to={to} className="admin-row-hover group flex items-center gap-4 px-2 py-4">
+      <Icon size={18} strokeWidth={1.8} className="admin-muted shrink-0" aria-hidden />
       <span className="min-w-0 flex-1">
-        <span className="block text-sm font-bold text-neutral-900 dark:text-white">{label}</span>
-        <span className="block text-[11px] font-medium leading-snug text-neutral-400">{hint}</span>
+        <span className="block text-[15px] font-semibold tracking-[-0.015em]">{label}</span>
+        <span className="admin-muted block text-xs leading-snug">{hint}</span>
       </span>
-      <ChevronRight
+      <ArrowRight
         size={16}
-        className="shrink-0 text-neutral-300 transition-colors group-hover:text-[#D41F2D] dark:text-neutral-600"
+        className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--admin-red)]"
+        aria-hidden
       />
     </Link>
   )

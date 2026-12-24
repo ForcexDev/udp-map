@@ -7,7 +7,6 @@ import {
   LogOut,
   Search,
   ChevronRight,
-  Globe,
   HelpCircle,
   GraduationCap,
   MapPin,
@@ -253,7 +252,7 @@ export function Sidebar() {
                           : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
                       }`}
                     >
-                      <Globe size={14} /> Español
+                      <ChileFlag /> Español
                     </button>
                     <button
                       onClick={() => setLanguage('en')}
@@ -263,7 +262,7 @@ export function Sidebar() {
                           : 'text-stone-500 dark:text-stone-400 hover:text-stone-700 dark:hover:text-stone-200'
                       }`}
                     >
-                      <Globe size={14} /> English
+                      <UkFlag /> English
                     </button>
                   </div>
                 </section>
@@ -395,5 +394,44 @@ export function Sidebar() {
         </Tabs.Root>
       </div>
     </div>
+  )
+}
+
+/* Banderas en SVG: los emojis de bandera no se dibujan en Windows (muestra CL / GB). */
+function ChileFlag() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 18 12"
+      width="18"
+      height="12"
+      className="shrink-0 rounded-[2px] ring-1 ring-black/10 dark:ring-white/15"
+    >
+      <rect width="18" height="6" fill="#fff" />
+      <rect y="6" width="18" height="6" fill="#d52b1e" />
+      <rect width="6" height="6" fill="#0039a6" />
+      <polygon
+        fill="#fff"
+        points="3,1.2 3.43,2.52 4.81,2.52 3.69,3.34 4.12,4.66 3,3.84 1.88,4.66 2.31,3.34 1.19,2.52 2.57,2.52"
+      />
+    </svg>
+  )
+}
+
+function UkFlag() {
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 18 12"
+      width="18"
+      height="12"
+      className="shrink-0 rounded-[2px] ring-1 ring-black/10 dark:ring-white/15"
+    >
+      <rect width="18" height="12" fill="#012169" />
+      <path d="M0 0l18 12M18 0L0 12" stroke="#fff" strokeWidth="2.4" />
+      <path d="M0 0l18 12M18 0L0 12" stroke="#c8102e" strokeWidth="1.2" />
+      <path d="M9 0v12M0 6h18" stroke="#fff" strokeWidth="4" />
+      <path d="M9 0v12M0 6h18" stroke="#c8102e" strokeWidth="2.2" />
+    </svg>
   )
 }

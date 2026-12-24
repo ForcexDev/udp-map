@@ -56,6 +56,8 @@ interface MapViewProps {
   userLocation?: { lat: number; lng: number } | null
   userHeading?: number | null
   isTrackingLocation?: boolean
+  /** Al fijar o mover un pin, el botón de ubicación sube a la esquina superior. */
+  placementMode?: boolean
   onRequestLocation?: () => Promise<{ lat: number; lng: number } | null>
 }
 
@@ -103,6 +105,7 @@ export function MapView({
   userLocation,
   userHeading,
   isTrackingLocation,
+  placementMode = false,
   onRequestLocation,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -1013,6 +1016,7 @@ export function MapView({
 
       {/* Location button */}
       <button
+        type="button"
         onClick={async () => {
           if (onRequestLocation) {
             try {
@@ -1046,27 +1050,35 @@ export function MapView({
           }
         }}
         aria-label={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
-        // Igual que la cabecera (.pt-safe-hud), baja con el área segura superior:
-        // con un top fijo, en la PWA de iOS quedaba tapado por la búsqueda.
-        className="absolute right-3 top-[calc(80px+env(safe-area-inset-top,0px))] sm:right-5 sm:top-[calc(88px+env(safe-area-inset-top,0px))] z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press pointer-events-auto cursor-pointer"
+        aria-pressed={Boolean(isTrackingLocation)}
+        title={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
+        // Igual que la cabecera (.pt-safe-hud), baja con el área segura superior.
+        // En modo colocación sube a la esquina porque la barra superior se oculta.
+        className={`absolute right-3 sm:right-5 z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press pointer-events-auto cursor-pointer transition-[top,box-shadow,color] duration-200 ${
+          placementMode
+            ? 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
+            : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
+        } ${isTrackingLocation ? 'ring-1 ring-brand/30 text-brand' : 'text-stone-700 dark:text-stone-200'}`}
       >
         {isTrackingLocation ? (
-          <LocateFixed size={20} className="text-[#C22B38]" />
+          <LocateFixed size={19} strokeWidth={2.2} aria-hidden />
         ) : (
-          <Locate size={20} className="text-stone-700 dark:text-stone-300" />
+          <Locate size={19} strokeWidth={2} aria-hidden />
         )}
       </button>
 
-      {/* Compass button */}
+      {/* Compass button (centrado bajo el botón de ubicación de 44 px) */}
       <button
         type="button"
         onClick={handleResetOrientation}
         aria-label={i18n.t('map.resetNorth', 'Restaurar orientación al Norte')}
         aria-hidden={isDefaultOrientation || undefined}
         tabIndex={isDefaultOrientation ? -1 : undefined}
-        className={`absolute right-3 top-[calc(132px+env(safe-area-inset-top,0px))] sm:right-5 sm:top-[calc(140px+env(safe-area-inset-top,0px))] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-all duration-300 pointer-events-auto hover:scale-105 active:scale-95 ${
-          isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'
-        }`}
+        className={`absolute right-[14px] sm:right-[22px] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-[top,opacity,transform] duration-200 pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 ${
+          placementMode
+            ? 'top-[calc(64px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
+            : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'
+        } ${isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
       >
         <svg
           viewBox="0 0 24 24"

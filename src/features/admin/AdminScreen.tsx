@@ -2,24 +2,16 @@ import type { ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// La anatomía de una pantalla del panel.
-//
-// Existe porque el panel no la tenía: ninguna de sus secciones decía qué era.
-// El resto de la aplicación abre siempre igual —título, una línea que explica
-// para qué sirve la pantalla, y una regla debajo— y es lo que hace que Eventos,
-// Foro y Perfil se lean como la misma app. Ver `features/events/EventsPage.tsx`.
-//
-// Las medidas tampoco son libres: el scroll lo tiene la PÁGINA y no el `main`
-// del layout, porque el editor de mapeo necesita quedarse sin scroll y a
-// pantalla completa. Por eso esto no vive en `AdminLayout`.
+// Anatomía común de cada pantalla de /admin: papel limpio, título editorial,
+// una línea de contexto y una regla fina antes del contenido.
 // ─────────────────────────────────────────────────────────────────────────────
 
 interface AdminScreenProps {
   title: string
   description: string
-  /** A la derecha del título. En móvil baja debajo, a ancho completo. */
+  /** A la derecha del título. En móvil baja debajo. */
   action?: ReactNode
-  /** `max-w-3xl` es el de las páginas de lista; las rejillas piden más aire. */
+  /** `narrow` para listas/formularios; `wide` para rejillas y tablas. */
   width?: 'narrow' | 'wide'
   children: ReactNode
 }
@@ -32,23 +24,21 @@ export function AdminScreen({
   children,
 }: AdminScreenProps) {
   return (
-    <div className="h-full overflow-y-auto bg-neutral-50 dark:bg-neutral-950 pb-16">
+    <div className="admin-paper h-full overflow-y-auto pb-16">
       <div
-        className={`mx-auto w-full px-4 pt-5 sm:px-6 ${
-          width === 'narrow' ? 'max-w-3xl' : 'max-w-6xl'
+        className={`mx-auto w-full px-5 pt-6 sm:px-8 sm:pt-9 ${
+          width === 'narrow' ? 'max-w-2xl' : 'max-w-5xl'
         }`}
       >
-        <div className="mb-5 flex flex-col gap-4 border-b border-neutral-200 pb-4 dark:border-neutral-800 sm:flex-row sm:items-center sm:justify-between">
+        <header className="admin-line mb-7 flex flex-col gap-4 border-b pb-6 sm:flex-row sm:items-end sm:justify-between">
           <div className="min-w-0">
-            <h1 className="text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
-              {title}
-            </h1>
-            <p className="mt-1 text-xs font-medium text-neutral-400 dark:text-neutral-500">
+            <h1 className="admin-heading text-[clamp(1.75rem,3.4vw,2.35rem)]">{title}</h1>
+            <p className="admin-muted mt-2 max-w-[54ch] text-[14.5px] leading-relaxed">
               {description}
             </p>
           </div>
           {action}
-        </div>
+        </header>
 
         {children}
       </div>
@@ -56,11 +46,6 @@ export function AdminScreen({
   )
 }
 
-/**
- * El estado vacío canónico de la aplicación: tarjeta redonda, mucho aire, y un
- * icono grande de trazo fino que es lo más pálido de la pantalla. Copiado de
- * `EventsPage.tsx` a propósito — es el que ya reconoce quien usa la app.
- */
 export function AdminEmpty({
   icon,
   title,
@@ -71,19 +56,18 @@ export function AdminEmpty({
   hint?: string
 }) {
   return (
-    <div className="mx-auto mt-8 flex max-w-md flex-col items-center gap-2 rounded-3xl border border-neutral-100 bg-white p-12 text-center shadow-sm dark:border-neutral-800/80 dark:bg-neutral-900/50">
+    <div className="mx-auto mt-10 flex max-w-sm flex-col items-center gap-2 py-12 text-center">
       {icon}
-      <h3 className="mt-2 font-bold text-neutral-700 dark:text-neutral-300">{title}</h3>
-      {hint && <p className="text-xs font-medium text-neutral-400">{hint}</p>}
+      <h3 className="mt-2 text-base font-semibold tracking-[-0.015em]">{title}</h3>
+      {hint && <p className="admin-muted text-sm leading-relaxed">{hint}</p>}
     </div>
   )
 }
 
-/** Carga y error, con el mismo aspecto que las páginas públicas. */
 export function AdminLoading() {
   const { t } = useTranslation()
   return (
-    <div className="flex h-64 items-center justify-center text-sm font-semibold text-neutral-500">
+    <div className="admin-muted flex h-60 items-center justify-center text-sm font-medium">
       {t('admin.loading', 'Cargando…')}
     </div>
   )
@@ -92,7 +76,7 @@ export function AdminLoading() {
 export function AdminError({ message }: { message?: string }) {
   const { t } = useTranslation()
   return (
-    <div className="flex h-64 items-center justify-center px-6 text-center text-sm font-semibold text-red-500">
+    <div className="flex h-60 items-center justify-center px-6 text-center text-sm font-medium text-[var(--admin-red)]">
       {message ?? t('admin.loadFailed', 'No se pudo cargar. Vuelve a intentarlo.')}
     </div>
   )

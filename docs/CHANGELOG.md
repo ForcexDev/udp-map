@@ -1,5 +1,8 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- Rediseño del panel de administración con la estética de papel y tinta de la bienvenida (navegación lateral en escritorio, lectura limpia en móvil y modo oscuro), manteniendo el editor de mapeo a ancho completo.
+- Al fijar o mover un pin, el botón de ubicación sube al borde superior, el marcador central es más fino y la tarjeta inferior aclara la acción sin repetir el icono.
+- Categorías ordenadas alfabéticamente al publicar y en filtros, selector de idioma con banderas SVG de Chile y Reino Unido, duración extendida para salas de computación y aviso claro cuando una facultad aún no tiene plantas cargadas.
 - La bienvenida ilustrada permite avanzar y volver, y siempre muestra la lámina final del perrito: si ya instalaste la app, te avisa que ya la tienes instalada junto al acceso a la práctica guiada.
 - Desde Administración > Usuarios ya puedes editar nombre, facultad, carrera y año de ingreso de cada cuenta, y en Ajustes simular la selección de facultad (con vuelo en el mapa), el inicio de sesión y la bienvenida sin tocar tu perfil.
 - La cabecera de facultad y biblioteca muestra el nombre completo en móvil sin quedar recortada por los botones de acción.

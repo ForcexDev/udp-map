@@ -1,13 +1,12 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
+  ArrowRight,
   Bell,
   BellOff,
-  BellRing,
   ChevronDown,
-  ChevronRight,
   Loader2,
   MapPin,
   Search,
@@ -30,27 +29,7 @@ import { categoryById } from '@/shared/data/campusData'
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
-import { useQueryClient } from '@tanstack/react-query'
 import { AdminScreen } from './AdminScreen'
-import { SectionLabel } from '@/shared/ui/SectionLabel'
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Difusión.
-//
-// Esta pantalla se llamaba "Push Test" y su botón decía «Test Servidor
-// (send-push)», pero no prueba nada: manda una notificación REAL al teléfono de
-// todo el mundo, al instante y sin preguntar. Llamarlo prueba invitaba a pulsarlo
-// para ver qué pasaba.
-//
-// Ahora es lo que siempre fue —difundir un aviso— y por tanto:
-//   · el número de personas a las que llega se ve ANTES de escribir nada,
-//   · hay vista previa de cómo se verá el aviso,
-//   · y hay confirmación, porque no se puede deshacer: una notificación
-//     entregada no se retira.
-//
-// La prueba de verdad —¿me llega a MÍ?— es lo de abajo del todo, y solo toca
-// este navegador.
-// ─────────────────────────────────────────────────────────────────────────────
 
 export function BroadcastPanel() {
   const { t } = useTranslation()
@@ -60,15 +39,9 @@ export function BroadcastPanel() {
   const [body, setBody] = useState('')
   const [confirming, setConfirming] = useState(false)
   const [sending, setSending] = useState(false)
-  // El pin al que lleva el aviso. Sin él la notificación no va a ninguna parte:
-  // su url era '/' fija, así que tocarla te dejaba en el mapa preguntándote qué
-  // había pasado.
   const [linkedPin, setLinkedPin] = useState<Pin | null>(null)
   const [pinSearch, setPinSearch] = useState('')
   const [showSubscribers, setShowSubscribers] = useState(false)
-  // El dispositivo que se va a dar de baja, esperando confirmación. Quitarle a
-  // alguien sus avisos sin preguntar sería un toque de más para algo que esa
-  // persona no puede deshacer sola.
   const [unsubscribing, setUnsubscribing] = useState<PushSubscriber | null>(null)
   const queryClient = useQueryClient()
 
@@ -82,16 +55,12 @@ export function BroadcastPanel() {
     queryFn: fetchPushSubscribers,
   })
 
-  // Solo se busca a partir de dos letras: con una, la lista es "todos los pines".
   const { data: pinResults = [] } = useQuery({
     queryKey: ['admin', 'pins', 'broadcast-search', pinSearch],
     queryFn: () => fetchAdminPins({ search: pinSearch }),
     enabled: pinSearch.trim().length >= 2 && !linkedPin,
   })
 
-  // El enlace de abajo solo dice si este dispositivo recibe o no: el detalle
-  // (bloqueadas, iPhone sin instalar…) lo enseña la tarjeta de Ajustes, a la que
-  // lleva.
   const subscribed = pushState === 'subscribed'
   const ready = title.trim().length > 0 && body.trim().length > 0
 
@@ -136,8 +105,6 @@ export function BroadcastPanel() {
       setLinkedPin(null)
       setPinSearch('')
     } catch (err) {
-      // El mensaje de la base llega tal cual: si rechaza un título o un cuerpo
-      // largos, lo dice en español y con el límite, y repetirlo aquí sobraría.
       showToast(
         err instanceof Error
           ? err.message
@@ -155,56 +122,49 @@ export function BroadcastPanel() {
       description={t('admin.sections.broadcastHint')}
       width="narrow"
     >
-      <div className="flex flex-col gap-5">
-        {/* A quién le va a llegar, antes de escribir nada.
-            Era solo el número, y con un número no se puede responder a lo único
-            que importa antes de escribirle a toda la universidad: a QUIÉN. */}
-        <div className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+      <div className="flex flex-col gap-8">
+        {/* Audiencia */}
+        <section className="admin-line border-y">
           <button
             type="button"
             onClick={() => setShowSubscribers((v) => !v)}
             aria-expanded={showSubscribers}
             disabled={!subscribers || subscribers.length === 0}
-            className="flex w-full cursor-pointer items-center gap-4 p-4 text-left transition-colors hover:bg-neutral-50 disabled:cursor-default disabled:hover:bg-transparent dark:hover:bg-neutral-800/60 dark:disabled:hover:bg-transparent"
+            className="admin-row-hover flex w-full cursor-pointer items-center justify-between gap-4 px-1 py-4 text-left disabled:cursor-default disabled:hover:bg-transparent"
           >
-            <span className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-purple-50 text-purple-500 dark:bg-purple-950/40">
-              <BellRing size={24} strokeWidth={2.2} aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[11px] font-black uppercase tracking-wider text-neutral-400">
-                Llegará a
+            <div>
+              <span className="admin-label block">Llegará a</span>
+              <span className="admin-metric mt-1 block text-3xl">
+                {recipients}{' '}
+                <span className="admin-muted text-base font-medium tracking-normal">
+                  {recipients === 1 ? 'dispositivo' : 'dispositivos'}
+                </span>
               </span>
-              <span className="block text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
-                {recipients} {recipients === 1 ? 'dispositivo' : 'dispositivos'}
-              </span>
-            </span>
+            </div>
             {subscribers && subscribers.length > 0 && (
               <ChevronDown
                 size={18}
                 aria-hidden
-                className={`shrink-0 text-neutral-400 transition-transform duration-200 ${showSubscribers ? 'rotate-180' : ''}`}
+                className={`admin-muted shrink-0 transition-transform duration-200 ${
+                  showSubscribers ? 'rotate-180' : ''
+                }`}
               />
             )}
           </button>
 
           {showSubscribers && subscribers && (
-            <ul className="animate-fade-in m-0 list-none divide-y divide-neutral-100 border-t border-neutral-100 p-0 dark:divide-neutral-800 dark:border-neutral-800">
+            <ul className="admin-line m-0 list-none divide-y divide-[var(--admin-line)] border-t p-0">
               {subscribers.map((sub) => (
-                <li
-                  key={sub.endpoint}
-                  className="flex items-center gap-2 px-3 py-2 sm:px-4 sm:py-2.5"
-                >
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-semibold text-neutral-800 dark:text-neutral-200">
+                <li key={sub.endpoint} className="flex items-center gap-3 px-1 py-2.5">
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">
                       {sub.name ?? 'Sin nombre'}
                     </span>
-                    {/* En móvil el dispositivo no cabe al lado del nombre: baja
-                        debajo en vez de recortarse a la mitad. */}
-                    <span className="block truncate text-[11px] font-medium text-neutral-400 sm:hidden">
+                    <span className="admin-muted block truncate text-xs sm:hidden">
                       {deviceName(sub.userAgent)}
                     </span>
-                  </span>
-                  <span className="hidden shrink-0 text-[11px] font-medium text-neutral-400 sm:block">
+                  </div>
+                  <span className="admin-muted hidden shrink-0 text-xs sm:block">
                     {deviceName(sub.userAgent)}
                   </span>
                   <button
@@ -212,7 +172,7 @@ export function BroadcastPanel() {
                     onClick={() => setUnsubscribing(sub)}
                     title={t('admin.unsubscribeDevice')}
                     aria-label={`Dar de baja el dispositivo de ${sub.name ?? 'esta persona'}`}
-                    className="ui-press grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-red-50 hover:text-[#D41F2D] dark:hover:bg-red-950/40 dark:hover:text-red-400"
+                    className="admin-muted grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full transition-colors hover:bg-[var(--admin-red-soft)] hover:text-[var(--admin-red)] ui-press"
                   >
                     <BellOff size={15} aria-hidden />
                   </button>
@@ -220,13 +180,12 @@ export function BroadcastPanel() {
               ))}
             </ul>
           )}
-        </div>
+        </section>
 
-        <div className="flex flex-col gap-4 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm dark:border-neutral-800 dark:bg-neutral-900 sm:p-5">
-          <div>
-            <SectionLabel as="label" htmlFor="broadcast-title" variant="field">
-              Título
-            </SectionLabel>
+        {/* Redacción */}
+        <section className="flex flex-col gap-5">
+          <label className="block">
+            <span className="admin-label mb-1.5 block">Título</span>
             <input
               id="broadcast-title"
               type="text"
@@ -234,14 +193,12 @@ export function BroadcastPanel() {
               onChange={(e) => setTitle(e.target.value)}
               maxLength={60}
               placeholder={t('admin.broadcastTitlePlaceholder')}
-              className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 text-sm font-semibold text-neutral-900 transition-colors placeholder:font-medium placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+              className="admin-input h-11 px-3.5 text-sm font-medium"
             />
-          </div>
+          </label>
 
-          <div>
-            <SectionLabel as="label" htmlFor="broadcast-body" variant="field">
-              Mensaje
-            </SectionLabel>
+          <label className="block">
+            <span className="admin-label mb-1.5 block">Mensaje</span>
             <textarea
               id="broadcast-body"
               value={body}
@@ -249,35 +206,27 @@ export function BroadcastPanel() {
               rows={3}
               maxLength={180}
               placeholder={t('admin.broadcastBodyPlaceholder')}
-              className="w-full resize-none rounded-xl border border-neutral-200 bg-neutral-50 px-3.5 py-3 text-sm font-medium text-neutral-900 transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+              className="admin-input resize-none px-3.5 py-3 text-sm"
             />
-            <p className="mt-1 text-right text-[10px] font-bold text-neutral-400">
+            <span className="admin-muted mt-1 block text-right text-[11px] tabular-nums">
               {body.length}/180
-            </p>
-          </div>
+            </span>
+          </label>
 
-          {/* A dónde lleva el aviso.
-              Opcional a propósito: "el casino cierra a las 18:00" no apunta a
-              ningún pin, y obligar a elegir uno inventaría un destino. */}
           <div>
-            <SectionLabel variant="field">
-              Lleva a un pin{' '}
-              <span className="normal-case tracking-normal text-neutral-400">(opcional)</span>
-            </SectionLabel>
+            <span className="admin-label mb-1.5 block">
+              Lleva a un pin <span className="font-normal opacity-75">(opcional)</span>
+            </span>
 
             {linkedPin ? (
-              <div className="flex items-center gap-3 rounded-xl border border-neutral-200 bg-neutral-50 p-3 dark:border-neutral-700/80 dark:bg-neutral-800/60">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40">
-                  <MapPin size={17} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-bold text-neutral-900 dark:text-white">
-                    {linkedPin.title}
-                  </span>
-                  <span className="block text-[11px] font-medium text-neutral-400">
+              <div className="admin-surface flex items-center gap-3 rounded-2xl border p-3">
+                <MapPin size={16} className="shrink-0 text-[var(--admin-red)]" aria-hidden />
+                <div className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold">{linkedPin.title}</span>
+                  <span className="admin-muted block text-xs">
                     Al tocar el aviso se abrirá este pin en el mapa.
                   </span>
-                </span>
+                </div>
                 <button
                   type="button"
                   onClick={() => {
@@ -285,22 +234,18 @@ export function BroadcastPanel() {
                     setPinSearch('')
                   }}
                   aria-label={t('admin.removeLinkedPin')}
-                  className="ui-press grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-xl text-neutral-400 transition-colors hover:bg-neutral-200 hover:text-neutral-700 dark:hover:bg-neutral-700"
+                  className="admin-muted grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full hover:bg-[var(--admin-subtle)] hover:text-[var(--admin-ink)] ui-press"
                 >
                   <X size={16} aria-hidden />
                 </button>
               </div>
             ) : (
               <div>
-                {/* El `relative` envuelve SOLO al campo, no al campo más la
-                    lista. Cuando envolvía a los dos, el `top-1/2` de la lupa se
-                    medía contra el contenedor entero: al aparecer resultados el
-                    contenedor crecía y el icono se deslizaba hasta la mitad,
-                    aterrizando encima del primer resultado. */}
                 <div className="relative">
                   <Search
                     size={15}
-                    className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-neutral-400"
+                    className="admin-muted pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2"
+                    aria-hidden
                   />
                   <input
                     type="text"
@@ -308,14 +253,14 @@ export function BroadcastPanel() {
                     onChange={(e) => setPinSearch(e.target.value)}
                     aria-label={t('admin.searchPin')}
                     placeholder={t('admin.searchPin')}
-                    className="h-11 w-full rounded-xl border border-neutral-200 bg-neutral-50 pl-10 pr-3.5 text-sm font-medium text-neutral-900 transition-colors placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:border-neutral-700/80 dark:bg-neutral-800/60 dark:text-white dark:focus:bg-neutral-900"
+                    className="admin-input h-11 pl-10 pr-3.5 text-sm"
                   />
                 </div>
 
                 {pinSearch.trim().length >= 2 && (
-                  <ul className="m-0 mt-2 flex max-h-52 list-none flex-col gap-1 overflow-y-auto p-0">
+                  <ul className="admin-line m-0 mt-2 max-h-52 list-none divide-y divide-[var(--admin-line)] overflow-y-auto border-y p-0">
                     {pinResults.length === 0 ? (
-                      <li className="px-1 py-2 text-xs font-medium text-neutral-400">
+                      <li className="admin-muted px-1 py-3 text-xs">
                         Ningún pin con ese título.
                       </li>
                     ) : (
@@ -324,21 +269,19 @@ export function BroadcastPanel() {
                           <button
                             type="button"
                             onClick={() => setLinkedPin(pin)}
-                            className="flex w-full cursor-pointer items-start gap-2.5 rounded-xl px-2.5 py-2 text-left transition-colors hover:bg-neutral-100 dark:hover:bg-neutral-800"
+                            className="admin-row-hover flex w-full cursor-pointer items-start gap-2.5 px-2 py-2.5 text-left"
                           >
                             <MapPin
                               size={15}
                               className="mt-0.5 shrink-0"
                               style={{ color: categoryById(pin.category_id)?.color ?? '#94a3b8' }}
+                              aria-hidden
                             />
                             <span className="min-w-0 flex-1">
-                              <span className="block truncate text-sm font-semibold text-neutral-800 dark:text-neutral-200">
+                              <span className="block truncate text-sm font-medium">
                                 {pin.title}
                               </span>
-                              {/* El título solo no distingue: hay cuatro "Sala
-                                  S101" en edificios distintos. Lo que las separa
-                                  es dónde están y de qué son. */}
-                              <span className="block truncate text-[11px] font-medium text-neutral-400">
+                              <span className="admin-muted block truncate text-xs">
                                 {pinContext(pin)}
                               </span>
                             </span>
@@ -352,23 +295,22 @@ export function BroadcastPanel() {
             )}
           </div>
 
-          {/* Vista previa: una notificación se lee en dos líneas y con el
-              teléfono en la mano, no en un formulario. */}
           {ready && (
             <div>
-              <SectionLabel variant="field">Así se verá</SectionLabel>
-              <div className="flex items-start gap-3 rounded-2xl border border-neutral-100 bg-neutral-50 p-3.5 dark:border-neutral-800 dark:bg-neutral-800/50">
-                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-[#D41F2D] text-white">
-                  <Bell size={16} />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-extrabold text-neutral-900 dark:text-white">
-                    {title.trim()}
-                  </span>
-                  <span className="mt-0.5 block text-xs font-medium leading-snug text-neutral-500 dark:text-neutral-400">
-                    {body.trim()}
-                  </span>
-                </span>
+              <span className="admin-label mb-1.5 block">Así se verá</span>
+              <div className="admin-surface flex items-start gap-3 rounded-2xl border p-3.5">
+                <img
+                  src="/favicon.svg"
+                  alt=""
+                  width={32}
+                  height={32}
+                  aria-hidden
+                  className="h-8 w-8 shrink-0 rounded-lg"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold">{title.trim()}</p>
+                  <p className="admin-muted mt-0.5 text-xs leading-snug">{body.trim()}</p>
+                </div>
               </div>
             </div>
           )}
@@ -377,51 +319,45 @@ export function BroadcastPanel() {
             type="button"
             onClick={() => setConfirming(true)}
             disabled={!ready || sending || recipients === 0}
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[#D41F2D] text-xs font-bold uppercase tracking-wider text-white shadow-sm transition-all hover:bg-[#b11a25] ui-press disabled:cursor-not-allowed disabled:opacity-40"
+            className="admin-btn-danger flex h-12 w-full cursor-pointer items-center justify-center gap-2 text-sm ui-press disabled:cursor-not-allowed disabled:opacity-40"
           >
-            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} />}
+            {sending ? <Loader2 size={16} className="animate-spin" /> : <Send size={15} aria-hidden />}
             {sending ? 'Enviando…' : 'Enviar a todos'}
           </button>
 
           {recipients === 0 && (
-            <p className="flex items-start gap-2 text-[11px] font-medium text-neutral-400">
-              <TriangleAlert size={13} className="mt-0.5 shrink-0" />
+            <p className="admin-muted flex items-start gap-2 text-xs">
+              <TriangleAlert size={14} className="mt-0.5 shrink-0" aria-hidden />
               Nadie tiene las notificaciones activadas todavía, así que no hay a quién enviar.
             </p>
           )}
-        </div>
+        </section>
 
-        {/* Probar ya no se hace aquí: tenía su propia copia del interruptor de
-            push, distinta de la del centro de avisos y con los textos ya
-            separados. Vive en Ajustes, junto al resto del estado del
-            dispositivo. Lo que queda es el enlace, porque comprobar tu teléfono
-            antes de escribirle a la universidad entera sí es el gesto correcto. */}
+        {/* Enlace a prueba en este dispositivo */}
         <Link
           to="/admin/ajustes"
-          className="group flex items-center gap-3 rounded-3xl border border-neutral-200 bg-white p-4 shadow-sm transition-all hover:shadow-md ui-press dark:border-neutral-800 dark:bg-neutral-900"
+          className="admin-line admin-row-hover group flex items-center gap-3.5 border-t px-1 pt-5"
         >
-          <span
-            className={`grid h-10 w-10 shrink-0 place-items-center rounded-2xl ${
-              subscribed
-                ? 'bg-emerald-100 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400'
-                : 'bg-neutral-100 text-neutral-400 dark:bg-neutral-800 dark:text-neutral-500'
-            }`}
-          >
-            <Bell size={18} />
-          </span>
+          <Bell
+            size={18}
+            strokeWidth={1.8}
+            className={subscribed ? 'shrink-0 text-emerald-600 dark:text-emerald-400' : 'admin-muted shrink-0'}
+            aria-hidden
+          />
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-bold text-neutral-900 dark:text-white">
+            <span className="block text-sm font-semibold">
               {subscribed
                 ? t('admin.push.state.subscribed', 'Este dispositivo recibe avisos')
                 : t('admin.push.state.idle', 'Este dispositivo no recibe avisos')}
             </span>
-            <span className="block text-[11px] font-medium text-neutral-400">
+            <span className="admin-muted block text-xs">
               Pruébalo en tu dispositivo antes de enviar a todos.
             </span>
           </span>
-          <ChevronRight
+          <ArrowRight
             size={16}
-            className="shrink-0 text-neutral-300 transition-colors group-hover:text-[#D41F2D] dark:text-neutral-600"
+            className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5"
+            aria-hidden
           />
         </Link>
       </div>

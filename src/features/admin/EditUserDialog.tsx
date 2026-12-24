@@ -8,7 +8,6 @@ import { useFaculties } from '@/shared/data/facultyStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
-import { Button } from '@/shared/ui/Button'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { UserAvatar } from '@/shared/ui/UserAvatar'
 import { adminUpdateUserProfile } from './api'
@@ -144,15 +143,15 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
         'admin.editUserDesc',
         'Actualiza nombre, facultad, carrera o año de ingreso.',
       )}
-      contentClassName="sm:max-w-md"
+      contentClassName="admin-shell !bg-[var(--admin-paper)] !border-[var(--admin-line)] sm:max-w-md"
     >
-      <div className="mb-5 flex items-center gap-3 rounded-2xl bg-subtle p-3">
+      <div className="admin-surface admin-line mb-5 flex items-center gap-3 rounded-2xl border p-3">
         <UserAvatar name={user.name} src={user.avatar_url} className="h-10 w-10 text-[40px]" />
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-bold text-stone-900 dark:text-stone-100">
+          <p className="truncate text-sm font-semibold text-[var(--admin-ink)]">
             {user.name || t('admin.noName', 'Sin nombre')}
           </p>
-          <p className="truncate text-xs text-stone-500 dark:text-stone-400">{user.email}</p>
+          <p className="admin-muted truncate text-xs">{user.email}</p>
         </div>
         <span
           className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider ${roleTone}`}
@@ -172,9 +171,9 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="admin-user-name"
-            className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-200"
+            className="admin-label flex items-center gap-2"
           >
-            <UserRound size={14} className="text-brand" aria-hidden />
+            <UserRound size={13} className="text-[var(--admin-red)]" aria-hidden />
             {t('profile.name', 'Nombre')}
           </label>
           <input
@@ -185,18 +184,18 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
             maxLength={60}
             placeholder={t('profile.namePlaceholder', 'Tu nombre')}
             aria-invalid={nameInvalid || undefined}
-            className="ui-input"
+            className="admin-input h-11 px-3.5 text-sm font-medium"
           />
           {nameInvalid && (
-            <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="text-xs font-medium text-[var(--admin-red)]">
               {t('admin.nameTooShort', 'El nombre debe tener al menos 2 caracteres.')}
             </p>
           )}
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-200">
-            <MapPin size={14} className="text-brand" aria-hidden />
+          <span className="admin-label flex items-center gap-2">
+            <MapPin size={13} className="text-[var(--admin-red)]" aria-hidden />
             {t('auth.faculty', 'Facultad')}
           </span>
           <CustomSelect
@@ -213,8 +212,8 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
         </div>
 
         <div className="flex flex-col gap-1.5">
-          <span className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-200">
-            <GraduationCap size={14} className="text-brand" aria-hidden />
+          <span className="admin-label flex items-center gap-2">
+            <GraduationCap size={13} className="text-[var(--admin-red)]" aria-hidden />
             {t('auth.career', 'Carrera')}
           </span>
           {availableCareers.length > 0 ? (
@@ -233,7 +232,7 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
               onChange={(e) => setCareer(e.target.value)}
               maxLength={120}
               placeholder={t('admin.noCareer', 'Sin carrera')}
-              className="ui-input"
+              className="admin-input h-11 px-3.5 text-sm font-medium"
             />
           )}
         </div>
@@ -241,9 +240,9 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
         <div className="flex flex-col gap-1.5">
           <label
             htmlFor="admin-user-year"
-            className="flex items-center gap-2 text-xs font-semibold text-stone-800 dark:text-stone-200"
+            className="admin-label flex items-center gap-2"
           >
-            <CalendarDays size={14} className="text-brand" aria-hidden />
+            <CalendarDays size={13} className="text-[var(--admin-red)]" aria-hidden />
             {t('admin.admissionYear', 'Año de ingreso')}
           </label>
           <input
@@ -259,10 +258,10 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
               defaultValue: 'Opcional (1982–{{max}})',
             })}
             aria-invalid={yearInvalid || undefined}
-            className="ui-input tabular-nums"
+            className="admin-input h-11 px-3.5 text-sm font-medium tabular-nums"
           />
           {yearInvalid && (
-            <p role="alert" className="text-xs font-medium text-red-600 dark:text-red-400">
+            <p role="alert" className="text-xs font-medium text-[var(--admin-red)]">
               {t('admin.admissionYearInvalid', {
                 max: maxYear,
                 defaultValue: 'Ingresa un año entre 1982 y {{max}}.',
@@ -271,26 +270,25 @@ export function EditUserDialog({ user, roleLabel, roleTone, onOpenChange }: Edit
           )}
         </div>
 
-        <p className="text-xs text-stone-500 dark:text-stone-400">
+        <p className="admin-muted text-xs">
           {t('admin.roleEditHint', 'El rol se cambia desde la lista con confirmación.')}
         </p>
 
-        <div className="mt-2 flex gap-2 border-t border-warm pt-4">
-          <Button
-            variant="secondary"
-            className="flex-1"
+        <div className="admin-line mt-2 flex justify-end gap-2 border-t pt-4">
+          <button
+            type="button"
+            className="admin-btn-ghost h-10 flex-1 cursor-pointer px-4 text-xs ui-press"
             onClick={() => onOpenChange(false)}
           >
             {t('common.cancel', 'Cancelar')}
-          </Button>
-          <Button
+          </button>
+          <button
             type="submit"
-            loading={mutation.isPending}
-            disabled={!canSave}
-            className="flex-1"
+            disabled={!canSave || mutation.isPending}
+            className="admin-btn-primary h-10 flex-1 cursor-pointer px-4 text-xs ui-press disabled:opacity-50"
           >
-            {t('common.save', 'Guardar')}
-          </Button>
+            {mutation.isPending ? t('common.saving', 'Guardando…') : t('common.save', 'Guardar')}
+          </button>
         </div>
       </form>
     </Dialog>

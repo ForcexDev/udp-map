@@ -129,10 +129,28 @@ export function CreatePinModal() {
 
   const isModerator = can(role, 'pin.moderate')
   const reportCategories = useMemo(
-    () => CATEGORIES.filter((c) => c.kind === 'report' && !(c.id === 'entrada' && !isModerator)),
-    [isModerator],
+    () =>
+      CATEGORIES.filter((c) => c.kind === 'report' && !(c.id === 'entrada' && !isModerator)).sort(
+        (a, b) =>
+          localizedName(a, i18n.language).localeCompare(
+            localizedName(b, i18n.language),
+            i18n.language,
+            { sensitivity: 'base' },
+          ),
+      ),
+    [i18n.language, isModerator],
   )
-  const eventCategories = useMemo(() => CATEGORIES.filter((c) => c.kind === 'event'), [])
+  const eventCategories = useMemo(
+    () =>
+      CATEGORIES.filter((c) => c.kind === 'event').sort((a, b) =>
+        localizedName(a, i18n.language).localeCompare(
+          localizedName(b, i18n.language),
+          i18n.language,
+          { sensitivity: 'base' },
+        ),
+      ),
+    [i18n.language],
+  )
   const canCreatePlace = can(role, 'pin.create.place')
   const isVerifiedLocked = !!editingPin?.is_permanent && !isModerator
 
@@ -716,11 +734,7 @@ export function CreatePinModal() {
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {(() => {
-                  const activeCategories = CATEGORIES.filter((c) => {
-                    if (c.kind !== (type === 'event' ? 'event' : 'report')) return false
-                    if (c.id === 'entrada' && !isModerator) return false
-                    return true
-                  })
+                  const activeCategories = type === 'event' ? eventCategories : reportCategories
                   return (
                     <>
                       {activeCategories.map((c) => {

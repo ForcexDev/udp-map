@@ -62,12 +62,29 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
 - [ ] Contactar a quien mantiene EIT: cobertura, periodicidad, uso en producción,
       formato y condiciones de reutilización. Un JSON accesible no acredita permiso
       o contrato estable.
-- [ ] Implementar el [flujo acordado](decisiones/arquitectura.md#flujo-acordado-todavía-pendiente):
-      confirmación antes de publicar y pin visible/social desde ese momento;
-      cola sobre el plano, revisión y respuesta con motivo, sin aprobación por reloj;
-      aceptación y trazo asociado que resuelva pin/geometría juntos. Concretar
-      caducidad/gracia y acceso efectivo preservando la preferencia administrativa
-      registrada. El área no enlaza pines por el mero dibujo.
+- [ ] **Bloque B — Flujo `Lugar → Evento → Reporte` y sugerencias de sala**
+      (sobre el [flujo acordado](decisiones/arquitectura.md#flujo-acordado-todavía-pendiente)):
+      - Ordenar las pestañas de «Nuevo Pin» como **`Lugar` → `Evento` → `Reporte`**
+        y habilitar `Lugar` para estudiantes con infraestructura sugerible (`sala`,
+        `computacion`, `casino`, `ascensor`, `escalera`, `rampa`; `entrada` sigue
+        solo para mod/admin). Si publica un estudiante, nace visible y social con
+        plazo de 30 días (720 h) pendiente de verificación; si publica mod/admin,
+        nace permanente directo.
+      - **Formato guiado de código de sala**: indicar al estudiante el formato
+        correcto según edificio/facultad (ej. `E441.1.S101`, `SMV-03`). Cuando
+        calce con un patrón conocido, autocompletar edificio, piso y dirección o
+        referencia.
+      - **Revisión amable**: al aceptar en `/admin/mapeo` (y notificar a
+        admin/moderador al entrar una sugerencia de `sala`, `casino` o
+        `computacion` — nunca para avisos efímeros), permitir que admin/mod
+        **corrija el código o formato** y envíe una respuesta amable al
+        estudiante confirmando que fue aceptado y sugiriendo el formato correcto
+        para la próxima.
+      - Confirmación antes de publicar, pin visible/social desde ese momento y
+        sin aprobación automática por reloj. Concretar caducidad/gracia y acceso
+        efectivo preservando la preferencia administrativa registrada. El área no
+        enlaza pines por el mero dibujo; se mantiene «solo punto» como aporte
+        recomendado (re-evaluar borrador opcional de área si hace falta).
 - [ ] Completar la representación área + ficha social común: el polígono con
       código sustituye la chincheta al existir área; tocarlo abre la ficha del pin.
       Resolver asociación de salas ya existentes y trazo asistido dentro del
@@ -148,6 +165,21 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 ## Onboarding, mensajes e interacción
 
 - [ ] Rediseñar la práctica guiada de `/mapa/tutorial` en una entrega posterior. Revisar los pasos sobre el mapa y mantener la continuidad visual con la nueva bienvenida.
+- [ ] Pulir la UI/UX general siguiendo la línea editorial limpia de la bienvenida (sin «AI slop»):
+      - **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: ordenar
+        las categorías **alfabéticamente** (en `reporte`, `evento`, `lugar` y en
+        filtros) y perfeccionar los iconos de categoría con un único estilo SVG
+        coherente (sin depender de emojis).
+      - **Confirmar ubicación**: adelgazar y estilizar el pin/retícula flotante
+        que sube y baja, y pulir la hoja inferior.
+      - **Selector de Sede en `/mapa`**: revisar volver `Sede: Centro / República /
+        Huechuraba` a como estaba antes (sin el icono dentro) y definir el lugar
+        definitivo de la marca `UDP Map`.
+      - **Ajustes (idioma)**: cambiar el icono de globo por las banderas de
+        **Chile** (Español) e **Inglaterra / Reino Unido** (English) en **SVG**
+        (no emoji, porque Windows los renderiza como `CL` / `GB`).
+      - **Avisos (`NotificationCenter`)**: rediseñar la UI/UX de la bandeja de
+        avisos (jerarquía, agrupación, lectura, acciones y aire visual).
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
@@ -205,7 +237,7 @@ diagnósticos anteriores permanecen accesibles desde [decisiones push](decisione
 
 ## Administración
 
-- [ ] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación, tablas/tarjetas, formularios, espaciado y legibilidad).
+- [ ] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación, tablas/tarjetas, formularios, espaciado y legibilidad), siguiendo la misma línea editorial limpia de la bienvenida (sin «AI slop»).
 
 ## Deuda local sin corrección incidental
 
