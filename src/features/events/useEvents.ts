@@ -1,5 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuthStore } from '@/features/auth/authStore'
+import { useUIStore } from '@/shared/stores/uiStore'
+import i18n from '@/shared/lib/i18n'
+import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import {
   fetchEventAttendees,
   fetchEventRsvpCounts,
@@ -34,6 +37,13 @@ export function useSetRSVP() {
       // ninguna consulta y el número se quedaba viejo hasta recargar.
       void queryClient.invalidateQueries({ queryKey: ['rsvp-counts'] })
       void queryClient.invalidateQueries({ queryKey: ['event-attendees', pinId] })
+    },
+    onError: (err) => {
+      useUIStore
+        .getState()
+        .showToast(
+          isUserFacingDbError(err) ? dbErrorMessage(err) : i18n.t('common.error', 'Algo salió mal'),
+        )
     },
   })
 }

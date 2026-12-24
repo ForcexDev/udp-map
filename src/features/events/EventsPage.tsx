@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarDays, CalendarX2, Plus, Radio, X } from 'lucide-react'
+import { CalendarDays, CalendarX2, Plus, X } from 'lucide-react'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { usePins } from '@/features/pins/usePins'
 import { fetchScheduleCounts } from '@/features/pins/api'
@@ -14,9 +14,8 @@ import { EventCard } from './EventCard'
 import { EventCalendarDialog } from './EventCalendarDialog'
 import { EventAttendeesDialog } from './EventAttendeesDialog'
 import { useAuthStore } from '@/features/auth/authStore'
-
 import type { Pin } from '@/shared/types/database'
-import { Button } from '@/shared/ui/Button'
+import './events.css'
 
 type Range = 'today' | 'week' | 'month' | 'all'
 
@@ -32,11 +31,13 @@ const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 export function EventsPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const [searchParams, setSearchParams] = useSearchParams()
   const startPickingLocation = useUIStore((s) => s.startPickingLocation)
   const selectPin = useUIStore((s) => s.selectPin)
+  const showToast = useUIStore((s) => s.showToast)
   const guard = useGuard()
   const now = useNowTick()
+  const handledLinkRef = useRef<string | null>(null)
 
   const { pins, isLoading, error } = usePins()
   const { data: userRSVPs = [] } = useUserRSVPs()
@@ -47,6 +48,7 @@ export function EventsPage() {
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [attendeesOf, setAttendeesOf] = useState<Pin | null>(null)
   const userId = useAuthStore((s) => s.user?.id)
+  const role = useAuthStore((s) => s.role)
 
   // usePins ya descarta lo vencido y un evento vence al terminar, así que aquí
   // solo llegan eventos por venir o en curso: no hace falta filtrar el pasado.
@@ -68,13 +70,19 @@ export function EventsPage() {
 
   useEffect(() => {
     const linkedEventId = searchParams.get('event')
-    if (!linkedEventId || isLoading) return
+    if (!linkedEventId || isLoading || handledLinkRef.current === linkedEventId) return
+    handledLinkRef.current = linkedEventId
     const linkedEvent = events.find((event) => event.id === linkedEventId)
     if (linkedEvent) {
       selectPin(linkedEvent.id)
       navigate(`/mapa?pin=${linkedEvent.id}`, { replace: true })
+      return
     }
-  }, [events, isLoading, navigate, searchParams, selectPin])
+    showToast(t('events.linkExpired', 'Este evento ya terminó o no está disponible.'))
+    const next = new URLSearchParams(searchParams)
+    next.delete('event')
+    setSearchParams(next, { replace: true })
+  }, [events, isLoading, navigate, searchParams, selectPin, setSearchParams, showToast, t])
 
   const handleCreateEvent = () => {
     if (!guard('pin.create.event')) return
@@ -88,8 +96,12 @@ export function EventsPage() {
   }
 
   const handleRSVPChange = (pinId: string, status: 'going' | 'interested' | null) => {
+    if (!guard('event.rsvp')) return
     rsvpMutation.mutate({ pinId, status })
   }
+
+  const canSeeAttendees = (event: Pin) =>
+    Boolean(userId) && (event.creator_id === userId || role === 'admin')
 
   const liveEvents = useMemo(
     () => events.filter((e) => eventPhase(e.starts_at, e.ends_at, now) === 'live'),
@@ -126,23 +138,36 @@ export function EventsPage() {
     })
   }, [upcoming, range, pickedDay, now])
 
-  // Agrupado por día de inicio. Un evento de varios días se anuncia el día que
-  // empieza; anunciarlo en todos llenaría la agenda de repeticiones.
+  // En "Todos" agrupamos por día de inicio; si el usuario eligió una fecha
+  // concreta o un rango acotado, un evento de varios días que empezó antes
+  // se muestra bajo ese día (o hoy) para no aparecer con una fecha pasada.
   const groups = useMemo(() => {
+    const todayDate = new Date(now)
+    const todayStart = new Date(
+      todayDate.getFullYear(),
+      todayDate.getMonth(),
+      todayDate.getDate(),
+    )
     const map = new Map<string, { date: Date; items: Pin[] }>()
     for (const event of filtered) {
       if (!event.starts_at) continue
       const d = new Date(event.starts_at)
-      const key = dayKey(d)
+      const startDay = new Date(d.getFullYear(), d.getMonth(), d.getDate())
+      const groupDate = pickedDay
+        ? new Date(pickedDay.getFullYear(), pickedDay.getMonth(), pickedDay.getDate())
+        : range !== 'all' && startDay < todayStart
+          ? todayStart
+          : startDay
+      const key = dayKey(groupDate)
       const group = map.get(key)
       if (group) {
         group.items.push(event)
       } else {
-        map.set(key, { date: new Date(d.getFullYear(), d.getMonth(), d.getDate()), items: [event] })
+        map.set(key, { date: groupDate, items: [event] })
       }
     }
     return [...map.values()].sort((a, b) => a.date.getTime() - b.date.getTime())
-  }, [filtered])
+  }, [filtered, pickedDay, range, now])
 
   const groupLabel = (date: Date) => {
     const today = new Date(now)
@@ -165,28 +190,32 @@ export function EventsPage() {
   ]
 
   return (
-    <div className="h-full overflow-y-auto bg-sheet pb-16">
-      <div className="mx-auto w-full max-w-3xl px-4 pt-safe-page">
-        {/* Cabecera */}
-        <div className="mb-5 flex flex-col gap-4 border-b border-warm pb-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="pr-2">
-            <h1 className="text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+    <div className="events-shell h-full overflow-y-auto pb-20">
+      <div className="mx-auto w-full max-w-3xl px-5 pt-safe-page">
+        {/* Cabecera editorial */}
+        <div className="mb-4 flex items-start justify-between gap-3 pt-1">
+          <div className="min-w-0">
+            <h1 className="events-heading m-0 text-[26px] sm:text-[28px]">
               {t('events.title', 'Eventos')}
             </h1>
-            <p className="mt-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+            <p className="mt-1 mb-0 text-[13.5px] leading-snug text-[var(--events-quiet)]">
               {t('events.subtitle', 'Descubre y asiste a las actividades de los campus UDP')}
             </p>
           </div>
-          <Button onClick={handleCreateEvent} size="pill" className="w-full shadow-xs sm:w-auto">
-            <Plus size={16} aria-hidden="true" />
-            {t('events.createEvent', 'Crear Evento')}
-          </Button>
+          <button
+            type="button"
+            onClick={handleCreateEvent}
+            className="events-btn-primary ui-press inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 text-[13px]"
+          >
+            <Plus size={15} strokeWidth={2.3} aria-hidden="true" />
+            <span>{t('events.createEventShort', 'Crear')}</span>
+          </button>
         </div>
 
         {isLoading && (
           <div
             role="status"
-            className="flex h-64 items-center justify-center text-sm font-semibold text-stone-500"
+            className="flex h-64 items-center justify-center text-[13.5px] font-medium text-[var(--events-quiet)]"
           >
             {t('common.loading')}
           </div>
@@ -195,7 +224,7 @@ export function EventsPage() {
         {error && (
           <div
             role="alert"
-            className="flex h-64 items-center justify-center text-sm font-semibold text-red-500"
+            className="flex h-64 items-center justify-center text-[13.5px] font-medium text-[var(--events-red)]"
           >
             {t('common.error')}
           </div>
@@ -203,24 +232,25 @@ export function EventsPage() {
 
         {!isLoading && !error && (
           <>
-            {/* Marcar asistencia NO es anónimo: quien organiza abre "Quién va" y
-                ve nombre y avatar de cada persona, en las dos listas. Hay que
-                decirlo, pero UNA vez: puesto en cada tarjeta —como estaba— se
-                repetía tantas veces como eventos hubiera y dejaba de leerse. */}
+            {/* Marcar asistencia no es anónimo: se aclara una sola vez, con bajo
+                ruido visual, porque también administración puede consultar la lista. */}
             {userId && (
-              <p className="mb-4 rounded-2xl bg-subtle px-4 py-2.5 text-xs font-medium leading-snug text-stone-600 dark:text-stone-300">
+              <p className="mb-5 m-0 text-[12.5px] leading-snug text-[var(--events-quiet)]">
                 {t(
                   'events.rsvpVisibility',
-                  'Al marcar “Asistiré” o “Me interesa”, quien organiza el evento verá tu nombre.',
+                  'Al marcar “Asistiré” o “Me interesa”, quien organiza y administración pueden ver tu nombre.',
                 )}
               </p>
             )}
 
             {/* En vivo: lo primero, porque es lo único accionable ahora mismo */}
             {liveEvents.length > 0 && (
-              <section className="mb-5">
-                <h2 className="mb-2.5 flex items-center gap-2 text-xs font-bold text-brand">
-                  <Radio size={14} aria-hidden="true" />
+              <section className="mb-6">
+                <h2 className="m-0 mb-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-[var(--events-red)]">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 animate-pulse rounded-full bg-[var(--events-red)]"
+                  />
                   {t('events.liveNow', 'En vivo ahora')}
                 </h2>
                 <div className="flex flex-col gap-3">
@@ -232,7 +262,7 @@ export function EventsPage() {
                       scheduleCount={scheduleCounts[event.id] ?? 0}
                       now={now}
                       rsvpCount={rsvpCounts[event.id]}
-                      isOrganizer={Boolean(userId) && event.creator_id === userId}
+                      isOrganizer={canSeeAttendees(event)}
                       onSelect={handleSelectEvent}
                       onRSVPChange={handleRSVPChange}
                       onShowAttendees={setAttendeesOf}
@@ -242,20 +272,16 @@ export function EventsPage() {
               </section>
             )}
 
-            {/* Filtros: el calendario dejó de ocupar media pantalla y pasó a ser
-                lo que aporta de verdad, un salto a una fecha concreta.
-
-                El botón del calendario va FUERA del contenedor que scrollea:
-                dentro, las píldoras lo empujaban fuera de pantalla en móvil y
-                quedaba inalcanzable. */}
-            <div className="mb-5 flex items-center gap-2">
-              <div className="flex min-w-0 flex-1 items-center gap-2 overflow-x-auto pb-1 hide-scrollbar">
+            {/* Pestañas de rango + salto a fecha: alineadas con Foro y Perfil,
+                con el botón de calendario fijo fuera del scroll horizontal. */}
+            <div className="mb-5 flex items-end justify-between gap-3 border-b border-[var(--events-line)]">
+              <div className="hide-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto">
                 {pickedDay ? (
                   <button
                     type="button"
                     onClick={() => setPickedDay(null)}
                     title={t('events.clearDate', 'Quitar fecha')}
-                    className="ui-press flex h-9 shrink-0 animate-scale-in cursor-pointer items-center gap-1.5 rounded-2xl bg-stone-900 px-3.5 text-xs font-semibold text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950"
+                    className="ui-press mb-2 inline-flex h-8 shrink-0 animate-scale-in cursor-pointer items-center gap-1.5 rounded-full bg-[var(--events-ink)] px-3 text-[12.5px] font-semibold text-[var(--events-paper)]"
                   >
                     {pickedDay.toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'es-CL', {
                       day: 'numeric',
@@ -270,11 +296,7 @@ export function EventsPage() {
                       type="button"
                       aria-pressed={range === r.id}
                       onClick={() => setRange(r.id)}
-                      className={`ui-press h-9 shrink-0 cursor-pointer rounded-2xl px-3.5 text-xs font-semibold transition-colors ${
-                        range === r.id
-                          ? 'bg-brand text-white shadow-xs'
-                          : 'border border-[#E6E0D5] bg-card text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:text-stone-300 dark:hover:bg-white/[0.04]'
-                      }`}
+                      className="events-tab"
                     >
                       {r.label}
                     </button>
@@ -287,7 +309,7 @@ export function EventsPage() {
                 onClick={() => setCalendarOpen(true)}
                 aria-label={t('events.goToDate', 'Ir a una fecha')}
                 title={t('events.goToDate', 'Ir a una fecha')}
-                className="ui-press flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl border border-[#E6E0D5] bg-card text-stone-600 transition-colors hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:text-stone-300 dark:hover:bg-white/[0.04] sm:w-auto sm:px-3.5 sm:text-xs sm:font-semibold"
+                className="events-icon-btn ui-press mb-1 shrink-0 border-0 bg-transparent sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-[12.5px] sm:font-medium sm:inline-flex"
               >
                 <CalendarDays size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{t('events.goToDate', 'Ir a una fecha')}</span>
@@ -296,17 +318,17 @@ export function EventsPage() {
 
             {/* Agenda */}
             {groups.length === 0 ? (
-              <div className="mx-auto mt-8 flex max-w-md animate-fade-up flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-card p-12 text-center shadow-xs dark:border-white/[0.07]">
+              <div className="mx-auto mt-8 flex max-w-md animate-fade-up flex-col items-center gap-2 px-6 py-14 text-center">
                 <CalendarX2
-                  size={40}
-                  strokeWidth={1.5}
+                  size={34}
+                  strokeWidth={1.4}
                   aria-hidden="true"
-                  className="text-stone-400 dark:text-stone-600"
+                  className="text-[var(--events-quiet)] opacity-55"
                 />
-                <h3 className="mt-2 text-base font-bold text-stone-800 dark:text-stone-200">
+                <h3 className="m-0 mt-1 text-[16px] font-semibold text-[var(--events-ink)]">
                   {t('events.noEventsTitle', 'No hay eventos por aquí')}
                 </h3>
-                <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
+                <p className="m-0 text-[13.5px] text-[var(--events-quiet)]">
                   {pickedDay || range !== 'all'
                     ? t('events.noEventsInRange', 'Prueba con otro rango de fechas.')
                     : t('events.noEventsDesc', '¡Crea el primero y aparecerá en el mapa!')}
@@ -316,7 +338,7 @@ export function EventsPage() {
               <div className="flex flex-col gap-6">
                 {groups.map((group) => (
                   <section key={dayKey(group.date)}>
-                    <h2 className="sticky top-0 z-10 -mx-4 mb-2.5 bg-sheet/90 px-4 py-1.5 text-xs font-bold text-stone-500 backdrop-blur-md dark:text-stone-400">
+                    <h2 className="events-label sticky top-0 z-10 -mx-5 m-0 mb-3 border-b border-[var(--events-line)] bg-[var(--events-paper)]/92 px-5 py-2 backdrop-blur-md">
                       {groupLabel(group.date)}
                     </h2>
                     <div className="flex flex-col gap-3">
@@ -328,7 +350,7 @@ export function EventsPage() {
                           scheduleCount={scheduleCounts[event.id] ?? 0}
                           now={now}
                           rsvpCount={rsvpCounts[event.id]}
-                          isOrganizer={Boolean(userId) && event.creator_id === userId}
+                          isOrganizer={canSeeAttendees(event)}
                           onSelect={handleSelectEvent}
                           onRSVPChange={handleRSVPChange}
                           onShowAttendees={setAttendeesOf}

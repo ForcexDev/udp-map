@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import type { Pin } from '@/shared/types/database'
 import { eventTouchesDay } from '@/shared/utils/eventState'
-import { IconButton } from '@/shared/ui/Button'
+import './events.css'
 
 interface EventCalendarDialogProps {
   open: boolean
@@ -14,7 +14,8 @@ interface EventCalendarDialogProps {
   onSelectDay: (day: Date) => void
 }
 
-const WEEKDAYS = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+const WEEKDAYS_ES = ['D', 'L', 'M', 'M', 'J', 'V', 'S']
+const WEEKDAYS_EN = ['S', 'M', 'T', 'W', 'T', 'F', 'S']
 
 const sameDay = (a: Date, b: Date) =>
   a.getFullYear() === b.getFullYear() &&
@@ -52,46 +53,51 @@ export function EventCalendarDialog({
     return set
   }, [events, year, month, daysInMonth])
 
-  const monthName = cursor.toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'es-CL', {
+  const rawMonth = cursor.toLocaleDateString(i18n.language === 'en' ? 'en-US' : 'es-CL', {
     month: 'long',
     year: 'numeric',
   })
+  // Solo la inicial: CSS `capitalize` producía "Diciembre De 2026".
+  const monthName = rawMonth.charAt(0).toUpperCase() + rawMonth.slice(1)
+  const weekdays = i18n.language === 'en' ? WEEKDAYS_EN : WEEKDAYS_ES
 
   return (
     <Dialog
       open={open}
       onOpenChange={onOpenChange}
       title={t('events.goToDate', 'Ir a una fecha')}
-      contentClassName="!bg-card border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-sm rounded-3xl"
+      contentClassName="events-shell !bg-[var(--events-paper)] border border-[var(--events-line)] sm:max-w-sm rounded-3xl shadow-2xl"
     >
       <div className="mb-4 flex items-center justify-between">
-        <h3 className="m-0 text-base font-bold capitalize text-stone-900 dark:text-stone-100">
+        <h3 className="m-0 text-[16px] font-semibold tracking-[-0.015em] text-[var(--events-ink)]">
           {monthName}
         </h3>
         <div className="flex gap-1">
-          <IconButton
+          <button
+            type="button"
+            className="events-icon-btn border-0 bg-transparent"
             onClick={() => setCursor(new Date(year, month - 1, 1))}
             aria-label={t('events.prevMonth', 'Mes anterior')}
-            shape="square"
           >
             <ChevronLeft size={18} aria-hidden="true" />
-          </IconButton>
-          <IconButton
+          </button>
+          <button
+            type="button"
+            className="events-icon-btn border-0 bg-transparent"
             onClick={() => setCursor(new Date(year, month + 1, 1))}
             aria-label={t('events.nextMonth', 'Mes siguiente')}
-            shape="square"
           >
             <ChevronRight size={18} aria-hidden="true" />
-          </IconButton>
+          </button>
         </div>
       </div>
 
       <div className="mb-2 grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS.map((d, i) => (
+        {weekdays.map((d, i) => (
           <span
             key={i}
             aria-hidden="true"
-            className="text-xs font-semibold text-stone-500 dark:text-stone-500"
+            className="text-[11.5px] font-semibold text-[var(--events-quiet)]"
           >
             {d}
           </span>
@@ -119,20 +125,20 @@ export function EventCalendarDialog({
                 onSelectDay(date)
                 onOpenChange(false)
               }}
-              className={`relative flex aspect-square cursor-pointer flex-col items-center justify-center ui-press rounded-2xl text-xs font-semibold tabular-nums transition-colors ${
+              className={`ui-press relative flex aspect-square cursor-pointer flex-col items-center justify-center rounded-full border-0 text-[12.5px] font-semibold tabular-nums transition-colors ${
                 isSelected
-                  ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
+                  ? 'bg-[var(--events-ink)] text-[var(--events-paper)]'
                   : isToday
-                    ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                    : 'text-stone-700 hover:bg-subtle dark:text-stone-300'
+                    ? 'bg-[var(--events-red-soft)] text-[var(--events-red)]'
+                    : 'bg-transparent text-[var(--events-ink)] hover:bg-[var(--events-wash)]'
               }`}
             >
               <span className={daysWithEvents.has(day) ? '-translate-y-0.5' : ''}>{day}</span>
               {daysWithEvents.has(day) && (
                 <span
                   aria-hidden="true"
-                  className={`absolute bottom-1 h-1.5 w-1.5 rounded-full ${
-                    isSelected ? 'bg-white dark:bg-stone-950' : 'bg-brand'
+                  className={`absolute bottom-1.5 h-1 w-1 rounded-full ${
+                    isSelected ? 'bg-[var(--events-paper)]' : 'bg-[var(--events-red)]'
                   }`}
                 />
               )}

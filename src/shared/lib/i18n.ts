@@ -623,8 +623,10 @@ const es = {
       rsvpGoing: 'Asistiré',
       rsvpInterested: 'Me interesa',
       rsvpVisibility:
-        'Al marcar “Asistiré” o “Me interesa”, quien organiza el evento verá tu nombre.',
+        'Al marcar “Asistiré” o “Me interesa”, quien organiza y administración pueden ver tu nombre.',
       createEvent: 'Crear Evento',
+      createEventShort: 'Crear',
+      linkExpired: 'Este evento ya terminó o no está disponible.',
       attendeesTitle: 'Quién va',
       attendeesEmpty: 'Todavía no se ha apuntado nadie.',
       attendeesGoing_one: '{{count}} va',
@@ -1500,7 +1502,11 @@ const en = {
       nextMonth: 'Next month',
       rsvpGoing: 'Going',
       rsvpInterested: 'Interested',
-      rsvpVisibility: 'When you mark “Going” or “Interested”, the organiser will see your name.',
+      rsvpVisibility:
+        'When you mark “Going” or “Interested”, the organiser and admins can see your name.',
+      createEvent: 'Create Event',
+      createEventShort: 'Create',
+      linkExpired: 'This event has ended or is no longer available.',
       attendeesTitle: 'Who is going',
       attendeesEmpty: 'Nobody has signed up yet.',
       attendeesGoing_one: '{{count}} going',
@@ -1509,7 +1515,6 @@ const en = {
       attendeesInterested_other: '{{count}} interested',
       attendeesPublic_one: '{{count}} person signed up',
       attendeesPublic_other: '{{count}} people signed up',
-      createEvent: 'Create Event',
     },
     forum: {
       voteUp: 'Upvote',

@@ -67,10 +67,11 @@ export function EventCard({
   const totalRsvp = (rsvpCount?.going ?? 0) + (rsvpCount?.interested ?? 0)
   const showRsvp = isOrganizer ? totalRsvp > 0 : totalRsvp >= RSVP_PUBLIC_THRESHOLD
 
-  // 24 h, igual que la píldora de fecha del detalle del pin. Con 12 h, es-CL
-  // devuelve "10:00 a. m. - 02:00 p. m." y ocupa dos líneas.
+  // 24 h siempre, respetando idioma para la convención regional.
+  const locale = i18n.language === 'en' ? 'en-US' : 'es-CL'
   const time = (iso: string) =>
-    new Date(iso).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit', hour12: false })
+    new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })
+  const accent = cat?.color ?? '#c62030'
 
   return (
     // role="button" y no <button>: la tarjeta contiene otros controles y no se
@@ -88,129 +89,129 @@ export function EventCard({
           onSelect(event)
         }
       }}
-      className={`group flex cursor-pointer flex-col gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-shadow hover:shadow-md animate-fade-up ${
-        phase === 'live'
-          ? 'border-brand/40 ring-1 ring-brand/20'
-          : 'border-[#E6E0D5] dark:border-white/[0.07]'
+      className={`group flex cursor-pointer flex-col gap-3 rounded-2xl border bg-[var(--events-surface)] p-4 transition-colors animate-fade-up hover:border-[var(--events-ink)]/20 ${
+        phase === 'live' ? 'border-[var(--events-red)]/40' : 'border-[var(--events-line)]'
       }`}
     >
-      <div className="flex items-start justify-between gap-3">
-        <div className="flex min-w-0 flex-1 items-start gap-2.5">
-          <Icon
-            size={16}
-            aria-hidden="true"
-            className="mt-0.5 shrink-0"
-            style={{ color: cat?.color }}
-          />
-          <h3 className="m-0 text-left text-[15px] font-bold leading-snug text-stone-900 transition-colors group-hover:text-brand dark:text-stone-100">
-            {/* La tarjeta entera responde al ratón; este botón da el mismo acceso
-                por teclado sin anidar los botones de RSVP dentro de otro botón. */}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation()
-                onSelect(event)
-              }}
-              className="cursor-pointer text-left"
-            >
-              {event.title}
-            </button>
-          </h3>
-        </div>
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+          style={{ backgroundColor: `${accent}1A`, color: accent }}
+        >
+          <Icon size={17} strokeWidth={1.9} />
+        </span>
 
-        <div className="flex shrink-0 items-center gap-1.5">
-          {phase === 'live' && (
-            <span className="flex items-center gap-1.5 rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-2.5 py-0.5 text-xs font-semibold text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300">
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 animate-pulse rounded-full bg-brand"
-              />
-              {t('events.live', 'En vivo')}
-            </span>
-          )}
-          {event.is_official && (
-            <span className="rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-0.5 text-xs font-semibold text-blue-600 dark:border-blue-900/40 dark:bg-blue-950/30 dark:text-blue-400">
-              {t('events.official', 'Oficial')}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div className="flex flex-col gap-1.5 text-xs font-medium text-stone-500 dark:text-stone-400">
-        {event.starts_at && (
-          <div className="flex items-center gap-1.5">
-            <Clock size={14} aria-hidden="true" className="shrink-0" />
-            <span className="tabular-nums">
-              {time(event.starts_at)}
-              {event.ends_at && ` - ${time(event.ends_at)}`}
-            </span>
-          </div>
-        )}
-        {facultyName && (
-          <div className="flex items-center gap-1.5">
-            <MapPin size={14} aria-hidden="true" className="shrink-0" />
-            <span className="truncate">{facultyName}</span>
-          </div>
-        )}
-        {showRsvp && (
-          <div className="flex items-center gap-1.5">
-            <Users size={14} aria-hidden="true" className="shrink-0" />
-            {isOrganizer ? (
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-2">
+            <h3 className="m-0 min-w-0 flex-1 text-left text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-[var(--events-ink)] transition-colors group-hover:text-[var(--events-red)]">
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation()
-                  onShowAttendees(event)
+                  onSelect(event)
                 }}
-                className="cursor-pointer font-semibold text-brand hover:underline"
+                className="cursor-pointer border-0 bg-transparent p-0 text-left font-semibold text-inherit"
               >
-                {t('events.attendeesGoing', {
-                  count: rsvpCount?.going ?? 0,
-                  defaultValue: `${rsvpCount?.going ?? 0} van`,
-                })}
-                {(rsvpCount?.interested ?? 0) > 0 &&
-                  ` · ${t('events.attendeesInterested', {
-                    count: rsvpCount?.interested ?? 0,
-                    defaultValue: `${rsvpCount?.interested ?? 0} interesados`,
-                  })}`}
+                {event.title}
               </button>
-            ) : (
-              <span>
-                {t('events.attendeesPublic', {
-                  count: totalRsvp,
-                  defaultValue: `${totalRsvp} personas apuntadas`,
-                })}
-              </span>
+            </h3>
+
+            {(phase === 'live' || event.is_official) && (
+              <div className="flex shrink-0 items-center gap-2 pt-0.5">
+                {phase === 'live' && (
+                  <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--events-red)]">
+                    <span
+                      aria-hidden="true"
+                      className="h-1.5 w-1.5 animate-pulse rounded-full bg-[var(--events-red)]"
+                    />
+                    {t('events.live', 'En vivo')}
+                  </span>
+                )}
+                {event.is_official && (
+                  <span className="rounded-full bg-[var(--events-wash)] px-2 py-0.5 text-[11px] font-semibold text-[var(--events-ink)]">
+                    {t('events.official', 'Oficial')}
+                  </span>
+                )}
+              </div>
             )}
           </div>
-        )}
-        {scheduleCount > 0 && (
-          <div className="flex items-center gap-1.5">
-            <CalendarClock size={14} aria-hidden="true" className="shrink-0" />
-            <span>
-              {t('pin.schedule', 'Programa')} ·{' '}
-              {t('pin.scheduleBlocks', {
-                count: scheduleCount,
-                defaultValue: `${scheduleCount} bloques`,
-              })}
-            </span>
+
+          <div className="mt-1.5 flex flex-col gap-1 text-[12.5px] text-[var(--events-quiet)]">
+            {event.starts_at && (
+              <div className="flex items-center gap-1.5">
+                <Clock size={13} aria-hidden="true" className="shrink-0 opacity-80" />
+                <span className="tabular-nums">
+                  {time(event.starts_at)}
+                  {event.ends_at && ` – ${time(event.ends_at)}`}
+                </span>
+              </div>
+            )}
+            {facultyName && (
+              <div className="flex items-center gap-1.5">
+                <MapPin size={13} aria-hidden="true" className="shrink-0 opacity-80" />
+                <span className="truncate">{facultyName}</span>
+              </div>
+            )}
+            {showRsvp && (
+              <div className="flex items-center gap-1.5">
+                <Users size={13} aria-hidden="true" className="shrink-0 opacity-80" />
+                {isOrganizer ? (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      onShowAttendees(event)
+                    }}
+                    className="cursor-pointer border-0 bg-transparent p-0 font-semibold text-[var(--events-red)] hover:underline"
+                  >
+                    {t('events.attendeesGoing', {
+                      count: rsvpCount?.going ?? 0,
+                      defaultValue: `${rsvpCount?.going ?? 0} van`,
+                    })}
+                    {(rsvpCount?.interested ?? 0) > 0 &&
+                      ` · ${t('events.attendeesInterested', {
+                        count: rsvpCount?.interested ?? 0,
+                        defaultValue: `${rsvpCount?.interested ?? 0} interesados`,
+                      })}`}
+                  </button>
+                ) : (
+                  <span className="tabular-nums">
+                    {t('events.attendeesPublic', {
+                      count: totalRsvp,
+                      defaultValue: `${totalRsvp} personas apuntadas`,
+                    })}
+                  </span>
+                )}
+              </div>
+            )}
+            {scheduleCount > 0 && (
+              <div className="flex items-center gap-1.5">
+                <CalendarClock size={13} aria-hidden="true" className="shrink-0 opacity-80" />
+                <span className="tabular-nums">
+                  {t('pin.schedule', 'Programa')} ·{' '}
+                  {t('pin.scheduleBlocks', {
+                    count: scheduleCount,
+                    defaultValue: `${scheduleCount} bloques`,
+                  })}
+                </span>
+              </div>
+            )}
           </div>
-        )}
+        </div>
       </div>
 
-      <div className="flex gap-2 border-t border-warm pt-3">
+      <div className="flex gap-2 border-t border-[var(--events-line)] pt-3">
         <button
           type="button"
           aria-pressed={userStatus === 'going'}
+          data-variant="going"
+          data-active={userStatus === 'going'}
           onClick={(e) => {
             e.stopPropagation()
             onRSVPChange(event.id, userStatus === 'going' ? null : 'going')
           }}
-          className={`ui-press flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
-            userStatus === 'going'
-              ? 'bg-brand text-white shadow-xs'
-              : 'bg-subtle text-stone-700 hover:bg-[#e6e2d8] dark:text-stone-200 dark:hover:bg-white/[0.12]'
-          }`}
+          className="events-rsvp-btn ui-press border-0"
         >
           {userStatus === 'going' && (
             <Check size={14} aria-hidden="true" className="animate-scale-in" />
@@ -220,15 +221,13 @@ export function EventCard({
         <button
           type="button"
           aria-pressed={userStatus === 'interested'}
+          data-variant="interested"
+          data-active={userStatus === 'interested'}
           onClick={(e) => {
             e.stopPropagation()
             onRSVPChange(event.id, userStatus === 'interested' ? null : 'interested')
           }}
-          className={`ui-press flex h-10 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl text-xs font-semibold transition-colors ${
-            userStatus === 'interested'
-              ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-              : 'bg-subtle text-stone-700 hover:bg-[#e6e2d8] dark:text-stone-200 dark:hover:bg-white/[0.12]'
-          }`}
+          className="events-rsvp-btn ui-press border-0"
         >
           {userStatus === 'interested' && (
             <Check size={14} aria-hidden="true" className="animate-scale-in" />

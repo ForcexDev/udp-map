@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { PublicProfileModal } from '@/features/profile/PublicProfileModal'
-import { Check, Star, UserRound } from 'lucide-react'
+import { Check, Star } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
+import { UserAvatar } from '@/shared/ui/UserAvatar'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { useEventAttendees } from './useEvents'
+import './events.css'
 
 interface EventAttendeesDialogProps {
   /** El evento del que se pide la lista, o null para no pedir nada. */
@@ -37,43 +39,44 @@ export function EventAttendeesDialog({ pinId, eventTitle, onClose }: EventAttend
         onOpenChange={(open) => !open && onClose()}
         title={t('events.attendeesTitle', 'Quién va')}
         description={eventTitle}
+        contentClassName="events-shell !bg-[var(--events-paper)] border border-[var(--events-line)] sm:max-w-sm rounded-3xl shadow-2xl"
       >
         {error ? (
-          <p role="alert" className="text-sm font-medium text-red-500">
+          <p role="alert" className="text-[13.5px] font-medium text-[var(--events-red)]">
             {isUserFacingDbError(error) ? dbErrorMessage(error) : t('common.error')}
           </p>
         ) : isPending ? (
           <p
             role="status"
             aria-live="polite"
-            className="text-sm text-stone-500 dark:text-stone-400"
+            className="text-[13.5px] text-[var(--events-quiet)]"
           >
             {t('common.loading', 'Cargando…')}
           </p>
         ) : attendees.length === 0 ? (
-          <p className="text-sm text-stone-500 dark:text-stone-400">
+          <p className="text-[13.5px] text-[var(--events-quiet)]">
             {t('events.attendeesEmpty', 'Todavía no se ha apuntado nadie.')}
           </p>
         ) : (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-5">
             <Group
-              icon={<Check size={13} />}
+              icon={<Check size={13} aria-hidden="true" />}
               label={t('events.attendeesGoing', {
                 count: going.length,
                 defaultValue: `${going.length} van`,
               })}
               people={going}
-              accent="text-brand"
+              accent="text-[var(--events-red)]"
               onSelectPerson={setProfileId}
             />
             <Group
-              icon={<Star size={13} />}
+              icon={<Star size={13} aria-hidden="true" />}
               label={t('events.attendeesInterested', {
                 count: interested.length,
                 defaultValue: `${interested.length} interesados`,
               })}
               people={interested}
-              accent="text-stone-500 dark:text-stone-400"
+              accent="text-[var(--events-quiet)]"
               onSelectPerson={setProfileId}
             />
           </div>
@@ -98,34 +101,25 @@ function Group({ icon, label, people, accent, onSelectPerson }: GroupProps) {
   if (people.length === 0) return null
 
   return (
-    <section className="flex flex-col gap-2">
-      <h3 className={`m-0 flex items-center gap-1.5 text-xs font-bold ${accent}`}>
+    <section className="flex flex-col gap-1.5">
+      <h3 className={`m-0 flex items-center gap-1.5 text-[12px] font-semibold ${accent}`}>
         {icon}
         {label}
       </h3>
-      <ul className="m-0 flex list-none flex-col gap-1.5 p-0">
+      <ul className="m-0 list-none divide-y divide-[var(--events-line)] border-t border-[var(--events-line)] p-0">
         {people.map((person) => (
           <li key={person.user_id}>
-            {/* La fila abre el perfil. `PublicProfileModal` ya existía —lo usa
-                la tabla de líderes—, así que ver quién es alguien que va a tu
-                evento no necesitaba pantalla nueva, solo enchufarla. */}
             <button
               type="button"
               onClick={() => onSelectPerson(person.user_id)}
-              className="ui-press flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-xl px-2 py-1.5 text-left transition-colors hover:bg-subtle"
+              className="flex min-h-11 w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-1 py-2 text-left transition-colors hover:bg-[var(--events-wash)]"
             >
-              {person.avatar_url ? (
-                <img
-                  src={person.avatar_url}
-                  alt=""
-                  className="h-7 w-7 shrink-0 rounded-full object-cover"
-                />
-              ) : (
-                <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full bg-subtle text-stone-500 dark:text-stone-400">
-                  <UserRound size={14} aria-hidden="true" />
-                </span>
-              )}
-              <span className="truncate text-xs font-semibold text-stone-800 dark:text-stone-200">
+              <UserAvatar
+                name={person.name}
+                src={person.avatar_url}
+                className="h-7 w-7 shrink-0 text-[24px] ring-1 ring-[var(--events-line)]"
+              />
+              <span className="truncate text-[13.5px] font-medium text-[var(--events-ink)]">
                 {person.name ?? t('common.noName', 'Sin nombre')}
               </span>
             </button>

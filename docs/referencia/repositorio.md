@@ -426,11 +426,15 @@ el GC limpia archivos asociados a filas eliminadas. No confundas ambos dueños.
 `place_photos` representa galerías de facultad, edificio o área; no se heredan
 automáticamente las fotos entre recintos.
 
-`events/api` gestiona RSVP. `event_rsvp_counts` ofrece agregados públicos y
-`event_attendees` restringe nombres a autor o admin. `EventCard` usa
-`RSVP_PUBLIC_THRESHOLD` como decisión de interfaz; ni el umbral ni ocultar cero
-son la barrera de privacidad. `useMyEvents` lleva los eventos marcados al perfil.
-`EventCalendarDialog` permite salto de fecha; `EventsPage` es la agenda.
+`events/api` gestiona RSVP y `events/events.css` (ámbito `.events-shell`)
+aplica el lenguaje de papel, tinta y rojo UDP. `EventsPage` protege el RSVP
+con `guard('event.rsvp')`, avisa si falla o si un `?event=` ya venció, muestra
+«Quién va» al creador o a `admin` (coincidiendo con `event_attendees`) y
+agrupa eventos de varios días bajo la fecha filtrada. `event_rsvp_counts`
+ofrece agregados públicos y `event_attendees` restringe nombres a autor o
+admin. `EventCard` usa `RSVP_PUBLIC_THRESHOLD` como decisión de interfaz; ni
+el umbral ni ocultar cero son la barrera de privacidad. `useMyEvents` lleva
+los eventos marcados al perfil. `EventCalendarDialog` permite salto de fecha.
 
 ## Foro, perfiles y administración
 
