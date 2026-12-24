@@ -1,10 +1,6 @@
 <div align="center">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-hero-light.png" />
-  <img alt="UDP Map — El mapa colaborativo del campus de la Universidad Diego Portales" src="docs/assets/readme-hero-light.png" width="100%" />
-</picture>
+<img alt="UDP Map — El mapa colaborativo del campus de la Universidad Diego Portales" src="docs/assets/readme-hero-light.png" width="100%" />
 
 <br />
 
