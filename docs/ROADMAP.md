@@ -210,6 +210,13 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 - [ ] Cerrar literales ES/EN restantes en mapping, IndoorFields, Wayfinder,
       UpdatePrompt y formularios. `check:i18n` comprueba catálogos, no cobertura JSX.
 - [ ] Búsqueda de texto completo y tags en foro.
+- [ ] **Archivo e historial de eventos pasados (idea futura, evaluar costo de almacenamiento)**:
+      conservar eventos terminados junto con sus comentarios y métricas para que
+      no desaparezcan al expirar, mostrar en el perfil un contador de eventos a
+      los que asistió cada persona y permitir confirmar/desmarcar asistencia real
+      después del evento (los reportes efímeros pueden seguir expirando; los
+      eventos justifican historial). Evaluar con la universidad el impacto en
+      almacenamiento de fotos/filas antes de implementarlo.
 - [ ] Moderación con IA conserva la propuesta anterior: proveedor principal y
       respaldo, evaluación de falsos positivos y cola humana; necesita definición
       de alcance y verificación propia.

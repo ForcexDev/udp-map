@@ -24,7 +24,7 @@ export function ProfileTabs({
     <Tabs.Root value={value} onValueChange={onValueChange} className="mt-5">
       <Tabs.List className="hide-scrollbar flex gap-6 overflow-x-auto border-b border-[var(--profile-line)] px-5">
         <Tabs.Trigger value="reports" className="profile-tab">
-          {t('profile.tabs.reports', 'Reportes')}
+          {t('profile.tabs.reports', 'Pines')}
         </Tabs.Trigger>
         <Tabs.Trigger value="badges" className="profile-tab">
           {t('profile.tabs.badges', 'Insignias')}

@@ -143,7 +143,7 @@ export default defineConfig({
         // Lo que de verdad toca es reescalarla: a 800 px y en WebP son ~60 KB,
         // noventa veces menos, y entonces vuelve a caber en el precache sin
         // que nadie lo note.
-        globIgnores: ['**/fic.png'],
+        globIgnores: ['**/fic.png', '**/demo/**'],
         navigateFallback: '/index.html',
         runtimeCaching: [
           {

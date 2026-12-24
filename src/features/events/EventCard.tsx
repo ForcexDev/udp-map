@@ -6,6 +6,7 @@ import {
   Check,
   Clock,
   GraduationCap,
+  Images,
   Mic,
   MapPin,
   Sparkles,
@@ -72,6 +73,8 @@ export function EventCard({
   const time = (iso: string) =>
     new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit', hour12: false })
   const accent = cat?.color ?? '#c62030'
+  const photos = event.pin_photos ?? []
+  const coverPhoto = photos[0]?.url
 
   return (
     // role="button" y no <button>: la tarjeta contiene otros controles y no se
@@ -93,6 +96,23 @@ export function EventCard({
         phase === 'live' ? 'border-[var(--events-red)]/40' : 'border-[var(--events-line)]'
       }`}
     >
+      {coverPhoto && (
+        <div className="relative aspect-[16/9] max-h-[210px] w-full overflow-hidden rounded-xl bg-[var(--events-wash)]">
+          <img
+            src={coverPhoto}
+            alt={event.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.02]"
+          />
+          {photos.length > 1 && (
+            <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+              <Images size={11} aria-hidden="true" />
+              <span className="tabular-nums">{photos.length}</span>
+            </span>
+          )}
+        </div>
+      )}
+
       <div className="flex items-start gap-3">
         <span
           aria-hidden="true"

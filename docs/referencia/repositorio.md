@@ -427,8 +427,11 @@ el GC limpia archivos asociados a filas eliminadas. No confundas ambos dueños.
 automáticamente las fotos entre recintos.
 
 `events/api` gestiona RSVP y `events/events.css` (ámbito `.events-shell`)
-aplica el lenguaje de papel, tinta y rojo UDP. `EventsPage` protege el RSVP
-con `guard('event.rsvp')`, avisa si falla o si un `?event=` ya venció, muestra
+aplica el lenguaje de papel, tinta y rojo UDP. `EventCard` muestra la portada
+de `pin_photos` cuando existe (los afiches/fotos del modo demo viven en
+`public/demo/`, excluidos de `globIgnores` del precache PWA). `EventsPage`
+protege el RSVP con `guard('event.rsvp')`, filtra por facultad (partiendo en
+«Todas las facultades»), avisa si falla o si un `?event=` ya venció, muestra
 «Quién va» al creador o a `admin` (coincidiendo con `event_attendees`) y
 agrupa eventos de varios días bajo la fecha filtrada. `event_rsvp_counts`
 ofrece agregados públicos y `event_attendees` restringe nombres a autor o

@@ -100,6 +100,8 @@ const demoIndoorPin = (
     type?: PinType
     startsInHours?: number
     endsInHours?: number
+    photos?: string[]
+    creatorId?: string
   },
 ): Pin => ({
   id,
@@ -115,7 +117,7 @@ const demoIndoorPin = (
   area_id: null,
   room_code: opts?.room_code ?? null,
   building: null,
-  creator_id: 'demo-otro',
+  creator_id: opts?.creatorId ?? 'demo-otro',
   votes_up: Math.floor(Math.random() * 15),
   votes_down: Math.floor(Math.random() * 2),
   reports: 0,
@@ -125,7 +127,14 @@ const demoIndoorPin = (
   ends_at: opts?.endsInHours !== undefined ? hours(opts.endsInHours) : null,
   is_official: false,
   created_at: ago(Math.random() * 48),
-  pin_photos: [],
+  pin_photos: (opts?.photos ?? []).map((url, idx) => ({
+    id: `${id}-photo-${idx}`,
+    pin_id: id,
+    url,
+    width: 960,
+    height: 540,
+    created_at: ago(Math.random() * 12),
+  })),
 })
 
 const navSample = sampleRows('ingenieria')
@@ -284,6 +293,7 @@ export const demoDb = {
         startsInHours: -0.5,
         endsInHours: 1.5,
         description: 'Repaso certamen 2 en curso.',
+        photos: ['/demo/ayudantia-programacion.jpg'],
       },
     ),
 
@@ -363,6 +373,8 @@ export const demoDb = {
         startsInHours: -4,
         endsInHours: 20,
         description: 'Stands interactivos y maquetas 3D todo el día.',
+        photos: ['/demo/feria-innovacion.jpg'],
+        creatorId: 'demo-student',
       },
     ),
     demoIndoorPin(
@@ -451,6 +463,7 @@ export const demoDb = {
         startsInHours: 26,
         endsInHours: 30,
         description: 'Prototipos Arduino/ESP32.',
+        photos: ['/demo/workshop-robotica.jpg'],
       },
     ),
     demoIndoorPin(
@@ -461,7 +474,7 @@ export const demoDb = {
       FIC_LNG - 0.0001,
       3,
       72,
-      { description: 'Polerón negro talla L.' },
+      { description: 'Polerón negro talla L.', photos: ['/demo/poleron-udp.jpg'] },
     ),
 
     // 📍 PISO 4 (7 pines - Bien repartidos)
@@ -604,6 +617,7 @@ export const demoDb = {
         startsInHours: 216,
         endsInHours: 221,
         description: 'Panel expertos industria.',
+        photos: ['/demo/conferencia-software.jpg'],
       },
     ),
 
@@ -616,7 +630,7 @@ export const demoDb = {
       FIC_LNG + 0.0001,
       -1,
       720,
-      { description: 'Conecta del -3 al 5.' },
+      { description: 'Conecta del -3 al 5.', creatorId: 'demo-student' },
     ),
     demoIndoorPin(
       'fic-agua-s1',
@@ -729,6 +743,7 @@ export const demoDb = {
         startsInHours: 1,
         endsInHours: 5,
         description: 'Premios a los primeros lugares.',
+        photos: ['/demo/torneo-ping-pong.jpg'],
       },
     ),
     demoIndoorPin(
@@ -751,7 +766,11 @@ export const demoDb = {
       FIC_LNG + 0.0,
       -3,
       12,
-      { description: 'Menú completo $2.500.' },
+      {
+        description: 'Menú completo $2.500.',
+        photos: ['/demo/casino-fic.jpg'],
+        creatorId: 'demo-student',
+      },
     ),
     demoIndoorPin(
       'fic-empanadas-s3',
@@ -805,6 +824,20 @@ export const demoDb = {
     ),
   ] as Pin[],
   comments: new Map<string, PinComment[]>([
+    [
+      'fic-evento-2',
+      [
+        {
+          id: 'c-feria-1',
+          parent_comment_id: null,
+          pin_id: 'fic-evento-2',
+          author_id: 'demo-otro',
+          author_name: 'Sofía V.',
+          body: '¡Están buenísimos los prototipos del patio!',
+          created_at: ago(0.8),
+        },
+      ],
+    ],
     [
       'r-monster',
       [

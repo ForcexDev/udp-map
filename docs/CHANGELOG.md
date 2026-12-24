@@ -1,5 +1,7 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- Las tarjetas de **Eventos** ahora muestran la foto o afiche de portada del evento (con contador si hay varias), se agregó un filtro por facultad (con «Todas las facultades» por defecto) y en **Perfil** la pestaña `Reportes` pasa a llamarse `Pines` porque reúne lugares, eventos y reportes creados. El modo demo incluye fotos locales realistas en `public/demo/` (excluidas del precache PWA).
+
 - Eventos rediseñado con el estilo editorial de Avisos, Foro, Perfil y Administración (tarjetas limpias con icono de categoría, pestañas de rango arriba de `En vivo ahora` con conteo por sección y sin doble línea divisoria, calendario con mes bien escrito y lista de asistentes con avatar). Además, ahora pide iniciar sesión a invitados y avisa si falla el RSVP, notifica si un enlace `?event=` ya expiró, permite a administración ver «Quién va», agrupa correctamente los eventos de varios días al filtrar por fecha y reparte los eventos demo en distintas fechas para probar los filtros.
 - Nuevo icono de puesto/stand para la categoría `Feria` en mapa, Nuevo Pin, Filtros, Perfil y Eventos.
 - Perfil rediseñado con el estilo editorial de Avisos, Foro y Administración: cabecera con icono de carrera y facultad en dos líneas, tarjetas limpias con icono de categoría SVG en `Reportes` (con enlace real desde el contador de comentarios al mapa), margen derecho cómodo en `Karma` de `Clasificación`, insignias sin cajas pesadas y modal de edición más simple.

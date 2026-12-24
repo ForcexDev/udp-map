@@ -14,6 +14,9 @@ import { EventCard } from './EventCard'
 import { EventCalendarDialog } from './EventCalendarDialog'
 import { EventAttendeesDialog } from './EventAttendeesDialog'
 import { useAuthStore } from '@/features/auth/authStore'
+import { useFaculties } from '@/shared/data/facultyStore'
+import { localizedName } from '@/shared/utils/localized'
+import { CustomSelect } from '@/shared/ui/CustomSelect'
 import type { Pin } from '@/shared/types/database'
 import './events.css'
 
@@ -44,11 +47,13 @@ export function EventsPage() {
   const rsvpMutation = useSetRSVP()
 
   const [range, setRange] = useState<Range>('all')
+  const [facultyFilter, setFacultyFilter] = useState<string>('all')
   const [pickedDay, setPickedDay] = useState<Date | null>(null)
   const [calendarOpen, setCalendarOpen] = useState(false)
   const [attendeesOf, setAttendeesOf] = useState<Pin | null>(null)
   const userId = useAuthStore((s) => s.user?.id)
   const role = useAuthStore((s) => s.role)
+  const faculties = useFaculties()
 
   // usePins ya descarta lo vencido y un evento vence al terminar, así que aquí
   // solo llegan eventos por venir o en curso: no hace falta filtrar el pasado.
@@ -103,17 +108,35 @@ export function EventsPage() {
   const canSeeAttendees = (event: Pin) =>
     Boolean(userId) && (event.creator_id === userId || role === 'admin')
 
+  const facultyEvents = useMemo(
+    () =>
+      facultyFilter === 'all' ? events : events.filter((e) => e.faculty_id === facultyFilter),
+    [events, facultyFilter],
+  )
+
   const liveEvents = useMemo(
-    () => events.filter((e) => eventPhase(e.starts_at, e.ends_at, now) === 'live'),
-    [events, now],
+    () => facultyEvents.filter((e) => eventPhase(e.starts_at, e.ends_at, now) === 'live'),
+    [facultyEvents, now],
   )
 
   // Lo que está en vivo ya tiene su franja arriba; repetirlo en la agenda solo
   // pondría la misma tarjeta dos veces en pantalla.
   const upcoming = useMemo(
-    () => events.filter((e) => eventPhase(e.starts_at, e.ends_at, now) !== 'live'),
-    [events, now],
+    () => facultyEvents.filter((e) => eventPhase(e.starts_at, e.ends_at, now) !== 'live'),
+    [facultyEvents, now],
   )
+
+  const facultyOptions = useMemo(() => {
+    const sorted = [...faculties].sort((a, b) =>
+      localizedName(a, i18n.language).localeCompare(localizedName(b, i18n.language), i18n.language, {
+        sensitivity: 'base',
+      }),
+    )
+    return [
+      { value: 'all', label: t('events.allFaculties', 'Todas las facultades') },
+      ...sorted.map((f) => ({ value: f.id, label: localizedName(f, i18n.language) })),
+    ]
+  }, [faculties, i18n.language, t])
 
   const filtered = useMemo(() => {
     if (pickedDay) {
@@ -245,7 +268,7 @@ export function EventsPage() {
 
             {/* Pestañas de rango arriba del listado (como Foro y Perfil), con el
                 botón de calendario fijo fuera del scroll horizontal. */}
-            <div className="mb-5 flex items-end justify-between gap-3 border-b border-[var(--events-line)]">
+            <div className="mb-3 flex items-end justify-between gap-3 border-b border-[var(--events-line)]">
               <div className="hide-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto">
                 {pickedDay ? (
                   <button
@@ -285,6 +308,31 @@ export function EventsPage() {
                 <CalendarDays size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{t('events.goToDate', 'Ir a una fecha')}</span>
               </button>
+            </div>
+
+            {/* Filtro por facultad: arranca siempre en "Todas las facultades"
+                para no esconder actividades abiertas de otras sedes. */}
+            <div className="mb-5 flex items-center gap-2">
+              <CustomSelect
+                options={facultyOptions}
+                value={facultyFilter}
+                onChange={setFacultyFilter}
+                searchable
+                searchPlaceholder={t('events.searchFaculty', 'Buscar facultad…')}
+                className="w-full sm:w-auto sm:min-w-[240px] sm:max-w-xs"
+                buttonClassName="!h-9 !rounded-full !border-[var(--events-line)] !bg-[var(--events-surface)] !px-3.5 !text-[12.5px] !font-medium !text-[var(--events-ink)] !shadow-none"
+              />
+              {facultyFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFacultyFilter('all')}
+                  aria-label={t('events.clearFaculty', 'Ver todas las facultades')}
+                  title={t('events.clearFaculty', 'Ver todas las facultades')}
+                  className="events-icon-btn ui-press shrink-0 border-0 bg-transparent"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              )}
             </div>
 
             {/* En vivo: se muestra primero bajo los filtros; al elegir una fecha
@@ -332,8 +380,8 @@ export function EventsPage() {
                   {t('events.noEventsTitle', 'No hay eventos por aquí')}
                 </h3>
                 <p className="m-0 text-[13.5px] text-[var(--events-quiet)]">
-                  {pickedDay || range !== 'all'
-                    ? t('events.noEventsInRange', 'Prueba con otro rango de fechas.')
+                  {pickedDay || range !== 'all' || facultyFilter !== 'all'
+                    ? t('events.noEventsInRange', 'Prueba con otro rango de fechas o facultad.')
                     : t('events.noEventsDesc', '¡Crea el primero y aparecerá en el mapa!')}
                 </p>
               </div>
@@ -374,7 +422,7 @@ export function EventsPage() {
       <EventCalendarDialog
         open={calendarOpen}
         onOpenChange={setCalendarOpen}
-        events={events}
+        events={facultyEvents}
         selectedDay={pickedDay}
         onSelectDay={setPickedDay}
       />
