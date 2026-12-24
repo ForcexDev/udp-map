@@ -7,7 +7,7 @@
 
 ## Antes de trabajar y de cerrar un cambio
 
-Lee el [índice documental](docs/README.md). El plan vivo es `docs/ROADMAP.md`;
+Lee el [índice documental](docs/README.md). El roadmap es `docs/ROADMAP.md`;
 para ubicar código, usa `docs/referencia/repositorio.md`. Si no te indican una
 tarea, ofrece los pendientes del plan antes de proponer otra.
 

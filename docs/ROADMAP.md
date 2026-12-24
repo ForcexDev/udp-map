@@ -1,4 +1,4 @@
-# Plan vivo
+# Roadmap
 
 Pendientes y decisiones abiertas. La implementación actual se explica en las
 [referencias](README.md#que-leer), los motivos en
@@ -273,4 +273,4 @@ Cerrar exige implementación y comprobación del alcance declarado. Separar
 pendientes de código, trabajo humano y pruebas remotas evita confundirlos.
 No se reabren rótulos antiguos sin definición de terminado, como «AA final»:
 si se retoman, se escribe el criterio concreto. Las decisiones cerradas y sus
-motivos siguen en los destinos enlazados, no en casillas repetidas del plan vivo.
+motivos siguen en los destinos enlazados, no en casillas repetidas del roadmap.

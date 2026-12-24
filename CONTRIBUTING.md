@@ -6,7 +6,7 @@ del campus, traducciones o reportes de errores.
 
 ## Antes de empezar
 
-1. Revisa el [plan vivo](docs/ROADMAP.md) para ver qué está pendiente y evitar
+1. Revisa el [roadmap](docs/ROADMAP.md) para ver qué está pendiente y evitar
    duplicar trabajo.
 2. Lee las reglas base en [CLAUDE.md](CLAUDE.md) (y la referencia de código en
    [docs/referencia/repositorio.md](docs/referencia/repositorio.md)).

@@ -154,14 +154,14 @@ Detalles adicionales en la guía de [validación](docs/guias/validacion.md).
 
 Se aceptan aportes de estudiantes y de la comunidad: desde corregir una dirección o un código de sala hasta mejorar flujos, traducciones o accesibilidad.
 
-1. Revisa el [plan vivo](docs/ROADMAP.md) para elegir un pendiente.
+1. Revisa el [roadmap](docs/ROADMAP.md) para elegir un pendiente.
 2. Lee [CONTRIBUTING.md](CONTRIBUTING.md) y las reglas del repositorio en [CLAUDE.md](CLAUDE.md).
 3. Abre un Pull Request con cambios acotados y capturas si tocas interfaz.
 
 ## Documentación
 
 - [Índice documental](docs/README.md) — orientación general de guías y referencias
-- [Plan vivo](docs/ROADMAP.md) — pendientes y decisiones abiertas
+- [Roadmap](docs/ROADMAP.md) — pendientes y decisiones abiertas
 - [Referencia del repositorio](docs/referencia/repositorio.md) — rutas, módulos y responsabilidades
 - [Base de datos](docs/referencia/base-de-datos.md) — esquema, RLS, RPC y discrepancias
 - [Salas y direcciones](docs/referencia/salas.md) — convenciones y fuentes externas
