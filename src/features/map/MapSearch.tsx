@@ -1,6 +1,7 @@
-import { Fragment, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Copy, Building2, DoorOpen, MapPin, Search, X, type LucideIcon } from 'lucide-react'
+import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { useMapping } from '@/features/mapping/useMapping'
 import { getAreaStyle } from '@/features/mapping/areaStyles'
@@ -12,7 +13,6 @@ import { roomSubtitle } from './roomSubtitle'
 import { normalizePlace, searchPlaces } from './placeSearch'
 
 type Row = {
-  heading?: string
   title: string
   subtitle: string
   Icon: LucideIcon
@@ -31,7 +31,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
   const listId = useId()
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
-  const visible = inline || open
+  const visible = open
 
   function close() {
     setOpen(false)
@@ -60,35 +60,151 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
     )
   }
 
+  async function copy(address: string) {
+    try {
+      await navigator.clipboard.writeText(address)
+      useUIStore.getState().showToast(t('map.addressCopied', 'Dirección copiada'))
+    } catch {
+      useUIStore.getState().showToast(t('map.copyFailed', 'No se pudo copiar la dirección'))
+    }
+  }
+
+  function selectFaculty(faculty: (typeof faculties)[number]) {
+    fly(faculty.lat, faculty.lng, faculty.id, 17)
+    useUIStore.getState().selectFaculty(faculty.id)
+    onSelect?.()
+  }
+
+  if (inline) {
+    const label = t('map.searchPlaces', 'Facultad o dirección')
+    const matches = searchPlaces(faculties, [], query, i18n.language, 'faculties')
+    return (
+      <div className="pb-4">
+        <h4 className="mb-2 text-xs font-bold uppercase tracking-wide">
+          {t('sidebar.faculties', 'Facultades')}
+        </h4>
+        <div className="relative">
+          <Search
+            size={16}
+            aria-hidden
+            className="absolute top-1/2 left-4 -translate-y-1/2 text-stone-400"
+          />
+          <input
+            aria-label={label}
+            placeholder={label}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') setQuery('')
+              if (e.key === 'Enter' && matches[0]?.faculty) selectFaculty(matches[0].faculty)
+            }}
+            className="w-full rounded-2xl border border-warm bg-card px-11 py-3 text-sm font-medium"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label={t('map.clearSearch', 'Borrar búsqueda')}
+              className="absolute right-1 top-1/2 grid size-10 -translate-y-1/2 place-items-center"
+              onClick={() => setQuery('')}
+            >
+              <X size={16} />
+            </button>
+          )}
+        </div>
+        {CAMPUSES.map((campus) => {
+          const group = matches.filter((p) => p.faculty?.campus_id === campus.id)
+          if (!group.length) return null
+          return (
+            <section key={campus.id} className="mt-6">
+              <h5 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+                {campus.name}
+              </h5>
+              {group.map(
+                ({ faculty, title, address }) =>
+                  faculty && (
+                    <div key={faculty.id} className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() => selectFaculty(faculty)}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-card"
+                      >
+                        <img
+                          src="/udp-shield.png"
+                          alt=""
+                          className="size-8 shrink-0 object-contain opacity-90 dark:invert"
+                        />
+                        <span className="text-sm font-semibold leading-tight">
+                          {title}
+                          {address && (
+                            <span className="mt-1 block text-xs font-medium text-stone-600 dark:text-stone-400">
+                              {address}
+                            </span>
+                          )}
+                        </span>
+                      </button>
+                      {address && (
+                        <button
+                          type="button"
+                          onClick={() => void copy(address)}
+                          aria-label={t('map.copyAddress', 'Copiar dirección') + ' ' + address}
+                          title={t('map.copyAddress', 'Copiar dirección')}
+                          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-stone-500 hover:bg-card dark:text-stone-400"
+                        >
+                          <Copy size={15} />
+                        </button>
+                      )}
+                    </div>
+                  ),
+              )}
+            </section>
+          )
+        })}
+        {!matches.length && (
+          <p role="status" className="py-6 text-center text-sm">
+            {t('map.noResults', 'Sin resultados')}
+          </p>
+        )}
+      </div>
+    )
+  }
+
   function getRows(): Row[] {
     const places = searchPlaces(faculties, mapping.buildings, query, i18n.language)
-    const grouped = inline && !query.trim()
-    if (grouped) places.sort((a, b) => a.campus.localeCompare(b.campus, 'es'))
-    const rows: Row[] = places.map(
-      ({ faculty, building, address, campus, title, byAddress }, index) => ({
-        heading: grouped && places[index - 1]?.campus !== campus ? campus : undefined,
-        title: byAddress ? address : title,
-        subtitle: byAddress ? title : [address, !grouped && campus].filter(Boolean).join(' · '),
-        Icon: building ? Building2 : MapPin,
-        copyAddress: !faculty && !building ? address : undefined,
-        open: () => {
-          if (faculty) {
-            fly(faculty.lat, faculty.lng, faculty.id, 17)
-            useUIStore.getState().selectFaculty(faculty.id)
-          } else if (building) {
-            const [lng, lat] = polygonCentroid(building.footprint)
-            fly(lat, lng, building.faculty_id, 19)
-          }
-        },
-      }),
-    )
+    const rows: Row[] = places.map(({ faculty, building, address, campus, title, byAddress }) => ({
+      title: byAddress ? address : title,
+      subtitle: [
+        building?.short_name,
+        byAddress ? title : address,
+        !byAddress && !building?.short_name && campus,
+      ]
+        .filter(Boolean)
+        .join(' · '),
+      Icon: building ? Building2 : MapPin,
+      copyAddress: !faculty && !building ? address : undefined,
+      open: () => {
+        if (faculty) {
+          selectFaculty(faculty)
+        } else if (building) {
+          const [lng, lat] = polygonCentroid(building.footprint)
+          fly(lat, lng, building.faculty_id, 19)
+        }
+      },
+    }))
     const q = normalizePlace(query)
     if (q.length < 2) return rows
     if (pins) {
-      const rooms = searchRooms(pins, query).map((pin) => ({
+      const namedPlaces = pins
+        .filter(
+          (pin) => pin.type === 'place' && !pin.room_code && normalizePlace(pin.title).includes(q),
+        )
+        .slice(0, 8)
+      const rooms = [...searchRooms(pins, query), ...namedPlaces].map((pin) => ({
         title: pin.title,
-        subtitle: roomSubtitle(pin, faculties, i18n.language),
-        Icon: DoorOpen,
+        subtitle: pin.room_code
+          ? roomSubtitle(pin, faculties, i18n.language)
+          : (faculties.find((f) => f.id === pin.faculty_id)?.name ??
+            t('sidebar.places', 'Lugares')),
+        Icon: pin.room_code ? DoorOpen : MapPin,
         open: () => {
           fly(pin.lat, pin.lng, pin.faculty_id, 20, pin.floor)
           useUIStore.getState().selectPin(pin.id)
@@ -112,16 +228,14 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
         },
       })
     }
-    return rows
+    return rows.sort((a, b) => Number(!!a.copyAddress) - Number(!!b.copyAddress))
   }
 
   const rows = visible ? getRows() : []
-  const placeholder = inline
-    ? t('map.searchPlaces', 'Facultad o dirección')
-    : t('map.searchAll', 'Sala, facultad o dirección')
+  const placeholder = t('map.searchAll', 'Sala, facultad o dirección')
   return (
     <div
-      className={inline ? 'relative pb-8' : 'relative z-50 min-w-0 flex-1 sm:max-w-md'}
+      className="relative z-50 min-w-0 flex-1 sm:max-w-md"
       onBlur={(e) => {
         if (!e.currentTarget.contains(e.relatedTarget)) {
           setOpen(false)
@@ -130,7 +244,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
       }}
     >
       <div
-        className={`flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 focus-within:ring-2 focus-within:ring-[#C22B38]/30 ${inline ? 'bg-card border border-warm' : 'glass-hud premium-shadow'}`}
+        className={`flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 focus-within:ring-2 focus-within:ring-[#C22B38]/30 glass-hud premium-shadow`}
       >
         <Search size={17} aria-hidden className="shrink-0 text-stone-500 dark:text-stone-400" />
         <input
@@ -149,7 +263,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
           value={query}
           onFocus={() => {
             setOpen(true)
-            if (!inline) useUIStore.getState().selectPin(null)
+            useUIStore.getState().selectPin(null)
           }}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -162,7 +276,6 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
             if (e.key === 'Escape') {
               e.preventDefault()
               close()
-              if (inline) setQuery('')
             }
             if (!rows.length) return
             if (e.key === 'Enter') {
@@ -183,7 +296,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
           }}
           className="min-w-0 flex-1 truncate bg-transparent text-[13px] sm:text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:placeholder:text-stone-400 outline-none"
         />
-        {(query || (open && !inline)) && (
+        {(query || open) && (
           <button
             type="button"
             aria-label={
@@ -211,72 +324,53 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
           aria-label={placeholder}
           onMouseDown={(e) => e.preventDefault()}
           className={
-            inline
-              ? 'mt-3'
-              : 'absolute left-0 top-[52px] w-[calc(100vw-1.5rem)] sm:w-full max-h-[min(46dvh,355px)] overflow-y-auto overscroll-contain rounded-2xl border border-warm bg-white dark:bg-[#191d25] premium-shadow p-1.5 no-scrollbar'
+            'absolute left-0 top-[52px] w-[calc(100vw-1.5rem)] sm:w-full max-h-[min(46dvh,355px)] overflow-y-auto overscroll-contain rounded-2xl border border-warm bg-white dark:bg-[#191d25] premium-shadow p-1.5 no-scrollbar'
           }
         >
-          {rows.map(({ heading, title, subtitle, Icon, copyAddress, open: select }, index) => {
+          {rows.map(({ title, subtitle, Icon, copyAddress, open: select }, index) => {
             return (
-              <Fragment key={index}>
-                {heading && (
-                  <div
-                    role="presentation"
-                    className="px-3 pb-1 pt-5 text-[11px] font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400"
-                  >
-                    {heading}
-                  </div>
-                )}
-                <button
-                  id={listId + '-' + index}
-                  role="option"
-                  aria-selected={index === active}
-                  tabIndex={-1}
-                  type="button"
-                  onClick={async () => {
-                    if (copyAddress) {
-                      try {
-                        await navigator.clipboard.writeText(copyAddress)
-                        useUIStore.getState().showToast(t('map.addressCopied', 'Dirección copiada'))
-                      } catch {
-                        useUIStore
-                          .getState()
-                          .showToast(t('map.copyFailed', 'No se pudo copiar la dirección'))
-                      }
-                      return
-                    }
-                    select?.()
-                    close()
-                    setQuery('')
-                    onSelect?.()
-                  }}
-                  className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-stone-100 aria-selected:bg-stone-100 dark:hover:bg-white/5 dark:aria-selected:bg-white/5"
-                >
-                  <Icon
-                    size={17}
-                    strokeWidth={1.7}
-                    aria-hidden
-                    className="shrink-0 text-stone-500 dark:text-stone-400 group-aria-selected:text-[#d1232a]"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-[13px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
-                      {title}
-                    </span>
-                    <span className="mt-0.5 block text-xs leading-snug text-stone-600 dark:text-stone-400">
-                      {subtitle}
-                    </span>
+              <button
+                key={index}
+                id={listId + '-' + index}
+                role="option"
+                aria-selected={index === active}
+                tabIndex={-1}
+                type="button"
+                onClick={async () => {
+                  if (copyAddress) {
+                    await copy(copyAddress)
+                    return
+                  }
+                  select?.()
+                  close()
+                  setQuery('')
+                }}
+                className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-stone-100 aria-selected:bg-stone-100 dark:hover:bg-white/5 dark:aria-selected:bg-white/5"
+              >
+                <Icon
+                  size={17}
+                  strokeWidth={1.7}
+                  aria-hidden
+                  className="shrink-0 text-stone-500 dark:text-stone-400 group-aria-selected:text-[#d1232a]"
+                />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[13px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
+                    {title}
                   </span>
-                  {copyAddress && (
-                    <span
-                      className="flex items-center gap-1 text-[11px] font-medium text-stone-600 dark:text-stone-400"
-                      title={t('map.copyAddress', 'Copiar dirección')}
-                    >
-                      <Copy size={13} aria-hidden />
-                      {t('map.copy', 'Copiar')}
-                    </span>
-                  )}
-                </button>
-              </Fragment>
+                  <span className="mt-0.5 block text-xs leading-snug text-stone-600 dark:text-stone-400">
+                    {subtitle}
+                  </span>
+                </span>
+                {copyAddress && (
+                  <span
+                    className="flex items-center gap-1 text-[11px] font-medium text-stone-600 dark:text-stone-400"
+                    title={t('map.copyAddress', 'Copiar dirección')}
+                  >
+                    <Copy size={13} aria-hidden />
+                    {t('map.copy', 'Copiar')}
+                  </span>
+                )}
+              </button>
             )
           })}
           {!rows.length && (

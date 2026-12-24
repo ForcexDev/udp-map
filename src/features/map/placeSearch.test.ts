@@ -81,6 +81,34 @@ describe('Directorio UDP', () => {
     expect(result).not.toHaveProperty('url')
     expect(search('E278B')[0].title).toBe('Estudios Generales')
   })
+  it('limita el menú lateral a fichas navegables incluso con búsqueda', () => {
+    expect(searchPlaces(FACULTIES, [], 'fic', 'es', 'faculties').map((r) => r.faculty?.id)).toEqual(
+      ['ingenieria'],
+    )
+    expect(searchPlaces(FACULTIES, [], 'Admisión', 'es', 'faculties')).toEqual([])
+    expect(search('').every((r) => r.faculty)).toBe(true)
+  })
+  it('busca anexos por el código o la calle sin mover la ubicación al edificio principal', () => {
+    const { building } = sampleRows('ingenieria')
+    const study = { ...building, id: 'study', name: 'Salas de Estudio', short_name: 'V432-SE' }
+    const astro = { ...building, id: 'astro', name: 'Astronomía', short_name: 'V432-ASTRO' }
+    for (const q of [
+      'sala de estudio',
+      'salas de estudio',
+      'Vergara 432 S',
+      'V432-SE',
+      'Vergara 432 SE',
+    ]) {
+      const results = searchPlaces(FACULTIES, [building, study, astro], q, 'es')
+      expect(results[0]?.building?.id, q).toBe('study')
+      expect(results.some((r) => r.building?.id === 'astro')).toBe(false)
+    }
+    expect(
+      searchPlaces(FACULTIES, [building, study, astro], 'Vergara 432', 'es').map(
+        (r) => r.building?.id,
+      ),
+    ).toEqual([building.id, 'astro', 'study'])
+  })
   it('respeta las altas y bajas del catálogo y busca en ambos idiomas', () => {
     const custom = {
       ...FACULTIES[0],

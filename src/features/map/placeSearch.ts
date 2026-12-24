@@ -10,13 +10,26 @@ export function normalizePlace(value: string) {
     .replace(/\b(?:avenida|avda|av|calle|nro|numero|n[°º]|n(?=\s*\d))(?=[^a-z]|$)/g, ' ')
     .replace(/\bejercito\s+libertador\b/g, 'ejercito')
     .replace(/\brodriguez\s+sur\b/g, 'rodriguez')
+    .replace(/\bsalas\b/g, 'sala')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
   return text || (/^(av|avda|avenida)\.?$/i.test(value.trim()) ? 'av' : '')
 }
 
+// Los anexos como V432-SE se buscan también por «Vergara 432 SE».
+// El prefijo solo amplía la búsqueda. El destino siempre es la huella propia.
+function buildingAddress(b: Building) {
+  const code = b.short_name?.toUpperCase().match(/^([A-Z]\d+)-.+/)?.[1]
+  if (!code) return
+  return udpAddresses.find(
+    (a) => (a.parent ?? a.faculty) === b.faculty_id && a.aliases.includes(code),
+  )
+}
+
 function buildingLabels(b: Building) {
-  return [b.name, b.short_name || '', ...b.aliases].filter(Boolean)
+  const address = buildingAddress(b)
+  const expanded = address && b.short_name ? b.short_name.replace(/^[^-]+/, address.street) : ''
+  return [b.name, b.short_name || '', ...b.aliases, expanded].filter(Boolean)
 }
 
 function findBuilding(entry: CampusAddress, buildings: Building[]) {
@@ -49,12 +62,18 @@ export function searchPlaces(
   buildings: Building[],
   raw: string,
   language: string,
+  scope: 'map' | 'faculties' = 'map',
 ) {
   const q = normalizePlace(raw)
   const words = q.split(' ').filter((w) => w !== 'udp')
   if (raw.trim() && !q) return []
   const results: PlaceResult[] = []
   const used = new Set<string>()
+  // «FIC» también aparece dentro de «oficina» y «edificio».
+  const matchesWords = (value: string) =>
+    words.every((word) =>
+      /^[a-z]{1,3}$/.test(word) ? (' ' + value).includes(' ' + word) : value.includes(word),
+    )
 
   function add(entry: CampusAddress | undefined, faculty?: Faculty, building?: Building) {
     const parent = faculties.find((f) => f.id === (entry?.parent ?? building?.faculty_id))
@@ -63,7 +82,7 @@ export function searchPlaces(
         (c) => c.id === (faculty?.campus_id ?? parent?.campus_id ?? entry?.campus ?? 'ejercito'),
       )?.name ?? ''
     const title = faculty ? localizedName(faculty, language) : (entry?.unit ?? building?.name ?? '')
-    const street = entry?.street ?? ''
+    const street = entry?.street ?? (building && buildingAddress(building)?.street) ?? ''
     const labels = [
       title,
       street,
@@ -90,13 +109,9 @@ export function searchPlaces(
       ].join(' '),
     )
     const haystack = [...labels, ...streetLabels, context].join(' ')
-    // Las siglas cortas solo casan al inicio de palabra. «FIC» aparece
-    // también en «oficina» y «edificio».
-    const matches = words.every((w) =>
-      /^[a-z]{1,3}$/.test(w) ? (' ' + haystack).includes(' ' + w) : haystack.includes(w),
-    )
-    if (q && !exactAddress && !matches) return
-    const byAddress = exactAddress || (q.length >= 2 && streetLabels.some((s) => s.includes(q)))
+    if (q && !exactAddress && !matchesWords(haystack)) return
+    const byAddress =
+      !!entry && (exactAddress || (q.length >= 2 && streetLabels.some((s) => s.includes(q))))
     let score = 3
     if (!q || exactAddress || labels.includes(q)) score = 0
     else if (byAddress || labels.some((l) => l.startsWith(q))) score = 1
@@ -118,6 +133,8 @@ export function searchPlaces(
       f,
     )
   }
+  if (!q || scope === 'faculties')
+    return results.sort((a, b) => a.title.localeCompare(b.title, 'es'))
   for (const entry of udpAddresses) {
     if (!entry.unit) continue
     const building = findBuilding(entry, buildings)
@@ -134,7 +151,8 @@ export function searchPlaces(
         findBuilding(primary, [b])
       )
         continue
-      if (!buildingLabels(b).some((label) => normalizePlace(label).includes(q))) continue
+      const labels = buildingLabels(b).map(normalizePlace).join(' ')
+      if (!matchesWords(labels)) continue
       add(undefined, undefined, b)
     }
   }

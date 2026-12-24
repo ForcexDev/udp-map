@@ -122,7 +122,7 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       simultáneamente ficha del área y del pin.
 - [ ] Detalle por zoom facultad → edificio → pin y transiciones.
       No hay clustering completo por el hecho de reducir infraestructura.
-- [x] Búsqueda por calle, número y alias en el mapa y en Lugares. El mapa
+- [x] Búsqueda por calle, número y alias en el mapa y solo fichas de facultad en Lugares. El mapa
       también encuentra salas por código y muestra su facultad. Revisar la
       cobertura de [direcciones](referencia/repositorio.md#directorio-de-direcciones)
       al incorporar edificios.
