@@ -148,10 +148,14 @@ En modo instalado se omite la lámina de instalación y la quinta ofrece ambas s
 Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial` en el navegador.
 `map/TutorialModal.test.tsx` cubre el recorrido, los accesos y la instalación opcional.
 
-El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el contorno de `public/udp-logo.png`.
-El menú conserva la marca roja de `udp-logo-full.png` y aclara solo el nombre en modo
-oscuro. Con `node scripts/generate-icons.mjs`
-se regeneran ICO, iconos PWA, Apple y máscara. La marca institucional del menú y
+El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el
+contorno de `public/udp-logo.png` con margen rojo amplio y pliegue central neutro.
+El selector de sede del mapa (y su equivalente en `/mapa/tutorial`) y el diálogo
+«Sobre nosotros» reutilizan ese archivo como marca de la aplicación, sin ocupar
+controles ni imitar un marcador. El menú conserva la marca roja de
+`udp-logo-full.png` y aclara solo el nombre en modo oscuro. Con
+`node scripts/generate-icons.mjs` se regeneran ICO, iconos PWA, Apple y máscara
+(con escala `0.82` dentro de la zona segura). La marca institucional del menú y
 la silueta de notificaciones se mantienen aparte.
 
 ### Tutorial del mapa

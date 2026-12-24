@@ -930,8 +930,16 @@ export function MapPage() {
                 type="button"
                 onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
                 aria-expanded={campusDropdownOpen}
-                className="ui-press flex h-10 items-center gap-2 glass-hud px-4 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
+                className="ui-press flex h-10 items-center gap-2 glass-hud pl-2.5 pr-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
               >
+                <img
+                  src="/favicon.svg"
+                  alt=""
+                  width={20}
+                  height={20}
+                  aria-hidden
+                  className="h-5 w-5 shrink-0 rounded-[5px] select-none pointer-events-none"
+                />
                 <span>
                   Sede:{' '}
                   {campusId === 'ejercito'

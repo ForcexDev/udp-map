@@ -13,9 +13,10 @@ for (const size of [64, 192, 512]) {
 // iOS y los lanzadores aplican su propia máscara.
 const square = svg.replace('rx="8"', 'rx="0"')
 writeFileSync('public/apple-touch-icon-180x180.png', render(180, square))
+// Escala 0.82 centrada para mantener las esquinas dentro de la zona segura (r <= 40 %).
 writeFileSync(
   'public/maskable-icon-512x512.png',
-  render(512, square.replace('<g>', '<g transform="translate(4.4 4.4) scale(.725)">')),
+  render(512, square.replace('<g>', '<g transform="translate(2.88 2.88) scale(.82)">')),
 )
 
 // ICO de una entrada con PNG embebido.

@@ -1,7 +1,7 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
 - La bienvenida ilustrada permite avanzar y volver. Al final puedes explorar el mapa o practicar sin que aparezca otro aviso. Ambos recorridos siguen en Ajustes.
-- Nuevo icono de UDP Map, marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
+- Nuevo icono de UDP Map (plano plegado más limpio, presente en el selector de sede y en «Sobre nosotros»), marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
 - Los comentarios de los pines muestran el avatar, la fecha y las acciones como en el foro.
 - Botones con tamaños uniformes en toda la aplicación y respuesta suave al pulsarlos
 - Navegación con teclado más clara: todos los controles muestran el foco

@@ -1,4 +1,4 @@
-import { Github, Linkedin, UsersRound } from 'lucide-react'
+import { Github, Linkedin } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import { Dialog } from '@/shared/ui/Dialog'
 import { useUIStore } from '@/shared/stores/uiStore'
@@ -39,9 +39,14 @@ export function AboutModal() {
     >
       <div className="flex flex-col gap-3.5">
         <div className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 sm:p-4 dark:border-white/[0.07]">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-brand text-white shadow-xs">
-            <UsersRound size={19} />
-          </div>
+          <img
+            src="/favicon.svg"
+            alt=""
+            width={40}
+            height={40}
+            aria-hidden
+            className="h-10 w-10 shrink-0 rounded-[10px] shadow-xs"
+          />
           <p className="text-xs sm:text-sm leading-relaxed text-stone-600 dark:text-stone-300">
             {t(
               'about.body',
