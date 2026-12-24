@@ -8,7 +8,19 @@ const red = 'var(--red)'
 const black = '#191a20'
 const white = '#fffdfa'
 
-function Dog({ walking = false }: { walking?: boolean }) {
+function SittingBody() {
+  return (
+    <>
+      <path d="M63 86C40 92 27 91 19 77Q11 63 9 75C7 94 31 101 65 94Z" />
+      <path d="M79 30Q69 43 56 51Q41 60 44 82Q45 97 57 97H79Q82 90 66 89Q79 79 85 65L97 41Z" />
+      <path d="M77 58L85 95H99Q99 91 92 89L94 60Z M71 67L73 96H89Q90 92 82 90L85 61Z" />
+      <path d="M61 69Q77 71 70 89L77 90M83 75L85 90" fill="none" stroke={white} strokeWidth="1.4" />
+    </>
+  )
+}
+
+function Dog({ pose = 'sitting' }: { pose?: 'sitting' | 'walking' | 'lookingUp' }) {
+  const walking = pose === 'walking'
   return (
     <g className="welcome-dog" stroke={black} fill={black} strokeWidth="1.6">
       {walking ? (
@@ -18,17 +30,7 @@ function Dog({ walking = false }: { walking?: boolean }) {
           <path d="M37 63L44 72M80 64L85 68" fill="none" stroke={white} strokeWidth="1.2" />
         </>
       ) : (
-        <>
-          <path d="M63 86C40 92 27 91 19 77Q11 63 9 75C7 94 31 101 65 94Z" />
-          <path d="M79 30Q69 43 56 51Q41 60 44 82Q45 97 57 97H79Q82 90 66 89Q79 79 85 65L97 41Z" />
-          <path d="M77 58L85 95H99Q99 91 92 89L94 60Z M71 67L73 96H89Q90 92 82 90L85 61Z" />
-          <path
-            d="M61 69Q77 71 70 89L77 90M83 75L85 90"
-            fill="none"
-            stroke={white}
-            strokeWidth="1.4"
-          />
-        </>
+        <SittingBody />
       )}
       <path
         fill={white}
@@ -39,17 +41,23 @@ function Dog({ walking = false }: { walking?: boolean }) {
             : 'M81 46L96 42L90 72L85 66L85 72L79 59L83 61Z'
         }
       />
-      <path d="M73 38Q67 25 77 16L75 2Q77 -2 86 10L91 9L98 1Q101 1 100 14L104 21L118 23Q120 34 105 36L96 36L93 46Z" />
-      <path fill={white} stroke="none" d="M100 20L108 22L119 23Q120 35 105 36L97 36L89 29L96 29Z" />
-      <path d="M119 24Q120 35 105 36H97" fill="none" strokeWidth="1.2" />
-      <path d="M114 22L120 22L118 26Q114 28 114 22Z" />
-      <circle cx="96" cy="18" r="2" fill={white} stroke="none" />
-      <path
-        d="M76 15Q82 15 84 23M104 31Q109 33 113 30"
-        fill="none"
-        stroke={mid}
-        strokeWidth="1.4"
-      />
+      <g transform={pose === 'lookingUp' ? 'rotate(-25 85 34)' : undefined}>
+        <path d="M73 38Q67 25 77 16L75 2Q77 -2 86 10L91 9L98 1Q101 1 100 14L104 21L118 23Q120 34 105 36L96 36L93 46Z" />
+        <path
+          fill={white}
+          stroke="none"
+          d="M100 20L108 22L119 23Q120 35 105 36L97 36L89 29L96 29Z"
+        />
+        <path d="M119 24Q120 35 105 36H97" fill="none" strokeWidth="1.2" />
+        <path d="M114 22L120 22L118 26Q114 28 114 22Z" />
+        <circle cx="96" cy="18" r="2" fill={white} stroke="none" />
+        <path
+          d="M76 15Q82 15 84 23M104 31Q109 33 113 30"
+          fill="none"
+          stroke={mid}
+          strokeWidth="1.4"
+        />
+      </g>
       <path
         fill={red}
         stroke="none"
@@ -59,56 +67,14 @@ function Dog({ walking = false }: { walking?: boolean }) {
   )
 }
 
-function LookingUpDog() {
+function SmilingDog() {
   return (
     <g className="welcome-dog" fill={black} stroke={black} strokeWidth="1.6">
-      <path d="M58 84C36 90 23 86 15 70C12 64 6 66 8 75Q14 101 58 94Z" />
-      <path d="M55 39Q56 54 43 69Q30 94 52 97H84Q94 92 84 83L79 43Z" />
-      <path d="M78 48L89 90Q99 91 97 97H85L73 73" />
-      <path d="M78 62L85 93M47 74Q38 89 51 92" stroke={white} fill="none" />
-      <g transform="rotate(-23 68 30)">
-        <path d="M47 30L47 3Q48 -2 60 12Q69 9 77 12L88 2L87 19L91 25H103Q102 36 87 36L78 47L53 43Z" />
-        <path d="M89 27H101Q98 35 88 35L83 31Z" fill={white} stroke="none" />
-        <path d="M49 17Q57 16 60 25" stroke={mid} fill="none" />
-        <circle cx="84" cy="21" r="1.9" fill={white} stroke="none" />
+      <g transform="translate(134 0) scale(-1 1)">
+        <SittingBody />
       </g>
-      <path d="M48 35Q63 43 82 33L84 41L67 48L56 66L54 52L35 57L51 44Z" fill={red} stroke="none" />
-    </g>
-  )
-}
-
-function SniffingDog() {
-  return (
-    <g className="welcome-dog" fill={black} stroke={black} strokeWidth="1.6">
-      <path d="M92 49Q119 48 120 22C121 13 115 14 113 22Q109 38 87 36Z" />
-      <path d="M36 44Q52 45 78 36Q104 29 103 55L108 86Q119 90 113 93H101L89 66L78 90H67Q65 85 71 84L75 61L51 67L42 93H30Q29 88 35 86L36 60Z" />
-      <path d="M55 60L66 83Q71 90 59 90L43 65" />
-      <path d="M48 74L52 64M89 66L86 58" stroke={white} fill="none" />
-      <path d="M46 52L48 64L41 72L41 67L36 70L33 56Z" fill={white} stroke="none" />
-      <g transform="rotate(16 29 44)">
-        <path d="M46 51Q55 39 43 28L44 13Q43 9 33 23L24 22L15 13L16 31L13 39H0Q1 53 20 52L29 59Z" />
-        <path d="M14 38L20 44L27 44L21 51Q5 52 2 43L6 39Z" fill={white} stroke="none" />
-        <path d="M1 39H7Q5 46 1 42Z" />
-        <path d="M19 34Q22 36 25 33" stroke={white} fill="none" strokeWidth="2" />
-      </g>
-      <path d="M45 34L53 40L35 63L28 59L42 42L56 25L55 34L71 33L49 44Z" fill={red} stroke="none" />
-    </g>
-  )
-}
-
-function GreetingDog() {
-  return (
-    <g className="welcome-dog" fill={black} stroke={black} strokeWidth="1.6">
-      <path d="M75 85Q98 91 107 74C111 67 116 72 112 80Q105 99 76 95Z" />
-      <path d="M39 44Q26 49 22 63L13 49Q16 39 10 37Q0 36 3 51Q19 91 35 73L34 88Q22 95 34 97H85Q91 84 80 71L69 43Z" />
-      <path d="M37 51L52 79L54 73L59 80L70 51Z" fill={white} stroke="none" />
-      <path
-        d="M64 70L65 97H50Q49 92 55 91L54 80M76 78Q69 79 69 90H75"
-        fill="none"
-        stroke={white}
-        strokeWidth="1.4"
-      />
-      <path d="M34 41L28 52L32 49L53 63L72 50L90 56L80 45L86 38L66 42Z" fill={red} stroke="none" />
+      <path d="M38 48L42 70L46 65L49 74L58 60L54 61L63 47Z" fill={white} stroke="none" />
+      <path d="M36 39L34 48L47 59L68 47L86 54L78 44L91 40Q81 34 69 40Z" fill={red} stroke="none" />
       <g transform="rotate(-12 52 28)">
         <path d="M31 26L27 3Q28 -2 43 12Q52 8 62 12L76 2Q79 1 74 25Q80 46 53 48Q25 47 31 26Z" />
         <path
@@ -150,47 +116,53 @@ function Tree() {
 function Library() {
   return (
     <>
-      <path stroke={mid} d="M18 235H378M36 243H103M267 243H343M285 251H330" />
+      <path stroke={mid} d="M18 228H63L115 224L335 235H378M36 243H103M267 243H343M285 251H330" />
       <circle cx="295" cy="92" r="56" fill={shade} stroke="none" />
       <path d="M104 48q7 -2 11 5q3 -7 12 -8M79 65q7 -1 10 4q2 -6 9 -6" />
       {/* Fachada de Vergara 324, con cuatro bandas de vidrio sobre el acceso retirado. */}
-      <path d="M82 83H326V235H82Z" fill={shade} />
-      <path d="M85 86H323V195H85Z" fill={paper} />
-      {[88, 115, 142, 169].map((y, i) => (
-        <g key={y} transform={`translate(0 ${y})`} strokeWidth="1">
-          <path d="M86 0H322V20H86Z" fill={shade} />
-          <path d="M86 0H322V6H86Z" fill={mid} opacity=".48" stroke="none" />
-          {Array.from({ length: 15 }, (_, j) => (
-            <path key={j} d={`M${90 + j * 16} 0v20`} stroke={mid} strokeWidth=".85" />
-          ))}
-          <path d="M81 18H327L322 27H86Z" fill={ink} />
-          <path d="M81 14H327V20H81Z" fill={paper} />
-          {Array.from({ length: 5 }, (_, j) => (
-            <g key={j} transform={`translate(${100 + j * 44 + (i % 2) * 12} 0)`}>
-              <path d="M0 14V23H7V14Z" fill={shade} />
-              <path d="M7 23L10 27H4L0 23" fill={mid} stroke="none" />
-            </g>
-          ))}
-        </g>
-      ))}
-      <path d="M79 76H329V82L323 88H85L79 82ZM79 82H329" fill={paper} />
-      <path d="M86 196H323V235H86Z" fill={mid} />
-      <path d="M189 196H220V235H189Z" fill={shade} />
-      <path d="M97 202H185M227 202H284M166 204V222M251 204V229" stroke={shade} />
-      <path d="M195 202h4v7h-4m1-4h3m3-3h4v3h-4v4h4m3-7v4h5m-1-4v7" strokeWidth="1.1" />
-      <path d="M82 215L253 231V235H82Z" fill={paper} />
-      <path d="M281 204L300 196V235H281Z" fill={mid} />
-      <path d="M300 196H326V235H300ZM300 196L281 204H300Z" fill={red} stroke="none" />
-      <path d="M310 231V226H323V231" />
-      <g transform="translate(255 235) scale(.58)">
+      <path d="M63 110L115 76V224L63 228Z" fill={shade} />
+      <path d="M63 110L115 76V82L63 116Z" fill={paper} />
+      <path d="M63 134L115 103M63 155L115 130M63 176L115 157M63 197L115 177" />
+      <path d="M72 117L107 95M72 139L107 119M72 160L107 144M72 181L107 168" stroke={mid} />
+      <g transform="matrix(.89 .045 0 .93 42 2)">
+        <path d="M82 83H326V235H82Z" fill={shade} />
+        <path d="M85 86H323V195H85Z" fill={paper} />
+        {[88, 115, 142, 169].map((y, i) => (
+          <g key={y} transform={`translate(0 ${y})`} strokeWidth="1">
+            <path d="M86 0H322V20H86Z" fill={shade} />
+            <path d="M86 0H322V6H86Z" fill={mid} opacity=".48" stroke="none" />
+            {Array.from({ length: 15 }, (_, j) => (
+              <path key={j} d={`M${90 + j * 16} 0v20`} stroke={mid} strokeWidth=".85" />
+            ))}
+            <path d="M81 18H327L322 27H86Z" fill={ink} />
+            <path d="M81 14H327V20H81Z" fill={paper} />
+            {Array.from({ length: 5 }, (_, j) => (
+              <g key={j} transform={`translate(${100 + j * 44 + (i % 2) * 12} 0)`}>
+                <path d="M0 14V23H7V14Z" fill={shade} />
+                <path d="M7 23L10 27H4L0 23" fill={mid} stroke="none" />
+              </g>
+            ))}
+          </g>
+        ))}
+        <path d="M79 76H329V82L323 88H85L79 82ZM79 82H329" fill={paper} />
+        <path d="M86 196H323V235H86Z" fill={mid} />
+        <path d="M189 196H220V235H189Z" fill={shade} />
+        <path d="M97 202H185M227 202H284M166 204V222M251 204V229" stroke={shade} />
+
+        <path d="M82 215L253 231V235H82Z" fill={paper} />
+        <path d="M281 204L300 196V235H281Z" fill={mid} />
+        <path d="M300 196H326V235H300ZM300 196L281 204H300Z" fill={red} stroke="none" />
+        <path d="M310 231V226H323V231" />
+      </g>
+      <g transform="translate(270 235) scale(.58)">
         <Tree />
       </g>
-      <g transform="translate(70 235) scale(.74)">
+      <g transform="translate(49 235) scale(.69)">
         <Tree />
       </g>
-      <Pin x={204} y={74} size={0.91} />
-      <ellipse cx="123" cy="267" rx="58" ry="5" fill={shade} stroke="none" />
-      <g transform="translate(60 175) scale(.94)">
+      <Pin x={222} y={79} size={0.91} />
+      <ellipse cx="143" cy="267" rx="58" ry="5" fill={shade} stroke="none" />
+      <g transform="translate(80 175) scale(.94)">
         <Dog />
       </g>
     </>
@@ -219,8 +191,8 @@ function Levels() {
       </g>
       <Pin x={343} y={143} size={0.6} />
       <ellipse cx="66" cy="256" rx="53" ry="4" fill={shade} stroke="none" />
-      <g transform="translate(8 157)">
-        <LookingUpDog />
+      <g transform="translate(4 164) scale(.94)">
+        <Dog pose="lookingUp" />
       </g>
     </>
   )
@@ -257,7 +229,7 @@ function Route() {
       </g>
       <ellipse cx="164" cy="250" rx="66" ry="5" fill={shade} stroke="none" />
       <g transform="translate(95 149) scale(1.1)">
-        <Dog walking />
+        <Dog pose="walking" />
       </g>
     </>
   )
@@ -302,8 +274,8 @@ function Events() {
         ))}
       </g>
       <ellipse cx="285" cy="254" rx="54" ry="4" fill={shade} stroke="none" />
-      <g transform="translate(220 160)">
-        <SniffingDog />
+      <g transform="translate(345 158) scale(-.98 .98)">
+        <Dog />
       </g>
     </>
   )
@@ -335,10 +307,12 @@ function Community() {
       />
       <path d="M214 230L231 182L257 166Q260 192 289 159Q336 169 339 230Z" fill={red} stroke={red} />
       <path
-        d="M230 229L214 205Q198 202 194 193L185 181Q182 175 187 176L201 186L199 171Q199 165 204 168L212 183Q227 183 230 198L254 227Z"
+        d="M223 215L216 204Q208 203 205 199L201 192Q200 189 203 187L191 190C186 191 184 186 189 184L208 177Q216 175 222 182L230 197L236 206Z"
         fill={paper}
       />
-      <path d="M253 230L239 205L218 216L225 230M294 229L300 202" stroke={white} />
+      <path d="M203 187L209 186L212 189M203 193L209 192L211 195" strokeWidth="1.35" />
+      <path d="M229 230L217 211L234 201L259 230Z" fill={red} stroke={white} />
+      <path d="M221 217L239 207M294 229L300 202" stroke={white} />
       <path d="M144 145Q147 147 150 145M246 145Q249 147 252 145" />
       <path d="M139 131h1M253 131h1" strokeWidth="3" />
       <path
@@ -391,9 +365,9 @@ function Pocket() {
       <g transform="translate(80 259) scale(.4)">
         <Tree />
       </g>
-      <ellipse cx="278" cy="264" rx="65" ry="5" fill={shade} stroke="none" />
-      <g transform="translate(223 157) scale(1.09)">
-        <GreetingDog />
+      <ellipse cx="310" cy="264" rx="65" ry="5" fill={shade} stroke="none" />
+      <g transform="translate(235 158) scale(1.08)">
+        <SmilingDog />
       </g>
     </>
   )
