@@ -88,6 +88,24 @@ describe('Directorio UDP', () => {
     expect(searchPlaces(FACULTIES, [], 'Admisión', 'es', 'faculties')).toEqual([])
     expect(search('').every((r) => r.faculty)).toBe(true)
   })
+  it('encuentra cada dirección secundaria bajo su ficha y conserva el número para copiar', () => {
+    const directory = (q: string) => searchPlaces(FACULTIES, [], q, 'es', 'faculties')
+    for (const entry of udpAddresses.filter((a) => a.parent)) {
+      const hits = directory(entry.street)
+      expect(hits, entry.street).toHaveLength(1)
+      expect(hits[0].faculty?.id).toBe(entry.parent)
+      expect(hits[0].address).toBe(entry.street)
+    }
+    for (const q of ['V432', 'Belgrano 432', 'FIC 432', '432']) {
+      expect(directory(q)[0]).toMatchObject({
+        faculty: { id: 'ingenieria' },
+        address: 'Vergara 432',
+      })
+    }
+    expect(directory('FIC')[0].address).toContain('441')
+    expect(directory('Vergara').filter((r) => r.faculty?.id === 'ingenieria')).toHaveLength(1)
+    expect(directory('Estudios Generales')).toEqual([])
+  })
   it('busca anexos por el código o la calle sin mover la ubicación al edificio principal', () => {
     const { building } = sampleRows('ingenieria')
     const study = { ...building, id: 'study', name: 'Salas de Estudio', short_name: 'V432-SE' }

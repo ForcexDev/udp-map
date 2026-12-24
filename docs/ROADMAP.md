@@ -126,6 +126,17 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       también encuentra salas por código y muestra su facultad. Revisar la
       cobertura de [direcciones](referencia/repositorio.md#directorio-de-direcciones)
       al incorporar edificios.
+- [x] Lugares encuentra una sola ficha por facultad mediante cualquiera de sus
+      direcciones confirmadas y permite copiar la que se buscó (FIC por Ejército
+      441, Vergara 432 o Vergara 460).
+- [ ] **Prioridad alta · Revisar «Cómo llegar» de extremo a extremo.** Probar
+      desde la ubicación real y otra sede hasta la entrada correcta, el edificio
+      y la sala. Comprobar cambios de piso, rutas accesibles, desvíos y destinos
+      sin trazado. Verificar en terreno que el recorrido llegue al acceso elegido.
+- [ ] Completar el inventario de accesos y edificios por facultad. Revisar
+      coincidencias, orden y duplicados del buscador general con Vergara 432,
+      sus ascensores, rampas, Salas de Estudio y Núcleo de Astronomía. Confirmar
+      la ubicación de Estudios Generales, Admisión y laboratorios antes de guiarlos.
 - [ ] Compartir lugares con dirección, código de sala y referencias legibles.
       Completar las huellas de las direcciones que aún solo se pueden copiar.
 - [ ] Ruteo accesible fino donde no haya grafo: la guía de tres pasos toma

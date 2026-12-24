@@ -1,5 +1,6 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- Puedes encontrar una facultad por sus distintas direcciones y copiar la que buscaste.
 - Lugares vuelve a agrupar las fichas de facultad por sede. Copiar la dirección tiene un botón propio. El buscador del mapa reconoce «sala de estudio» y «Vergara 432 SE».
 - DM Sans se usa en toda la interfaz. Ajustes aprovecha mejor la altura del teléfono y conserva el desplazamiento cuando hace falta.
 - El mapa y Lugares permiten buscar por calle, número y siglas. Al buscar una calle, las direcciones se ordenan por número. Si falta ubicar el edificio exacto, puedes copiar la dirección.

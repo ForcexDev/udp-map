@@ -10,6 +10,7 @@ export function normalizePlace(value: string) {
     .replace(/\b(?:avenida|avda|av|calle|nro|numero|n[°º]|n(?=\s*\d))(?=[^a-z]|$)/g, ' ')
     .replace(/\bejercito\s+libertador\b/g, 'ejercito')
     .replace(/\brodriguez\s+sur\b/g, 'rodriguez')
+    .replace(/\bbelgrano\s*432\b/g, 'vergara 432')
     .replace(/\bsalas\b/g, 'sala')
     .replace(/[^a-z0-9]+/g, ' ')
     .trim()
@@ -85,6 +86,7 @@ export function searchPlaces(
     const street = entry?.street ?? (building && buildingAddress(building)?.street) ?? ''
     const labels = [
       title,
+      entry?.unit,
       street,
       ...(entry?.aliases ?? []),
       faculty?.name,
@@ -133,8 +135,18 @@ export function searchPlaces(
       f,
     )
   }
-  if (!q || scope === 'faculties')
-    return results.sort((a, b) => a.title.localeCompare(b.title, 'es'))
+  if (scope === 'faculties' && q) {
+    // La ficha sigue siendo única. Al buscar por un acceso secundario,
+    // mostramos y copiamos la dirección encontrada. En empate gana la principal.
+    for (const entry of udpAddresses) {
+      if (!entry.parent) continue
+      const owner = faculties.find((f) => f.id === entry.parent)
+      if (owner) add(entry, owner)
+    }
+    results.sort((a, b) => a.score - b.score)
+    return results.filter((r, i) => results.findIndex((other) => other.faculty === r.faculty) === i)
+  }
+  if (!q) return results.sort((a, b) => a.title.localeCompare(b.title, 'es'))
   for (const entry of udpAddresses) {
     if (!entry.unit) continue
     const building = findBuilding(entry, buildings)

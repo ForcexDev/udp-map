@@ -71,7 +71,8 @@ segunda fuente activa.
 `features/map/MapSearch.tsx` sirve al mapa y a Lugares. `placeSearch.ts` combina
 el catálogo activo de facultades, los edificios y `shared/data/udpAddresses.ts`.
 Lugares limita la lista a fichas activas agrupadas por sede y permite copiar
-la dirección principal aparte. El mapa suma salas con `roomSearch.ts` y lugares
+la dirección encontrada. Las direcciones con `parent` llevan a una sola ficha
+de su facultad. En empate se prefiere la principal. El mapa suma salas con `roomSearch.ts` y lugares
 por título. Para buscar anexos como `V432-SE` se admite la calle expandida
 cuando coincide con la facultad del edificio. La navegación usa su propia huella. Los códigos de búsqueda no crean salas,
 no asignan facultad a pines y no modifican perímetros. La consulta se filtra
