@@ -38,8 +38,6 @@
 - **Modo demo sin backend:** sin variables de Supabase, arranca en memoria con usuarios de prueba (`Estudiante Demo` y `Admin Demo`), fotos locales y datos del campus para desarrollar o probar cambios sin tocar la base real.
 - **Autorización en el servidor:** ocultar un botón nunca protege un endpoint; los permisos efectivos viven en Postgres mediante RLS, privilegios SQL y funciones RPC `security definer`.
 
-> Proyecto comunitario independiente · Sin afiliación oficial con la Universidad Diego Portales.
-
 ## Qué incluye
 
 | Módulo | Qué puedes hacer |
