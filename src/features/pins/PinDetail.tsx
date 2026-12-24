@@ -424,7 +424,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
           )}
 
           <hr className="my-4 border-warm" />
-          <CommentSection pinId={pin.id} />
+          <CommentSection key={pin.id} pinId={pin.id} />
         </div>
       </DraggableBottomSheet>
 

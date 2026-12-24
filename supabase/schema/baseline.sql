@@ -376,7 +376,12 @@ create table if not exists public.pin_comments (
   pin_id      uuid         not null references public.pins(id) on delete cascade,
   author_id   uuid         references public.profiles(id) on delete set null,
   body        text         not null check (char_length(body) between 1 and 400),
-  created_at  timestamptz  not null default now()
+  created_at  timestamptz  not null default now(),
+  parent_comment_id uuid,
+  constraint pin_comments_pin_id_id_key unique (pin_id, id),
+  constraint pin_comments_no_self_reply check (parent_comment_id <> id),
+  constraint pin_comments_parent_fk foreign key (pin_id, parent_comment_id)
+    references public.pin_comments (pin_id, id) on delete set null (parent_comment_id)
 );
 
 -- Programa opcional de un evento (bloques horarios). La interfaz edita esto
@@ -620,6 +625,7 @@ create index if not exists pins_room_code_idx on public.pins (upper(room_code))
   where room_code is not null;
 
 create index if not exists pin_photos_pin_idx         on public.pin_photos (pin_id);
+create index if not exists pin_comments_parent_idx on public.pin_comments (pin_id, parent_comment_id);
 create index if not exists pin_comments_pin_created_idx on public.pin_comments (pin_id, created_at desc);
 create index if not exists pin_schedule_items_pin_starts_idx on public.pin_schedule_items (pin_id, starts_at);
 

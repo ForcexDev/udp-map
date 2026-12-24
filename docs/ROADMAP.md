@@ -139,6 +139,10 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 
 ## Onboarding, mensajes e interacción
 
+- [ ] Revisar más adelante la práctica guiada de `/mapa/tutorial` por separado de la bienvenida a pantalla completa.
+- [ ] Evaluar con el usuario un selector vertical de pisos a la derecha. Comprobar solapamientos
+      con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
+
 - [ ] Orquestador general, slides y coach marks/tours en momentos distintos,
       mapa y facultad con acceso posterior desde Sidebar. El tutorial actual ya
       se difiere ante setup de perfil; no reabrir ese caso como carencia total.

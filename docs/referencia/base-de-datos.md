@@ -12,6 +12,20 @@ se conserva [con su procedencia](../historico/2026-10/documentacion-anterior.md#
 Las consultas, reconstrucción y rollback están en
 [despliegue](../guias/despliegue.md).
 
+## Respuestas en pines
+
+`20261224000000_pin_comment_replies.sql` añade `pin_comments.parent_comment_id`
+opcional. Los mensajes existentes quedan como raíces. La clave foránea compuesta
+`(pin_id, parent_comment_id)` apunta a `(pin_id, id)` para impedir referencias entre
+pines y un CHECK excluye la autorreferencia directa. Al borrar el padre se pone
+a NULL solo `parent_comment_id` de sus hijos directos para conservar sus mensajes
+(PostgreSQL 15 o posterior). Al borrar el pin se mantiene la cascada completa.
+Siguen vigentes las políticas de comentarios, el límite de 400 caracteres y
+el aviso de comentario del pin. La mención forma parte del texto.
+Aplicar manualmente la migración en SQL Editor para activar las respuestas.
+Hasta que la consulta devuelva la columna, se mantienen los comentarios simples
+y se oculta la acción de responder en los pines.
+
 ## Fuentes y modelo
 
 El baseline define tipos, tablas, constraints, índices, funciones, triggers,

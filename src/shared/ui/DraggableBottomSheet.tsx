@@ -213,7 +213,9 @@ export function DraggableBottomSheet({
             }
           }}
         >
-          <SheetStateContext.Provider value={{ isExpanded, isDesktop }}>
+          <SheetStateContext.Provider
+            value={{ isExpanded, isDesktop, expand: () => setStop('expanded') }}
+          >
             {children}
           </SheetStateContext.Provider>
         </div>

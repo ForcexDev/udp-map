@@ -108,11 +108,19 @@ export function Sidebar() {
                   {t('nav.map', 'Mapa')}
                 </h2>
                 <div className="w-[2px] h-7 rounded-full bg-warm"></div>
-                <img
-                  src="/udp-logo-full.png"
-                  alt="Universidad Diego Portales"
-                  className="h-8 w-auto object-contain"
-                />
+                <span className="relative block h-8 aspect-[534/130]">
+                  <img
+                    src="/udp-logo-full.png"
+                    alt="Universidad Diego Portales"
+                    className="h-full w-full"
+                  />
+                  {/* Solo se aclara el nombre a la derecha de la marca roja. */}
+                  <img
+                    src="/udp-logo-full.png"
+                    alt=""
+                    className="absolute inset-0 hidden h-full w-full brightness-0 invert [clip-path:inset(0_0_0_39%)] dark:block"
+                  />
+                </span>
               </div>
               <button
                 onClick={close}
@@ -364,9 +372,9 @@ export function Sidebar() {
                   {user ? (
                     <button
                       onClick={() => void signOut()}
-                      className="w-full p-4 rounded-2xl bg-[#FBECEB] dark:bg-[#D93846]/15 text-[#C22B38] dark:text-rose-300 font-bold flex items-center justify-center gap-3 border border-[#F2D0CE] dark:border-[#D93846]/20 hover:opacity-90 active:scale-[0.97] transition-all cursor-pointer"
+                      className="mx-auto flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold text-stone-600 hover:bg-subtle hover:text-brand dark:text-stone-300 cursor-pointer"
                     >
-                      <LogOut size={18} strokeWidth={2.5} />
+                      <LogOut size={16} strokeWidth={2} />
                       {t('auth.signOut')}
                     </button>
                   ) : (

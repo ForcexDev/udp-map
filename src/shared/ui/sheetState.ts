@@ -8,7 +8,11 @@ import { createContext, useContext } from 'react'
 // En su propio archivo y no junto a `DraggableBottomSheet` porque mezclar
 // componentes con hooks en un mismo módulo rompe el fast refresh de Vite.
 
-export const SheetStateContext = createContext<{ isExpanded: boolean; isDesktop: boolean }>({
+export const SheetStateContext = createContext<{
+  isExpanded: boolean
+  isDesktop: boolean
+  expand?: () => void
+}>({
   isExpanded: false,
   isDesktop: false,
 })

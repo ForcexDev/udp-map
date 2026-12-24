@@ -810,6 +810,7 @@ export const demoDb = {
       [
         {
           id: 'c1',
+          parent_comment_id: null,
           pin_id: 'r-monster',
           author_id: 'demo-otro',
           author_name: 'Cata M.',
@@ -823,11 +824,21 @@ export const demoDb = {
       [
         {
           id: 'c2',
+          parent_comment_id: null,
           pin_id: 'place-ingenieria',
           author_id: 'demo-otro',
           author_name: 'Seba R.',
           body: 'El 3er piso tiene enchufes al lado de las ventanas 🔌',
           created_at: ago(20),
+        },
+        {
+          id: 'c3',
+          parent_comment_id: 'c2',
+          pin_id: 'place-ingenieria',
+          author_id: 'demo-student',
+          author_name: 'Cata M.',
+          body: '@Seba R. ¡Gracias! Alcancé a cargar el compu antes de clases.',
+          created_at: ago(19),
         },
       ],
     ],

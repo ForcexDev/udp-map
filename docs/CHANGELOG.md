@@ -1,5 +1,8 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- La bienvenida a pantalla completa muestra cinco fotos del campus y títulos blancos en ambos temas. Puedes repetirla desde Ajustes.
+- Nuevo icono de UDP Map, marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
+- Los comentarios de los pines muestran el avatar, la fecha y las acciones como en el foro.
 - Botones con tamaños uniformes en toda la aplicación y respuesta suave al pulsarlos
 - Navegación con teclado más clara: todos los controles muestran el foco
 - Mejor compatibilidad con lectores de pantalla en botones, formularios y avisos

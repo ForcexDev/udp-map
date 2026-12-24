@@ -711,9 +711,13 @@ export async function addComment(
   userId: string,
   userName: string,
   userAvatarUrl: string | null,
+  parentId: string | null = null,
 ): Promise<PinComment> {
   if (!supabase) {
+    if (parentId && !demoDb.comments.get(pinId)?.some((c) => c.id === parentId))
+      throw new Error('Invalid comment parent')
     const comment: PinComment = {
+      parent_comment_id: parentId,
       id: crypto.randomUUID(),
       pin_id: pinId,
       author_id: userId,
@@ -728,7 +732,12 @@ export async function addComment(
   }
   const { data, error } = await supabase
     .from('pin_comments')
-    .insert({ pin_id: pinId, author_id: userId, body })
+    .insert({
+      pin_id: pinId,
+      author_id: userId,
+      body,
+      ...(parentId ? { parent_comment_id: parentId } : {}),
+    })
     .select()
     .single()
   if (error) throw error
@@ -744,7 +753,9 @@ export async function deleteComment(commentId: string, pinId: string): Promise<v
     const list = demoDb.comments.get(pinId) ?? []
     demoDb.comments.set(
       pinId,
-      list.filter((c) => c.id !== commentId),
+      list
+        .filter((c) => c.id !== commentId)
+        .map((c) => (c.parent_comment_id === commentId ? { ...c, parent_comment_id: null } : c)),
     )
     return
   }

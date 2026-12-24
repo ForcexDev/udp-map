@@ -33,17 +33,18 @@ export function useComments(pinId: string) {
   }, [pinId, queryClient])
 
   const send = useMutation({
-    mutationFn: (body: string) => {
+    mutationFn: ({ body, parentId }: { body: string; parentId?: string }) => {
       if (!user) throw new Error('not signed in')
-      return addComment(pinId, body, user.id, user.name, user.avatarUrl)
+      return addComment(pinId, body, user.id, user.name, user.avatarUrl, parentId)
     },
     // UI optimista con rollback (antecedente v1; docs/referencia/repositorio.md, pines)
-    onMutate: async (body) => {
+    onMutate: async ({ body, parentId }) => {
       await queryClient.cancelQueries({ queryKey: ['comments', pinId] })
       const previous = queryClient.getQueryData<PinComment[]>(['comments', pinId])
       const optimistic: PinComment = {
         id: `optimistic-${Date.now()}`,
         pin_id: pinId,
+        parent_comment_id: parentId ?? null,
         author_id: user?.id ?? null,
         author_name: user?.name ?? null,
         author_avatar_url: user?.avatarUrl ?? null,
@@ -57,7 +58,7 @@ export function useComments(pinId: string) {
       return { previous }
     },
     onError: (_err, _body, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(['comments', pinId], ctx.previous)
+      queryClient.setQueryData(['comments', pinId], ctx?.previous ?? [])
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['comments', pinId] })
@@ -75,7 +76,7 @@ export function useComments(pinId: string) {
       return { previous }
     },
     onError: (_err, _commentId, ctx) => {
-      if (ctx?.previous) queryClient.setQueryData(['comments', pinId], ctx.previous)
+      queryClient.setQueryData(['comments', pinId], ctx?.previous ?? [])
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: ['comments', pinId] })

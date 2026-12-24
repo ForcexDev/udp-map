@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { buildCommentTree, buildReplyContent, countNestedReplies, replyMention } from './utils'
+import {
+  buildCommentTree,
+  buildReplyContent,
+  countNestedReplies,
+  replyMention,
+} from '@/shared/utils/comments'
 import type { ForumComment } from '@/shared/types/database'
 
 describe('buildCommentTree (árbol de respuestas anidadas del foro)', () => {

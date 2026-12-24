@@ -1,6 +1,9 @@
 import type { ForumComment } from '@/shared/types/database'
 
-export interface CommentNode extends ForumComment {
+export type CommentData = Omit<ForumComment, 'thread_id' | 'author_id'> & {
+  author_id: string | null
+}
+export interface CommentNode extends CommentData {
   replies: CommentNode[]
 }
 
@@ -16,10 +19,10 @@ export function buildReplyContent(text: string, authorName?: string | null): str
   return `${replyMention(authorName)}${text.trim()}`
 }
 
-export function buildCommentTree(comments: ForumComment[]): CommentNode[] {
+export function buildCommentTree(comments: CommentData[]): CommentNode[] {
   const roots: CommentNode[] = []
   const rootMap = new Map<string, CommentNode>()
-  const parentMap = new Map<string, ForumComment>()
+  const parentMap = new Map<string, CommentData>()
 
   comments.forEach((c) => {
     parentMap.set(c.id, c)
@@ -27,7 +30,7 @@ export function buildCommentTree(comments: ForumComment[]): CommentNode[] {
 
   // Primer paso: identificar nodos raíz (comentarios sin parent_comment_id)
   comments.forEach((c) => {
-    if (!c.parent_comment_id) {
+    if (!c.parent_comment_id || !parentMap.has(c.parent_comment_id)) {
       const rootNode: CommentNode = { ...c, replies: [] }
       roots.push(rootNode)
       rootMap.set(c.id, rootNode)
@@ -37,7 +40,11 @@ export function buildCommentTree(comments: ForumComment[]): CommentNode[] {
   // Función para encontrar el ID del comentario raíz original
   const findRootId = (commentId: string): string | null => {
     let current = parentMap.get(commentId)
+    const seen = new Set<string>()
     while (current && current.parent_comment_id) {
+      if (seen.has(current.id)) return null
+      seen.add(current.id)
+      if (!parentMap.has(current.parent_comment_id)) return current.id
       current = parentMap.get(current.parent_comment_id)
     }
     return current ? current.id : null
@@ -45,7 +52,7 @@ export function buildCommentTree(comments: ForumComment[]): CommentNode[] {
 
   // Segundo paso: asociar todas las respuestas directamente a su comentario raíz (Nivel 1 Plano)
   comments.forEach((c) => {
-    if (c.parent_comment_id) {
+    if (c.parent_comment_id && parentMap.has(c.parent_comment_id)) {
       const rootId = findRootId(c.id)
       if (rootId && rootMap.has(rootId)) {
         rootMap.get(rootId)!.replies.push({ ...c, replies: [] })

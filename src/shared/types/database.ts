@@ -120,6 +120,7 @@ export interface PlacePhoto {
 }
 
 export interface PinComment {
+  parent_comment_id?: string | null
   id: string
   pin_id: string
   author_id: string | null

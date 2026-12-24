@@ -1,0 +1,118 @@
+.walkthrough {
+  position: fixed;
+  inset: 0;
+  z-index: 4510;
+  height: 100dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  color: white;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  font-weight: 400;
+  background: #0b1524;
+  touch-action: pan-y pinch-zoom;
+}
+
+.walkthrough-layout {
+  --gutter: clamp(22px, 6.5vw, 110px);
+  isolation: isolate;
+  position: relative;
+  min-height: 100%;
+  padding: max(20px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+    max(28px, calc(env(safe-area-inset-bottom) + 12px))
+    max(var(--gutter), env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+}
+.walkthrough-photo {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+}
+.walkthrough-photo img {
+  position: absolute;
+  width: 100%;
+  height: 72dvh;
+  object-fit: cover;
+  object-position: 54% center;
+  opacity: 0;
+  transition: opacity 350ms ease;
+}
+.walkthrough-photo img.active {
+  opacity: 1;
+}
+.walkthrough-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgb(6 15 28 / 75%),
+    transparent 20dvh,
+    transparent 33dvh,
+    rgb(11 21 36 / 82%) 59dvh,
+    #0b1524 72dvh
+  );
+}
+.walkthrough-copy {
+  padding-top: 24dvh;
+  margin-top: auto;
+  max-width: 36rem;
+}
+.walkthrough-copy h2 {
+  color: white;
+  font-size: clamp(2.45rem, 11vw, 4rem);
+  text-wrap: balance;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
+  font-weight: 600;
+}
+.walkthrough-controls {
+  margin-top: clamp(10px, 3dvh, 38px);
+  max-width: 36rem;
+}
+@media (min-aspect-ratio: 6/5) {
+  .walkthrough-layout {
+    padding-block: max(4.8dvh, env(safe-area-inset-top)) max(7dvh, env(safe-area-inset-bottom));
+  }
+  .walkthrough-photo img {
+    height: 100%;
+    object-position: center;
+  }
+  .walkthrough-photo::after {
+    background:
+      linear-gradient(90deg, rgb(7 17 31 / 94%), rgb(7 17 31 / 73%) 34%, transparent 78%),
+      linear-gradient(0deg, rgb(7 17 31 / 60%), transparent 45%);
+  }
+  .walkthrough-copy {
+    padding-top: 3rem;
+    max-width: min(48vw, 42rem);
+  }
+  .walkthrough-copy h2 {
+    font-size: clamp(3rem, 5.8vw, 5.75rem);
+  }
+  .walkthrough-copy > button,
+  .walkthrough-controls {
+    max-width: min(44vw, 28rem);
+  }
+}
+@media (max-height: 640px) {
+  .walkthrough-copy {
+    padding-top: 12dvh;
+  }
+  .walkthrough-copy h2 {
+    font-size: 2.2rem;
+  }
+  .walkthrough-photo::after {
+    background: linear-gradient(#0b15247a, #0b1524 72dvh);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .walkthrough-photo img {
+    transition: none;
+  }
+}

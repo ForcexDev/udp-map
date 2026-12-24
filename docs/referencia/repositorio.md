@@ -134,6 +134,23 @@ su ficha y, al resolver un destino, limpia la query con `replaceState`.
 Con `?pin=` y una lista no vacía de pines, la rama del pin tiene prioridad;
 no hay un fallback general a facultad si ese pin no se encuentra.
 
+### Bienvenida e identidad
+
+`map/TutorialModal.tsx` y `map/walkthrough.css` muestran cinco vistas a pantalla completa.
+Las fotos `public/portada-*.jpg` son copias locales de la galería pública `place_photos`
+para que la bienvenida funcione también en demo. Abre y cierra con la Biblioteca
+Nicanor Parra. Entre ambas vistas aparecen el patio de Ingeniería, Ciencias Sociales
+y la galería de Ejército 441.
+Se abre en el primer uso o desde Ajustes y se aplaza durante la configuración del perfil.
+Cerrar, omitir y terminar conservan la preferencia `udpmap.tutorial`. La última escena
+ofrece la instalación. La práctica guiada tiene su propia preferencia.
+
+El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el contorno de `public/udp-logo.png`.
+El menú conserva la marca roja de `udp-logo-full.png` y aclara solo el nombre en modo
+oscuro. Con `node scripts/generate-icons.mjs`
+se regeneran ICO, iconos PWA, Apple y máscara. La marca institucional del menú y
+la silueta de notificaciones se mantienen aparte.
+
 ### Tutorial del mapa
 
 `map/tutorial/` contiene la oferta de primer uso y la práctica guiada.
@@ -376,7 +393,13 @@ son la barrera de privacidad. `useMyEvents` lleva los eventos marcados al perfil
 
 ## Foro, perfiles y administración
 
-`forum/utils.ts::buildCommentTree` agrupa las respuestas bajo la raíz a un
+El foro y `pins/CommentSection` comparten `shared/ui/CommentItem` y
+`shared/utils/comments.ts`. Los pines mantienen enlaces, denuncias de tipo
+`pin_comment`, confirmación de borrado y límite de 400 caracteres con mención.
+Al interactuar con los comentarios se expande la ficha móvil mediante `sheetState`.
+`pins/comments.test.ts` cubre respuestas y borrado en demo.
+
+`shared/utils/comments.ts::buildCommentTree` agrupa las respuestas bajo la raíz a un
 nivel visible; las menciones conservan el contexto de respuesta. No es un árbol
 visual de profundidad arbitraria. Votos usan RPC y publicaciones oficiales
 dependen de autorización servidor.
