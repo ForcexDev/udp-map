@@ -1,25 +1,32 @@
 <div align="center">
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.svg" />
-  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-hero-light.svg" />
-  <img alt="UDP Map — El mapa colaborativo de la Universidad Diego Portales" src="docs/assets/readme-hero-light.svg" width="100%" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/readme-hero-dark.png" />
+  <source media="(prefers-color-scheme: light)" srcset="docs/assets/readme-hero-light.png" />
+  <img alt="UDP Map — El mapa colaborativo del campus de la Universidad Diego Portales" src="docs/assets/readme-hero-light.png" width="100%" />
 </picture>
 
 <br />
 
 ![React 19](https://img.shields.io/badge/React-19-171719?style=flat-square&logo=react&logoColor=61DAFB)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.7-171719?style=flat-square&logo=typescript&logoColor=3178C6)
-![MapLibre](https://img.shields.io/badge/MapLibre_GL-5-171719?style=flat-square&logo=maplibre&logoColor=white)
+![TypeScript 5.7](https://img.shields.io/badge/TypeScript-5.7-171719?style=flat-square&logo=typescript&logoColor=3178C6)
+![Vite 6](https://img.shields.io/badge/Vite-6-171719?style=flat-square&logo=vite&logoColor=646CFF)
+![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-171719?style=flat-square&logo=tailwindcss&logoColor=06B6D4)
+![MapLibre GL 5](https://img.shields.io/badge/MapLibre_GL-5-171719?style=flat-square&logo=maplibre&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-171719?style=flat-square&logo=supabase&logoColor=3ECF8E)
-![PWA](https://img.shields.io/badge/PWA-Instalable-c62030?style=flat-square)
-![Licencia](https://img.shields.io/badge/Licencia-MIT-374151?style=flat-square)
+![TanStack Query 5](https://img.shields.io/badge/TanStack_Query-5-171719?style=flat-square&logo=reactquery&logoColor=FF4154)
+![Zustand 5](https://img.shields.io/badge/Zustand-5-171719?style=flat-square)
+![Vitest 3](https://img.shields.io/badge/Vitest-3-171719?style=flat-square&logo=vitest&logoColor=6E9F18)
+![Node.js 24](https://img.shields.io/badge/Node.js-24-171719?style=flat-square&logo=nodedotjs&logoColor=5FA04E)
+![PWA](https://img.shields.io/badge/PWA-Instalable-d1232a?style=flat-square)
+![Idiomas](https://img.shields.io/badge/i18n-ES_%2F_EN-374151?style=flat-square)
+![Licencia AGPL-3.0](https://img.shields.io/badge/Licencia-AGPL--3.0-d1232a?style=flat-square)
 
 <p>
-  <a href="#vistas"><strong>Vistas</strong></a> ·
   <a href="#qué-incluye"><strong>Qué incluye</strong></a> ·
   <a href="#inicio-rápido"><strong>Inicio rápido</strong></a> ·
   <a href="#arquitectura"><strong>Arquitectura</strong></a> ·
+  <a href="#validación"><strong>Validación</strong></a> ·
   <a href="#contribuir"><strong>Contribuir</strong></a> ·
   <a href="#documentación"><strong>Documentación</strong></a> ·
   <a href="#licencia"><strong>Licencia</strong></a>
@@ -29,46 +36,29 @@
 
 ---
 
-**UDP Map** reúne en una sola aplicación instalable los lugares, salas, avisos temporales, eventos y foro de la **Universidad Diego Portales**. Cualquiera puede explorar el campus sin iniciar sesión; para publicar o participar se usa una cuenta institucional `@mail.udp.cl`.
+**UDP Map** es una aplicación web instalable hecha por estudiantes de la **Universidad Diego Portales** para ubicarse en las sedes **Centro**, **República** y **Huechuraba**. Permite encontrar facultades por calle, número o alias, consultar salas y pisos, enterarse de avisos y eventos del campus, y conversar en el foro de cada facultad.
 
-- **Pensado para el día a día en campus:** busca facultades por calle, número o alias, filtra por planta y encuentra salas con su código real.
-- **Datos en vivo y modo demo local:** funciona contra Supabase (Postgres, RLS, RPC y Web Push) o en memoria sin configurar ningún backend.
-- **Instalable y accesible:** PWA con soporte ES/EN, tema claro y oscuro, tipografía **DM Sans** y respeto por la preferencia de movimiento reducido.
+- **Sin cuenta para explorar:** cualquier persona puede abrir el mapa, buscar direcciones o filtrar por planta y categoría; iniciar sesión con `@mail.udp.cl` habilita publicar, votar, comentar y confirmar asistencia.
+- **Modo demo sin backend:** sin variables de Supabase, arranca en memoria con usuarios de prueba (`Estudiante Demo` y `Admin Demo`), fotos locales y datos del campus para desarrollar o probar cambios sin tocar la base real.
+- **Autorización en el servidor:** ocultar un botón nunca protege un endpoint; los permisos efectivos viven en Postgres mediante RLS, privilegios SQL y funciones RPC `security definer`.
 
-> Proyecto comunitario independiente hecho por estudiantes · **Universidad Diego Portales**
-
-## Vistas
-
-<table>
-  <tr>
-    <td align="center" width="25%"><img src="docs/assets/preview-mapa.png" alt="Mapa interactivo UDP Map" /></td>
-    <td align="center" width="25%"><img src="docs/assets/preview-eventos.png" alt="Eventos con portada y filtro por facultad" /></td>
-    <td align="center" width="25%"><img src="docs/assets/preview-foro.png" alt="Foro por facultad" /></td>
-    <td align="center" width="25%"><img src="docs/assets/preview-perfil.png" alt="Perfil con pines e insignias" /></td>
-  </tr>
-  <tr>
-    <td align="center"><sub><strong>Mapa</strong> · pines, sedes y plantas</sub></td>
-    <td align="center"><sub><strong>Eventos</strong> · portadas y filtros</sub></td>
-    <td align="center"><sub><strong>Foro</strong> · canales y respuestas</sub></td>
-    <td align="center"><sub><strong>Perfil</strong> · pines, karma e insignias</sub></td>
-  </tr>
-</table>
+> Proyecto comunitario independiente · Sin afiliación oficial con la Universidad Diego Portales.
 
 ## Qué incluye
 
 | Módulo | Qué puedes hacer |
 | --- | --- |
-| **Mapa** | Buscar salas, facultades y direcciones; alternar 2D/3D, filtrar por categoría/planta y ver fichas de cada recinto |
-| **Pines** | Publicar lugares sugeridos, eventos o reportes con hasta 5 fotos, votos, comentarios en hilo y caducidad automática |
+| **Mapa** | Buscar salas, facultades y direcciones; alternar vista 2D/3D, filtrar por categoría o planta y abrir fichas de cada edificio |
+| **Pines** | Publicar sugerencias de lugar, eventos o reportes con hasta 5 fotos, votos, comentarios en hilo y caducidad automática |
 | **Eventos** | Agenda `En vivo` y próximos, filtro por facultad y fecha, salto desde calendario, portadas, programa por bloques y RSVP |
-| **Foro** | Tablón general y canales por facultad, hilos fijados/oficiales, votos, respuestas y denuncias |
+| **Foro** | Tablón general y canales por facultad, hilos fijados u oficiales, votos, respuestas y denuncias |
 | **Perfil** | Pines propios, eventos marcados, insignias, clasificación por karma y edición de carrera/facultad |
-| **Avisos y Push** | Bandeja agrupada por día, preferencias por tipo y notificaciones Web Push (iOS/Android/escritorio) |
-| **Administración** | Resumen operativo, cola de revisión, usuarios/roles/capacidades, difusión y editor de mapeo interior |
+| **Avisos y Push** | Bandeja agrupada por día, preferencias por tipo y notificaciones Web Push (iOS, Android y escritorio) |
+| **Administración** | Resumen operativo, cola de revisión, gestión de usuarios/roles/capacidades, difusión y editor de mapeo interior |
 
 ## Inicio rápido
 
-Requiere **Node.js 24** (igual que CI).
+Requiere **Node.js 24** (la misma versión que ejecuta CI).
 
 ```bash
 git clone https://github.com/ForcexDev/udp-map.git
@@ -78,9 +68,9 @@ cp .env.example .env   # PowerShell: Copy-Item .env.example .env
 npm run dev
 ```
 
-Abre `http://localhost:5173`. **Sin variables de Supabase**, la app arranca en **modo demo** con sesiones de prueba (`Estudiante Demo` y `Admin Demo`), fotos locales y datos en memoria.
+Abre `http://localhost:5173`. **Sin variables de Supabase**, la aplicación inicia automáticamente en **modo demo**.
 
-> Para conectar tu propio proyecto Supabase, Google OAuth y Web Push, revisa las guías de [desarrollo](docs/guias/desarrollo.md) y [despliegue](docs/guias/despliegue.md). Nunca subas `.env` al repositorio.
+> Para conectar un proyecto real de Supabase, Google OAuth y Web Push, consulta las guías de [desarrollo](docs/guias/desarrollo.md) y [despliegue](docs/guias/despliegue.md). Nunca subas `.env` ni claves privadas al repositorio.
 
 ## Arquitectura
 
@@ -96,37 +86,37 @@ src/
 supabase/
 ├── migrations/     # Historial SQL incremental (aplicación manual en SQL Editor)
 ├── schema/         # baseline.sql para reconstruir la base desde cero
-├── seed/           # Datos semilla
+├── seed/           # Datos semilla del campus
 └── functions/      # Edge Functions (p. ej. send-push)
 ```
 
-Cada dominio cubre `supabase === null` para mantener el modo demo operativo sin backend. La autorización real vive siempre en el servidor (RLS, privilegios SQL y RPC `security definer`).
+Cada dominio cubre `supabase === null` para mantener operativo el modo demo sin backend. Los cambios de esquema se acompañan siempre de migración nueva, actualización de `supabase/schema/baseline.sql` y `docs/referencia/base-de-datos.md`.
 
 ## Validación
 
-Antes de cerrar un cambio o abrir un PR:
+Los mismos chequeos que corren en [CI](.github/workflows/ci.yml) y antes de cerrar un cambio:
 
 ```bash
 npm run check:i18n   # Catálogos ES/EN sincronizados
+npm run lint         # ESLint en todo el repositorio
 npm run typecheck    # TypeScript estricto
-npx vitest run       # Suite de pruebas unitarias e integración
-npx eslint src       # Lint del código fuente
+npm test             # Suite de pruebas en Vitest
 npm run build        # Build de producción + PWA
 ```
 
-Más detalles sobre CI y verificaciones adicionales en [validación](docs/guias/validacion.md).
+Detalles adicionales en la guía de [validación](docs/guias/validacion.md).
 
 ## Contribuir
 
-Las contribuciones de estudiantes y miembros de la comunidad UDP son bienvenidas — desde corregir una dirección o un icono hasta mejorar rutas o proponer nuevas funciones.
+Se aceptan aportes de estudiantes y de la comunidad: desde corregir una dirección o un código de sala hasta mejorar flujos, traducciones o accesibilidad.
 
-1. Consulta el [plan vivo](docs/ROADMAP.md) para elegir un pendiente.
-2. Sigue la guía en [CONTRIBUTING.md](CONTRIBUTING.md) y las reglas de [CLAUDE.md](CLAUDE.md).
-3. Abre un Pull Request claro con capturas si tu cambio toca interfaz.
+1. Revisa el [plan vivo](docs/ROADMAP.md) para elegir un pendiente.
+2. Lee [CONTRIBUTING.md](CONTRIBUTING.md) y las reglas del repositorio en [CLAUDE.md](CLAUDE.md).
+3. Abre un Pull Request con cambios acotados y capturas si tocas interfaz.
 
 ## Documentación
 
-- [Índice documental](docs/README.md) — mapa completo de guías y referencias
+- [Índice documental](docs/README.md) — orientación general de guías y referencias
 - [Plan vivo](docs/ROADMAP.md) — pendientes y decisiones abiertas
 - [Referencia del repositorio](docs/referencia/repositorio.md) — responsabilidades y rutas
 - [Base de datos](docs/referencia/base-de-datos.md) — esquema, RLS, RPC y discrepancias
@@ -135,6 +125,6 @@ Las contribuciones de estudiantes y miembros de la comunidad UDP son bienvenidas
 
 ## Licencia
 
-Este repositorio se distribuye actualmente bajo la [licencia MIT](LICENSE) (`Copyright (c) 2026 UDP Map Contributors`).
+Distribuido bajo la licencia [GNU AGPL-3.0](LICENSE).
 
-> **Nota sobre uso académico:** la licencia MIT permite copiar, modificar y redistribuir el código libremente. Si en el futuro el proyecto pasa a un modelo *source-available* (uso exclusivo comunitario/no comercial), se actualizará en el archivo `LICENSE`.
+Puedes ver, usar, estudiar, modificar y compartir el código. Si publicas una versión modificada o la ejecutas como servicio en línea, debes mantenerla abierta bajo la misma licencia AGPL-3.0, indicar los cambios realizados y conservar la atribución original.
