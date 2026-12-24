@@ -196,7 +196,8 @@ function useUserLocation() {
 
 export function MapPage() {
   const { t } = useTranslation()
-  const { pins, favoriteIds } = usePins()
+  const { pins, favoriteIds, isLoading: pinsLoading } = usePins()
+  const handledPinLinkRef = useRef<string | null>(null)
   const role = useAuthStore((s) => s.role)
   const pickingLocation = useUIStore((s) => s.pickingLocation)
   const cancelPickingLocation = useUIStore((s) => s.cancelPickingLocation)
@@ -281,27 +282,32 @@ export function MapPage() {
     const params = new URLSearchParams(window.location.search)
     const pinParam = params.get('pin')
     const facultyParam = params.get('faculty')
-    let matched = false
 
-    if (pinParam && pins.length > 0) {
+    if (pinParam) {
+      if (pinsLoading || handledPinLinkRef.current === pinParam) return
+      handledPinLinkRef.current = pinParam
       const exists = pins.find((p) => p.id === pinParam)
       if (exists && selectedPinId !== pinParam) {
         selectPin(pinParam)
-        matched = true
+      } else if (!exists) {
+        showToast(t('map.pinUnavailable', 'Este pin ya expiró o fue eliminado.'))
       }
-    } else if (facultyParam) {
+      params.delete('pin')
+      const qs = params.toString()
+      window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
+      return
+    }
+
+    if (facultyParam) {
       const exists = faculties.find((f) => f.id === facultyParam)
       if (exists) {
         useUIStore.getState().selectFaculty(facultyParam)
-        matched = true
+        params.delete('faculty')
+        const qs = params.toString()
+        window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
       }
     }
-
-    if (matched) {
-      // Limpiamos la URL para evitar re-selecciones si el usuario lo cierra manualmente
-      window.history.replaceState({}, '', window.location.pathname)
-    }
-  }, [faculties, pins, selectedPinId, selectPin])
+  }, [faculties, pins, pinsLoading, selectedPinId, selectPin, showToast, t])
 
   // ── Calcular ruta (una sola vez al activar / cambiar modo accesible) ─────
   // Industry standard: calcular ruta al inicio, no recalcular en cada update

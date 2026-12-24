@@ -580,6 +580,7 @@ const es = {
       locationFailed: 'No se pudo obtener tu ubicación.',
       locationOutOfBounds: 'Estás fuera del área del mapa',
       outOfBounds: 'Estás demasiado lejos del campus para trazar una ruta a pie.',
+      pinUnavailable: 'Este pin ya expiró o fue eliminado.',
       searchFaculty: 'Buscar facultad…',
       searchAll: 'Sala, facultad o dirección',
       addressCopied: 'Dirección copiada',
@@ -642,6 +643,8 @@ const es = {
     forum: {
       voteUp: 'Votar a favor',
       voteDown: 'Votar en contra',
+      threadUnavailableTitle: 'Hilo no disponible',
+      threadUnavailableDesc: 'Este hilo fue eliminado o ya no existe.',
       sendComment: 'Enviar comentario',
       sortLabel: 'Ordenar hilos',
       repliesWord: 'respuestas',
@@ -1463,6 +1466,7 @@ const en = {
       locationFailed: 'We couldn’t get your location.',
       locationOutOfBounds: 'You are outside the map area',
       outOfBounds: 'You are too far from campus to get a walking route.',
+      pinUnavailable: 'This pin has expired or was deleted.',
       searchFaculty: 'Search faculty…',
       searchAll: 'Room, faculty or address',
       addressCopied: 'Address copied',
@@ -1525,6 +1529,8 @@ const en = {
     forum: {
       voteUp: 'Upvote',
       voteDown: 'Downvote',
+      threadUnavailableTitle: 'Thread unavailable',
+      threadUnavailableDesc: 'This thread was deleted or no longer exists.',
       sendComment: 'Send comment',
       sortLabel: 'Sort threads',
       repliesWord: 'replies',

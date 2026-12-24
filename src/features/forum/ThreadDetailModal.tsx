@@ -1,7 +1,16 @@
 import { localizedName } from '@/shared/utils/localized'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, Flag, Pin as PinIcon, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
+import {
+  BadgeCheck,
+  Flag,
+  MessageSquareOff,
+  Pin as PinIcon,
+  Send,
+  ThumbsDown,
+  ThumbsUp,
+  Trash2,
+} from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { PublicProfileModal } from '@/features/profile/PublicProfileModal'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -168,9 +177,32 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
         <div className="forum-quiet flex h-48 items-center justify-center text-sm font-medium">
           {t('common.loading')}
         </div>
+      ) : !thread ? (
+        <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
+          <MessageSquareOff
+            size={34}
+            strokeWidth={1.4}
+            aria-hidden="true"
+            className="forum-quiet opacity-55"
+          />
+          <div className="space-y-1">
+            <p className="m-0 text-[16px] font-semibold text-[var(--forum-ink)]">
+              {t('forum.threadUnavailableTitle', 'Hilo no disponible')}
+            </p>
+            <p className="forum-quiet m-0 max-w-xs text-[13.5px] leading-relaxed">
+              {t('forum.threadUnavailableDesc', 'Este hilo fue eliminado o ya no existe.')}
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="forum-btn-ghost ui-press mt-2 h-9 cursor-pointer px-5 text-[13px]"
+          >
+            {t('common.close', 'Cerrar')}
+          </button>
+        </div>
       ) : (
-        thread && (
-          <div className="flex min-h-0 flex-1 flex-col">
+        <div className="flex min-h-0 flex-1 flex-col">
             <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-8">
               {/* Autor + acciones circulares discretas (igual que Avisos) */}
               <div className="forum-line flex items-center justify-between gap-2 border-b pb-3.5">
@@ -394,7 +426,6 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
               </button>
             </form>
           </div>
-        )
       )}
 
       <PublicProfileModal userId={profileId} onClose={() => setProfileId(null)} />
