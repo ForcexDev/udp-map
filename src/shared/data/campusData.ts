@@ -709,7 +709,7 @@ export const CATEGORIES: Category[] = [
     name_en: 'Fair',
     emoji: '🎪',
     color: '#eab308',
-    svgPath: 'M12 2 3 7v2h18V7l-9-5zm-7 9v9h4v-6h6v6h4v-9H5zm7 3h-2v3h2v-3z',
+    svgPath: 'M20 4H4v2h16V4zm1 10v-2l-1-5H4l-1 5v2h1v6h10v-6h4v6h2v-6h1zm-9 4H6v-4h6v4z',
     ttl_hours: null,
   },
 ]

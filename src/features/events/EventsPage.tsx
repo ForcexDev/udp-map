@@ -243,37 +243,8 @@ export function EventsPage() {
               </p>
             )}
 
-            {/* En vivo: lo primero, porque es lo único accionable ahora mismo */}
-            {liveEvents.length > 0 && (
-              <section className="mb-6">
-                <h2 className="m-0 mb-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-[var(--events-red)]">
-                  <span
-                    aria-hidden="true"
-                    className="h-2 w-2 animate-pulse rounded-full bg-[var(--events-red)]"
-                  />
-                  {t('events.liveNow', 'En vivo ahora')}
-                </h2>
-                <div className="flex flex-col gap-3">
-                  {liveEvents.map((event) => (
-                    <EventCard
-                      key={event.id}
-                      event={event}
-                      userStatus={rsvpOf(event.id)}
-                      scheduleCount={scheduleCounts[event.id] ?? 0}
-                      now={now}
-                      rsvpCount={rsvpCounts[event.id]}
-                      isOrganizer={canSeeAttendees(event)}
-                      onSelect={handleSelectEvent}
-                      onRSVPChange={handleRSVPChange}
-                      onShowAttendees={setAttendeesOf}
-                    />
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {/* Pestañas de rango + salto a fecha: alineadas con Foro y Perfil,
-                con el botón de calendario fijo fuera del scroll horizontal. */}
+            {/* Pestañas de rango arriba del listado (como Foro y Perfil), con el
+                botón de calendario fijo fuera del scroll horizontal. */}
             <div className="mb-5 flex items-end justify-between gap-3 border-b border-[var(--events-line)]">
               <div className="hide-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto">
                 {pickedDay ? (
@@ -309,16 +280,48 @@ export function EventsPage() {
                 onClick={() => setCalendarOpen(true)}
                 aria-label={t('events.goToDate', 'Ir a una fecha')}
                 title={t('events.goToDate', 'Ir a una fecha')}
-                className="events-icon-btn ui-press mb-1 shrink-0 border-0 bg-transparent sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-[12.5px] sm:font-medium sm:inline-flex"
+                className="events-icon-btn ui-press mb-1 shrink-0 border-0 bg-transparent sm:inline-flex sm:w-auto sm:gap-1.5 sm:px-2.5 sm:text-[12.5px] sm:font-medium"
               >
                 <CalendarDays size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{t('events.goToDate', 'Ir a una fecha')}</span>
               </button>
             </div>
 
-            {/* Agenda */}
+            {/* En vivo: se muestra primero bajo los filtros; al elegir una fecha
+                concreta en el calendario se oculta para responder solo a ese día. */}
+            {liveEvents.length > 0 && !pickedDay && (
+              <section className="mb-6">
+                <h2 className="m-0 mb-2.5 flex items-center gap-2 text-[12.5px] font-semibold text-[var(--events-red)]">
+                  <span
+                    aria-hidden="true"
+                    className="h-2 w-2 animate-pulse rounded-full bg-[var(--events-red)]"
+                  />
+                  <span>{t('events.liveNow', 'En vivo ahora')}</span>
+                  <span className="font-medium opacity-75 tabular-nums">· {liveEvents.length}</span>
+                </h2>
+                <div className="flex flex-col gap-3">
+                  {liveEvents.map((event) => (
+                    <EventCard
+                      key={event.id}
+                      event={event}
+                      userStatus={rsvpOf(event.id)}
+                      scheduleCount={scheduleCounts[event.id] ?? 0}
+                      now={now}
+                      rsvpCount={rsvpCounts[event.id]}
+                      isOrganizer={canSeeAttendees(event)}
+                      onSelect={handleSelectEvent}
+                      onRSVPChange={handleRSVPChange}
+                      onShowAttendees={setAttendeesOf}
+                    />
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {/* Agenda: sin segunda línea horizontal bajo las pestañas para no
+                crear una franja vacía que parezca otra sección. */}
             {groups.length === 0 ? (
-              <div className="mx-auto mt-8 flex max-w-md animate-fade-up flex-col items-center gap-2 px-6 py-14 text-center">
+              <div className="mx-auto mt-6 flex max-w-md animate-fade-up flex-col items-center gap-2 px-6 py-14 text-center">
                 <CalendarX2
                   size={34}
                   strokeWidth={1.4}
@@ -338,8 +341,11 @@ export function EventsPage() {
               <div className="flex flex-col gap-6">
                 {groups.map((group) => (
                   <section key={dayKey(group.date)}>
-                    <h2 className="events-label sticky top-0 z-10 -mx-5 m-0 mb-3 border-b border-[var(--events-line)] bg-[var(--events-paper)]/92 px-5 py-2 backdrop-blur-md">
-                      {groupLabel(group.date)}
+                    <h2 className="events-label sticky top-0 z-10 -mx-5 m-0 mb-2 bg-[var(--events-paper)]/92 px-5 py-1.5 backdrop-blur-md">
+                      <span>{groupLabel(group.date)}</span>
+                      <span className="ml-1.5 font-medium opacity-70 tabular-nums">
+                        · {group.items.length}
+                      </span>
                     </h2>
                     <div className="flex flex-col gap-3">
                       {group.items.map((event) => (

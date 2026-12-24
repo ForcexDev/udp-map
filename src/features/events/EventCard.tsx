@@ -9,7 +9,7 @@ import {
   Mic,
   MapPin,
   Sparkles,
-  Tent,
+  Store,
   Trophy,
   Users,
 } from 'lucide-react'
@@ -23,7 +23,7 @@ const EVENT_ICONS: Record<string, ElementType> = {
   fiesta: Sparkles,
   'deporte-evento': Trophy,
   ayudantia: GraduationCap,
-  feria: Tent,
+  feria: Store,
 }
 
 interface EventCardProps {
