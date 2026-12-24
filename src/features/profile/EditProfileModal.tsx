@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { GraduationCap, MapPin, UserRound } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
@@ -76,7 +77,8 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
       <div className="flex flex-col gap-4 py-1 overflow-x-hidden max-w-full overscroll-x-none touch-pan-y">
         {/* Nombre */}
         <div className="flex flex-col gap-1.5">
-          <label htmlFor="profile-name" className="profile-label">
+          <label htmlFor="profile-name" className="profile-label inline-flex items-center gap-1.5">
+            <UserRound size={15} className="shrink-0 text-[var(--profile-red)]" aria-hidden="true" />
             {t('profile.name')}
           </label>
           <input
@@ -92,7 +94,10 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
 
         {/* Facultad */}
         <div className="flex flex-col gap-1.5">
-          <span className="profile-label">{t('auth.faculty', 'Facultad')}</span>
+          <span className="profile-label inline-flex items-center gap-1.5">
+            <MapPin size={15} className="shrink-0 text-[var(--profile-red)]" aria-hidden="true" />
+            {t('auth.faculty', 'Facultad')}
+          </span>
           <CustomSelect
             options={selectableFaculties.map((f) => ({
               value: f.id,
@@ -111,7 +116,14 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
 
         {/* Carrera */}
         <div className="flex flex-col gap-1.5">
-          <span className="profile-label">{t('auth.career', 'Carrera')}</span>
+          <span className="profile-label inline-flex items-center gap-1.5">
+            <GraduationCap
+              size={15}
+              className="shrink-0 text-[var(--profile-red)]"
+              aria-hidden="true"
+            />
+            {t('auth.career', 'Carrera')}
+          </span>
           <CustomSelect
             options={availableCareers.map((c) => ({
               value: c.name,
