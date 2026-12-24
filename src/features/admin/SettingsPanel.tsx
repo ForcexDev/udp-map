@@ -1,7 +1,8 @@
 import { useTranslation } from 'react-i18next'
+import { useNavigate } from 'react-router-dom'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Loader2, MapPinOff, Send } from 'lucide-react'
+import { BookOpen, Loader2, LogIn, MapPinOff, Send, UserPlus } from 'lucide-react'
 import { PushCard } from '@/features/notifications/PushCard'
 import { usePushStore } from '@/features/notifications/pushStore'
 import { useUIStore } from '@/shared/stores/uiStore'
@@ -34,9 +35,13 @@ const DELIVERY_STATS_KEY = ['admin', 'push-delivery-stats'] as const
 
 export function SettingsPanel() {
   const { t } = useTranslation()
+  const navigate = useNavigate()
   const queryClient = useQueryClient()
   const devUnlockMap = useUIStore((s) => s.devUnlockMap)
   const setDevUnlockMap = useUIStore((s) => s.setDevUnlockMap)
+  const openProfileSetupPreview = useUIStore((s) => s.openProfileSetupPreview)
+  const openLoginModal = useUIStore((s) => s.openLoginModal)
+  const openTutorial = useUIStore((s) => s.openTutorial)
   const showToast = useUIStore((s) => s.showToast)
   const pushState = usePushStore((s) => s.state)
   const endpoint = usePushStore((s) => s.endpoint)
@@ -175,6 +180,55 @@ export function SettingsPanel() {
               />
             </span>
           </button>
+        </section>
+
+        <section>
+          <SectionLabel as="h2" variant="admin">
+            {t('admin.previewOnboarding', 'Vista previa de inicio')}
+          </SectionLabel>
+          <div className="overflow-hidden rounded-3xl border border-neutral-200 bg-white shadow-sm dark:border-neutral-800 dark:bg-neutral-900">
+            <p className="m-0 border-b border-neutral-100 px-4 py-3 text-xs font-medium leading-snug text-neutral-500 dark:border-neutral-800 dark:text-neutral-400">
+              {t(
+                'admin.previewOnboardingHint',
+                'Abre estos flujos en el mapa sin tocar tu perfil, tu sesión ni la base de datos.',
+              )}
+            </p>
+            <div className="grid gap-2 p-3 sm:grid-cols-3">
+              <button
+                type="button"
+                onClick={() => {
+                  openProfileSetupPreview()
+                  navigate('/mapa')
+                }}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-left text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 ui-press dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <UserPlus size={15} className="shrink-0 text-brand" aria-hidden />
+                <span>{t('admin.previewProfileSetup', 'Elegir facultad')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openLoginModal()
+                  navigate('/mapa')
+                }}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-left text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 ui-press dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <LogIn size={15} className="shrink-0 text-brand" aria-hidden />
+                <span>{t('admin.previewLogin', 'Inicio de sesión')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  openTutorial()
+                  navigate('/mapa')
+                }}
+                className="flex min-h-11 cursor-pointer items-center gap-2 rounded-2xl border border-neutral-200 bg-neutral-50 px-3.5 py-2.5 text-left text-xs font-semibold text-neutral-800 transition-colors hover:bg-neutral-100 ui-press dark:border-neutral-700 dark:bg-neutral-800/60 dark:text-neutral-100 dark:hover:bg-neutral-800"
+              >
+                <BookOpen size={15} className="shrink-0 text-brand" aria-hidden />
+                <span>{t('admin.previewWelcome', 'Bienvenida')}</span>
+              </button>
+            </div>
+          </div>
         </section>
       </div>
     </AdminScreen>

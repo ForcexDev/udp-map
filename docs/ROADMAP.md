@@ -46,6 +46,9 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       No sustituir esa revisión por un GRANT masivo.
 - [ ] Comprobar en el entorno las filas interiores inválidas anteriores al
       trigger. El control nuevo no corrige retrospectivamente los datos.
+- [ ] Evaluar soporte de correos `@udp.cl` (además de `@mail.udp.cl`) y un rol
+      de profesor/docente: revisar impacto en `handle_new_user`, `isUdpEmail`,
+      RLS, capacidades y experiencia de inicio.
 
 ## Salas y mapeo
 

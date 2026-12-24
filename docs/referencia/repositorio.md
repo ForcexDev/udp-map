@@ -423,7 +423,9 @@ correo. Eso no prueba privacidad de la tabla `profiles`: revisa
 permiten cambiar rol y editar nombre, facultad, carrera y año de ingreso
 mediante `admin_update_user_profile` (también en demo sobre `MOCK_PROFILES`),
 registrando `profile_updated` en `ActivityLogPanel`. `NotificationCenter` muestra
-avisos personales. `SettingsPanel` concentra autotest y entregas por servicio;
+avisos personales. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
+de inicio (`profileSetupPreview`, `LoginModal` con `useOneTap={!user}` y
+bienvenida) para probar sobre `/mapa` sin modificar el perfil ni la base;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque
 parte de su alcance aún no se aplica a todas las RPC/interfaz.
 El contrato de sesiones y avisos está en [notificaciones](notificaciones.md).

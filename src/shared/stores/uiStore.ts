@@ -34,6 +34,10 @@ interface UIState {
   openLoginModal: () => void
   closeLoginModal: () => void
 
+  profileSetupPreview: boolean
+  openProfileSetupPreview: () => void
+  closeProfileSetupPreview: () => void
+
   tutorialOpen: boolean
   openTutorial: () => void
   closeTutorial: () => void
@@ -163,6 +167,10 @@ export const useUIStore = create<UIState>((set) => {
     loginModalOpen: false,
     openLoginModal: () => set({ loginModalOpen: true }),
     closeLoginModal: () => set({ loginModalOpen: false }),
+
+    profileSetupPreview: false,
+    openProfileSetupPreview: () => set({ profileSetupPreview: true }),
+    closeProfileSetupPreview: () => set({ profileSetupPreview: false }),
 
     tutorialOpen: localStorage.getItem('udpmap.tutorial') !== 'true',
     openTutorial: () => set({ tutorialOpen: true }),

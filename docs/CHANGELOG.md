@@ -1,7 +1,7 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
 - La bienvenida ilustrada permite avanzar y volver, y siempre muestra la lámina final del perrito: si ya instalaste la app, te avisa que ya la tienes instalada junto al acceso a la práctica guiada.
-- Desde Administración > Usuarios ya puedes editar nombre, facultad, carrera y año de ingreso de cada cuenta.
+- Desde Administración > Usuarios ya puedes editar nombre, facultad, carrera y año de ingreso de cada cuenta, y en Ajustes simular la selección de facultad (con vuelo en el mapa), el inicio de sesión y la bienvenida sin tocar tu perfil.
 - Rediseño de «Sobre nosotros» con el perrito y el estilo visual de la bienvenida, lista limpia del equipo y acceso rápido para repetir el recorrido.
 - Nuevo icono de UDP Map (plano plegado más limpio, presente en el selector de sede y en «Sobre nosotros»), marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
 - Los comentarios de los pines muestran el avatar, la fecha y las acciones como en el foro.

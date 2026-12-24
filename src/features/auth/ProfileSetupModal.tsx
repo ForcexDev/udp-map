@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { GraduationCap, MapPin } from 'lucide-react'
 import { useAuthStore } from './authStore'
@@ -14,13 +14,26 @@ export function ProfileSetupModal() {
   const user = useAuthStore((s) => s.user)
   const updateProfile = useAuthStore((s) => s.updateProfile)
   const setCampusId = useUIStore((s) => s.setCampusId)
+  const preview = useUIStore((s) => s.profileSetupPreview)
+  const closePreview = useUIStore((s) => s.closeProfileSetupPreview)
+  const openTutorial = useUIStore((s) => s.openTutorial)
+  const showToast = useUIStore((s) => s.showToast)
 
-  // Show if logged in but faculty is missing
-  const open = !!user && user.faculty_id === null
+  // Se abre si falta facultad (obligatorio) o si admin lanzó la simulación (cerrable).
+  const needsSetup = !!user && user.faculty_id === null
+  const isPreview = preview && !needsSetup
+  const open = needsSetup || isPreview
 
   const [facultyId, setFacultyId] = useState<string>('')
   const [career, setCareer] = useState<string>('')
   const [loading, setLoading] = useState(false)
+
+  useEffect(() => {
+    if (!open) {
+      setFacultyId('')
+      setCareer('')
+    }
+  }, [open])
 
   // Filter careers by selected faculty
   const availableCareers = useMemo(() => {
@@ -33,12 +46,39 @@ export function ProfileSetupModal() {
 
   const handleSave = async () => {
     if (!facultyId || (!career && availableCareers.length > 0)) return
+    const faculty = faculties.find((f) => f.id === facultyId)
+
+    // En simulación no toca Supabase ni el perfil real; solo replica el vuelo
+    // automático a la facultad y ofrece continuar con la bienvenida.
+    if (isPreview) {
+      closePreview()
+      if (faculty) {
+        setCampusId(faculty.campus_id)
+        setTimeout(() => {
+          window.dispatchEvent(
+            new CustomEvent('faculty-flyto', { detail: { lat: faculty.lat, lng: faculty.lng } }),
+          )
+        }, 300)
+        const name = i18n.language === 'en' ? faculty.name_en : faculty.name
+        showToast(
+          t('auth.previewSaved', {
+            faculty: name,
+            defaultValue: 'Simulación: volando a {{faculty}}.',
+          }),
+          {
+            label: t('about.viewWelcome', 'Ver bienvenida'),
+            onClick: openTutorial,
+          },
+        )
+      }
+      return
+    }
+
     setLoading(true)
     try {
       await updateProfile(facultyId, career)
 
       // Update map campus
-      const faculty = faculties.find((f) => f.id === facultyId)
       if (faculty) {
         setCampusId(faculty.campus_id)
         // Fly map to faculty
@@ -58,8 +98,10 @@ export function ProfileSetupModal() {
   return (
     <Dialog
       open={open}
-      onOpenChange={() => {}}
-      hideClose={true} // Bloquear cerrado accidental (obligatorio)
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen && isPreview) closePreview()
+      }}
+      hideClose={!isPreview} // Obligatorio para cuentas reales sin facultad
       title={t('auth.setupProfile', 'Configura tu Perfil')}
       description={t(
         'auth.setupProfileDesc',
@@ -68,6 +110,14 @@ export function ProfileSetupModal() {
       contentClassName="sm:max-w-md"
     >
       <div className="flex flex-col gap-5 py-2">
+        {isPreview && (
+          <p
+            role="status"
+            className="rounded-2xl bg-subtle px-3.5 py-2.5 text-xs font-medium leading-snug text-stone-600 dark:text-stone-300"
+          >
+            {t('auth.previewNotice', 'Modo simulación: no modifica tu perfil ni la base de datos.')}
+          </p>
+        )}
         {/* Facultad */}
         <div className="flex flex-col gap-2">
           <label className="text-sm font-semibold text-stone-900 dark:text-stone-100 flex items-center gap-2">

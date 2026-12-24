@@ -13,6 +13,7 @@ export function LoginModal() {
   const close = useUIStore((s) => s.closeLoginModal)
   const signInWithIdToken = useAuthStore((s) => s.signInWithIdToken)
   const signInDemo = useAuthStore((s) => s.signInDemo)
+  const user = useAuthStore((s) => s.user)
 
   return (
     <Dialog
@@ -32,7 +33,7 @@ export function LoginModal() {
                 }
               }}
               onError={() => console.error('Google Login Error')}
-              useOneTap
+              useOneTap={!user}
               hosted_domain="mail.udp.cl"
               shape="rectangular"
               theme="outline"

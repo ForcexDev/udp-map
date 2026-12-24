@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { MemoryRouter } from 'react-router-dom'
 import '@/shared/lib/i18n'
 import type { PushServiceStat, SelfPushTestResult } from './api'
 
@@ -48,9 +49,11 @@ const stat = (over: Partial<PushServiceStat>): PushServiceStat => ({
 function renderPanel() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   return render(
-    <QueryClientProvider client={client}>
-      <SettingsPanel />
-    </QueryClientProvider>,
+    <MemoryRouter>
+      <QueryClientProvider client={client}>
+        <SettingsPanel />
+      </QueryClientProvider>
+    </MemoryRouter>,
   )
 }
 
@@ -188,5 +191,25 @@ describe('prueba a uno mismo', () => {
         'Falta aplicar la migración 20260827000000 en Supabase (SQL Editor).',
       ),
     )
+  })
+})
+
+describe('vista previa de inicio', () => {
+  it('abre cada simulación en el store sin tocar la sesión', () => {
+    useUIStore.setState({
+      profileSetupPreview: false,
+      loginModalOpen: false,
+      tutorialOpen: false,
+    })
+    renderPanel()
+
+    fireEvent.click(screen.getByRole('button', { name: /Elegir facultad/i }))
+    expect(useUIStore.getState().profileSetupPreview).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /Inicio de sesión/i }))
+    expect(useUIStore.getState().loginModalOpen).toBe(true)
+
+    fireEvent.click(screen.getByRole('button', { name: /Bienvenida/i }))
+    expect(useUIStore.getState().tutorialOpen).toBe(true)
   })
 })

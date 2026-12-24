@@ -189,6 +189,12 @@ const es = {
       profileUpdated: 'Perfil actualizado.',
       profileUpdateFailed: 'No se pudo actualizar el perfil.',
       roleEditHint: 'El rol se cambia desde la lista con confirmación.',
+      previewOnboarding: 'Vista previa de inicio',
+      previewOnboardingHint:
+        'Abre estos flujos en el mapa sin tocar tu perfil, tu sesión ni la base de datos.',
+      previewProfileSetup: 'Elegir facultad',
+      previewLogin: 'Inicio de sesión',
+      previewWelcome: 'Bienvenida',
       filterByRole: 'Filtrar usuarios por rol',
       changeRole: 'Cambiar el rol',
       nothingHere: 'No hay nada aquí',
@@ -229,6 +235,8 @@ const es = {
 
     auth: {
       saveAndContinue: 'Guardar y continuar',
+      previewNotice: 'Modo simulación: no modifica tu perfil ni la base de datos.',
+      previewSaved: 'Simulación: volando a {{faculty}}.',
       loginToReply: 'Debes iniciar sesión para responder',
       loginToComment: 'Debes iniciar sesión para comentar',
       signIn: 'Iniciar sesión',
@@ -1007,6 +1015,12 @@ const en = {
       profileUpdated: 'Profile updated.',
       profileUpdateFailed: 'Could not update profile.',
       roleEditHint: 'Roles are changed from the list with confirmation.',
+      previewOnboarding: 'Onboarding preview',
+      previewOnboardingHint:
+        'Open these flows on the map without touching your profile, session or database.',
+      previewProfileSetup: 'Choose faculty',
+      previewLogin: 'Sign in',
+      previewWelcome: 'Welcome',
       filterByRole: 'Filter users by role',
       changeRole: 'Change the role',
       nothingHere: 'Nothing here',
@@ -1047,6 +1061,8 @@ const en = {
 
     auth: {
       saveAndContinue: 'Save and continue',
+      previewNotice: 'Preview mode: does not modify your profile or database.',
+      previewSaved: 'Preview: flying to {{faculty}}.',
       loginToReply: 'Sign in to reply',
       loginToComment: 'Sign in to comment',
       signIn: 'Sign in',
