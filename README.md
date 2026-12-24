@@ -87,10 +87,10 @@ El control visual vive en `src/features/auth/permissions.ts` (`can()`) y el cont
 
 ```mermaid
 flowchart LR
-  PWA["App React + PWA\n(Vite / MapLibre GL)"] -->|"Lecturas, RPC y Realtime"| SB["Supabase\n(Postgres + RLS + Storage)"]
-  PWA -.->|"Sin variables .env"| DEMO["Modo demo en memoria\n(demoStore + public/demo)"]
-  SB -->|"Cola de entregas"| PUSH["Edge Function\nsend-push (Web Push)"]
-  SB -->|"Cola de limpieza"| GC["Edge Function\nstorage-gc"]
+  PWA["App React + PWA · Vite / MapLibre GL"] -->|"Lecturas, RPC y Realtime"| SB["Supabase · Postgres + RLS + Storage"]
+  PWA -.->|"Sin variables .env"| DEMO["Modo demo en memoria · demoStore"]
+  SB -->|"Cola de entregas"| PUSH["Edge Function · send-push"]
+  SB -->|"Cola de limpieza"| GC["Edge Function · storage-gc"]
 ```
 
 ```text
