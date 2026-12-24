@@ -257,7 +257,7 @@ export function IndoorFields({
             onChange={(e) => handleRoomCode(e.target.value)}
             maxLength={40}
             placeholder="E441.1.S101 · SMV-03 · A-302"
-            className="ui-input rounded-2xl px-4 py-3 font-mono font-bold tabular-nums text-stone-800 shadow-xs dark:text-stone-200"
+            className="ui-input rounded-2xl px-4 py-3 font-bold tabular-nums text-stone-800 shadow-xs dark:text-stone-200"
           />
           <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-500">
             Opcional. Si tu sala no tiene código, déjalo vacío.

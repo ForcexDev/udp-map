@@ -66,6 +66,29 @@ trazar: no contorno, no asignación geométrica ni editor interior habilitado.
 El catálogo y el seed no fabrican geometrías. Restos históricos no son una
 segunda fuente activa.
 
+## Directorio de direcciones
+
+`features/map/MapSearch.tsx` sirve al mapa y a Lugares. `placeSearch.ts` combina
+el catálogo activo de facultades, los edificios y `shared/data/udpAddresses.ts`.
+El mapa suma salas con `roomSearch.ts`. Los códigos de búsqueda no crean salas,
+no asignan facultad a pines y no modifican perímetros. La consulta se filtra
+localmente y la selección permanece en UDP Map.
+
+El directorio incluye las 27 direcciones del plano de la
+[Guía UDP 2026, págs. 44–45](https://estudiantes.udp.cl/cms/wp-content/uploads/2026/01/77272-GUIA-DEL-ESTUDIANTE-UDP-PLIEGOS_compressed.pdf#page=24).
+Se suman Ejército 306 (Comercio, según el [registro de terreno](salas.md#direcciones-y-fuentes-externas))
+y Manuel Rodríguez Sur 333 ([Admisión](https://admision.udp.cl/contactanos/) y
+Oficina DTI, consultada en el directorio cartográfico externo).
+La guía distingue Medicina en Ejército 233 de Salud en Manuel Rodríguez Sur 253.
+[Ingeniería](https://ingenieriayciencias.udp.cl/facultad/infraestructura/)
+tiene accesos por dos calles. Revisar estas fuentes al renovar la guía.
+
+La dirección principal abre la ficha existente. Para las demás se busca una
+única huella por dirección o código exacto, respetando la facultad cuando se
+conoce. Si falta o es ambigua, se puede copiar la calle y el número.
+Los alias de alas en Ejército 278 permiten encontrar la dirección común.
+La pertenencia de las salas sigue dependiendo del mapeo interior.
+
 ## Mapa, selección y plantas
 
 `MapPage` orquesta búsqueda, ubicación, orientación, colocación y ficha.
@@ -139,8 +162,7 @@ no hay un fallback general a facultad si ese pin no se encuentra.
 La bienvenida de `map/TutorialModal.tsx` se abre en el primer uso de `/mapa` o
 desde Ajustes. Espera a que se resuelvan la sesión y el perfil. Las seis láminas
 de `map/WelcomeArt.tsx` son SVG locales. `map/walkthrough.css` adapta las escenas
-al tema, al movimiento reducido y al tamaño de pantalla. DM Sans se sirve con la
-aplicación solo para este recorrido. Se puede volver o avanzar con los botones,
+al tema, al movimiento reducido y al tamaño de pantalla. Se puede volver o avanzar con los botones,
 los puntos, las flechas del teclado o un gesto horizontal.
 
 La última lámina («Siempre a mano») se muestra siempre, incluso con la app
@@ -507,9 +529,9 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 | `.claude/settings.json`            | Aviso de documentación DB y generación de instrucciones                              |
 
 `public/push-sw.js` se mantiene como fuente; `sw.js` se genera.
-`public/fonts/allo/` sirve la tipografía de la interfaz (Allo, OFL 1.1, con su
-licencia al lado): `index.html` la precarga e `index.css` declara el
-`@font-face`. Google Fonts queda solo para Space Grotesk y JetBrains Mono.
+`src/styles/index.css` importa DM Sans Variable desde `@fontsource-variable/dm-sans`
+para toda la interfaz. Vite empaqueta los archivos localmente. Los datos técnicos
+de administración y mapeo conservan la fuente monoespaciada del sistema.
 Los scripts de iconos pueden sobrescribir assets. Los perímetros de facultad
 viven solo en la base de datos y no deben restaurarse desde archivos estáticos.
 

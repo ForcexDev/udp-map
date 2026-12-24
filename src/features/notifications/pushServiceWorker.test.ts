@@ -141,7 +141,7 @@ function declarativePayload(aviso: Aviso) {
 /**
  * El oráculo: lo que hacía el `push` del service worker anterior (HEAD en
  * 699dbd4), que leía SOLO los campos planos. Copiado a propósito y no importado:
- * si alguien cambia el real, esto tiene que seguir diciendo qué era "igual".
+ * si alguien cambia el real, mantiene el contrato salvo la versión del icono de Android.
  */
 function previousServiceWorker(data: Record<string, unknown>): [string, Record<string, unknown>] {
   return [
@@ -149,7 +149,7 @@ function previousServiceWorker(data: Record<string, unknown>): [string, Record<s
     {
       body: (data.body as string) || 'Tienes una nueva notificación.',
       icon: '/pwa-192x192.png',
-      badge: '/notification-badge.png',
+      badge: '/notification-badge.png?v=2',
       tag:
         (data.notificationId as string) ||
         `${(data.type as string) || 'notification'}:${Date.now()}`,
@@ -169,7 +169,7 @@ const MINIMAL: [string, Record<string, unknown>] = [
   {
     body: 'Tienes una nueva notificación.',
     icon: '/pwa-192x192.png',
-    badge: '/notification-badge.png',
+    badge: '/notification-badge.png?v=2',
     lang: 'es',
     data: { url: '/', notificationId: null },
   },
@@ -197,7 +197,7 @@ describe('push: payload híbrido (el que se envía hoy)', () => {
       'una difusión con tipo distinto',
       { ...AVISO, type: 'announcement', category: 'system', url: '/mapa?pin=7' },
     ],
-  ])('%s: pinta exactamente lo mismo que el service worker anterior', async (_caso, aviso) => {
+  ])('%s: conserva los campos del aviso con la nueva máscara de Android', async (_caso, aviso) => {
     const sw = loadServiceWorker()
     const payload = hybridPayload(aviso)
 

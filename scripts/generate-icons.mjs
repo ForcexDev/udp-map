@@ -19,6 +19,13 @@ writeFileSync(
   render(512, square.replace('<g>', '<g transform="translate(2.88 2.88) scale(.82)">')),
 )
 
+// En la barra de Android solo queda el alfa. Los cortes separan los pliegues
+// del favicon incluso cuando el sistema reduce el mapa a 16 px.
+const badge = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <path fill="white" d="M1 5 7.5 2.5V19L1 21.5Z M9 2.5 15 5V21.5L9 19Z M16.5 5 23 2.5V19L16.5 21.5Z"/>
+</svg>`
+writeFileSync('public/notification-badge.png', render(96, badge))
+
 // ICO de una entrada con PNG embebido.
 const png = render(32)
 const header = Buffer.from([0, 0, 1, 0, 1, 0, 32, 32, 0, 0, 1, 0, 32, 0, 0, 0, 0, 0, 22, 0, 0, 0])

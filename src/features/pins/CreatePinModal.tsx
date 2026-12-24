@@ -921,7 +921,7 @@ export function CreatePinModal() {
                 </label>
                 <div className="w-full bg-card border border-[#E6E0D5] dark:border-white/[0.07] rounded-2xl px-5 py-3 flex items-center gap-2.5 shadow-xs">
                   <MapPin size={16} aria-hidden="true" className="text-stone-400 shrink-0" />
-                  <span className="text-xs font-mono font-semibold tabular-nums text-stone-600 dark:text-stone-400">
+                  <span className="text-xs font-semibold tabular-nums text-stone-600 dark:text-stone-400">
                     {draftLocation.lat.toFixed(6)}, {draftLocation.lng.toFixed(6)}
                   </span>
                 </div>

@@ -6,7 +6,6 @@
   --shade: #e5e5e3;
   --mid: #a3a3a5;
   --red: #d1232a;
-  font-family: 'DM Sans Variable', system-ui, sans-serif;
   color: var(--ink);
   background: var(--paper);
 }

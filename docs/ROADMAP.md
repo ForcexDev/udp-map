@@ -71,11 +71,12 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
         plazo de 30 días (720 h) pendiente de verificación; si publica mod/admin,
         nace permanente directo. Migración lista en
         `supabase/migrations/20261224020000_student_place_suggestions.sql`
-        (aplicar a mano en Supabase SQL Editor).
+        (aplicación manual en Supabase SQL Editor).
       - [x] Corrección directa del lugar verificado por su autor, aviso agrupado a administración
         y solicitud de eliminación en Revisión. Entrada solo como lugar permanente del equipo.
-        Pendiente en Supabase hasta aplicar, en orden, las migraciones de sugerencias
-        y `20261224030000_verified_place_review.sql`. Comprobar los resultados de ambas.
+        El responsable del proyecto confirmó las comprobaciones SQL de sugerencias
+        y `20261224030000_verified_place_review.sql` en su entorno. Queda probar
+        el flujo con cuentas de estudiante y moderación.
       - [ ] Revisar juntos el mapa y Avisos en móvil antes de rediseñar controles.
         Probar buscar una sala, cambiar de piso y volver al pin desde un aviso.
       - [ ] **Formato guiado de código de sala**: indicar al estudiante el formato
@@ -121,11 +122,12 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       simultáneamente ficha del área y del pin.
 - [ ] Detalle por zoom facultad → edificio → pin y transiciones.
       No hay clustering completo por el hecho de reducir infraestructura.
-- [ ] Mejorar búsqueda y compartido por **direcciones, códigos de sala y
-      alias**: permitir buscar por calle/número (p. ej. «Vergara 432», «Avenida
-      Ejército…»), encontrar salas por código indicando con claridad su facultad
-      y edificio, y revisar cómo se comparte un lugar para incluir referencias
-      legibles en vez de depender solo de coordenadas o enlaces crudos.
+- [x] Búsqueda por calle, número y alias en el mapa y en Lugares. El mapa
+      también encuentra salas por código y muestra su facultad. Revisar la
+      cobertura de [direcciones](referencia/repositorio.md#directorio-de-direcciones)
+      al incorporar edificios.
+- [ ] Compartir lugares con dirección, código de sala y referencias legibles.
+      Completar las huellas de las direcciones que aún solo se pueden copiar.
 - [ ] Ruteo accesible fino donde no haya grafo: la guía de tres pasos toma
       primeros candidatos; no comprueba cercanía, conectividad ni todas las
       paradas, y los respaldos OSRM/recta no heredan garantía wheelchair. Con grafo
@@ -173,12 +175,13 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 ## Onboarding, mensajes e interacción
 
 - [ ] Rediseñar la práctica guiada de `/mapa/tutorial` en una entrega posterior. Revisar los pasos sobre el mapa y mantener la continuidad visual con la nueva bienvenida.
-- [x] Pulir la UI/UX general siguiendo la línea editorial limpia de la bienvenida (sin «AI slop») — salvo selector de sede y rediseño de avisos, que quedan pendientes:
+- [x] Extender la línea visual de la bienvenida a la interfaz y unificar la tipografía en DM Sans.
       - [x] **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: categorías ordenadas alfabéticamente y con iconos SVG coherentes.
       - [x] **Confirmar ubicación**: retícula en gota más fina y hoja inferior más limpia.
       - [x] **Selector de sede** en el mapa y la práctica con texto y flecha, sin logo.
       - [x] **Ajustes (idioma)**: banderas SVG de Chile y Reino Unido.
       - [x] **Avisos (`NotificationCenter`)**: actividad por fecha, filtro sin leer, acciones por aviso, preferencias y separación de la lectura administrativa.
+- [ ] Comparar los SVG de cada categoría en Nuevo pin, Filtros y los marcadores del mapa a tamaño real en ambos temas.
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.

@@ -2,29 +2,17 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/lib/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import {
-  X,
-  Menu,
-  MapPin,
-  Search,
-  Loader2,
-  ChevronDown,
-  Bell,
-  Building2,
-  DoorOpen,
-} from 'lucide-react'
+import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
+import { MapSearch } from './MapSearch'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
 import { usePins } from '@/features/pins/usePins'
-import { searchRooms } from '@/shared/utils/roomSearch'
-import { roomSubtitle } from '@/features/map/roomSubtitle'
 import { PinDetail } from '@/features/pins/PinDetail'
 import { CreatePinModal } from '@/features/pins/CreatePinModal'
 import { TutorialModal } from './TutorialModal'
 import { updatePinLocation } from '@/features/pins/api'
 import { useAuthStore } from '@/features/auth/authStore'
-import type { Faculty, Pin } from '@/shared/types/database'
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { type LatLng } from '@/shared/utils/geo'
@@ -38,48 +26,11 @@ import { isLocationOutOfBounds } from './campusBoundary'
 import { isPinLocationOccupied } from '@/shared/utils/pinLocation'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { floorRejectionKey } from '@/shared/utils/floorValidation'
-import type { Polygon } from 'geojson'
-import { polygonCentroid } from '@/shared/utils/geometry'
-import { getAreaStyle } from '@/features/mapping/areaStyles'
-import { useMapping } from '@/features/mapping/useMapping'
 import { IndoorRouteSheet, type StreetRoute } from '@/features/wayfinding/IndoorRouteSheet'
 import { IndoorScene } from '@/features/wayfinding/IndoorScene'
 import { resolveTarget } from '@/features/wayfinding/resolveTarget'
 import { useNavGraph } from '@/features/wayfinding/useNavGraph'
 import { useLingeringValue } from '@/shared/lib/useLingeringValue'
-import { foldText } from '@/shared/utils/text'
-
-function SearchRow({
-  icon,
-  title,
-  subtitle,
-  onClick,
-}: {
-  icon: React.ReactNode
-  title: string
-  subtitle: string
-  onClick: () => void
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="ui-press flex w-full cursor-pointer items-center gap-3 rounded-xl p-2.5 text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05]"
-    >
-      <div className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl bg-stone-100 text-stone-600 dark:bg-white/[0.08] dark:text-stone-300">
-        {icon}
-      </div>
-      <div className="flex min-w-0 flex-col">
-        <span className="truncate text-xs font-bold leading-snug text-stone-900 dark:text-stone-100">
-          {title}
-        </span>
-        <span className="text-[11px] font-medium text-stone-500 dark:text-stone-400">
-          {subtitle}
-        </span>
-      </div>
-    </button>
-  )
-}
 
 function useUserLocation() {
   const [loc, setLoc] = useState<LatLng | null>(null)
@@ -244,9 +195,8 @@ function useUserLocation() {
 }
 
 export function MapPage() {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const { pins, favoriteIds } = usePins()
-  const { mapping } = useMapping()
   const role = useAuthStore((s) => s.role)
   const pickingLocation = useUIStore((s) => s.pickingLocation)
   const cancelPickingLocation = useUIStore((s) => s.cancelPickingLocation)
@@ -288,11 +238,7 @@ export function MapPage() {
   // once and the user follows it; recalc only on explicit user action).
   const routeOriginRef = useRef<LatLng | null>(null)
 
-  // Faculty search state
-  const [searchQuery, setSearchQuery] = useState('')
-  const [searchOpen, setSearchOpen] = useState(false)
   const [campusDropdownOpen, setCampusDropdownOpen] = useState(false)
-  const searchRef = useRef<HTMLDivElement>(null)
 
   const selectedPin = pins.find((p) => p.id === selectedPinId) ?? null
   // La ficha sigue montada lo que dura su animación de salida (0,4 s en la hoja).
@@ -311,62 +257,7 @@ export function MapPage() {
     setRoute(street as WalkingRoute | null)
   }, [])
 
-  // Filter faculties for search dropdown
   const faculties = useFaculties()
-  const filteredFaculties = useMemo(() => {
-    const q = foldText(searchQuery.trim())
-    const all = faculties
-    if (!q) return all
-
-    return all.filter((f) => {
-      const name = i18n.language === 'en' ? f.name_en : f.name
-      const campus = CAMPUSES.find((c) => c.id === f.campus_id)
-      const campusName = campus ? campus.name : ''
-
-      return foldText(name).includes(q) || foldText(campusName).includes(q)
-    })
-  }, [faculties, searchQuery, i18n.language])
-
-  /**
-   * Edificios y \u00e1reas que coinciden con la b\u00fasqueda.
-   *
-   * Los alias importan tanto como el nombre oficial: nadie busca "Edificio de
-   * Astronom\u00eda", buscan "KAEA". Se limita a ocho para que el desplegable no
-   * tape el mapa entero.
-   */
-  const searchResults = useMemo(() => {
-    const q = foldText(searchQuery.trim())
-    if (q.length < 2) return { buildings: [], areas: [], rooms: [] }
-
-    const buildings = mapping.buildings
-      .filter((b) =>
-        [b.name, b.short_name ?? '', ...b.aliases].some((label) => foldText(label).includes(q)),
-      )
-      .slice(0, 5)
-
-    const areas = mapping.areas
-      .filter((a) => foldText(a.name).includes(q) || foldText(a.custom_kind ?? '').includes(q))
-      .slice(0, 8)
-
-    // Las salas son pines con `room_code`, y hasta ahora no se buscaban:
-    // escribir "E441.1.S106" —el código que la propia aplicación genera y
-    // enseña— devolvía "Sin resultados". La regla de coincidencia y su orden
-    // están en `roomSearch.ts`.
-    const rooms = searchRooms(pins, searchQuery)
-
-    return { buildings, areas, rooms }
-  }, [searchQuery, mapping, pins])
-
-  // Close search dropdown when clicking outside
-  useEffect(() => {
-    const handleClick = (e: MouseEvent) => {
-      if (searchRef.current && !searchRef.current.contains(e.target as Node)) {
-        setSearchOpen(false)
-      }
-    }
-    document.addEventListener('mousedown', handleClick)
-    return () => document.removeEventListener('mousedown', handleClick)
-  }, [])
 
   // Reset scroll on visualViewport resize (e.g. Android soft keyboard show/hide)
   useEffect(() => {
@@ -411,100 +302,6 @@ export function MapPage() {
       window.history.replaceState({}, '', window.location.pathname)
     }
   }, [faculties, pins, selectedPinId, selectPin])
-
-  /**
-   * Vuela al centro de un edificio o un área encontrada en la búsqueda.
-   *
-   * Se entra con zoom 19: por debajo del umbral indoor el mapa no reconocería
-   * que está dentro del edificio y el resultado sería aterrizar encima sin ver
-   * nada. Si el área tiene planta, se activa esa.
-   */
-  const handleSelectMapped = (polygon: Polygon, facultyId: string, floor?: number | null) => {
-    const [lng, lat] = polygonCentroid(polygon)
-    setCampusId(faculties.find((f) => f.id === facultyId)?.campus_id ?? campusId)
-    if (floor !== undefined && floor !== null) {
-      useUIStore.getState().setActiveMappingFaculty(facultyId, floor)
-    }
-    window.dispatchEvent(new CustomEvent('faculty-flyto', { detail: { lat, lng, zoom: 19 } }))
-    setSearchQuery('')
-    setSearchOpen(false)
-  }
-
-  /** Abrir una sala es abrir su pin: vuela hasta ella y despliega su ficha. */
-  const handleSelectRoom = (pin: Pin) => {
-    const faculty = pin.faculty_id ? faculties.find((f) => f.id === pin.faculty_id) : null
-    if (faculty) setCampusId(faculty.campus_id)
-    // La planta importa: sin fijarla, el marcador de una sala del piso 2 no se
-    // dibuja mientras se está mirando el 1 (ver floorVisibility).
-    if (faculty && pin.floor !== null) {
-      useUIStore.getState().setActiveMappingFaculty(faculty.id, pin.floor)
-    }
-    window.dispatchEvent(
-      new CustomEvent('faculty-flyto', { detail: { lat: pin.lat, lng: pin.lng, zoom: 20 } }),
-    )
-    selectPin(pin.id)
-    setSearchQuery('')
-    setSearchOpen(false)
-  }
-
-  // Las filas del mapeo se arman UNA vez y se usan en las dos ramas del
-  // desplegable. Estaban duplicadas literal, y meter las salas habría dejado
-  // tres copias que mantener a la par.
-  const hasMappedResults =
-    searchResults.buildings.length > 0 ||
-    searchResults.areas.length > 0 ||
-    searchResults.rooms.length > 0
-
-  const mappedRows = (
-    <>
-      {searchResults.buildings.map((b) => (
-        <SearchRow
-          key={b.id}
-          icon={
-            <Building2 size={14} className="text-stone-500 dark:text-stone-400" strokeWidth={2.2} />
-          }
-          title={b.name}
-          subtitle={b.aliases[0] ?? 'Edificio'}
-          onClick={() => handleSelectMapped(b.footprint, b.faculty_id)}
-        />
-      ))}
-      {searchResults.rooms.map((pin) => (
-        <SearchRow
-          key={pin.id}
-          icon={
-            <DoorOpen size={14} className="text-stone-500 dark:text-stone-400" strokeWidth={2.2} />
-          }
-          title={pin.title}
-          subtitle={roomSubtitle(pin, faculties, i18n.language)}
-          onClick={() => handleSelectRoom(pin)}
-        />
-      ))}
-      {searchResults.areas.map((a) => (
-        <SearchRow
-          key={a.id}
-          icon={
-            <MapPin size={14} className="text-stone-500 dark:text-stone-400" strokeWidth={2.2} />
-          }
-          title={a.name}
-          subtitle={(a.kind === 'other' && a.custom_kind) || getAreaStyle(a.kind).label}
-          onClick={() => handleSelectMapped(a.polygon, a.faculty_id, a.floor)}
-        />
-      ))}
-    </>
-  )
-
-  const handleSelectFaculty = (faculty: Faculty) => {
-    setCampusId(faculty.campus_id)
-    // Abre la ficha de la facultad con sus posts, igual que al tocar el
-    // perímetro en el mapa. Sin esto, el buscador solo hacía flyTo y la
-    // persona tenía que volver a tocar el mapa para ver el contenido.
-    useUIStore.getState().selectFaculty(faculty.id)
-    window.dispatchEvent(
-      new CustomEvent('faculty-flyto', { detail: { lat: faculty.lat, lng: faculty.lng } }),
-    )
-    setSearchQuery('')
-    setSearchOpen(false)
-  }
 
   // ── Calcular ruta (una sola vez al activar / cambiar modo accesible) ─────
   // Industry standard: calcular ruta al inicio, no recalcular en cada update
@@ -660,101 +457,7 @@ export function MapPage() {
         <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none px-3 pb-3 pt-safe-hud sm:px-5 sm:pb-5 flex flex-col gap-2.5">
           {/* Top Bar: Search (Left) + Bell & Sidebar (Right) */}
           <div className="flex items-start justify-between gap-2.5 w-full pointer-events-auto">
-            {/* Search Input on Left */}
-            <div className="flex-1 max-w-xs sm:max-w-md relative z-40" ref={searchRef}>
-              <div className="glass-hud h-11 rounded-2xl premium-shadow flex items-center gap-3 px-4 w-full focus-within:ring-2 focus-within:ring-[#C22B38]/40">
-                <Search
-                  size={18}
-                  aria-hidden
-                  className="text-stone-400 dark:text-stone-500 flex-shrink-0"
-                  strokeWidth={2}
-                />
-                <input
-                  type="text"
-                  value={searchQuery}
-                  onChange={(e) => {
-                    setSearchQuery(e.target.value)
-                    setSearchOpen(true)
-                  }}
-                  onFocus={() => {
-                    setSearchOpen(true)
-                    selectPin(null)
-                  }}
-                  onBlur={() => {
-                    window.scrollTo(0, 0)
-                  }}
-                  placeholder={t('map.searchFaculty', 'Buscar facultad...')}
-                  aria-label={t('map.searchFaculty', 'Buscar facultad...')}
-                  aria-expanded={searchOpen}
-                  className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 outline-none truncate"
-                />
-                {searchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSearchQuery('')
-                      setSearchOpen(false)
-                    }}
-                    aria-label={t('map.clearSearch', 'Borrar búsqueda')}
-                    className="ui-press -mr-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl text-stone-500 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 transition-colors cursor-pointer"
-                  >
-                    <X size={16} aria-hidden />
-                  </button>
-                )}
-              </div>
-
-              {/* Search Dropdown */}
-              {searchOpen && (
-                <div className="absolute top-14 left-0 right-0 glass-hud rounded-2xl premium-shadow animate-scale-in overflow-hidden border border-warm">
-                  {filteredFaculties.length > 0 ? (
-                    <div className="max-h-72 overflow-y-auto p-2 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-stone-300 dark:[&::-webkit-scrollbar-thumb]:bg-stone-600 [&::-webkit-scrollbar-thumb]:rounded-full">
-                      {filteredFaculties.map((f) => {
-                        const campus = CAMPUSES.find((c) => c.id === f.campus_id)
-                        return (
-                          <button
-                            key={f.id}
-                            type="button"
-                            onClick={() => handleSelectFaculty(f)}
-                            className="ui-press w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] cursor-pointer"
-                          >
-                            <MapPin
-                              size={17}
-                              aria-hidden
-                              className="shrink-0 text-stone-500 dark:text-stone-400"
-                              strokeWidth={1.7}
-                            />
-                            <div className="flex flex-col min-w-0">
-                              <span className="text-xs font-bold text-stone-900 dark:text-stone-100 leading-snug">
-                                {i18n.language === 'en' ? f.name_en : f.name}
-                              </span>
-                              <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
-                                {campus?.name ?? ''}
-                              </span>
-                            </div>
-                          </button>
-                        )
-                      })}
-
-                      {/* Edificios, áreas y salas del mapeo interior. Van debajo
-                          de las facultades porque son más específicos: quien
-                          escribe "ingeniería" quiere la facultad, no una sala. */}
-                      {hasMappedResults && (
-                        <div className="mt-1 border-t border-warm pt-1">{mappedRows}</div>
-                      )}
-                    </div>
-                  ) : hasMappedResults ? (
-                    <div className="max-h-72 overflow-y-auto p-2">{mappedRows}</div>
-                  ) : (
-                    <p
-                      role="status"
-                      className="text-sm text-stone-500 dark:text-stone-500 text-center py-6"
-                    >
-                      {t('map.noResults', 'Sin resultados')}
-                    </p>
-                  )}
-                </div>
-              )}
-            </div>
+            <MapSearch pins={pins} />
 
             {/* Top Right Actions: Bell + Menu (aligned with Sidebar right edge!) */}
             <div className="flex items-center gap-2.5 flex-shrink-0 z-40">

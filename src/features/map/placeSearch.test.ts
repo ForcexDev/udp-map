@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import { FACULTIES } from '@/shared/data/campusData'
+import { udpAddresses } from '@/shared/data/udpAddresses'
+import { sampleRows } from '@/shared/utils/indoor/sampleBuilding'
+import { searchPlaces } from './placeSearch'
+
+const search = (q: string) => searchPlaces(FACULTIES, [], q, 'es')
+
+describe('Directorio UDP', () => {
+  it('incluye las 27 direcciones de la guía, DTI y Comercio y cubre cada ficha inicial', () => {
+    expect(new Set(udpAddresses.map((a) => a.street)).size).toBe(29)
+    expect(udpAddresses.flatMap((a) => (a.faculty ? [a.faculty] : [])).sort()).toEqual(
+      FACULTIES.map((f) => f.id).sort(),
+    )
+    for (const entry of udpAddresses) {
+      const matches = search(entry.street)
+      expect(
+        matches.some(
+          (r) =>
+            r.address === entry.street &&
+            (entry.unit ? r.title === entry.unit : r.faculty?.id === entry.faculty),
+        ),
+        entry.street,
+      ).toBe(true)
+    }
+  })
+  it.each([
+    ['FIC', 'ingenieria'],
+    ['ejercito 441', 'ingenieria'],
+    ['Av. Ejército Libertador N° 441', 'ingenieria'],
+    ['E441', 'ingenieria'],
+    ['vergara324', 'biblioteca'],
+    ['324 Vergara UDP', 'biblioteca'],
+    ['BNP', 'biblioteca'],
+    ['Manuel Rodriguez 253', 'salud'],
+    ['M253A', 'salud'],
+    ['Santa Clara 797', 'economia'],
+    ['República 112', 'postgrado-derecho'],
+    ['FAAD', 'arquitectura'],
+    ['DTI', 'dti'],
+    ['Ejército 233', 'medicina'],
+    ['V210', 'educacion'],
+    ['Rodríguez Sur 361', 'deportes'],
+    ['306', 'comercio'],
+  ])('encuentra %s', (q, id) => {
+    expect(search(q)[0]?.faculty?.id).toBe(id)
+  })
+  it('no confunde FIC con oficina ni edificio', () => {
+    for (const q of ['FIC', 'F.I.C.', 'fic udp']) {
+      expect(
+        search(q)
+          .map((r) => r.address)
+          .sort(),
+      ).toEqual(['Av. Ejército Libertador 441', 'Vergara 432', 'Vergara 460'])
+    }
+  })
+  it('ordena la calle por numeración y distingue DTI de Admisión', () => {
+    expect(search('vergara').map((r) => r.address)).toEqual(
+      [210, 240, 249, 275, 324, 432, 460].map((n) => 'Vergara ' + n),
+    )
+    expect(search('manuel rodriguez 333').map((r) => r.title)).toEqual([
+      'UDP Oficina DTI',
+      'Admisión UDP',
+    ])
+    expect(search('vergara 999')).toEqual([])
+  })
+  it('muestra el edificio exacto una vez con nombre, calle o alias', () => {
+    const { building } = sampleRows('ingenieria')
+    for (const q of ['V432', 'Vergara 432', 'fic 432', 'Torre Norte']) {
+      const hits = searchPlaces(FACULTIES, [{ ...building, aliases: ['Torre Norte'] }], q, 'es')
+      expect(hits).toHaveLength(1)
+      expect(hits[0].building?.id).toBe(building.id)
+    }
+  })
+  it('no redirige a la sede principal cuando falta la huella o pertenece a otra facultad', () => {
+    const { building } = sampleRows('derecho')
+    const result = searchPlaces(FACULTIES, [building], 'fic 432', 'es')[0]
+    expect(result.faculty).toBeUndefined()
+    expect(result.building).toBeUndefined()
+    expect(result.address).toBe('Vergara 432')
+    expect(result).not.toHaveProperty('url')
+    expect(search('E278B')[0].title).toBe('Estudios Generales')
+  })
+  it('respeta las altas y bajas del catálogo y busca en ambos idiomas', () => {
+    const custom = {
+      ...FACULTIES[0],
+      id: 'nuevo',
+      name: 'Centro de Música',
+      name_en: 'Music Center',
+    }
+    expect(searchPlaces([custom], [], 'musica', 'en')[0].title).toBe('Music Center')
+    expect(searchPlaces([custom], [], 'vergara 324', 'en')).toEqual([])
+  })
+})

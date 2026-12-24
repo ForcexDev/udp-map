@@ -56,8 +56,8 @@ const NOTIFICATION_ICON = '/pwa-192x192.png'
 // pinta de blanco todo pixel opaco. Aquí estaba `pwa-64x64.png`, que es un
 // cuadrado rojo enteramente opaco, así que en la barra de estado salía una
 // mancha blanca sólida — el "logo en blanco" que se reportaba.
-// `notification-badge.png` es la silueta del pin sobre transparente.
-const NOTIFICATION_BADGE = '/notification-badge.png'
+// `notification-badge.png` es la silueta del mapa plegado sobre transparente.
+const NOTIFICATION_BADGE = '/notification-badge.png?v=2'
 
 async function showPush(event) {
   try {

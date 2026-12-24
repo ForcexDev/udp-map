@@ -10,7 +10,6 @@
   --admin-red: #c81e2d;
   --admin-red-solid: #c81e2d;
   --admin-red-soft: rgba(200, 30, 45, 0.08);
-  font-family: 'DM Sans Variable', system-ui, sans-serif;
   color: var(--admin-ink);
   background: var(--admin-paper);
 }

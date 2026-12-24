@@ -1,11 +1,10 @@
-import { useState, useMemo } from 'react'
+import { MapSearch } from '@/features/map/MapSearch'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
 import * as Tabs from '@radix-ui/react-tabs'
 import {
   X,
   LogOut,
-  Search,
   ChevronRight,
   HelpCircle,
   GraduationCap,
@@ -19,9 +18,6 @@ import { useSidebarStore, type SidebarTab } from '@/shared/stores/sidebarStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { setLanguage } from '@/shared/lib/i18n'
-import type { Faculty } from '@/shared/types/database'
-import { CAMPUSES } from '@/shared/data/campusData'
-import { useFaculties } from '@/shared/data/facultyStore'
 import { ThemeSwitcher } from '@/shared/ui/ThemeSwitcher'
 import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
@@ -35,7 +31,6 @@ export function Sidebar() {
   const tab = useSidebarStore((s) => s.activeTab)
   const setTab = useSidebarStore((s) => s.setActiveTab)
 
-  const setCampusId = useUIStore((s) => s.setCampusId)
   const openLoginModal = useUIStore((s) => s.openLoginModal)
   const openTutorial = useUIStore((s) => s.openTutorial)
   const openAbout = useUIStore((s) => s.openAbout)
@@ -43,37 +38,8 @@ export function Sidebar() {
   const role = useAuthStore((s) => s.role)
   const signOut = useAuthStore((s) => s.signOut)
 
-  const [searchQuery, setSearchQuery] = useState('')
   const unreadNotifications = useUnreadCount()
   const langActiveIndex = i18n.language.startsWith('en') ? 1 : 0
-
-  // Group faculties by campus, filtered by search
-  const faculties = useFaculties()
-  const groupedFaculties = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase()
-    return CAMPUSES.map((campus) => {
-      const inCampus = faculties.filter((f) => {
-        if (f.campus_id !== campus.id) return false
-        if (!q) return true
-        const name = i18n.language === 'en' ? f.name_en : f.name
-        return name.toLowerCase().includes(q) || campus.name.toLowerCase().includes(q)
-      })
-      return { campus, faculties: inCampus }
-    }).filter((g) => g.faculties.length > 0)
-  }, [faculties, searchQuery, i18n.language])
-
-  const handleSelectFaculty = (faculty: Faculty) => {
-    // Switch to the faculty's campus and trigger flyTo via campusId change
-    setCampusId(faculty.campus_id)
-    // Abre la ficha con los posts, igual que tocar el perímetro en el mapa.
-    useUIStore.getState().selectFaculty(faculty.id)
-    // Dispatch a custom event so MapView can flyTo the faculty's exact coords
-    window.dispatchEvent(
-      new CustomEvent('faculty-flyto', { detail: { lat: faculty.lat, lng: faculty.lng } }),
-    )
-    setSearchQuery('')
-    close()
-  }
 
   const TABS = [
     { key: 'places', label: t('sidebar.places', 'Lugares'), Icon: MapPin },
@@ -164,68 +130,7 @@ export function Sidebar() {
             className="sidebar-content min-h-0 flex-1 overflow-y-auto px-5 sm:px-7 pt-3 no-scrollbar"
           >
             <Tabs.Content value="places" className="outline-none">
-              <div className="space-y-6 pb-12">
-                <SectionLabel as="h4" variant="menu" className="mb-1">
-                  {t('sidebar.faculties', 'Facultades')}
-                </SectionLabel>
-                <div className="relative">
-                  <Search
-                    size={16}
-                    className="absolute left-3.5 top-1/2 -translate-y-1/2 text-stone-400 pointer-events-none"
-                  />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder={t('sidebar.searchFaculty', 'Buscar facultad...')}
-                    className="w-full pl-10 pr-4 py-3 rounded-2xl bg-card border border-warm text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:ring-2 focus:ring-[#C22B38]/20 focus:border-[#C22B38] transition-all"
-                  />
-                  {searchQuery && (
-                    <button
-                      type="button"
-                      onClick={() => setSearchQuery('')}
-                      aria-label={t('common.clearSearch', 'Limpiar búsqueda')}
-                      className="ui-press absolute right-1.5 top-1/2 -translate-y-1/2 flex size-8 items-center justify-center rounded-full text-stone-500 transition-colors hover:text-stone-700 dark:text-stone-400 dark:hover:text-stone-200 cursor-pointer"
-                    >
-                      <X size={14} aria-hidden />
-                    </button>
-                  )}
-                </div>
-                <div className="space-y-4">
-                  {groupedFaculties.map(({ campus, faculties }) => (
-                    <div key={campus.id}>
-                      <p className="text-[10px] font-bold text-stone-500 dark:text-stone-500 uppercase tracking-wider mb-2 px-1">
-                        {campus.name}
-                      </p>
-                      <div className="space-y-1.5">
-                        {faculties.map((f) => (
-                          <button
-                            key={f.id}
-                            onClick={() => handleSelectFaculty(f)}
-                            className="w-full flex items-center gap-3 p-3 rounded-xl text-left transition-all border border-transparent hover:bg-card hover:border-warm active:scale-[0.98] cursor-pointer"
-                          >
-                            <div className="w-8 h-8 flex items-center justify-center flex-shrink-0">
-                              <img
-                                src="/udp-shield.png"
-                                alt="Escudo UDP"
-                                className="w-full h-full object-contain dark:invert opacity-90"
-                              />
-                            </div>
-                            <span className="text-sm font-semibold text-stone-800 dark:text-stone-200 leading-tight">
-                              {i18n.language === 'en' ? f.name_en : f.name}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                  {groupedFaculties.length === 0 && (
-                    <p className="text-sm text-stone-500 dark:text-stone-500 text-center py-6">
-                      {t('sidebar.noResults', 'Sin resultados')}
-                    </p>
-                  )}
-                </div>
-              </div>
+              <MapSearch onSelect={close} />
             </Tabs.Content>
 
             <Tabs.Content value="notifications" className="outline-none">
@@ -233,9 +138,9 @@ export function Sidebar() {
             </Tabs.Content>
 
             <Tabs.Content value="settings" className="outline-none">
-              <div className="space-y-8 pb-12">
+              <div className="space-y-8 [@media(max-height:740px)]:space-y-4">
                 {/* Language toggle */}
-                <section className="space-y-4">
+                <section className="space-y-4 [@media(max-height:740px)]:space-y-2">
                   <SectionLabel as="h4" variant="menu">
                     {t('common.language')}
                   </SectionLabel>
@@ -271,7 +176,7 @@ export function Sidebar() {
                 </section>
 
                 {/* Theme toggle */}
-                <section className="space-y-4">
+                <section className="space-y-4 [@media(max-height:740px)]:space-y-2">
                   <SectionLabel as="h4" variant="menu">
                     {t('common.theme')}
                   </SectionLabel>
@@ -314,7 +219,7 @@ export function Sidebar() {
                           close()
                           item.run()
                         }}
-                        className="flex w-full items-center gap-3 py-4 text-sm font-medium text-left cursor-pointer text-stone-800 dark:text-stone-200 hover:underline underline-offset-4"
+                        className="flex w-full items-center gap-3 py-4 [@media(max-height:740px)]:py-3 text-sm font-medium text-left cursor-pointer text-stone-800 dark:text-stone-200 hover:underline underline-offset-4"
                       >
                         <item.icon size={18} strokeWidth={1.7} aria-hidden />
                         {item.label}
@@ -328,7 +233,7 @@ export function Sidebar() {
                   </div>
                 </section>
 
-                <section className="pt-2">
+                <section>
                   {user ? (
                     <button
                       onClick={() => void signOut()}

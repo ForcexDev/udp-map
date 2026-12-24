@@ -186,8 +186,8 @@ Si no puede interpretar o mostrar el aviso intenta uno mínimo; ese segundo
 por la mera existencia del catch.
 
 El icono y el badge cumplen papeles distintos. `notification-badge.png` es
-silueta con transparencia porque Android usa la máscara alfa; un cuadrado opaco
-produce un bloque blanco.
+la silueta del mapa plegado generada por `scripts/generate-icons.mjs`. Android
+usa la máscara alfa, por lo que los pliegues y el fondo son transparentes.
 
 En `notificationclick` cierra el aviso, resuelve el destino contra el origen,
 descarta otro origen y añade `?notification=ID`. Intenta enfocar primero una

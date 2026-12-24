@@ -1,5 +1,8 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- DM Sans se usa en toda la interfaz. Ajustes aprovecha mejor la altura del teléfono y conserva el desplazamiento cuando hace falta.
+- El mapa y Lugares permiten buscar por calle, número y siglas. Al buscar una calle, las direcciones se ordenan por número. Si falta ubicar el edificio exacto, puedes copiar la dirección.
+- Los avisos nuevos en Android usan la silueta del mapa plegado en la barra de estado.
 - Avisos reúne la actividad por día y permite ver solo lo que falta leer. Los comentarios y respuestas muestran el avatar cuando está disponible. Marcar todos como leídos conserva los avisos de administración.
 - El buscador y los accesos de Ayuda y Administración en Ajustes tienen un diseño más sencillo.
 - Puedes corregir tus lugares verificados sin perder la autoría. Administración recibe un aviso interno y revisa las solicitudes para retirarlos. Solo moderadores y administradores pueden registrar entradas como lugares permanentes.

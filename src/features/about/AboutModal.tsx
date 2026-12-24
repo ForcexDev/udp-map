@@ -1,7 +1,6 @@
 import * as RadixDialog from '@radix-ui/react-dialog'
 import { Github, Linkedin, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import '@fontsource-variable/dm-sans'
 import '@/features/map/walkthrough.css'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { AboutDogArt } from '@/features/map/WelcomeArt'
