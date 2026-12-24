@@ -107,8 +107,8 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
   // o algo que está pasando ahora ("hay fila en el casino"). Eso solo lo sabe
   // quien lee el pin, así que al moderador se le ofrecen las dos opciones y
   // decide él.
-  const canPromote = can(role, 'pin.makePermanent') && !pin.is_permanent && pin.type === 'report'
-  const canExtend = can(role, 'pin.extendTime') && !pin.is_permanent && pin.type === 'report'
+  const canPromote = can(role, 'pin.makePermanent') && !pin.is_permanent && pin.type !== 'event'
+  const canExtend = can(role, 'pin.extendTime') && !pin.is_permanent && pin.type !== 'event'
   // Solo se deshace lo que salió de una verificación: un lugar creado
   // directamente por un moderador nunca fue un reporte.
   const canUnverify =

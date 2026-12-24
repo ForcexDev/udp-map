@@ -139,9 +139,14 @@ Los roles moderador/admin tienen la exención escrita en la función.
 
 El servidor calcula caducidad e ignora el plazo propuesto por el navegador:
 categoría/TTL para reportes, fin del evento para eventos y permanencia cuando
-corresponde. Un evento sin `ends_at` usa el respaldo de 24 horas de la RPC.
-La descripción admite hasta 1500 caracteres. El catálogo conserva TTL distintos,
-incluidos sala (720 horas) y sala-libre (6 horas).
+corresponde. Desde `20261224020000_student_place_suggestions`, estudiantes
+pueden crear `type = 'place'` únicamente en `sala`, `computacion`, `casino`,
+`ascensor`, `escalera` o `rampa` (con `is_permanent = false` y plazo fijo de
+720 h pendiente de verificación); `entrada` y la permanencia directa quedan
+para moderadores y administradores. Un evento sin `ends_at` usa el respaldo de
+24 horas de la RPC. La descripción admite hasta 1500 caracteres. El catálogo
+conserva TTL distintos, incluidos `sala` y `computacion` (720 horas) y
+`sala-libre` (6 horas).
 
 `prevent_occupied_pin_location` serializa altas con advisory lock y compara
 `lat`, `lng` y `floor` con igualdad que trata NULL como NULL. Un pin vencido
@@ -155,7 +160,8 @@ esta última debe aplicarse y comprobarse en otros entornos. El control de quié
 puede mover sigue en `authorize_pin_move`, que se ejecuta antes.
 
 `extend_pin_ttl` y `unverify_pin` comprueban rol y estado y explican los rechazos.
-`verify_and_make_permanent` hace permanente, registra verificador y premia
+`verify_and_make_permanent` acepta reportes y lugares sugeridos pendientes
+(`is_permanent = false`), los hace permanentes, registra verificador y premia
 con 25 de karma. La insignia de creador verificado requiere al menos dos pines
 verificados; no se concede por cada primera verificación. Desverificar resta
 el premio y devuelve un plazo; las insignias no se retiran.

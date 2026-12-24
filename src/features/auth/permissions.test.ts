@@ -13,13 +13,13 @@ describe('can() — matriz de permisos (docs/referencia/base-de-datos.md, roles 
     expect(can('guest', 'content.report')).toBe(false)
   })
 
-  it('student crea reports/eventos, comenta y vota, pero no gestiona lugares', () => {
+  it('student crea lugares sugeridos, reports y eventos, pero no modera ni verifica', () => {
     expect(can('student', 'pin.create.report')).toBe(true)
     expect(can('student', 'pin.create.event')).toBe(true)
+    expect(can('student', 'pin.create.place')).toBe(true)
     expect(can('student', 'pin.comment')).toBe(true)
     expect(can('student', 'pin.vote')).toBe(true)
     expect(can('student', 'pin.delete.own')).toBe(true)
-    expect(can('student', 'pin.create.place')).toBe(false)
     expect(can('student', 'pin.makePermanent')).toBe(false)
     expect(can('student', 'pin.moderate')).toBe(false)
     expect(can('student', 'users.manage')).toBe(false)

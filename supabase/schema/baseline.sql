@@ -246,9 +246,9 @@ create table if not exists public.nav_edges (
 );
 
 -- ttl_hours: cuánto vive un reporte de esta categoría antes de expirar.
--- kind distingue las categorías de reporte de las de evento; no existe kind
--- 'place' a propósito: un lugar permanente nace de verificar un reporte y
--- conserva la categoría con la que se creó.
+-- kind distingue las categorías de reporte de las de evento; los lugares
+-- (`place`) reutilizan categorías de `report` (las sugerencias de estudiante se
+-- acotan en create_pin_with_daily_limit con plazo fijo de 720 h).
 create table if not exists public.categories (
   id          text     primary key,
   kind        text     not null check (kind in ('report', 'event')),
@@ -1177,6 +1177,7 @@ declare
   v_created_today integer;
   v_day_start     timestamptz;
   v_ttl_hours     integer;
+  v_is_permanent  boolean;
   v_expires_at    timestamptz;
   v_pin           public.pins;
 begin
@@ -1211,8 +1212,14 @@ begin
     end if;
   end if;
 
+  -- Estudiantes pueden sugerir `place` solo en infraestructura permitida;
+  -- `entrada` y cualquier otra categoría siguen reservadas a mod/admin.
   if p_type = 'place' and v_role not in ('moderator', 'admin') then
-    raise exception 'Solo moderadores y administradores pueden crear lugares';
+    if p_category_id is null or p_category_id not in (
+      'sala', 'computacion', 'casino', 'ascensor', 'escalera', 'rampa'
+    ) then
+      raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador';
+    end if;
   end if;
 
   if coalesce(p_is_official, false) and v_role not in ('moderator', 'admin') then
@@ -1235,8 +1242,14 @@ begin
   -- nada. Esto es lo que convierte categories.ttl_hours en autoridad real; antes
   -- solo lo leía el navegador y cualquiera que llamase la API directamente podía
   -- crear un reporte que caducara cuando quisiera.
-  if p_type = 'place' then
+  v_is_permanent := (p_type = 'place' and v_role in ('moderator', 'admin'));
+
+  if v_is_permanent then
     v_expires_at := null;
+  elsif p_type = 'place' then
+    -- Sugerencia de lugar de estudiante: visible desde el inicio con 30 días
+    -- pendiente de verificación humana.
+    v_expires_at := now() + interval '720 hours';
   elsif p_type = 'event' then
     v_expires_at := coalesce(p_ends_at, now() + interval '24 hours');
   else
@@ -1260,7 +1273,7 @@ begin
     p_lat,
     p_lng,
     auth.uid(),
-    p_type = 'place',
+    v_is_permanent,
     v_expires_at,
     p_starts_at,
     p_ends_at,
@@ -1317,8 +1330,8 @@ begin
 end;
 $fn$;
 
--- Verificar = graduar un reporte a lugar permanente. Premia al autor con 25 de
--- karma y, al segundo pin verificado, con la insignia de Cartógrafo.
+-- Verificar = graduar un reporte o un lugar sugerido pendiente a permanente.
+-- Premia al autor con 25 de karma y, al segundo pin verificado, con la insignia de Cartógrafo.
 create or replace function public.verify_and_make_permanent(
   p_pin uuid,
   p_verifier_name text default 'Centro de Alumnos FIC'
@@ -1345,8 +1358,8 @@ begin
     raise exception 'Este pin ya está verificado.';
   end if;
 
-  if v_pin.type <> 'report' then
-    raise exception 'Solo se pueden verificar reportes.';
+  if v_pin.type not in ('report', 'place') then
+    raise exception 'Solo se pueden verificar reportes o lugares pendientes.';
   end if;
 
   update public.pins

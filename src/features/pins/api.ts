@@ -10,7 +10,7 @@ import type {
 import type { Bounds } from '@/shared/utils/geo'
 import { isInBounds } from '@/shared/utils/geo'
 import { expiresAtFromTtl, isLivePin } from '@/shared/utils/expiry'
-import { categoryById } from '@/shared/data/campusData'
+import { categoryById, isStudentPlaceCategory } from '@/shared/data/campusData'
 import { facultyIdAt } from '@/shared/data/facultyStore'
 import { indoorLocationAt, mappingSnapshot } from '@/features/mapping/mappingCache'
 import { validatePinFloor } from '@/shared/utils/floorValidation'
@@ -191,7 +191,17 @@ export async function createPin(
 
   if (!supabase) {
     const role = useAuthStore.getState().role
-    const hasDailyLimit = role !== 'moderator' && role !== 'admin'
+    const isModerator = role === 'moderator' || role === 'admin'
+    if (isPlace && !isModerator && !isStudentPlaceCategory(input.categoryId)) {
+      throw new Error('Esta categoría de lugar solo puede publicarla un moderador o administrador')
+    }
+    const isPermanent = isPlace && isModerator
+    const demoExpiresAt = isPermanent
+      ? null
+      : isPlace
+        ? expiresAtFromTtl(720)
+        : expires_at
+    const hasDailyLimit = !isModerator
     if (hasDailyLimit && hasReachedDailyPinLimit(demoPinCreationEvents, input.userId)) {
       throw new Error('DAILY_PIN_LIMIT_REACHED')
     }
@@ -226,8 +236,8 @@ export async function createPin(
       votes_up: 0,
       votes_down: 0,
       reports: 0,
-      is_permanent: isPlace,
-      expires_at,
+      is_permanent: isPermanent,
+      expires_at: demoExpiresAt,
       starts_at: input.startsAt ?? null,
       ends_at: input.endsAt ?? null,
       is_official: input.isOfficial ?? false,

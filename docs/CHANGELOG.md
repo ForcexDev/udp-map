@@ -1,5 +1,6 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- En «Nuevo pin» ahora aparecen las pestañas `Lugar → Evento → Reporte` y los estudiantes pueden sugerir lugares de infraestructura (`sala`, `computacion`, `casino`, `ascensor`, `escalera`, `rampa`) con vigencia de 30 días pendiente de verificación.
 - Rediseño del panel de administración con papel y tinta de la bienvenida y acentos en rojo UDP: 7 secciones agrupadas (`Resumen` con pestañas Estado/Actividad, `Revisión`, `Difusión`, `Usuarios`, `Contenido` con Pines/Facultades, `Ajustes` y `Mapeo` a ancho completo), barra inferior y hoja compacta «Más» en móvil.
 - Al fijar o mover un pin, el botón de ubicación sube al borde superior, el marcador central es más fino y la tarjeta inferior aclara la acción sin repetir el icono.
 - Categorías ordenadas alfabéticamente al publicar y en filtros, selector de idioma con banderas SVG de Chile y Reino Unido, duración extendida para salas de computación y aviso claro cuando una facultad aún no tiene plantas cargadas.

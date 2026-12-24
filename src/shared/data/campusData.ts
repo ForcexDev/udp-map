@@ -741,6 +741,23 @@ export function isFixedInfraCategory(categoryId: string | null): boolean {
   return categoryId !== null && FIXED_INFRA_CATEGORIES.has(categoryId)
 }
 
+/**
+ * Categorías que un estudiante puede publicar como `place` (visible 30 días
+ * pendiente de verificación). `entrada` queda reservada a moderadores/admins.
+ */
+export const STUDENT_PLACE_CATEGORY_IDS: ReadonlySet<string> = new Set([
+  'sala',
+  'computacion',
+  'casino',
+  'ascensor',
+  'escalera',
+  'rampa',
+])
+
+export function isStudentPlaceCategory(categoryId: string | null): boolean {
+  return categoryId !== null && STUDENT_PLACE_CATEGORY_IDS.has(categoryId)
+}
+
 // El mapeo interior (edificios, plantas y áreas) vive en las tablas `buildings`,
 // `building_floors` y `areas`, y se traza desde /admin/mapeo. Aquí no queda nada
 // de eso: los planos demo que había eran rectángulos inventados a 694 m del

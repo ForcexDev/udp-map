@@ -271,6 +271,9 @@ const es = {
       typeReport: 'Reporte',
       typePlace: 'Lugar',
       typeEvent: 'Evento',
+      placePendingHint:
+        'Se publicará visible durante 30 días mientras un moderador lo verifica.',
+      placePermanentHint: 'Se publicará como lugar permanente en el mapa.',
       schedule: 'Programa',
       scheduleBlocks_one: '{{count}} bloque',
       scheduleBlocks_other: '{{count}} bloques',
@@ -1113,6 +1116,8 @@ const en = {
       typeReport: 'Report',
       typePlace: 'Place',
       typeEvent: 'Event',
+      placePendingHint: 'It will stay visible for 30 days while a moderator verifies it.',
+      placePermanentHint: 'It will be published as a permanent place on the map.',
       schedule: 'Schedule',
       scheduleBlocks_one: '{{count}} block',
       scheduleBlocks_other: '{{count}} blocks',

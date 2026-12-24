@@ -37,7 +37,7 @@ const MIN_ROLE: Record<Action, Role> = {
   'pin.view': 'guest',
   'pin.create.report': 'student',
   'pin.create.event': 'student',
-  'pin.create.place': 'moderator',
+  'pin.create.place': 'student',
   'pin.comment': 'student',
   'pin.vote': 'student',
   'pin.favorite': 'student',

@@ -64,17 +64,19 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       o contrato estable.
 - [ ] **Bloque B — Flujo `Lugar → Evento → Reporte` y sugerencias de sala**
       (sobre el [flujo acordado](decisiones/arquitectura.md#flujo-acordado-todavía-pendiente)):
-      - Ordenar las pestañas de «Nuevo Pin» como **`Lugar` → `Evento` → `Reporte`**
+      - [x] Ordenar las pestañas de «Nuevo Pin» como **`Lugar` → `Evento` → `Reporte`**
         y habilitar `Lugar` para estudiantes con infraestructura sugerible (`sala`,
         `computacion`, `casino`, `ascensor`, `escalera`, `rampa`; `entrada` sigue
         solo para mod/admin). Si publica un estudiante, nace visible y social con
         plazo de 30 días (720 h) pendiente de verificación; si publica mod/admin,
-        nace permanente directo.
-      - **Formato guiado de código de sala**: indicar al estudiante el formato
+        nace permanente directo. Migración lista en
+        `supabase/migrations/20261224020000_student_place_suggestions.sql`
+        (aplicar a mano en Supabase SQL Editor).
+      - [ ] **Formato guiado de código de sala**: indicar al estudiante el formato
         correcto según edificio/facultad (ej. `E441.1.S101`, `SMV-03`). Cuando
         calce con un patrón conocido, autocompletar edificio, piso y dirección o
         referencia.
-      - **Revisión amable**: al aceptar en `/admin/mapeo` (y notificar a
+      - [ ] **Revisión amable**: al aceptar en `Revisión` / `/admin/mapeo` (y notificar a
         admin/moderador al entrar una sugerencia de `sala`, `casino` o
         `computacion` — nunca para avisos efímeros), permitir que admin/mod
         **corrija el código o formato** y envíe una respuesta amable al
@@ -165,20 +167,14 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 ## Onboarding, mensajes e interacción
 
 - [ ] Rediseñar la práctica guiada de `/mapa/tutorial` en una entrega posterior. Revisar los pasos sobre el mapa y mantener la continuidad visual con la nueva bienvenida.
-- [ ] Pulir la UI/UX general siguiendo la línea editorial limpia de la bienvenida (sin «AI slop»):
-      - **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: ordenar
-        las categorías **alfabéticamente** (en `reporte`, `evento`, `lugar` y en
-        filtros) y perfeccionar los iconos de categoría con un único estilo SVG
-        coherente (sin depender de emojis).
-      - **Confirmar ubicación**: adelgazar y estilizar el pin/retícula flotante
-        que sube y baja, y pulir la hoja inferior.
-      - **Selector de Sede en `/mapa`**: revisar volver `Sede: Centro / República /
+- [x] Pulir la UI/UX general siguiendo la línea editorial limpia de la bienvenida (sin «AI slop») — salvo selector de sede y rediseño de avisos, que quedan pendientes:
+      - [x] **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: categorías ordenadas alfabéticamente y con iconos SVG coherentes.
+      - [x] **Confirmar ubicación**: retícula en gota más fina y hoja inferior más limpia.
+      - [ ] **Selector de Sede en `/mapa`**: revisar volver `Sede: Centro / República /
         Huechuraba` a como estaba antes (sin el icono dentro) y definir el lugar
         definitivo de la marca `UDP Map`.
-      - **Ajustes (idioma)**: cambiar el icono de globo por las banderas de
-        **Chile** (Español) e **Inglaterra / Reino Unido** (English) en **SVG**
-        (no emoji, porque Windows los renderiza como `CL` / `GB`).
-      - **Avisos (`NotificationCenter`)**: rediseñar la UI/UX de la bandeja de
+      - [x] **Ajustes (idioma)**: banderas SVG de Chile y Reino Unido.
+      - [ ] **Avisos (`NotificationCenter`)**: rediseñar la UI/UX de la bandeja de
         avisos (jerarquía, agrupación, lectura, acciones y aire visual).
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
@@ -237,7 +233,7 @@ diagnósticos anteriores permanecen accesibles desde [decisiones push](decisione
 
 ## Administración
 
-- [ ] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación, tablas/tarjetas, formularios, espaciado y legibilidad), siguiendo la misma línea editorial limpia de la bienvenida (sin «AI slop»).
+- [x] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación agrupada de 7 secciones, barra inferior móvil, hoja «Más», pestañas con subrayado rojo UDP, tablas/rejillas equilibradas y legibilidad), siguiendo la línea editorial limpia de la bienvenida.
 
 ## Deuda local sin corrección incidental
 

@@ -7,7 +7,7 @@ import { Camera, MapPin, Sparkles, X, Trash2, ArrowRight, Loader2, BadgeCheck } 
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { can } from '@/features/auth/permissions'
-import { CATEGORIES, FACULTIES } from '@/shared/data/campusData'
+import { CATEGORIES, FACULTIES, isStudentPlaceCategory } from '@/shared/data/campusData'
 import { facultyIdAt } from '@/shared/data/facultyStore'
 import type { Pin, PinType } from '@/shared/types/database'
 import { createPin, updatePin, fetchPinSchedule } from './api'
@@ -151,11 +151,22 @@ export function CreatePinModal() {
       ),
     [i18n.language],
   )
+  // Estudiantes solo pueden sugerir 6 categorías de infraestructura como `place`;
+  // moderadores y admins ven las mismas categorías (incluida `entrada`).
+  const placeCategories = useMemo(
+    () =>
+      isModerator
+        ? reportCategories
+        : reportCategories.filter((c) => isStudentPlaceCategory(c.id)),
+    [isModerator, reportCategories],
+  )
   const canCreatePlace = can(role, 'pin.create.place')
   const isVerifiedLocked = !!editingPin?.is_permanent && !isModerator
 
   const [values, setValues] = useState<PinFormValues>(() =>
-    emptyValues(reportCategories[0]?.id ?? null),
+    emptyValues(
+      (canCreatePlace ? placeCategories : reportCategories)[0]?.id ?? null,
+    ),
   )
   // Los errores aparecen tras el primer intento de envío y desde ahí se
   // recalculan con cada cambio, para que se vayan al corregir el campo.
@@ -166,14 +177,13 @@ export function CreatePinModal() {
 
   const { type, title, description } = values
 
-  // Switch category list and defaults when type changes
+  // Ajusta la categoría por defecto cuando cambia la pestaña (o el rol).
   useEffect(() => {
+    const allowed =
+      type === 'event' ? eventCategories : type === 'place' ? placeCategories : reportCategories
     setValues((prev) => {
-      const currentCategory = CATEGORIES.find((c) => c.id === prev.categoryId)
-      const kind = type === 'event' ? 'event' : 'report'
-      if (currentCategory?.kind === kind) return prev
-      const fallback = (kind === 'event' ? eventCategories : reportCategories)[0]?.id ?? null
-      return { ...prev, categoryId: fallback }
+      if (allowed.some((c) => c.id === prev.categoryId)) return prev
+      return { ...prev, categoryId: allowed[0]?.id ?? null }
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type])
@@ -199,13 +209,24 @@ export function CreatePinModal() {
           roomCode: editingPin.room_code ?? '',
         })
       } else {
-        const initialType = draftPinType === 'event' ? 'event' : 'report'
+        const initialType: PinFormType =
+          draftPinType === 'event'
+            ? 'event'
+            : draftPinType === 'report'
+              ? 'report'
+              : canCreatePlace
+                ? 'place'
+                : 'report'
+        const initialList =
+          initialType === 'event'
+            ? eventCategories
+            : initialType === 'place'
+              ? placeCategories
+              : reportCategories
         // Se reinicia todo, también planta y código: antes quedaban pegados los
         // del pin anterior porque el reset solo corría tras un guardado.
         setValues({
-          ...emptyValues(
-            (initialType === 'event' ? eventCategories : reportCategories)[0]?.id ?? null,
-          ),
+          ...emptyValues(initialList[0]?.id ?? null),
           type: initialType,
           facultyId: draftLocation ? facultyIdAt(draftLocation.lat, draftLocation.lng) : null,
         })
@@ -340,7 +361,7 @@ export function CreatePinModal() {
       }
       void queryClient.invalidateQueries({ queryKey: ['pin-schedule'] })
       void queryClient.invalidateQueries({ queryKey: ['schedule-counts'] })
-      setValues(emptyValues(reportCategories[0]?.id ?? null))
+      setValues(emptyValues((canCreatePlace ? placeCategories : reportCategories)[0]?.id ?? null))
       setSubmitAttempted(false)
       setPhotos([])
       setScheduleRows([])
@@ -409,10 +430,9 @@ export function CreatePinModal() {
   // eligiendo al crear, o el que el pin ya tiene al editar.
   const indoorPoint = editingPin ? { lat: editingPin.lat, lng: editingPin.lng } : draftLocation
 
-  const availableTypes: ('report' | 'place' | 'event')[] = ['report', 'event']
-  if (canCreatePlace) {
-    availableTypes.push('place')
-  }
+  const availableTypes: PinFormType[] = []
+  if (canCreatePlace) availableTypes.push('place')
+  availableTypes.push('event', 'report')
   const detectedFac = FACULTIES.find((f) => f.id === values.facultyId)
   const facultyName = detectedFac
     ? i18n.language === 'en'
@@ -452,33 +472,48 @@ export function CreatePinModal() {
             onSubmit={submit}
             className="flex-1 overflow-y-auto px-5 sm:px-7 py-5 space-y-5 sm:space-y-6 [&::-webkit-scrollbar]:w-1.5 [&::-webkit-scrollbar-thumb]:bg-stone-300 dark:[&::-webkit-scrollbar-thumb]:bg-stone-700 [&::-webkit-scrollbar-thumb]:rounded-full hover:[&::-webkit-scrollbar-thumb]:bg-stone-400"
           >
-            {/* Type selector (Capsule Tabs con acabado cálido) */}
+            {/* Type selector (Lugar → Evento → Reporte) */}
             {availableTypes.length > 1 && (!editingPin || can(role, 'pin.moderate')) && (
-              <div className="p-1 bg-subtle rounded-2xl flex gap-1" role="radiogroup">
-                {availableTypes.map((v) => (
-                  <label
-                    key={v}
-                    className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center ${
-                      type === v
-                        ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-                        : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
-                    }`}
-                  >
-                    <input
-                      type="radio"
-                      name="type"
-                      value={v}
-                      checked={type === v}
-                      onChange={() => setField('type', v)}
-                      className="sr-only"
-                    />
-                    {v === 'report'
-                      ? t('pin.typeReport')
-                      : v === 'place'
-                        ? t('pin.typePlace')
-                        : t('pin.typeEvent')}
-                  </label>
-                ))}
+              <div className="space-y-2">
+                <div className="p-1 bg-subtle rounded-2xl flex gap-1" role="radiogroup">
+                  {availableTypes.map((v) => (
+                    <label
+                      key={v}
+                      className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center ${
+                        type === v
+                          ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
+                          : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                      }`}
+                    >
+                      <input
+                        type="radio"
+                        name="type"
+                        value={v}
+                        checked={type === v}
+                        onChange={() => setField('type', v)}
+                        className="sr-only"
+                      />
+                      {v === 'report'
+                        ? t('pin.typeReport')
+                        : v === 'place'
+                          ? t('pin.typePlace')
+                          : t('pin.typeEvent')}
+                    </label>
+                  ))}
+                </div>
+                {type === 'place' && !editingPin && (
+                  <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-400">
+                    {isModerator
+                      ? t(
+                          'pin.placePermanentHint',
+                          'Se publicará como lugar permanente en el mapa.',
+                        )
+                      : t(
+                          'pin.placePendingHint',
+                          'Se publicará visible durante 30 días mientras un moderador lo verifica.',
+                        )}
+                  </p>
+                )}
               </div>
             )}
 
@@ -734,7 +769,12 @@ export function CreatePinModal() {
               </label>
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                 {(() => {
-                  const activeCategories = type === 'event' ? eventCategories : reportCategories
+                  const activeCategories =
+                    type === 'event'
+                      ? eventCategories
+                      : type === 'place'
+                        ? placeCategories
+                        : reportCategories
                   return (
                     <>
                       {activeCategories.map((c) => {
