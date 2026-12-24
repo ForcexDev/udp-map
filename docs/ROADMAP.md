@@ -139,17 +139,15 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 
 ## Onboarding, mensajes e interacción
 
-- [ ] Revisar más adelante la práctica guiada de `/mapa/tutorial` por separado de la bienvenida a pantalla completa.
+- [ ] Rediseñar la práctica guiada de `/mapa/tutorial` en una entrega posterior. Revisar los pasos sobre el mapa y mantener la continuidad visual con la nueva bienvenida.
 - [ ] Evaluar con el usuario un selector vertical de pisos a la derecha. Comprobar solapamientos
       con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
-- [ ] Orquestador general, slides y coach marks/tours en momentos distintos,
-      mapa y facultad con acceso posterior desde Sidebar. El tutorial actual ya
-      se difiere ante setup de perfil; no reabrir ese caso como carencia total.
-      Wayfinder no es el tour propuesto. El mapa ya tiene tour práctico
-      (`/mapa/tutorial`, oferta al entrar y botón en Ajustes) sobre la capa
-      genérica `shared/ui/Guia`; falta facultad, el orquestador entre tours y
-      decidir si la bienvenida (`TutorialModal`) se funde con la oferta.
+- [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
+      Omitir lleva directo al mapa para evitar dos decisiones seguidas. Ajustes
+      conserva ambos accesos y la práctica mantiene la capa `shared/ui/Guia`.
+- [ ] Coordinar las ayudas contextuales del mapa y la futura guía de facultad.
+      Wayfinder no sustituye esa guía. La bienvenida espera al setup de perfil.
 - [ ] Explicar plazos/caducidad, beneficios de verificar y causas de restricciones
       durante creación/edición; conservar Exterior y permisos reales al concretar
       qué campos serán obligatorios.

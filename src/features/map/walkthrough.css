@@ -1,118 +1,288 @@
 .walkthrough {
+  --paper: #fafaf9;
+  --ink: #171719;
+  --muted: #59595d;
+  --shade: #e5e5e3;
+  --mid: #a3a3a5;
+  --red: #d1232a;
   position: fixed;
   inset: 0;
   z-index: 4510;
   height: 100dvh;
   overflow-y: auto;
   overscroll-behavior: contain;
-  color: white;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    sans-serif;
-  font-weight: 400;
-  background: #0b1524;
   touch-action: pan-y pinch-zoom;
+  font:
+    400 1rem/1.5 'DM Sans Variable',
+    system-ui,
+    sans-serif;
+  color: var(--ink);
+  background: var(--paper);
 }
-
-.walkthrough-layout {
-  --gutter: clamp(22px, 6.5vw, 110px);
-  isolation: isolate;
-  position: relative;
-  min-height: 100%;
-  padding: max(20px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
-    max(28px, calc(env(safe-area-inset-bottom) + 12px))
-    max(var(--gutter), env(safe-area-inset-left));
+.dark .walkthrough {
+  --paper: #151820;
+  --ink: #f8f7f4;
+  --muted: #c0c2ca;
+  --shade: #343943;
+  --mid: #818895;
+  --red: #ff5057;
+}
+.welcome-dog {
+  filter: drop-shadow(1px 0 white) drop-shadow(-1px 0 white) drop-shadow(0 1px white)
+    drop-shadow(0 -1px white);
+}
+.dark .welcome-dog {
+  filter: drop-shadow(1px 0 #e0dfdd) drop-shadow(-1px 0 #e0dfdd) drop-shadow(0 1px #e0dfdd)
+    drop-shadow(0 -1px #e0dfdd);
+}
+.welcome-page {
+  --pad: clamp(20px, 6vw, 40px);
   display: flex;
   flex-direction: column;
+  max-width: 38rem;
+  margin: auto;
+  min-height: 100%;
+  padding: max(env(safe-area-inset-top), 18px) max(env(safe-area-inset-right), var(--pad))
+    max(calc(env(safe-area-inset-bottom) + 12px), 4.5dvh) max(env(safe-area-inset-left), var(--pad));
 }
-.walkthrough-photo {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  overflow: hidden;
-}
-.walkthrough-photo img {
-  position: absolute;
-  width: 100%;
-  height: 72dvh;
-  object-fit: cover;
-  object-position: 54% center;
-  opacity: 0;
-  transition: opacity 350ms ease;
-}
-.walkthrough-photo img.active {
-  opacity: 1;
-}
-.walkthrough-photo::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    180deg,
-    rgb(6 15 28 / 75%),
-    transparent 20dvh,
-    transparent 33dvh,
-    rgb(11 21 36 / 82%) 59dvh,
-    #0b1524 72dvh
-  );
-}
-.walkthrough-copy {
-  padding-top: 24dvh;
-  margin-top: auto;
-  max-width: 36rem;
-}
-.walkthrough-copy h2 {
-  color: white;
-  font-size: clamp(2.45rem, 11vw, 4rem);
-  text-wrap: balance;
-  line-height: 1.02;
-  letter-spacing: -0.04em;
+.walkthrough button {
+  cursor: pointer;
+  min-height: 44px;
   font-weight: 600;
 }
-.walkthrough-controls {
-  margin-top: clamp(10px, 3dvh, 38px);
-  max-width: 36rem;
+.welcome-header,
+.welcome-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
-@media (min-aspect-ratio: 6/5) {
-  .walkthrough-layout {
-    padding-block: max(4.8dvh, env(safe-area-inset-top)) max(7dvh, env(safe-area-inset-bottom));
-  }
-  .walkthrough-photo img {
-    height: 100%;
-    object-position: center;
-  }
-  .walkthrough-photo::after {
-    background:
-      linear-gradient(90deg, rgb(7 17 31 / 94%), rgb(7 17 31 / 73%) 34%, transparent 78%),
-      linear-gradient(0deg, rgb(7 17 31 / 60%), transparent 45%);
-  }
-  .walkthrough-copy {
-    padding-top: 3rem;
-    max-width: min(48vw, 42rem);
-  }
-  .walkthrough-copy h2 {
-    font-size: clamp(3rem, 5.8vw, 5.75rem);
-  }
-  .walkthrough-copy > button,
-  .walkthrough-controls {
-    max-width: min(44vw, 28rem);
+.welcome-back {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  margin-left: -10px;
+}
+.welcome-back:disabled {
+  visibility: hidden;
+}
+.welcome-skip,
+.welcome-learn {
+  font-size: 0.9375rem;
+}
+.welcome-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(16px, 5dvh, 60px);
+  padding-block: clamp(18px, 4dvh, 44px);
+  text-align: center;
+}
+.welcome-copy h2,
+.welcome-copy p,
+.welcome-art {
+  animation: welcome-in 300ms ease-out;
+}
+.welcome-stage[data-backwards='true'] {
+  --start: -20px;
+}
+@keyframes welcome-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--start, 20px));
   }
 }
-@media (max-height: 640px) {
-  .walkthrough-copy {
-    padding-top: 12dvh;
+.welcome-copy h2 {
+  margin-inline: auto;
+  color: var(--ink);
+  max-width: 15ch;
+  font-weight: 520;
+  letter-spacing: -0.035em;
+  line-height: 1.09;
+  font-size: clamp(2rem, 8.7vw, 2.75rem);
+  text-wrap: balance;
+}
+.welcome-copy p {
+  max-width: 33ch;
+  line-height: 1.5;
+  margin: 14px auto 0;
+  color: var(--muted);
+  font-size: clamp(1rem, 2.1dvh, 1.125rem);
+  text-wrap: balance;
+}
+.welcome-art {
+  width: 100%;
+  height: auto;
+  max-height: 38dvh;
+  overflow: visible;
+}
+.welcome-page:has(.welcome-actions) .welcome-art {
+  max-height: 28dvh;
+}
+.welcome-actions {
+  display: grid;
+  gap: 6px;
+  margin-bottom: clamp(12px, 2.4dvh, 28px);
+  text-align: center;
+}
+.welcome-actions p {
+  color: var(--muted);
+  font-size: 0.94rem;
+  padding-block: 6px;
+}
+.walkthrough .welcome-install {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  border-radius: 100px;
+  border: 1.5px solid var(--ink);
+  min-height: 52px;
+}
+.walkthrough .welcome-next {
+  padding: 0 clamp(18px, 6vw, 32px);
+  min-width: clamp(120px, 34vw, 158px);
+  min-height: 52px;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 100px;
+  font-size: 1.025rem;
+  letter-spacing: -0.015em;
+}
+.welcome-steps {
+  display: flex;
+  margin-left: -8px;
+}
+.welcome-steps button {
+  display: grid;
+  place-items: center;
+  width: clamp(24px, 6.4vw, 32px);
+}
+.welcome-steps button::before {
+  content: '';
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--ink);
+  opacity: 0.16;
+  transition: opacity 200ms;
+}
+.welcome-steps button[aria-current]::before {
+  opacity: 1;
+}
+@media (hover: hover) {
+  .welcome-steps button:hover::before {
+    opacity: 0.65;
   }
-  .walkthrough-copy h2 {
-    font-size: 2.2rem;
+  .welcome-back:hover,
+  .welcome-skip:hover,
+  .welcome-learn:hover {
+    color: var(--red);
   }
-  .walkthrough-photo::after {
-    background: linear-gradient(#0b15247a, #0b1524 72dvh);
+  .welcome-install:hover {
+    background: var(--shade);
+  }
+}
+@media (max-width: 355px) {
+  .walkthrough .welcome-next {
+    padding-inline: 12px;
+    font-size: 0.92rem;
+  }
+}
+@media (max-height: 680px) {
+  .welcome-page {
+    padding-block: max(8px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-bottom));
+  }
+  .welcome-stage {
+    gap: 10px;
+    padding-block: 10px;
+  }
+  .welcome-copy h2 {
+    font-size: 1.85rem;
+  }
+  .welcome-copy p {
+    margin-top: 8px;
+  }
+}
+@media (min-width: 560px) and (min-aspect-ratio: 6/5) {
+  .welcome-page {
+    max-width: 72rem;
+    padding-block: max(5dvh, env(safe-area-inset-top)) max(7dvh, env(safe-area-inset-bottom));
+  }
+  .welcome-stage {
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    gap: 4vw;
+    text-align: left;
+  }
+  .welcome-copy {
+    width: 44%;
+  }
+  .welcome-copy h2 {
+    font-size: clamp(2.4rem, 4.6vw, 4rem);
+    margin: 0;
+  }
+  .welcome-copy p {
+    margin-inline: 0;
+    text-wrap: pretty;
+  }
+  .welcome-page .welcome-stage .welcome-art {
+    width: 51%;
+    max-height: 48dvh;
+  }
+  .welcome-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 24px;
+    flex-wrap: wrap;
+  }
+  .welcome-actions p {
+    order: 3;
+    width: 100%;
+    text-align: right;
+  }
+  .welcome-install {
+    padding-inline: 28px;
+  }
+}
+/* En un teléfono apaisado, reservar espacio para las dos salidas sin
+   comprimir los botones ni ocultar el progreso. */
+@media (min-width: 560px) and (max-height: 500px) {
+  .welcome-page {
+    --pad: 24px;
+    padding-block: max(4px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-bottom));
+  }
+  .welcome-copy h2 {
+    font-size: 1.75rem;
+  }
+  .welcome-copy p {
+    font-size: 0.94rem;
+    line-height: 1.35;
+  }
+  .welcome-stage {
+    padding-block: 4px;
+  }
+  .welcome-page .welcome-stage .welcome-art {
+    max-height: 40dvh;
+  }
+  .welcome-actions {
+    margin-bottom: 6px;
+    gap: 14px;
+  }
+  .walkthrough .welcome-install,
+  .walkthrough .welcome-next {
+    min-height: 44px;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .walkthrough-photo img {
+  .welcome-copy h2,
+  .welcome-copy p,
+  .welcome-art {
+    animation: none;
+  }
+  .welcome-steps button::before {
     transition: none;
   }
 }

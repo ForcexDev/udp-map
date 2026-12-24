@@ -16,7 +16,6 @@ import type { Pin } from '@/shared/types/database'
 import { CAMPUSES, CATEGORIES, categoryById } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { localizedName } from '@/shared/utils/localized'
-import { useAuthStore } from '@/features/auth/authStore'
 import { BottomNav } from '@/shared/ui/BottomNav'
 import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
 import { Guia, type AtajoGuia } from '@/shared/ui/Guia'
@@ -32,7 +31,6 @@ import {
 } from './practiceData'
 import { ESTADO_INICIAL, GUIA, etapaActual, etapas, objetivos, sel } from './etapas'
 import type { EstadoPractica } from './etapas'
-import { marcarVisto } from './tutorialOffer'
 import { foldText } from '@/shared/utils/text'
 import { SectionLabel } from '@/shared/ui/SectionLabel'
 import { IconButton } from '@/shared/ui/Button'
@@ -55,7 +53,6 @@ const TITULO_POR_DEFECTO = 'Empanadas en el patio'
 export function MapTutorialPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
-  const userId = useAuthStore((s) => s.user?.id ?? null)
   const faculties = useFaculties()
   const mapaRef = useRef<PracticeMapHandle>(null)
 
@@ -67,11 +64,6 @@ export function MapTutorialPage() {
   const [busqueda, setBusqueda] = useState('')
   const [titulo, setTitulo] = useState(TITULO_POR_DEFECTO)
   const [pines, setPines] = useState<Pin[]>(pinesPractica)
-
-  // Abrir el tutorial cuenta como visto, venga de la oferta o de Ajustes.
-  useEffect(() => {
-    marcarVisto(userId)
-  }, [userId])
 
   // El mismo candado de scroll que `Layout`, que esta ruta no monta. Con
   // `overflow: hidden` el documento igual se desplaza por programa (foco de un

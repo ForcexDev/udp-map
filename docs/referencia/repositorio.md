@@ -136,14 +136,17 @@ no hay un fallback general a facultad si ese pin no se encuentra.
 
 ### Bienvenida e identidad
 
-`map/TutorialModal.tsx` y `map/walkthrough.css` muestran cinco vistas a pantalla completa.
-Las fotos `public/portada-*.jpg` son copias locales de la galería pública `place_photos`
-para que la bienvenida funcione también en demo. Abre y cierra con la Biblioteca
-Nicanor Parra. Entre ambas vistas aparecen el patio de Ingeniería, Ciencias Sociales
-y la galería de Ejército 441.
-Se abre en el primer uso o desde Ajustes y se aplaza durante la configuración del perfil.
-Cerrar, omitir y terminar conservan la preferencia `udpmap.tutorial`. La última escena
-ofrece la instalación. La práctica guiada tiene su propia preferencia.
+La bienvenida de `map/TutorialModal.tsx` se abre en el primer uso de `/mapa` o
+desde Ajustes. Espera a que se resuelvan la sesión y el perfil. Las seis láminas
+de `map/WelcomeArt.tsx` son SVG locales. `map/walkthrough.css` adapta las escenas
+al tema, al movimiento reducido y al tamaño de pantalla. DM Sans se sirve con la
+aplicación solo para este recorrido. Se puede volver o avanzar con los botones,
+los puntos, las flechas del teclado o un gesto horizontal.
+
+La última lámina permite instalar la app, abrir la práctica o explorar directamente.
+En modo instalado se omite la lámina de instalación y la quinta ofrece ambas salidas.
+Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial` en el navegador.
+`map/TutorialModal.test.tsx` cubre el recorrido, los accesos y la instalación opcional.
 
 El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el contorno de `public/udp-logo.png`.
 El menú conserva la marca roja de `udp-logo-full.png` y aclara solo el nombre en modo
@@ -153,11 +156,9 @@ la silueta de notificaciones se mantienen aparte.
 
 ### Tutorial del mapa
 
-`map/tutorial/` contiene la oferta de primer uso y la práctica guiada.
-`TutorialOfferSheet` aparece en `/mapa` cuando el mapa está libre (sin
-bienvenida, perfil pendiente, pin, facultad, ruta ni modo ubicar) y guarda
-«ver», «más tarde» (4 h) o «nunca» en `localStorage` con el id de usuario
-(`tutorialOffer`). Ajustes repite el tutorial desde el Sidebar.
+La práctica se abre desde la última lámina o desde Ajustes. No se vuelve a
+preguntar al entrar al mapa. La decisión antigua `udpmap.tutorialMapa.*` ya no
+se lee ni se escribe. La bienvenida y la práctica se pueden repetir por separado.
 
 `/mapa/tutorial` es práctica: pines de `practiceData` y estado local. No llama
 a Supabase ni escribe en `uiStore`, `filterStore` o el almacén demo; por eso
