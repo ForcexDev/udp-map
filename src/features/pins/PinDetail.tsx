@@ -100,23 +100,34 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
   const { mapping } = useMapping()
   const indoorParts = locationBreadcrumb(mapping, pin, floorName)
   const isOwner = user !== null && pin.creator_id === user.id
-  const canDelete = isOwner || can(role, 'pin.moderate')
+  const requestRemoval =
+    isOwner && pin.is_permanent && pin.type === 'place' && !can(role, 'pin.moderate')
+  const canDelete = (isOwner && !pin.is_permanent) || can(role, 'pin.moderate')
   const canEdit = isOwner || can(role, 'pin.moderate')
   // Verificar o extender no lo decide la categoría, sino el pin concreto: la
   // misma categoría puede describir algo fijo del campus ("el casino está acá")
   // o algo que está pasando ahora ("hay fila en el casino"). Eso solo lo sabe
   // quien lee el pin, así que al moderador se le ofrecen las dos opciones y
   // decide él.
-  const canPromote = can(role, 'pin.makePermanent') && !pin.is_permanent && pin.type !== 'event'
+  const now = useNowTick()
+  const canPromote =
+    can(role, 'pin.makePermanent') &&
+    !pin.is_permanent &&
+    pin.type !== 'event' &&
+    pin.category_id !== 'entrada' &&
+    !!pin.expires_at &&
+    Date.parse(pin.expires_at) > now
   const canExtend = can(role, 'pin.extendTime') && !pin.is_permanent && pin.type !== 'event'
   // Solo se deshace lo que salió de una verificación: un lugar creado
   // directamente por un moderador nunca fue un reporte.
   const canUnverify =
-    can(role, 'pin.makePermanent') && pin.is_permanent && !!pin.verifier_entity_name
+    can(role, 'pin.makePermanent') &&
+    pin.is_permanent &&
+    pin.category_id !== 'entrada' &&
+    !!pin.verifier_entity_name
   const canMove = can(role, 'pin.update.location')
   const photos = pin.pin_photos ?? []
 
-  const now = useNowTick()
   const isLive = pin.type === 'event' && isEventLive(pin.starts_at, pin.ends_at, now)
 
   const { data: userVote = 0 } = useQuery({
@@ -381,8 +392,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
                   onClick={() =>
                     promote.mutate({
                       pinId: pin.id,
-                      verifierName:
-                        role === 'admin' ? 'Administración UDP' : 'Centro de Alumnos FIC',
+                      verifierName: role === 'admin' ? 'Administración UDP' : 'Equipo UDP',
                     })
                   }
                   className={ACTION_CHIP}
@@ -409,6 +419,15 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
                 >
                   <BadgeX size={14} className="text-amber-500" />{' '}
                   {t('pin.unverify', 'Quitar verificación')}
+                </button>
+              )}
+              {requestRemoval && (
+                <button
+                  type="button"
+                  className={ACTION_CHIP}
+                  onClick={() => setReportTarget({ type: 'pin', id: pin.id, removal: true })}
+                >
+                  <Trash2 size={14} /> {t('report.removal', 'Solicitar eliminación')}
                 </button>
               )}
               {canDelete && (

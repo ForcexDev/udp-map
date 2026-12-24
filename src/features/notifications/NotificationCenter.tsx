@@ -1,12 +1,29 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import * as Menu from '@radix-ui/react-dropdown-menu'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import type { TFunction } from 'i18next'
-import { Bell, BellRing, CheckCheck, Circle, Trash2, TriangleAlert } from 'lucide-react'
+import {
+  ArrowLeft,
+  Check,
+  CheckCheck,
+  ChevronDown,
+  Circle,
+  Ellipsis,
+  MailOpen,
+  SlidersHorizontal,
+  Trash2,
+  TriangleAlert,
+} from 'lucide-react'
 import type { AppNotification, NotificationCategory } from '@/shared/types/database'
 import { useAuthStore } from '@/features/auth/authStore'
+import { useUIStore } from '@/shared/stores/uiStore'
+import { fetchPublicProfiles, type PublicProfile } from '@/shared/lib/publicProfiles'
+import { useNowTick } from '@/shared/lib/useNowTick'
 import { relativeTime, relativeTimeKey } from '@/shared/utils/datetime'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
+import { UserAvatar } from '@/shared/ui/UserAvatar'
+import { AboutDogArt } from '@/features/map/WelcomeArt'
 import {
   useSetNotificationRead,
   useMarkAllNotificationsRead,
@@ -18,123 +35,102 @@ import { groupNotifications, notificationLook } from './notificationMeta'
 import { PushCard } from './PushCard'
 import { NotificationPreferences } from './NotificationPreferences'
 import { Button } from '@/shared/ui/Button'
+import './inbox.css'
 
-// ─────────────────────────────────────────────────────────────────────────────
-// El centro de avisos.
-//
-// Rehecho entero el 2026-08-27. Lo que había era, en sus propias palabras del
-// docs/decisiones/arquitectura.md, administración y avisos, "de lo más flojo de la aplicación visualmente": tipografía de
-// 9 a 11 px casi entera, tres radios distintos en el mismo componente y ni una
-// cadena por i18n. Además colgaba de aquí una sección de ADMINISTRACIÓN con la
-// cola de moderación, que no pinta nada en la bandeja personal de nadie: se
-// mudó al panel, que es donde vive todo lo de administrar.
-//
-// Tres decisiones de fondo:
-//
-//  · Agrupado por día, como cualquier bandeja de verdad. Una lista plana de 40
-//    avisos no dice cuál es de esta mañana y cuál del mes pasado.
-//  · La fila entera abre el aviso. Los dos botones —leído y papelera— son
-//    objetivos de 44 px, que es lo que pide un dedo; antes eran de 14 px.
-//  · Vaciar la bandeja pide confirmación, porque no hay deshacer. Borrar UNO no
-//    la pide: es un solo aviso y exigir un diálogo por fila hace que limpiar
-//    veinte sea insufrible.
-// ─────────────────────────────────────────────────────────────────────────────
+type PersonalCategory = Exclude<NotificationCategory, 'moderation'>
+type Filter = PersonalCategory | 'all' | 'unread'
 
-type Filter = NotificationCategory | 'all'
+function Actions({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <Menu.Root modal={false}>
+      <Menu.Trigger className="inbox-tool" aria-label={label}>
+        <Ellipsis size={20} />
+      </Menu.Trigger>
+      <Menu.Portal>
+        <Menu.Content align="end" sideOffset={3} collisionPadding={10} className="inbox-menu">
+          {children}
+        </Menu.Content>
+      </Menu.Portal>
+    </Menu.Root>
+  )
+}
 
-function timeLabel(t: TFunction, createdAt: string): string {
-  const relative = relativeTime(createdAt)
-  // Menos de un minuto no es "hace 1 min": es "ahora".
-  if (relative.unit === 'minute' && relative.value <= 1) return t('time.now', 'ahora')
-  return t(relativeTimeKey(relative), { n: relative.value })
+// Solo hay actor público en interacciones sociales. No mostramos la identidad
+// de quien modera un caso, concede una insignia o envía un comunicado.
+function isSocial(n: AppNotification) {
+  return n.type === 'forum_reply' || n.type === 'pin_comment'
 }
 
 function NotificationRow({
-  notification,
-  onOpen,
-  onToggleRead,
-  onDelete,
+  item,
+  profile,
+  now,
+  open,
+  toggle,
+  remove,
 }: {
-  notification: AppNotification
-  onOpen: (notification: AppNotification) => void
-  onToggleRead: (id: string, readAt: string | null) => void
-  onDelete: (id: string) => void
+  item: AppNotification
+  profile?: PublicProfile
+  now: number
+  open: () => void
+  toggle: () => void
+  remove: () => void
 }) {
   const { t } = useTranslation()
-  const isRead = Boolean(notification.read_at)
-  const look = notificationLook(notification.category)
-  const Icon = look.icon
-
+  const { icon: Icon } = notificationLook(item.category)
+  const social = isSocial(item) && !!item.body
+  const name =
+    profile?.name ||
+    (social && typeof item.payload?.actorName === 'string' ? item.payload.actorName : null)
+  const age = relativeTime(item.created_at, now)
+  const time =
+    age.unit === 'minute' && age.value <= 1
+      ? t('time.now', 'ahora')
+      : t(relativeTimeKey(age), { n: age.value })
   return (
-    <li
-      className={`relative flex items-start gap-3 rounded-2xl p-2.5 transition-colors ${
-        isRead
-          ? 'hover:bg-[#FAF8F5] dark:hover:bg-white/[0.04]'
-          : 'bg-[#FBECEB]/60 dark:bg-[#D93846]/10'
-      }`}
-    >
-      <span
-        className={`mt-0.5 grid h-10 w-10 shrink-0 place-items-center rounded-full ${look.bg} ${look.fg}`}
-      >
-        <Icon size={18} strokeWidth={2.2} aria-hidden="true" />
-      </span>
-
-      <button
-        type="button"
-        onClick={() => onOpen(notification)}
-        className="min-w-0 flex-1 cursor-pointer rounded-xl py-0.5 text-left"
-      >
-        <p
-          className={`text-[13px] leading-snug ${
-            isRead
-              ? 'font-medium text-stone-700 dark:text-stone-300'
-              : 'font-bold text-stone-900 dark:text-stone-100'
-          }`}
-        >
-          {notification.title}
-        </p>
-        <p className="mt-0.5 text-xs font-normal leading-relaxed text-stone-500 dark:text-stone-400">
-          {notification.body}
-        </p>
-        <span className="mt-1 block text-[11px] font-medium text-stone-500 dark:text-stone-500 tabular-nums">
-          {timeLabel(t, notification.created_at)}
+    <li className="inbox-row" data-unread={!item.read_at}>
+      <button type="button" onClick={open} className="inbox-open">
+        <span className="inbox-symbol" aria-hidden>
+          {profile?.avatar_url || name ? (
+            <UserAvatar className="size-10 text-[32px]" name={name} src={profile?.avatar_url} />
+          ) : (
+            <Icon size={20} strokeWidth={1.7} />
+          )}
+        </span>
+        <span className="min-w-0">
+          {!item.read_at && (
+            <span className="sr-only">{t('notifications.onlyUnread', 'Sin leer')} · </span>
+          )}
+          {social ? (
+            <span className="inbox-social">
+              {name && item.body.startsWith(name + ' ') ? (
+                <>
+                  <strong>{name}</strong>
+                  {item.body.slice(name.length)}
+                </>
+              ) : (
+                item.body
+              )}
+            </span>
+          ) : (
+            <>
+              <span className="inbox-title">{item.title}</span>
+              {item.body && <span className="inbox-body">{item.body}</span>}
+            </>
+          )}
+          <time dateTime={item.created_at}>{time}</time>
         </span>
       </button>
-
-      <div className="flex shrink-0 items-center gap-0.5">
-        <button
-          type="button"
-          onClick={() => onToggleRead(notification.id, notification.read_at)}
-          title={
-            isRead
-              ? t('notifications.markUnread', 'Marcar como no leída')
-              : t('notifications.markRead', 'Marcar como leída')
-          }
-          aria-label={
-            isRead
-              ? t('notifications.markUnread', 'Marcar como no leída')
-              : t('notifications.markRead', 'Marcar como leída')
-          }
-          aria-pressed={!isRead}
-          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-400 transition-colors hover:bg-subtle hover:text-stone-600 dark:text-stone-600 dark:hover:text-stone-400"
-        >
-          {isRead ? (
-            <Circle size={13} aria-hidden="true" />
-          ) : (
-            <span className="block h-2.5 w-2.5 rounded-full bg-brand shadow-[0_0_8px_rgba(194,43,56,0.5)]" />
-          )}
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onDelete(notification.id)}
-          title={t('notifications.delete', 'Eliminar aviso')}
-          aria-label={t('notifications.delete', 'Eliminar aviso')}
-          className="ui-press grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-[#FBECEB] hover:text-brand dark:text-stone-500 dark:hover:bg-[#D93846]/20"
-        >
-          <Trash2 size={16} aria-hidden="true" />
-        </button>
-      </div>
+      <Actions label={t('notifications.itemActions', { title: item.title })}>
+        <Menu.Item onSelect={toggle}>
+          {item.read_at ? <Circle size={15} /> : <MailOpen size={16} />}
+          {item.read_at ? t('notifications.markUnread') : t('notifications.markRead')}
+        </Menu.Item>
+        <Menu.Item onSelect={remove} className="inbox-danger">
+          <Trash2 size={16} />
+          {t('notifications.delete')}
+        </Menu.Item>
+      </Actions>
     </li>
   )
 }
@@ -142,216 +138,244 @@ function NotificationRow({
 export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
   const { t } = useTranslation()
   const navigate = useNavigate()
-  const user = useAuthStore((state) => state.user)
+  const user = useAuthStore((s) => s.user)
+  const login = useUIStore((s) => s.openLoginModal)
+  const toast = useUIStore((s) => s.showToast)
   const { data: notifications = [], isLoading, isError, refetch } = useNotifications()
-
   const setRead = useSetNotificationRead()
   const markAll = useMarkAllNotificationsRead()
   const deleteSingle = useDeleteNotification()
   const deleteAll = useDeleteAllNotifications()
-
   const [filter, setFilter] = useState<Filter>('all')
+  const [settings, setSettings] = useState(false)
   const [clearing, setClearing] = useState(false)
-
-  // Los avisos de `audience: 'admin'` NO salen aquí. Son trabajo del equipo, no
-  // avisos personales, y ahora viven en /admin/moderacion.
+  const now = useNowTick()
   const personal = useMemo(
     () => notifications.filter((n) => n.audience === 'personal'),
     [notifications],
   )
-  const unreadCount = personal.filter((n) => !n.read_at).length
-
-  const visible = useMemo(
-    () => (filter === 'all' ? personal : personal.filter((n) => n.category === filter)),
-    [personal, filter],
+  const unread = personal.filter((n) => !n.read_at).length
+  const visible = personal.filter(
+    (n) => filter === 'all' || (filter === 'unread' ? !n.read_at : n.category === filter),
   )
-  const groups = useMemo(() => groupNotifications(visible), [visible])
+  const groups = groupNotifications(visible, now)
+  const actors = [
+    ...new Set(personal.flatMap((n) => (isSocial(n) && n.actor_id ? [n.actor_id] : []))),
+  ].sort()
+  const { data: profiles } = useQuery({
+    queryKey: ['inbox-avatars', actors],
+    queryFn: () => fetchPublicProfiles(actors),
+    enabled: !!user && actors.length > 0,
+    staleTime: 300000,
+    retry: false,
+  })
+  const failed = () => toast(t('notifications.changeFailed'))
+  const labels = {
+    today: t('notifications.groupToday'),
+    yesterday: t('notifications.groupYesterday'),
+    week: t('notifications.groupWeek'),
+    earlier: t('notifications.groupEarlier'),
+  }
+  const categories = {
+    forum: t('notifications.filterForum'),
+    events: t('notifications.filterEvents'),
+    pins: t('notifications.filterPins'),
+    profile: t('notifications.filterProfile'),
+    system: t('notifications.filterSystem'),
+  }
+  const category = filter === 'all' || filter === 'unread' ? null : filter
 
-  const FILTERS: Array<{ value: Filter; label: string }> = [
-    { value: 'all', label: t('notifications.filterAll', 'Todas') },
-    { value: 'forum', label: t('notifications.filterForum', 'Foro') },
-    { value: 'events', label: t('notifications.filterEvents', 'Eventos') },
-    { value: 'pins', label: t('notifications.filterPins', 'Mis pines') },
-    { value: 'profile', label: t('notifications.filterProfile', 'Perfil') },
-    { value: 'system', label: t('notifications.filterSystem', 'Avisos') },
-  ]
-
-  const GROUP_LABEL = {
-    today: t('notifications.groupToday', 'Hoy'),
-    week: t('notifications.groupWeek', 'Esta semana'),
-    earlier: t('notifications.groupEarlier', 'Antes'),
+  function open(item: AppNotification) {
+    if (!item.read_at) setRead.mutate({ id: item.id, read: true }, { onError: failed })
+    if (item.url && item.url !== '/') {
+      navigate(item.url)
+      onNavigate()
+    }
   }
 
-  if (!user) {
+  if (!user)
     return (
-      <div className="rounded-3xl border border-dashed border-[#E6E0D5] p-8 text-center dark:border-white/[0.1]">
-        <Bell size={30} strokeWidth={1.5} className="mx-auto text-stone-300 dark:text-stone-600" />
-        <p className="mt-3 text-sm font-bold text-stone-700 dark:text-stone-200">
-          {t('notifications.signedOut', 'Inicia sesión para ver tus avisos')}
-        </p>
-        <p className="mt-1 text-xs font-medium text-stone-400 dark:text-stone-500">
-          {t('notifications.signedOutHint', 'Son privados y van asociados a tu cuenta UDP.')}
-        </p>
+      <div className="inbox-empty">
+        <AboutDogArt />
+        <h3>{t('notifications.signedOut')}</h3>
+        <p>{t('notifications.signedOutHint')}</p>
+        <Button
+          size="pill"
+          className="mt-5"
+          onClick={() => {
+            onNavigate()
+            login()
+          }}
+        >
+          {t('auth.signIn')}
+        </Button>
       </div>
     )
-  }
-
-  const openNotification = (notification: AppNotification) => {
-    if (!notification.read_at) setRead.mutate({ id: notification.id, read: true })
-    if (notification.url && notification.url !== '/') navigate(notification.url)
-    onNavigate()
-  }
 
   return (
-    <div className="space-y-5 pb-12">
-      <PushCard />
-      <NotificationPreferences />
-
-      {isLoading ? (
-        <p className="py-10 text-center text-sm font-semibold text-stone-400 dark:text-stone-500">
-          {t('notifications.loading', 'Cargando avisos…')}
+    <div className="inbox">
+      <header className="flex items-center">
+        {settings && (
+          <button
+            type="button"
+            className="inbox-tool -ml-3"
+            onClick={() => setSettings(false)}
+            aria-label={t('notifications.backToInbox')}
+          >
+            <ArrowLeft size={20} />
+          </button>
+        )}
+        <h3 className="min-w-0 flex-1">
+          {settings ? t('notifications.config') : t('notifications.activity')}
+        </h3>
+        {!settings && (
+          <>
+            <button
+              className="inbox-tool"
+              type="button"
+              aria-label={t('notifications.config')}
+              onClick={() => setSettings(true)}
+            >
+              <SlidersHorizontal size={18} />
+            </button>
+            {!!personal.length && (
+              <Actions label={t('notifications.actions')}>
+                <Menu.Item
+                  disabled={!unread || markAll.isPending}
+                  onSelect={() => markAll.mutate(undefined, { onError: failed })}
+                >
+                  <CheckCheck size={17} />
+                  {t('notifications.markAllRead')}
+                </Menu.Item>
+                <Menu.Item
+                  disabled={deleteAll.isPending}
+                  className="inbox-danger"
+                  onSelect={() => setClearing(true)}
+                >
+                  <Trash2 size={16} />
+                  {t('notifications.clearAll')}
+                </Menu.Item>
+              </Actions>
+            )}
+          </>
+        )}
+      </header>
+      {settings ? (
+        <div className="space-y-5 pt-4">
+          <PushCard />
+          <NotificationPreferences />
+        </div>
+      ) : isLoading ? (
+        <p className="inbox-empty" role="status">
+          {t('notifications.loading')}
         </p>
       ) : isError ? (
-        /* Un fallo de carga NO puede verse como una bandeja vacía. `data`
-           cae a `[]` cuando la consulta revienta, así que sin esta rama la
-           pantalla decía "No tienes avisos" con la red caída o la sesión
-           caducada — que es la peor mentira posible aquí: el usuario deja de
-           mirar justo cuando hay algo que no le está llegando. */
-        <div className="rounded-3xl border border-dashed border-amber-300/80 p-8 text-center dark:border-amber-900/60">
-          <TriangleAlert size={28} strokeWidth={1.5} className="mx-auto text-amber-500" />
-          <p className="mt-3 text-sm font-bold text-stone-700 dark:text-stone-200">
-            {t('notifications.loadFailed', 'No se pudieron cargar tus avisos')}
-          </p>
-          <p className="mx-auto mt-1 max-w-[16rem] text-xs font-medium leading-relaxed text-stone-400 dark:text-stone-500">
-            {t(
-              'notifications.loadFailedHint',
-              'Revisa tu conexión. Si acabas de volver, puede que tu sesión haya caducado.',
-            )}
-          </p>
+        <div className="inbox-empty" role="alert">
+          <TriangleAlert size={26} className="mx-auto" />
+          <h4>{t('notifications.loadFailed')}</h4>
+          <p>{t('notifications.loadFailedHint')}</p>
           <Button onClick={() => void refetch()} size="pill" className="mt-4">
-            {t('notifications.retry', 'Reintentar')}
+            {t('notifications.retry')}
           </Button>
         </div>
       ) : (
         <>
-          <div className="flex items-center justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2">
-              <h3 className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
-                {t('notifications.title', 'Tus avisos')}
-              </h3>
-              {unreadCount > 0 && (
-                <span className="rounded-full bg-brand px-2 py-0.5 text-[11px] font-bold leading-none text-white tabular-nums">
-                  {unreadCount}
-                </span>
-              )}
-            </div>
-
-            {unreadCount > 0 && (
+          {(personal.length > 0 || filter !== 'all') && (
+            <div className="inbox-filters" role="group" aria-label={t('notifications.filters')}>
               <button
                 type="button"
-                onClick={() => markAll.mutate()}
-                disabled={markAll.isPending}
-                className="flex shrink-0 cursor-pointer items-center gap-1.5 text-xs font-semibold text-brand transition-colors hover:opacity-80 disabled:opacity-50"
+                aria-pressed={filter === 'all'}
+                onClick={() => setFilter('all')}
               >
-                <CheckCheck size={14} />
-                {t('notifications.markAllRead', 'Marcar leídas')}
+                {t('notifications.allItems')}
               </button>
-            )}
-          </div>
-
-          {/* Las píldoras solo aparecen cuando hay algo que filtrar. Con dos
-              avisos en la bandeja, un filtro de cinco categorías es decoración. */}
-          {personal.length > 2 && (
-            <div role="group" className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 no-scrollbar">
-              {FILTERS.map((option) => {
-                const active = filter === option.value
-                const count =
-                  option.value === 'all'
-                    ? unreadCount
-                    : personal.filter((n) => n.category === option.value && !n.read_at).length
-                return (
-                  <button
-                    key={option.value}
-                    type="button"
-                    aria-pressed={active}
-                    onClick={() => setFilter(option.value)}
-                    className={`flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-2xl px-3.5 text-xs font-semibold transition-colors active:scale-95 ${
-                      active
-                        ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-sm'
-                        : 'border border-[#E6E0D5] bg-card text-stone-600 hover:bg-[#FAF8F5] dark:border-white/[0.08] dark:text-stone-300 dark:hover:bg-white/[0.05]'
-                    }`}
-                  >
-                    {option.label}
-                    {count > 0 && <span className="h-1.5 w-1.5 rounded-full bg-brand" />}
-                  </button>
-                )
-              })}
+              <button
+                type="button"
+                aria-pressed={filter === 'unread'}
+                onClick={() => setFilter('unread')}
+              >
+                {t('notifications.onlyUnread')}
+                {unread > 0 && <b>{unread}</b>}
+              </button>
+              <Menu.Root modal={false}>
+                <Menu.Trigger aria-pressed={!!category} className="ml-auto min-w-0">
+                  <span className="truncate">
+                    {category ? categories[category] : t('notifications.category')}
+                  </span>
+                  <ChevronDown size={14} className="shrink-0" />
+                </Menu.Trigger>
+                <Menu.Portal>
+                  <Menu.Content align="end" collisionPadding={10} className="inbox-menu">
+                    {Object.entries(categories).map(([key, label]) => {
+                      const { icon: Icon } = notificationLook(key)
+                      return (
+                        <Menu.Item key={key} onSelect={() => setFilter(key as PersonalCategory)}>
+                          <Icon size={16} />
+                          {label}
+                          {filter === key && <Check size={15} className="ml-auto" />}
+                        </Menu.Item>
+                      )
+                    })}
+                  </Menu.Content>
+                </Menu.Portal>
+              </Menu.Root>
             </div>
           )}
-
-          {groups.length > 0 ? (
-            <div className="space-y-5">
-              {groups.map((group) => (
-                <section key={group.id}>
-                  <h4 className="mb-1.5 px-1 text-xs font-semibold text-stone-400 dark:text-stone-500">
-                    {GROUP_LABEL[group.id]}
-                  </h4>
-                  <ul className="m-0 list-none space-y-0.5 p-0">
-                    {group.items.map((notification) => (
-                      <NotificationRow
-                        key={notification.id}
-                        notification={notification}
-                        onOpen={openNotification}
-                        onToggleRead={(id, readAt) => setRead.mutate({ id, read: !readAt })}
-                        onDelete={(id) => deleteSingle.mutate(id)}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ))}
-
-              <button
-                type="button"
-                onClick={() => setClearing(true)}
-                disabled={deleteAll.isPending}
-                className="flex h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-[#E6E0D5] bg-card text-xs font-semibold text-stone-500 transition-colors hover:border-[#FBECEB] hover:bg-[#FBECEB] hover:text-brand active:scale-[0.98] disabled:opacity-50 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-[#D93846]/20 dark:hover:bg-[#D93846]/10"
-              >
-                <Trash2 size={14} />
-                {t('notifications.clearAll', 'Vaciar todo')}
-              </button>
-            </div>
+          {groups.length ? (
+            groups.map((group) => (
+              <section key={group.id}>
+                <h4>{labels[group.id]}</h4>
+                <ul>
+                  {group.items.map((item) => (
+                    <NotificationRow
+                      key={item.id}
+                      item={item}
+                      now={now}
+                      profile={
+                        isSocial(item) && item.actor_id ? profiles?.get(item.actor_id) : undefined
+                      }
+                      open={() => open(item)}
+                      toggle={() =>
+                        setRead.mutate({ id: item.id, read: !item.read_at }, { onError: failed })
+                      }
+                      remove={() => deleteSingle.mutate(item.id, { onError: failed })}
+                    />
+                  ))}
+                </ul>
+              </section>
+            ))
           ) : (
-            <div className="rounded-3xl border border-dashed border-[#E6E0D5] py-12 text-center dark:border-white/[0.08]">
-              <BellRing
-                size={30}
-                strokeWidth={1.5}
-                className="mx-auto text-stone-300 dark:text-stone-600"
-              />
-              <p className="mt-3 text-sm font-semibold text-stone-600 dark:text-stone-300">
-                {personal.length === 0
-                  ? t('notifications.empty', 'No tienes avisos')
-                  : t('notifications.emptyFiltered', 'Nada en esta categoría')}
-              </p>
-              {personal.length === 0 && (
-                <p className="mx-auto mt-1 max-w-[15rem] text-xs font-medium leading-relaxed text-stone-400 dark:text-stone-500">
-                  {t(
-                    'notifications.emptyHint',
-                    'Aquí llegarán las respuestas del foro, los recordatorios de eventos y tus logros.',
-                  )}
-                </p>
+            <div role="status" className="inbox-empty">
+              <AboutDogArt />
+              <h4>
+                {filter === 'unread'
+                  ? t('notifications.caughtUp')
+                  : filter !== 'all'
+                    ? t('notifications.emptyFiltered')
+                    : t('notifications.empty')}
+              </h4>
+              {filter === 'all' ? (
+                <p>{t('notifications.emptyHint')}</p>
+              ) : (
+                <button
+                  className="mt-3 h-11 font-semibold underline underline-offset-4"
+                  onClick={() => setFilter('all')}
+                >
+                  {t('notifications.seeAll')}
+                </button>
               )}
             </div>
           )}
         </>
       )}
-
       <ConfirmDialog
         open={clearing}
         onOpenChange={setClearing}
-        title={t('notifications.clearAllTitle', '¿Vaciar todos los avisos?')}
-        description={t('notifications.clearAllBody', { count: personal.length })}
-        confirmText={t('notifications.clearAllConfirm', 'Vaciar')}
-        onConfirm={() => deleteAll.mutate()}
+        title={t('notifications.clearAllTitle')}
+        description={t('notifications.clearPersonal')}
+        confirmText={t('notifications.clearAllConfirm')}
+        cancelText={t('common.cancel', 'Cancelar')}
+        onConfirm={() => deleteAll.mutate(undefined, { onError: failed })}
       />
     </div>
   )

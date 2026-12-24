@@ -131,7 +131,7 @@ export function useMarkAllNotificationsRead() {
     () => markAllNotificationsRead(userId!),
     (list) => {
       const now = new Date().toISOString()
-      return list.map((n) => (n.read_at ? n : { ...n, read_at: now }))
+      return list.map((n) => (n.audience !== 'personal' || n.read_at ? n : { ...n, read_at: now }))
     },
     Boolean(userId),
   )

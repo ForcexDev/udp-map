@@ -128,17 +128,20 @@ export function CreatePinModal() {
   })
 
   const isModerator = can(role, 'pin.moderate')
-  const reportCategories = useMemo(
+  const mapCategories = useMemo(
     () =>
-      CATEGORIES.filter((c) => c.kind === 'report' && !(c.id === 'entrada' && !isModerator)).sort(
-        (a, b) =>
-          localizedName(a, i18n.language).localeCompare(
-            localizedName(b, i18n.language),
-            i18n.language,
-            { sensitivity: 'base' },
-          ),
+      CATEGORIES.filter((c) => c.kind === 'report').sort((a, b) =>
+        localizedName(a, i18n.language).localeCompare(
+          localizedName(b, i18n.language),
+          i18n.language,
+          { sensitivity: 'base' },
+        ),
       ),
-    [i18n.language, isModerator],
+    [i18n.language],
+  )
+  const reportCategories = useMemo(
+    () => mapCategories.filter((c) => c.id !== 'entrada'),
+    [mapCategories],
   )
   const eventCategories = useMemo(
     () =>
@@ -156,17 +159,19 @@ export function CreatePinModal() {
   const placeCategories = useMemo(
     () =>
       isModerator
-        ? reportCategories
-        : reportCategories.filter((c) => isStudentPlaceCategory(c.id)),
-    [isModerator, reportCategories],
+        ? mapCategories
+        : mapCategories.filter(
+            (c) =>
+              isStudentPlaceCategory(c.id) ||
+              (editingPin?.is_permanent && editingPin.category_id === c.id),
+          ),
+    [isModerator, mapCategories, editingPin?.category_id, editingPin?.is_permanent],
   )
   const canCreatePlace = can(role, 'pin.create.place')
   const isVerifiedLocked = !!editingPin?.is_permanent && !isModerator
 
   const [values, setValues] = useState<PinFormValues>(() =>
-    emptyValues(
-      (canCreatePlace ? placeCategories : reportCategories)[0]?.id ?? null,
-    ),
+    emptyValues((canCreatePlace ? placeCategories : reportCategories)[0]?.id ?? null),
   )
   // Los errores aparecen tras el primer intento de envío y desde ahí se
   // recalculan con cada cambio, para que se vayan al corregir el campo.
@@ -179,14 +184,14 @@ export function CreatePinModal() {
 
   // Ajusta la categoría por defecto cuando cambia la pestaña (o el rol).
   useEffect(() => {
+    if (isVerifiedLocked) return
     const allowed =
       type === 'event' ? eventCategories : type === 'place' ? placeCategories : reportCategories
     setValues((prev) => {
       if (allowed.some((c) => c.id === prev.categoryId)) return prev
       return { ...prev, categoryId: allowed[0]?.id ?? null }
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [type])
+  }, [type, isVerifiedLocked, eventCategories, placeCategories, reportCategories])
 
   useEffect(() => {
     if (open) {
@@ -761,6 +766,15 @@ export function CreatePinModal() {
                 </div>
               )}
             </div>
+
+            {isVerifiedLocked && (
+              <p className="text-xs text-stone-600 dark:text-stone-300">
+                {t(
+                  'report.editNotice',
+                  'Los cambios se publican al guardar. El equipo recibirá un aviso si cambias el nombre, la descripción, el código o el piso.',
+                )}
+              </p>
+            )}
 
             {/* Categories */}
             <div className="space-y-2">

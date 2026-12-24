@@ -143,7 +143,10 @@ corresponde. Desde `20261224020000_student_place_suggestions`, estudiantes
 pueden crear `type = 'place'` únicamente en `sala`, `computacion`, `casino`,
 `ascensor`, `escalera` o `rampa` (con `is_permanent = false` y plazo fijo de
 720 h pendiente de verificación); `entrada` y la permanencia directa quedan
-para moderadores y administradores. Un evento sin `ends_at` usa el respaldo de
+para moderadores y administradores. `entrada` solo se admite como lugar
+permanente, nunca como reporte o evento nuevo. No se reclasifican filas históricas.
+La creación requiere la RPC. Los permisos directos de `pins` son SELECT para
+anon y SELECT, UPDATE y DELETE para authenticated, sujetos a RLS. Un evento sin `ends_at` usa el respaldo de
 24 horas de la RPC. La descripción admite hasta 1500 caracteres. El catálogo
 conserva TTL distintos, incluidos `sala` y `computacion` (720 horas) y
 `sala-libre` (6 horas).
@@ -164,7 +167,11 @@ puede mover sigue en `authorize_pin_move`, que se ejecuta antes.
 (`is_permanent = false`), los hace permanentes, registra verificador y premia
 con 25 de karma. La insignia de creador verificado requiere al menos dos pines
 verificados; no se concede por cada primera verificación. Desverificar resta
-el premio y devuelve un plazo; las insignias no se retiran.
+el premio y devuelve un plazo. Las insignias no se retiran. Se guarda la
+procedencia en `pins.verified_from` para recuperar lugar o reporte al desverificar.
+En verificaciones anteriores, sin procedencia, se recupera reporte. La RPC
+rechaza pines vencidos o sin plazo y deriva la entidad verificadora del rol.
+Se conserva `p_verifier_name` solo por compatibilidad con clientes anteriores.
 
 `protect_pin_sensitive_fields` limita al autor no moderador: conserva campos
 administrados como tipo, permanencia, oficialidad, autoría y contadores fuera
@@ -441,7 +448,19 @@ equivalente desde SQL Editor.
 
 ## Moderación y actividad
 
-`create_content_report` valida autoría ajena, contenido existente, motivo y
+Desde `20261224030000_verified_place_review`, la política de borrado directo
+del autor exige que el pin no sea permanente. El equipo conserva su facultad
+de moderar. El autor estudiante edita nombre, descripción, piso y código sin
+perder la autoría ni la verificación. Se protege la facultad de un permanente.
+El trigger `on_verified_place_edit` compara los cuatro campos y agrupa el último
+aviso por lugar y administrador. Una edición posterior vuelve a marcarlo sin leer.
+Las fotos se gestionan por separado y no disparan este aviso.
+
+La excepción `owner_removal` solo admite un lugar permanente propio, y
+`resolve_moderation_report` comprueba de nuevo tipo, autor y permanencia antes
+de eliminar. Se conserva el índice de un caso activo por autor y destino.
+Las solicitudes usan la cola existente y solo administración las resuelve.
+Para los demás motivos, `create_content_report` valida autoría ajena, contenido existente, motivo y
 detalle con tope; produce snapshot servidor y dedupe de casos activos.
 Notifica a administradores. Las RPC de tomar/resolver siguen siendo admin.
 `claim_moderation_report` respeta asignación; `resolve_moderation_report`

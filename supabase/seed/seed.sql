@@ -79,7 +79,7 @@ insert into categories (id, kind, name, name_en, color, svg_path, ttl_hours) val
   ('escalera', 'report', 'Escalera', 'Stairs', '#475569', 'M3 21v-4h5v-4h5V9h5V5h3v16H3z', 720),
   ('sala-libre', 'report', 'Sala Libre', 'Free Room', '#10B981', 'M19 3H5c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm-2 10h-4v4h-2v-4H7v-2h4V7h2v4h4v2z', 6),
   ('estudio', 'report', 'Estudio', 'Study', '#3B82F6', 'M12 3L1 9l11 6 9-4.91V17h2V9L12 3z', 12),
-  ('computacion', 'report', 'Sala de computación', 'Computer lab', '#06B6D4', 'M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z', 12),
+  ('computacion', 'report', 'Sala de computación', 'Computer lab', '#06B6D4', 'M20 18c1.1 0 1.99-.9 1.99-2L22 6c0-1.1-.9-2-2-2H4c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2H0v2h24v-2h-4zM4 6h16v10H4V6z', 720),
   ('silencio', 'report', 'Silencio', 'Silence', '#6366F1', 'M12 3v10.55c-.59-.34-1.27-.55-2-.55-2.21 0-4 1.79-4 4s1.79 4 4 4 4-1.79 4-4V7h4V3h-6z', 12),
   ('impresora', 'report', 'Print', 'Print', '#EC4899', 'M19 8H5c-1.66 0-3 1.34-3 3v6h4v4h12v-4h4v-6c0-1.66-1.34-3-3-3zm-3 11H8v-5h8v5zm3-7c-.55 0-1-.45-1-1s.45-1 1-1 1 .45 1 1-.45 1-1 1zm-1-9H6v4h12V3z', 24),
   ('enchufe', 'report', 'Enchufe', 'Outlet', '#2563eb', 'M7 7h10v3l-4 4v5h-2v-5l-4-4V7zm2-5h2v4H9V2zm4 0h2v4h-2V2z', 12),

@@ -717,14 +717,12 @@ export function MapPage() {
                             onClick={() => handleSelectFaculty(f)}
                             className="ui-press w-full flex items-center gap-3 p-2.5 rounded-xl text-left transition-all hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] cursor-pointer"
                           >
-                            <div className="w-8 h-8 rounded-xl bg-[#C22B38]/10 flex items-center justify-center flex-shrink-0">
-                              <MapPin
-                                size={14}
-                                aria-hidden
-                                className="text-[#C22B38]"
-                                strokeWidth={2.5}
-                              />
-                            </div>
+                            <MapPin
+                              size={17}
+                              aria-hidden
+                              className="shrink-0 text-stone-500 dark:text-stone-400"
+                              strokeWidth={1.7}
+                            />
                             <div className="flex flex-col min-w-0">
                               <span className="text-xs font-bold text-stone-900 dark:text-stone-100 leading-snug">
                                 {i18n.language === 'en' ? f.name_en : f.name}
@@ -741,9 +739,7 @@ export function MapPage() {
                           de las facultades porque son más específicos: quien
                           escribe "ingeniería" quiere la facultad, no una sala. */}
                       {hasMappedResults && (
-                        <div className="mt-1 border-t border-warm pt-1">
-                          {mappedRows}
-                        </div>
+                        <div className="mt-1 border-t border-warm pt-1">{mappedRows}</div>
                       )}
                     </div>
                   ) : hasMappedResults ? (
@@ -929,16 +925,8 @@ export function MapPage() {
                 type="button"
                 onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
                 aria-expanded={campusDropdownOpen}
-                className="ui-press flex h-10 items-center gap-2 glass-hud pl-2.5 pr-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
+                className="ui-press flex h-10 items-center gap-2 glass-hud px-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
               >
-                <img
-                  src="/favicon.svg"
-                  alt=""
-                  width={20}
-                  height={20}
-                  aria-hidden
-                  className="h-5 w-5 shrink-0 rounded-[5px] select-none pointer-events-none"
-                />
                 <span>
                   Sede:{' '}
                   {campusId === 'ejercito'

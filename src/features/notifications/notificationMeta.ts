@@ -78,7 +78,7 @@ export function notificationLook(category: string): CategoryLook {
   return LOOKS[category as NotificationCategory] ?? FALLBACK
 }
 
-export type NotificationGroupId = 'today' | 'week' | 'earlier'
+export type NotificationGroupId = 'today' | 'yesterday' | 'week' | 'earlier'
 
 export interface NotificationGroup {
   id: NotificationGroupId
@@ -92,7 +92,7 @@ function startOfDay(timestamp: number): number {
 }
 
 /**
- * Reparte los avisos en Hoy / Esta semana / Antes, conservando el orden.
+ * Reparte los avisos en Hoy / Ayer / Últimos siete días / Antes, conservando el orden.
  *
  * "Hoy" es el DÍA DEL CALENDARIO, no las últimas 24 horas: un aviso de ayer a
  * las 23:50 mirado a las 08:00 pertenece a ayer, aunque hayan pasado 8 horas.
@@ -103,10 +103,14 @@ export function groupNotifications(
   now: number = Date.now(),
 ): NotificationGroup[] {
   const today = startOfDay(now)
-  const weekAgo = today - 6 * 24 * 60 * 60_000
+  // La duración del día local puede cambiar con el horario de verano.
+  const day = new Date(today)
+  const yesterday = day.setDate(day.getDate() - 1)
+  const weekAgo = day.setDate(day.getDate() - 5)
 
   const buckets: Record<NotificationGroupId, AppNotification[]> = {
     today: [],
+    yesterday: [],
     week: [],
     earlier: [],
   }
@@ -116,11 +120,12 @@ export function groupNotifications(
     // Una fecha ilegible no puede tragarse el aviso: cae en "Hoy", que es donde
     // se mira. Perderlo por un `NaN` sería peor que ponerlo en el sitio raro.
     if (Number.isNaN(created) || created >= today) buckets.today.push(notification)
+    else if (created >= yesterday) buckets.yesterday.push(notification)
     else if (created >= weekAgo) buckets.week.push(notification)
     else buckets.earlier.push(notification)
   }
 
-  return (['today', 'week', 'earlier'] as const)
+  return (['today', 'yesterday', 'week', 'earlier'] as const)
     .filter((id) => buckets[id].length > 0)
     .map((id) => ({ id, items: buckets[id] }))
 }

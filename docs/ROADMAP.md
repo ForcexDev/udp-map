@@ -72,6 +72,12 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
         nace permanente directo. Migración lista en
         `supabase/migrations/20261224020000_student_place_suggestions.sql`
         (aplicar a mano en Supabase SQL Editor).
+      - [x] Corrección directa del lugar verificado por su autor, aviso agrupado a administración
+        y solicitud de eliminación en Revisión. Entrada solo como lugar permanente del equipo.
+        Pendiente en Supabase hasta aplicar, en orden, las migraciones de sugerencias
+        y `20261224030000_verified_place_review.sql`. Comprobar los resultados de ambas.
+      - [ ] Revisar juntos el mapa y Avisos en móvil antes de rediseñar controles.
+        Probar buscar una sala, cambiar de piso y volver al pin desde un aviso.
       - [ ] **Formato guiado de código de sala**: indicar al estudiante el formato
         correcto según edificio/facultad (ej. `E441.1.S101`, `SMV-03`). Cuando
         calce con un patrón conocido, autocompletar edificio, piso y dirección o
@@ -170,12 +176,9 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 - [x] Pulir la UI/UX general siguiendo la línea editorial limpia de la bienvenida (sin «AI slop») — salvo selector de sede y rediseño de avisos, que quedan pendientes:
       - [x] **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: categorías ordenadas alfabéticamente y con iconos SVG coherentes.
       - [x] **Confirmar ubicación**: retícula en gota más fina y hoja inferior más limpia.
-      - [ ] **Selector de Sede en `/mapa`**: revisar volver `Sede: Centro / República /
-        Huechuraba` a como estaba antes (sin el icono dentro) y definir el lugar
-        definitivo de la marca `UDP Map`.
+      - [x] **Selector de sede** en el mapa y la práctica con texto y flecha, sin logo.
       - [x] **Ajustes (idioma)**: banderas SVG de Chile y Reino Unido.
-      - [ ] **Avisos (`NotificationCenter`)**: rediseñar la UI/UX de la bandeja de
-        avisos (jerarquía, agrupación, lectura, acciones y aire visual).
+      - [x] **Avisos (`NotificationCenter`)**: actividad por fecha, filtro sin leer, acciones por aviso, preferencias y separación de la lectura administrativa.
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.

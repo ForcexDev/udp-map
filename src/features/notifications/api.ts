@@ -1,9 +1,37 @@
 import { supabase } from '@/shared/lib/supabase'
 import { isMissingFunction } from '@/shared/utils/rpcErrors'
-import type { AppNotification, NotificationCategory, Role } from '@/shared/types/database'
+import type { AppNotification, NotificationCategory, Pin, Role } from '@/shared/types/database'
 
 const demoRead = new Set<string>()
 const deletedDemoIds = new Set<string>()
+const demoEdits = new Map<string, AppNotification>()
+
+export function recordDemoPlaceEdit(before: Pin, pin: Pin) {
+  const fields = [
+    before.title !== pin.title && 'nombre',
+    before.description !== pin.description && 'descripción',
+    before.floor !== pin.floor && 'piso',
+    before.room_code !== pin.room_code && 'código',
+  ].filter(Boolean)
+  if (!fields.length) return
+  const id = 'verified_place_edit:' + pin.id
+  demoRead.delete(id)
+  demoEdits.set(id, {
+    id,
+    user_id: 'demo-admin',
+    actor_id: pin.creator_id,
+    type: 'moderation_update',
+    category: 'moderation',
+    audience: 'admin',
+    title: 'Lugar editado · ' + pin.title,
+    body: 'El autor actualizó ' + fields.join(', ') + '.',
+    url: '/mapa?pin=' + pin.id,
+    payload: { kind: 'verified_place_edit', pinId: pin.id, fields },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
 
 /** El catálogo completo del modo demo, sin filtrar por lo borrado. */
 function demoSeed(userId: string, role: Role): AppNotification[] {
@@ -34,7 +62,7 @@ function demoSeed(userId: string, role: Role): AppNotification[] {
       title: 'Nueva respuesta en el foro',
       body: 'Cata respondió en “Datos y algoritmos”',
       url: '/foro?thread=demo-1',
-      payload: { threadId: 'demo-1' },
+      payload: { threadId: 'demo-1', actorName: 'Cata' },
       dedupe_key: 'forum_reply:demo',
       read_at: demoRead.has('demo-forum') ? new Date().toISOString() : null,
       created_at: new Date(now - 35 * 60_000).toISOString(),
@@ -88,6 +116,14 @@ function demoSeed(userId: string, role: Role): AppNotification[] {
       created_at: new Date(now - 5 * 60_000).toISOString(),
     })
   }
+  if (role === 'admin')
+    for (const edit of demoEdits.values()) {
+      personal.unshift({
+        ...edit,
+        user_id: userId,
+        read_at: demoRead.has(edit.id) ? edit.created_at : null,
+      })
+    }
   return personal
 }
 
@@ -123,13 +159,16 @@ export async function setNotificationRead(notificationId: string, read: boolean)
 
 export async function markAllNotificationsRead(userId: string): Promise<void> {
   if (!supabase) {
-    for (const notification of demoSeed(userId, 'admin')) demoRead.add(notification.id)
+    for (const notification of demoSeed(userId, 'admin')) {
+      if (notification.audience === 'personal') demoRead.add(notification.id)
+    }
     return
   }
   const { error } = await supabase
     .from('notifications')
     .update({ read_at: new Date().toISOString() })
     .eq('user_id', userId)
+    .eq('audience', 'personal')
     .is('read_at', null)
   if (error) throw error
 }

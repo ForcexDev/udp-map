@@ -989,9 +989,12 @@ export function demoRemovePhotos(pinId: string, photoIds: string[]): void {
   pin.pin_photos = pin.pin_photos.filter((ph) => !photoIds.includes(ph.id))
 }
 
-export function demoVerifyPin(pinId: string, verifierName: string = 'Centro de Alumnos FIC'): void {
+export function demoVerifyPin(pinId: string, verifierName: string = 'Equipo UDP'): void {
   const pin = demoDb.pins.find((p) => p.id === pinId)
   if (!pin || pin.is_permanent) return
+  if (pin.type === 'event' || pin.category_id === 'entrada') throw new Error('INVALID_PIN_TYPE')
+  if (!pin.expires_at || Date.parse(pin.expires_at) <= Date.now()) throw new Error('PIN_EXPIRED')
+  pin.verified_from = pin.type
   pin.is_permanent = true
   pin.type = 'place'
   pin.expires_at = null
@@ -1002,7 +1005,8 @@ export function demoUnverifyPin(pinId: string, hours: number = 24): void {
   const pin = demoDb.pins.find((p) => p.id === pinId)
   if (!pin || !pin.is_permanent || !pin.verifier_entity_name) return
   pin.is_permanent = false
-  pin.type = 'report'
+  pin.type = pin.verified_from ?? 'report'
+  pin.verified_from = null
   pin.verifier_entity_name = null
   pin.expires_at = new Date(Date.now() + hours * 3600 * 1000).toISOString()
 }

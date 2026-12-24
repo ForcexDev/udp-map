@@ -86,6 +86,7 @@ export interface Pin {
   ends_at: string | null
   is_official: boolean
   official_entity_name?: string | null
+  verified_from?: 'place' | 'report' | null
   verifier_entity_name?: string | null
   created_at: string
   /** join opcional */
@@ -339,7 +340,8 @@ export interface AppNotification {
 }
 
 export type ModerationTargetType = 'pin' | 'pin_comment' | 'forum_thread' | 'forum_comment'
-export type ModerationReason = 'spam' | 'harassment' | 'misinformation' | 'inappropriate' | 'other'
+export type ModerationReason =
+  'owner_removal' | 'spam' | 'harassment' | 'misinformation' | 'inappropriate' | 'other'
 export type ModerationStatus = 'pending' | 'reviewing' | 'resolved' | 'dismissed'
 
 export interface ContentReport {

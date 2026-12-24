@@ -5,6 +5,7 @@ import type { ContentReport } from '@/shared/types/database'
 // los necesita, y tener dos copias es tener dos verdades.
 
 export const REASON_LABELS: Record<ContentReport['reason'], string> = {
+  owner_removal: 'Solicitud de eliminación del autor',
   spam: 'Spam o publicidad',
   harassment: 'Acoso o ataques personales',
   misinformation: 'Información falsa',

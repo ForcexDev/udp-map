@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
   BellRing,
@@ -43,7 +43,12 @@ function TeamInbox() {
   return (
     <section className="mb-7 overflow-hidden rounded-2xl border border-[var(--admin-red)]/30 bg-[var(--admin-red-soft)]">
       <div className="flex items-center gap-3 border-b border-[var(--admin-red)]/15 px-4 py-3">
-        <BellRing size={16} strokeWidth={2} className="shrink-0 text-[var(--admin-red)]" aria-hidden />
+        <BellRing
+          size={16}
+          strokeWidth={2}
+          className="shrink-0 text-[var(--admin-red)]"
+          aria-hidden
+        />
         <h2 className="min-w-0 flex-1 text-[13.5px] font-semibold">
           {t('admin.teamInbox', { count: unread.length })}
         </h2>
@@ -63,7 +68,13 @@ function TeamInbox() {
           return (
             <li key={notification.id} className="flex items-baseline gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-                {notification.title}
+                {notification.payload?.kind === 'verified_place_edit' ? (
+                  <Link to={notification.url} className="hover:underline">
+                    {notification.title} · {notification.body}
+                  </Link>
+                ) : (
+                  notification.title
+                )}
               </span>
               <span className="admin-muted shrink-0 text-[11px] tabular-nums">
                 {relative.value}
@@ -108,9 +119,11 @@ export function ReportsPanel() {
       {
         onSuccess: () => {
           showToast(
-            resolution.action === 'delete'
-              ? 'Contenido eliminado y reporte resuelto.'
-              : 'Reporte descartado.',
+            resolution.report.reason === 'owner_removal'
+              ? t('report.reviewed', 'Solicitud revisada.')
+              : resolution.action === 'delete'
+                ? 'Contenido eliminado y reporte resuelto.'
+                : 'Reporte descartado.',
           )
           setResolution(null)
           setNote('')
@@ -260,7 +273,9 @@ export function ReportsPanel() {
                           className="admin-btn-ghost flex h-9 cursor-pointer items-center gap-1.5 px-4 text-xs ui-press"
                         >
                           <XCircle size={14} aria-hidden />
-                          Descartar
+                          {report.reason === 'owner_removal'
+                            ? t('report.keepPlace', 'Conservar lugar')
+                            : 'Descartar'}
                         </button>
                         <button
                           type="button"
@@ -290,7 +305,9 @@ export function ReportsPanel() {
                       <span className="font-semibold text-[var(--admin-ink)]">
                         {report.resolution_action === 'delete'
                           ? 'Contenido eliminado'
-                          : 'Reporte descartado'}
+                          : report.reason === 'owner_removal'
+                            ? t('report.kept', 'Lugar conservado')
+                            : 'Reporte descartado'}
                       </span>
                       {report.resolution_note ? ` — ${report.resolution_note}` : ''}
                     </span>
@@ -306,12 +323,20 @@ export function ReportsPanel() {
         open={Boolean(resolution)}
         onOpenChange={(open) => !open && setResolution(null)}
         title={
-          resolution?.action === 'delete' ? 'Eliminar contenido reportado' : 'Descartar reporte'
+          resolution?.report.reason === 'owner_removal'
+            ? resolution.action === 'delete'
+              ? t('report.removePlace', 'Eliminar lugar')
+              : t('report.keepPlace', 'Conservar lugar')
+            : resolution?.action === 'delete'
+              ? 'Eliminar contenido reportado'
+              : 'Descartar reporte'
         }
         description={
           resolution?.action === 'delete'
             ? 'Elimina el contenido original de la plataforma. No se puede deshacer.'
-            : 'El contenido se conserva y el reporte queda cerrado.'
+            : resolution?.report.reason === 'owner_removal'
+              ? t('report.keepHelp', 'El lugar seguirá en el mapa y se cerrará la solicitud.')
+              : 'El contenido se conserva y el reporte queda cerrado.'
         }
         contentClassName="admin-shell !bg-[var(--admin-paper)] !border-[var(--admin-line)]"
       >

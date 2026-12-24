@@ -1,5 +1,8 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- Avisos reúne la actividad por día y permite ver solo lo que falta leer. Los comentarios y respuestas muestran el avatar cuando está disponible. Marcar todos como leídos conserva los avisos de administración.
+- El buscador y los accesos de Ayuda y Administración en Ajustes tienen un diseño más sencillo.
+- Puedes corregir tus lugares verificados sin perder la autoría. Administración recibe un aviso interno y revisa las solicitudes para retirarlos. Solo moderadores y administradores pueden registrar entradas como lugares permanentes.
 - En «Nuevo pin» ahora aparecen las pestañas `Lugar → Evento → Reporte` y los estudiantes pueden sugerir lugares de infraestructura (`sala`, `computacion`, `casino`, `ascensor`, `escalera`, `rampa`) con vigencia de 30 días pendiente de verificación.
 - Rediseño del panel de administración con papel y tinta de la bienvenida y acentos en rojo UDP: 7 secciones agrupadas (`Resumen` con pestañas Estado/Actividad, `Revisión`, `Difusión`, `Usuarios`, `Contenido` con Pines/Facultades, `Ajustes` y `Mapeo` a ancho completo), barra inferior y hoja compacta «Más» en móvil.
 - Al fijar o mover un pin, el botón de ubicación sube al borde superior, el marcador central es más fino y la tarjeta inferior aclara la acción sin repetir el icono.
@@ -9,7 +12,7 @@
 - La cabecera de facultad y biblioteca muestra el nombre completo en móvil sin quedar recortada por los botones de acción.
 - El inicio de sesión y la elección de facultad ahora avisan claramente si falla la conexión o se rechaza el correo, sin perder el perfil ya cargado al renovar la sesión.
 - Rediseño de «Sobre nosotros» con el perrito y el estilo visual de la bienvenida, lista limpia del equipo y acceso rápido para repetir el recorrido.
-- Nuevo icono de UDP Map (plano plegado más limpio, presente en el selector de sede y en «Sobre nosotros»), marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
+- Nuevo icono de UDP Map (plano plegado más limpio, presente en «Sobre nosotros» y retirado del selector de sede), marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
 - Los comentarios de los pines muestran el avatar, la fecha y las acciones como en el foro.
 - Botones con tamaños uniformes en toda la aplicación y respuesta suave al pulsarlos
 - Navegación con teclado más clara: todos los controles muestran el foco

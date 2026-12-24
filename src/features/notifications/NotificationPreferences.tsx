@@ -1,7 +1,6 @@
-import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ChevronDown, Smartphone } from 'lucide-react'
+
 import type { NotificationPreference } from '@/shared/types/database'
 import { useAuthStore } from '@/features/auth/authStore'
 import { Switch } from '@/shared/ui/Switch'
@@ -16,10 +15,6 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 // "Qué avisos quiero".
 //
-// Va PLEGADO por defecto. Quien abre la pestaña de avisos viene a leer avisos,
-// no a configurarlos; desplegar cinco categorías por dos interruptores cada una
-// encima de la lista convierte la pantalla en un panel de ajustes.
-//
 // Dos columnas y no una: la categoría dice de qué es el aviso y el canal por
 // dónde llega. Se puede querer verlo en la app sin que suene el teléfono a las
 // once de la noche, y con un solo interruptor eso no se puede decir.
@@ -28,13 +23,18 @@ import {
 export function NotificationPreferences() {
   const { t } = useTranslation()
   const userId = useAuthStore((s) => s.user?.id)
+  const admin = useAuthStore((s) => s.role === 'admin')
   const queryClient = useQueryClient()
-  const [open, setOpen] = useState(false)
 
-  const { data: preferences = [] } = useQuery({
+  const {
+    data: preferences = [],
+    isLoading,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['notification-preferences', userId],
     queryFn: () => (userId ? fetchNotificationPreferences(userId) : Promise.resolve([])),
-    enabled: Boolean(userId) && open,
+    enabled: Boolean(userId),
   })
 
   const save = useMutation({
@@ -72,86 +72,87 @@ export function NotificationPreferences() {
   }
 
   if (!userId) return null
+  if (isLoading) return <p role="status">{t('notifications.loading')}</p>
+  if (isError)
+    return (
+      <div role="alert">
+        <p>{t('notifications.preferencesFailed')}</p>
+        <button type="button" className="h-11 underline" onClick={() => void refetch()}>
+          {t('notifications.retry')}
+        </button>
+      </div>
+    )
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card dark:border-white/[0.07]">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        aria-controls="notif-prefs-panel"
-        className="flex w-full cursor-pointer items-center gap-3 p-3.5 text-left transition-colors hover:bg-[#FAF8F5] dark:hover:bg-white/[0.04]"
-      >
-        <span className="min-w-0 flex-1 text-xs font-bold text-stone-500 dark:text-stone-400">
-          {t('notifications.preferences', 'Qué avisos quiero')}
-        </span>
-        <ChevronDown
-          size={16}
-          className={`shrink-0 text-stone-400 transition-transform ${open ? 'rotate-180' : ''}`}
-        />
-      </button>
+    <div>
+      <h4 className="text-sm font-semibold">
+        {t('notifications.preferences', 'Qué avisos quiero')}
+      </h4>
+      {save.isError && (
+        <p className="text-sm" role="alert">
+          {t('notifications.changeFailed')}
+        </p>
+      )}
+      <div id="notif-prefs-panel" className="mt-3 border-t border-warm">
+        <div className="flex items-center gap-2 pt-2.5 pb-1">
+          <span className="min-w-0 flex-1" />
+          <span className="w-11 shrink-0 text-center text-xs font-medium text-stone-500 dark:text-stone-400">
+            {t('notifications.channelApp', 'App')}
+          </span>
+          <span className="w-11 shrink-0 text-center text-xs font-medium text-stone-500 dark:text-stone-400">
+            {t('notifications.pushColumn', 'Push')}
+          </span>
+        </div>
 
-      {open && (
-        <div id="notif-prefs-panel" className="border-t border-[#E6E0D5] dark:border-white/[0.07]">
-          <div className="flex items-center gap-2 px-3.5 pt-2.5 pb-1">
-            <span className="min-w-0 flex-1" />
-            <span className="w-11 shrink-0 text-center text-[10px] font-bold text-stone-400 dark:text-stone-500 uppercase">
-              {t('notifications.channelApp', 'App')}
-            </span>
-            <span className="grid w-11 shrink-0 place-items-center text-stone-400 dark:text-stone-500">
-              <Smartphone size={12} />
-            </span>
-          </div>
+        <ul className="m-0 list-none p-0">
+          {TUNABLE_CATEGORIES.map((category) => {
+            const preference = preferenceFor(preferences, category)
+            const look = notificationLook(category)
+            const Icon = look.icon
+            return (
+              <li key={category} className="flex items-center gap-2 py-2">
+                <span className="text-stone-500 dark:text-stone-400">
+                  <Icon size={15} />
+                </span>
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800 dark:text-stone-200">
+                  {LABELS[category] ?? category}
+                </span>
 
-          <ul className="m-0 list-none p-0">
-            {TUNABLE_CATEGORIES.map((category) => {
-              const preference = preferenceFor(preferences, category)
-              const look = notificationLook(category)
-              const Icon = look.icon
-              return (
-                <li key={category} className="flex items-center gap-2 px-3.5 py-2">
-                  <span
-                    className={`grid h-8 w-8 shrink-0 place-items-center rounded-xl ${look.bg} ${look.fg}`}
-                  >
-                    <Icon size={15} />
-                  </span>
-                  <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800 dark:text-stone-200">
-                    {LABELS[category] ?? category}
-                  </span>
+                <Switch
+                  disabled={save.isPending}
+                  checked={preference.in_app}
+                  label={t('notifications.channelAppFor', {
+                    category: LABELS[category],
+                    defaultValue: `${LABELS[category]} en la app`,
+                  })}
+                  onChange={(on) => save.mutate({ ...preference, in_app: on })}
+                />
+                <Switch
+                  checked={preference.push}
+                  // Sin el aviso en la app no hay nada que mandar al teléfono.
+                  // Se deshabilita en vez de dejar pulsar algo que la base va
+                  // a rechazar.
+                  disabled={save.isPending || !preference.in_app}
+                  label={t('notifications.channelPushFor', {
+                    category: LABELS[category],
+                    defaultValue: `${LABELS[category]} al teléfono`,
+                  })}
+                  onChange={(on) => save.mutate({ ...preference, push: on })}
+                />
+              </li>
+            )
+          })}
+        </ul>
 
-                  <Switch
-                    checked={preference.in_app}
-                    label={t('notifications.channelAppFor', {
-                      category: LABELS[category],
-                      defaultValue: `${LABELS[category]} en la app`,
-                    })}
-                    onChange={(on) => save.mutate({ ...preference, in_app: on })}
-                  />
-                  <Switch
-                    checked={preference.push}
-                    // Sin el aviso en la app no hay nada que mandar al teléfono.
-                    // Se deshabilita en vez de dejar pulsar algo que la base va
-                    // a rechazar.
-                    disabled={!preference.in_app}
-                    label={t('notifications.channelPushFor', {
-                      category: LABELS[category],
-                      defaultValue: `${LABELS[category]} al teléfono`,
-                    })}
-                    onChange={(on) => save.mutate({ ...preference, push: on })}
-                  />
-                </li>
-              )
-            })}
-          </ul>
-
-          <p className="px-3.5 pb-3 pt-1 text-[11px] font-normal leading-snug text-stone-400 dark:text-stone-500">
+        {admin && (
+          <p className="pb-3 pt-1 text-xs font-normal leading-relaxed text-stone-500 dark:text-stone-400">
             {t(
               'notifications.preferencesHint',
               'Los avisos de moderación no se pueden apagar: son trabajo del equipo.',
             )}
           </p>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   )
 }

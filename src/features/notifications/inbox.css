@@ -1,0 +1,225 @@
+.sidebar-panel,
+.inbox-menu {
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+}
+.inbox,
+.inbox-menu,
+.inbox-empty {
+  --quiet: #68696d;
+  --line: #191a201a;
+  --spot: #c62030;
+  --wash: #191a200d;
+  color: #191a20;
+}
+.dark :is(.inbox, .inbox-menu, .inbox-empty) {
+  --quiet: #a8acb6;
+  --line: #ffffff1a;
+  --spot: #ff666e;
+  --wash: #ffffff0c;
+  color: #f5f5f4;
+}
+.inbox {
+  padding-bottom: 32px;
+}
+.inbox header {
+  margin-right: -10px;
+}
+.inbox h3 {
+  font-size: 24px;
+  font-weight: 620;
+  letter-spacing: -0.045em;
+  line-height: 1.2;
+}
+.inbox-tool {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.inbox-tool:hover,
+.inbox-tool[data-state='open'],
+.inbox-menu [data-highlighted] {
+  background: var(--wash);
+}
+.inbox-filters {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--line);
+  margin-top: 6px;
+}
+.inbox-filters button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 44px;
+  color: var(--quiet);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.inbox-filters button[aria-pressed='true'] {
+  box-shadow: inset 0 -2px currentColor;
+  color: inherit;
+  font-weight: 680;
+}
+.inbox-filters b {
+  font-size: 12px;
+  color: var(--spot);
+  font-variant-numeric: tabular-nums;
+}
+.inbox section {
+  margin-top: 24px;
+}
+.inbox section h4 {
+  font-weight: 650;
+  font-size: 16px;
+  letter-spacing: -0.025em;
+  margin-bottom: 5px;
+}
+.inbox-row {
+  display: flex;
+  align-items: flex-start;
+  position: relative;
+  margin-right: -10px;
+}
+.inbox-row .inbox-tool {
+  color: var(--quiet);
+  margin-top: 7px;
+}
+.inbox-open {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 13px;
+  align-items: flex-start;
+  text-align: left;
+  padding: 12px 0;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.inbox-open:active {
+  opacity: 0.7;
+}
+.inbox-symbol {
+  display: grid;
+  place-items: center;
+  position: relative;
+  width: 40px;
+  height: 40px;
+  flex: none;
+  background: var(--wash);
+  border-radius: 100%;
+}
+.inbox-row[data-unread='true'] .inbox-symbol:after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: var(--spot);
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--sheet, #fff);
+  border-radius: 50%;
+}
+.dark .inbox-row[data-unread='true'] .inbox-symbol:after {
+  border-color: #16181f;
+}
+.inbox-title,
+.inbox-body,
+.inbox time {
+  display: block;
+  line-height: 1.42;
+}
+.inbox-social {
+  font-size: 14px;
+  line-height: 1.45;
+  display: block;
+}
+.inbox-title {
+  font-size: 14px;
+  font-weight: 520;
+  letter-spacing: -0.015em;
+}
+.inbox-row[data-unread='true'] .inbox-title {
+  font-weight: 720;
+}
+.inbox-body {
+  color: var(--quiet);
+  font-size: 13.5px;
+  margin-top: 2px;
+}
+.inbox time {
+  font-size: 12px;
+  margin-top: 4px;
+  color: var(--quiet);
+}
+.inbox-menu {
+  background: #fff;
+  z-index: 4600;
+  border: 1px solid var(--line);
+  padding: 5px;
+  border-radius: 16px;
+  box-shadow: 0 10px 36px #0002;
+  min-width: 184px;
+  max-height: var(--radix-dropdown-menu-content-available-height);
+  overflow: auto;
+}
+.dark .inbox-menu {
+  background: #23262f;
+}
+.inbox-menu [role='menuitem'] {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 10px;
+  cursor: pointer;
+  padding: 0 12px;
+  font-size: 14px;
+  font-weight: 520;
+  outline: none;
+  border-radius: 11px;
+}
+.inbox-menu [data-disabled] {
+  opacity: 0.45;
+  pointer-events: none;
+}
+.inbox-danger {
+  color: var(--spot);
+}
+.inbox-empty {
+  padding: clamp(32px, 9vh, 84px) 0;
+  text-align: center;
+  font-size: 14px;
+  --ink: currentColor;
+  --red: var(--spot);
+  --shade: var(--wash);
+  --mid: var(--quiet);
+}
+.inbox-empty .about-dog-art {
+  width: 162px;
+  margin-bottom: 22px;
+  animation: none;
+}
+.inbox-empty :is(h3, h4) {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.03em;
+}
+.inbox-empty p {
+  color: var(--quiet);
+  margin: 8px auto 0;
+  max-width: 260px;
+  line-height: 1.55;
+}
+@media (max-width: 355px) {
+  .inbox-filters {
+    gap: 12px;
+  }
+  .inbox-open {
+    gap: 10px;
+  }
+}

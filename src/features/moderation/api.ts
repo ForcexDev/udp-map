@@ -15,6 +15,25 @@ export async function createContentReport(input: {
   details?: string
 }): Promise<string> {
   if (!supabase) {
+    if (input.reason === 'owner_removal') {
+      const { demoDb } = await import('@/features/pins/demoStore')
+      const pin = demoDb.pins.find((p) => p.id === input.targetId)
+      if (
+        input.targetType !== 'pin' ||
+        !pin?.is_permanent ||
+        pin.type !== 'place' ||
+        pin.creator_id !== input.reporterId
+      )
+        throw new Error('INVALID_REMOVAL_TARGET')
+      return createDemoReport(
+        input.reporterId,
+        'pin',
+        pin.id,
+        input.reason,
+        input.details,
+        pin.title,
+      )
+    }
     return createDemoReport(
       input.reporterId,
       input.targetType,
@@ -71,6 +90,14 @@ export async function resolveModerationReport(
   if (!supabase) {
     const report = demoModerationReports.find((item) => item.id === reportId)
     if (report) {
+      if (report.reason === 'owner_removal' && action === 'delete') {
+        const { demoDb } = await import('@/features/pins/demoStore')
+        const pin = demoDb.pins.find((p) => p.id === report.target_id)
+        if (!pin?.is_permanent || pin.creator_id !== report.reporter_id)
+          throw new Error('INVALID_REMOVAL_TARGET')
+        const { deletePin } = await import('@/features/pins/api')
+        await deletePin(pin)
+      }
       report.status = action === 'delete' ? 'resolved' : 'dismissed'
       report.resolution_action = action
       report.resolution_note = note || null

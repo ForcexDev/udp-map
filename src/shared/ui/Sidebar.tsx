@@ -13,7 +13,7 @@ import {
   Bell,
   Settings,
   Info,
-  ShieldAlert,
+  LayoutDashboard,
 } from 'lucide-react'
 import { useSidebarStore, type SidebarTab } from '@/shared/stores/sidebarStore'
 import { useUIStore } from '@/shared/stores/uiStore'
@@ -100,8 +100,8 @@ export function Sidebar() {
           className="flex min-h-0 flex-1 flex-col"
         >
           {/* Header */}
-          <div className="sidebar-header p-6 sm:p-8">
-            <div className="flex items-center justify-between mb-8">
+          <div className="sidebar-header px-5 sm:px-7 pb-3">
+            <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-3">
                 <h2 className="text-2xl font-bold text-stone-900 dark:text-stone-100 tracking-tight mt-1">
                   {t('nav.map', 'Mapa')}
@@ -159,7 +159,10 @@ export function Sidebar() {
           </div>
 
           {/* Content */}
-          <div className="sidebar-content min-h-0 flex-1 overflow-y-auto px-6 sm:px-8 py-6 no-scrollbar">
+          <div
+            key={tab}
+            className="sidebar-content min-h-0 flex-1 overflow-y-auto px-5 sm:px-7 pt-3 no-scrollbar"
+          >
             <Tabs.Content value="places" className="outline-none">
               <div className="space-y-6 pb-12">
                 <SectionLabel as="h4" variant="menu" className="mb-1">
@@ -275,98 +278,56 @@ export function Sidebar() {
                   <ThemeSwitcher />
                 </section>
 
-                {/* Tutorial: la práctica guiada del mapa, repetible cuando se quiera. */}
-                <section className="space-y-4">
-                  <SectionLabel as="h4" variant="menu">
-                    {t('sidebar.tutorial', 'Tutorial')}
-                  </SectionLabel>
-                  <div className="ui-card w-full p-4 flex items-center gap-3">
-                    <GraduationCap
-                      size={18}
-                      className="shrink-0 text-stone-700 dark:text-stone-300"
-                    />
-                    <span className="flex-1 text-sm font-semibold text-stone-700 dark:text-stone-300 leading-snug">
-                      {t('sidebar.tutorialRow', 'Practica cómo usar el mapa')}
-                    </span>
-                    <button
-                      type="button"
-                      data-sidebar-tutorial
-                      onClick={() => {
-                        close()
-                        navigate('/mapa/tutorial')
-                      }}
-                      className="shrink-0 h-9 px-3.5 rounded-xl bg-brand text-white text-xs font-semibold active:scale-95 transition-transform cursor-pointer"
-                    >
-                      {t('sidebar.showTutorial', 'Ver tutorial')}
-                    </button>
-                  </div>
-                </section>
-
-                {/* Help */}
-                <section className="space-y-4">
+                <section>
                   <SectionLabel as="h4" variant="menu">
                     {t('sidebar.help', 'Ayuda')}
                   </SectionLabel>
-                  <button
-                    onClick={() => {
-                      openTutorial()
-                      close()
-                    }}
-                    className="ui-card w-full p-4 flex items-center gap-3 font-semibold text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#252A37] active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    <HelpCircle size={18} />
-                    <span className="text-sm">
-                      {t('sidebar.showWelcome', 'Bienvenida e instalación')}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => {
-                      openAbout()
-                      close()
-                    }}
-                    className="ui-card w-full p-4 flex items-center gap-3 font-semibold text-stone-700 dark:text-stone-300 hover:bg-[#FAF8F5] dark:hover:bg-[#252A37] active:scale-[0.98] transition-all cursor-pointer"
-                  >
-                    <Info size={18} />
-                    <span className="text-sm">{t('sidebar.aboutUs', 'Sobre nosotros')}</span>
-                  </button>
+                  <div className="mt-2 divide-y divide-stone-200/70 dark:divide-white/10">
+                    {[
+                      {
+                        label: t('sidebar.tutorialRow', 'Practica cómo usar el mapa'),
+                        icon: GraduationCap,
+                        run: () => navigate('/mapa/tutorial'),
+                        tutorial: true,
+                      },
+                      {
+                        label: t('sidebar.showWelcome', 'Bienvenida e instalación'),
+                        icon: HelpCircle,
+                        run: openTutorial,
+                      },
+                      { label: t('sidebar.aboutUs', 'Sobre nosotros'), icon: Info, run: openAbout },
+                      ...(role === 'admin'
+                        ? [
+                            {
+                              label: t('sidebar.adminPanel', 'Panel de administración'),
+                              icon: LayoutDashboard,
+                              run: () => navigate('/admin'),
+                            },
+                          ]
+                        : []),
+                    ].map((item) => (
+                      <button
+                        key={item.label}
+                        type="button"
+                        data-sidebar-tutorial={'tutorial' in item || undefined}
+                        onClick={() => {
+                          close()
+                          item.run()
+                        }}
+                        className="flex w-full items-center gap-3 py-4 text-sm font-medium text-left cursor-pointer text-stone-800 dark:text-stone-200 hover:underline underline-offset-4"
+                      >
+                        <item.icon size={18} strokeWidth={1.7} aria-hidden />
+                        {item.label}
+                        <ChevronRight
+                          size={16}
+                          aria-hidden
+                          className="ml-auto text-stone-500 dark:text-stone-400"
+                        />
+                      </button>
+                    ))}
+                  </div>
                 </section>
 
-                {/* Administración */}
-                {role === 'admin' && (
-                  <section className="space-y-4">
-                    <SectionLabel as="h4" variant="menu">
-                      Administrador
-                    </SectionLabel>
-                    <button
-                      onClick={() => {
-                        navigate('/admin')
-                        close()
-                      }}
-                      className="w-full p-4 rounded-2xl bg-[#FBECEB]/60 dark:bg-[#D93846]/10 border border-[#F2D0CE] dark:border-[#D93846]/20 flex items-center gap-3 text-left transition-all hover:bg-[#FBECEB] dark:hover:bg-[#D93846]/20 active:scale-[0.98] cursor-pointer"
-                    >
-                      <div className="w-10 h-10 rounded-xl bg-[#FBECEB] dark:bg-[#D93846]/20 text-[#C22B38] dark:text-rose-400 flex items-center justify-center flex-shrink-0">
-                        <ShieldAlert size={18} strokeWidth={2.2} />
-                      </div>
-                      <div className="flex flex-col flex-1 min-w-0">
-                        <span className="text-sm font-bold text-stone-900 dark:text-stone-100">
-                          {t('sidebar.adminPanel', 'Panel de administración')}
-                        </span>
-                        <span className="text-xs font-medium text-stone-500 dark:text-stone-400">
-                          {t(
-                            'sidebar.adminPanelHint',
-                            'Denuncias, usuarios y herramientas del mapa',
-                          )}
-                        </span>
-                      </div>
-                      <ChevronRight
-                        size={16}
-                        className="flex-shrink-0 text-stone-400 dark:text-stone-500"
-                      />
-                    </button>
-                  </section>
-                )}
-
-                {/* Auth */}
                 <section className="pt-2">
                   {user ? (
                     <button

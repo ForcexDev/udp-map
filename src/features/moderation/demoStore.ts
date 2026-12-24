@@ -26,6 +26,7 @@ export function createDemoReport(
   targetId: string,
   reason: ModerationReason,
   details?: string,
+  title?: string,
 ): string {
   const existing = demoModerationReports.find(
     (report) =>
@@ -45,7 +46,7 @@ export function createDemoReport(
     reporter_name: 'Estudiante Demo',
     reason,
     details: details || null,
-    snapshot: { content: 'Contenido reportado en modo demo.' },
+    snapshot: title ? { title } : { content: 'Contenido reportado en modo demo.' },
     status: 'pending',
     assigned_to: null,
     resolution_action: null,

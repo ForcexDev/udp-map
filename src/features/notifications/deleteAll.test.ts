@@ -18,6 +18,8 @@ const filtros: Array<[string, unknown]> = []
 
 const query = {
   delete: () => query,
+  update: () => query,
+  is: () => query,
   eq: (columna: string, valor: unknown) => {
     filtros.push([columna, valor])
     return query
@@ -29,10 +31,16 @@ vi.mock('@/shared/lib/supabase', () => ({
   supabase: { from: () => query },
 }))
 
-const { deleteAllNotifications } = await import('./api')
+const { deleteAllNotifications, markAllNotificationsRead } = await import('./api')
 
 beforeEach(() => {
   filtros.length = 0
+})
+
+it('marcar leídos conserva los avisos de administración', async () => {
+  await markAllNotificationsRead('u-1')
+  expect(filtros).toContainEqual(['user_id', 'u-1'])
+  expect(filtros).toContainEqual(['audience', 'personal'])
 })
 
 describe('deleteAllNotifications', () => {

@@ -33,7 +33,13 @@ export function useModerationQueue(status: ModerationStatus) {
 }
 
 export function useCreateContentReport() {
-  return useMutation({ mutationFn: createContentReport })
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: createContentReport,
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['moderation-reports'] })
+    },
+  })
 }
 
 export function useClaimModerationReport() {

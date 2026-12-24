@@ -8,7 +8,7 @@ vi.mock('@/shared/lib/supabase', () => ({
   PHOTOS_BUCKET: 'pin-photos',
 }))
 
-const { createPin, verifyPin } = await import('./api')
+const { createPin, verifyPin, updatePin, deletePin, unverifyPin } = await import('./api')
 const { demoDb, demoPinCreationEvents } = await import('./demoStore')
 const { useAuthStore } = await import('@/features/auth/authStore')
 
@@ -24,11 +24,15 @@ const BASE_INPUT = {
 
 describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
   beforeEach(() => {
-    demoDb.pins = demoDb.pins.filter((p) => p.creator_id !== 'test-student' && p.creator_id !== 'test-mod')
+    demoDb.pins = demoDb.pins.filter(
+      (p) => p.creator_id !== 'test-student' && p.creator_id !== 'test-mod',
+    )
     demoPinCreationEvents.splice(
       0,
       demoPinCreationEvents.length,
-      ...demoPinCreationEvents.filter((e) => e.creator_id !== 'test-student' && e.creator_id !== 'test-mod'),
+      ...demoPinCreationEvents.filter(
+        (e) => e.creator_id !== 'test-student' && e.creator_id !== 'test-mod',
+      ),
     )
     useAuthStore.setState({ role: 'student' })
   })
@@ -54,6 +58,62 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
     await expect(
       createPin({ ...BASE_INPUT, categoryId: 'comida', lat: -33.4413, lng: -70.6613 }, []),
     ).rejects.toThrow()
+  })
+
+  it('entrada nunca es reporte y no admite reclasificación estudiantil', async () => {
+    const input = { ...BASE_INPUT, categoryId: 'sala', lat: -33.4416, lng: -70.6616 }
+    const pin = await createPin(input, [])
+    await expect(updatePin(pin.id, { categoryId: 'entrada' })).rejects.toThrow()
+    useAuthStore.setState({ role: 'admin' })
+    await expect(
+      createPin({ ...input, type: 'report', categoryId: 'entrada' }, []),
+    ).rejects.toThrow('ENTRANCE')
+  })
+
+  it('recupera el origen de una sugerencia y rechaza verificarla si ya venció', async () => {
+    const pin = await createPin(
+      { ...BASE_INPUT, categoryId: 'casino', lat: -33.4417, lng: -70.6617 },
+      [],
+    )
+    useAuthStore.setState({ role: 'moderator' })
+    await verifyPin(pin.id)
+    await unverifyPin(pin.id)
+    const original = demoDb.pins.find((p) => p.id === pin.id)!
+    expect(original.type).toBe('place')
+    original.expires_at = new Date(0).toISOString()
+    await expect(verifyPin(pin.id)).rejects.toThrow('PIN_EXPIRED')
+  })
+
+  it('editar no quita reconocimiento y retirar requiere revisión', async () => {
+    const { createContentReport, resolveModerationReport } = await import('../moderation/api')
+    const pin = await createPin(
+      { ...BASE_INPUT, categoryId: 'sala', lat: -33.4418, lng: -70.6618 },
+      [],
+    )
+    useAuthStore.setState({ role: 'moderator' })
+    await verifyPin(pin.id)
+    useAuthStore.setState({ role: 'student' })
+    await updatePin(pin.id, { title: 'Sala editada' })
+    expect(demoDb.pins.find((p) => p.id === pin.id)).toMatchObject({
+      is_permanent: true,
+      creator_id: 'test-student',
+      title: 'Sala editada',
+    })
+    await expect(deletePin(pin)).rejects.toThrow('REVIEW_REQUIRED')
+    const input = {
+      targetType: 'pin' as const,
+      targetId: pin.id,
+      reporterId: 'test-student',
+      reason: 'owner_removal' as const,
+    }
+    await expect(createContentReport({ ...input, reporterId: 'otra persona' })).rejects.toThrow()
+    const id = await createContentReport(input)
+    expect(await createContentReport(input)).toBe(id)
+    useAuthStore.setState({ role: 'admin' })
+    await resolveModerationReport(id, 'dismiss')
+    expect(demoDb.pins.some((p) => p.id === pin.id)).toBe(true)
+    await resolveModerationReport(await createContentReport(input), 'delete')
+    expect(demoDb.pins.some((p) => p.id === pin.id)).toBe(false)
   })
 
   it('moderador crea lugar permanente directo y también puede verificar un lugar sugerido', async () => {

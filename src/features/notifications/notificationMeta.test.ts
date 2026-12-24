@@ -35,7 +35,7 @@ describe('groupNotifications', () => {
       NOW,
     )
 
-    expect(groups.map((g) => g.id)).toEqual(['today', 'week'])
+    expect(groups.map((g) => g.id)).toEqual(['today', 'yesterday'])
     expect(groups[0].items.map((n) => n.id)).toEqual(['esta-mañana'])
     expect(groups[1].items.map((n) => n.id)).toEqual(['anoche'])
   })
@@ -50,6 +50,19 @@ describe('groupNotifications', () => {
     )
 
     expect(groups.map((g) => g.id)).toEqual(['week', 'earlier'])
+  })
+
+  it('distingue los cuatro grupos y respeta la medianoche local', () => {
+    const groups = groupNotifications(
+      [
+        notification('hoy', '2026-08-27T00:00:00'),
+        notification('ayer', '2026-08-26T00:00:00'),
+        notification('semana', '2026-08-21T00:00:00'),
+        notification('antes', '2026-08-20T23:59:59'),
+      ],
+      NOW,
+    )
+    expect(groups.map((group) => group.id)).toEqual(['today', 'yesterday', 'week', 'earlier'])
   })
 
   it('no devuelve grupos vacíos', () => {

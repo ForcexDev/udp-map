@@ -33,8 +33,7 @@ create extension if not exists pg_net        with schema public;
 -- 2. TIPOS
 -- =============================================================================
 -- Los tres tipos de pin. `report` y `event` los crea cualquier estudiante;
--- `place` solo lo crea un moderador, o aparece cuando un moderador verifica un
--- reporte y este se gradúa a lugar permanente.
+-- `place` admite sugerencias estudiantiles y lugares permanentes del equipo.
 
 do $$
 begin
@@ -329,7 +328,8 @@ create table if not exists public.pins (
   is_official           boolean           not null default false,
   created_at            timestamptz       not null default now(),
   official_entity_name  text,
-  verifier_entity_name  text
+  verifier_entity_name  text,
+  verified_from         public.pin_type
 );
 
 create table if not exists public.pin_photos (
@@ -502,7 +502,7 @@ create table if not exists public.content_reports (
   target_type        text         not null check (target_type in ('pin', 'pin_comment', 'forum_thread', 'forum_comment')),
   target_id          uuid         not null,
   reporter_id        uuid         not null references public.profiles(id) on delete cascade,
-  reason             text         not null check (reason in ('spam', 'harassment', 'misinformation', 'inappropriate', 'other')),
+  reason             text         not null check (reason in ('spam', 'harassment', 'misinformation', 'inappropriate', 'other', 'owner_removal')),
   details            text         check (details is null or char_length(details) <= 1000),
   snapshot           jsonb        not null,
   status             text         not null default 'pending'
@@ -826,45 +826,29 @@ begin
   if public.user_role() not in ('moderator', 'admin') then
     -- Campos que el autor no decide nunca.
     new.is_permanent := old.is_permanent;
+    new.verified_from := old.verified_from;
+    new.created_at := old.created_at;
+    if old.is_permanent then
+      new.faculty_id := old.faculty_id;
+    end if;
     new.verifier_entity_name := old.verifier_entity_name;
     new.is_official := old.is_official;
     new.official_entity_name := old.official_entity_name;
     new.type := old.type;
     new.creator_id := old.creator_id;
     new.reports := old.reports;
-    -- Derivados del punto: los calcula el servidor al crear y al mover. Si el
-    -- autor pudiera escribirlos, un pin podría afirmar que está en un edificio
-    -- en el que no está. Mover un pin es permiso de moderador, y los
-    -- moderadores no pasan por este bloque.
-    --
-    -- `floor` y `room_code` NO se protegen: esos sí los elige el autor, y
-    -- corregir en qué piso está su sala es la edición más común de todas.
     new.building_id := old.building_id;
 
-    -- El área cuelga de una planta concreta, así que no sobrevive a un cambio
-    -- de planta: se suelta en vez de quedarse apuntando al piso anterior, que
-    -- haría que el pin dijera estar en dos plantas a la vez. Recalcularla aquí
-    -- no es posible —el punto en polígono se resuelve en el cliente, sobre
-    -- areas.polygon en jsonb— y aceptarla del navegador reabriría justo el
-    -- agujero que este campo protegido cierra. Un moderador la vuelve a fijar
-    -- moviendo el pin, que sí recalcula edificio y área.
     if new.floor is distinct from old.floor then
       new.area_id := null;
     else
       new.area_id := old.area_id;
     end if;
 
-    -- La categoría de un pin verificado forma parte de lo que se verificó.
-    -- Esto lanza excepción en vez de revertir en silencio, al revés que los
-    -- campos de arriba: la interfaz nunca intenta cambiar aquellos, así que un
-    -- error ahí sería ruido, mientras que este sí puede intentarlo una persona
-    -- y merece enterarse en vez de ver un "guardado" que no guardó.
     if old.is_permanent and new.category_id is distinct from old.category_id then
       raise exception 'No puedes cambiar la categoría de un pin verificado.';
     end if;
 
-    -- Impide que el autor cambie un `place` sugerido a una categoría reservada
-    -- (p. ej. `entrada`) mediante UPDATE directo mientras sigue pendiente.
     if old.type = 'place'
        and not old.is_permanent
        and new.category_id is distinct from old.category_id
@@ -877,10 +861,6 @@ begin
       raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador.';
     end if;
 
-    -- Un evento tiene dos fechas: ends_at, que ve el usuario, y expires_at, que
-    -- decide si el pin sigue vivo. El autor puede mover la suya mientras las dos
-    -- vayan juntas. Se exige que no sea null para que nadie deje su evento
-    -- eterno vaciando la fecha.
     if new.expires_at is distinct from old.expires_at then
       if old.is_permanent
          or old.type <> 'event'
@@ -894,6 +874,13 @@ begin
       new.votes_up := old.votes_up;
       new.votes_down := old.votes_down;
     end if;
+  end if;
+  -- No se bloquean votos ni actualizaciones ajenas a la clasificación de filas históricas.
+  if new.category_id = 'entrada' and
+     (new.category_id, new.type, new.is_permanent) is distinct from
+     (old.category_id, old.type, old.is_permanent) and
+     (public.user_role() not in ('moderator', 'admin') or new.type <> 'place' or not new.is_permanent) then
+    raise exception 'ENTRANCE_REQUIRES_STAFF_PLACE';
   end if;
   return new;
 end;
@@ -1228,6 +1215,11 @@ begin
 
   -- Estudiantes pueden sugerir `place` solo en infraestructura permitida;
   -- `entrada` y cualquier otra categoría siguen reservadas a mod/admin.
+  if p_category_id = 'entrada' and
+     (p_type is distinct from 'place' or v_role not in ('moderator', 'admin')) then
+    raise exception 'ENTRANCE_REQUIRES_STAFF_PLACE';
+  end if;
+
   if p_type = 'place' and v_role not in ('moderator', 'admin') then
     if p_category_id is null or p_category_id not in (
       'sala', 'computacion', 'casino', 'ascensor', 'escalera', 'rampa'
@@ -1244,18 +1236,7 @@ begin
     raise exception 'Coordenadas del pin inválidas';
   end if;
 
-  -- La planta no se valida aquí. La regla entera —el 0 no existe, y el nivel
-  -- tiene que existir en el edificio o en la facultad— vive en
-  -- validate_pin_floor, disparada por el INSERT de más abajo. Está en un trigger
-  -- porque el autor puede cambiar `floor` con un UPDATE directo a la tabla, sin
-  -- pasar por esta función: validar solo al crear no cerraría nada.
-
-  -- El plazo no se acepta del cliente: se deduce del tipo y de la categoría.
-  -- p_expires_at se conserva en la firma pero se ignora — cambiarla obligaría a
-  -- crear otra función y repartir de nuevo los permisos de EXECUTE, a cambio de
-  -- nada. Esto es lo que convierte categories.ttl_hours en autoridad real; antes
-  -- solo lo leía el navegador y cualquiera que llamase la API directamente podía
-  -- crear un reporte que caducara cuando quisiera.
+  -- El plazo no se acepta del cliente: se deduce del rol, tipo y categoría.
   v_is_permanent := (p_type = 'place' and v_role in ('moderator', 'admin'));
 
   if v_is_permanent then
@@ -1348,7 +1329,7 @@ $fn$;
 -- Premia al autor con 25 de karma y, al segundo pin verificado, con la insignia de Cartógrafo.
 create or replace function public.verify_and_make_permanent(
   p_pin uuid,
-  p_verifier_name text default 'Centro de Alumnos FIC'
+  p_verifier_name text default 'Equipo UDP'
 )
 returns void
 language plpgsql
@@ -1372,15 +1353,23 @@ begin
     raise exception 'Este pin ya está verificado.';
   end if;
 
+  if v_pin.expires_at is null or v_pin.expires_at <= now() then
+    raise exception 'PIN_EXPIRED';
+  end if;
+  if v_pin.category_id = 'entrada' then
+    raise exception 'ENTRANCE_REQUIRES_STAFF_PLACE';
+  end if;
+
   if v_pin.type not in ('report', 'place') then
     raise exception 'Solo se pueden verificar reportes o lugares pendientes.';
   end if;
 
   update public.pins
   set is_permanent = true,
+      verified_from = v_pin.type,
       type = 'place',
       expires_at = null,
-      verifier_entity_name = coalesce(nullif(trim(p_verifier_name), ''), 'Centro de Alumnos UDP')
+      verifier_entity_name = case public.user_role() when 'admin' then 'Administración UDP' else 'Equipo UDP' end
   where id = p_pin;
 
   if v_pin.creator_id is not null then
@@ -1432,13 +1421,14 @@ begin
 
   -- Un lugar creado directamente por un moderador nunca fue un reporte, así que
   -- no hay verificación que deshacer. Se reconoce por el verificador.
-  if v_pin.verifier_entity_name is null then
+  if v_pin.verifier_entity_name is null or v_pin.category_id = 'entrada' then
     raise exception 'Este lugar no proviene de una verificación; no hay nada que deshacer.';
   end if;
 
   update public.pins
   set is_permanent = false,
-      type = 'report',
+      type = coalesce(v_pin.verified_from, 'report'),
+      verified_from = null,
       verifier_entity_name = null,
       expires_at = now() + make_interval(hours => p_hours)
   where id = p_pin;
@@ -2346,9 +2336,13 @@ create or replace function public.queue_notification_push()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $fn$
 begin
+  -- Las correcciones de autores solo aparecen en la bandeja interna.
+  if new.audience = 'admin' and new.payload->>'kind' = 'verified_place_edit' then
+    return new;
+  end if;
   if new.audience = 'personal'
      and not public.wants_notification(new.user_id, new.category, 'push') then
     return new;
@@ -2481,7 +2475,7 @@ create or replace function public.notify_admins_about_report()
 returns trigger
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $fn$
 declare
   v_admin record;
@@ -2491,8 +2485,9 @@ begin
       v_admin.id,
       'moderation_report',
       'moderation',
-      'Nuevo contenido reportado',
-      'Hay un reporte de ' || replace(new.target_type, '_', ' ') || ' esperando revisión.',
+      case when new.reason = 'owner_removal' then 'Solicitud de eliminación de lugar' else 'Nuevo contenido reportado' end,
+      case when new.reason = 'owner_removal' then 'El autor solicita retirar un lugar verificado.'
+        else 'Hay un reporte de ' || replace(new.target_type, '_', ' ') || ' esperando revisión.' end,
       '/moderacion?report=' || new.id::text,
       'moderation_report:' || new.id::text,
       jsonb_build_object('reportId', new.id, 'targetType', new.target_type, 'reason', new.reason),
@@ -3273,7 +3268,7 @@ create or replace function public.create_content_report(
 returns uuid
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $fn$
 declare
   v_reporter    uuid := auth.uid();
@@ -3288,11 +3283,21 @@ begin
   if p_target_type not in ('pin', 'pin_comment', 'forum_thread', 'forum_comment') then
     raise exception 'Tipo de contenido inválido';
   end if;
-  if p_reason not in ('spam', 'harassment', 'misinformation', 'inappropriate', 'other') then
+  if p_reason not in ('spam', 'harassment', 'misinformation', 'inappropriate', 'other', 'owner_removal') then
     raise exception 'Motivo inválido';
   end if;
   if char_length(coalesce(p_details, '')) > 1000 then
     raise exception 'El detalle no puede superar 1000 caracteres';
+  end if;
+
+  if p_reason = 'owner_removal' then
+    if p_target_type is distinct from 'pin' then
+      raise exception 'INVALID_REMOVAL_TARGET';
+    end if;
+    perform 1 from public.pins
+    where id = p_target_id and creator_id = v_reporter and type = 'place' and is_permanent
+    for update;
+    if not found then raise exception 'INVALID_REMOVAL_TARGET'; end if;
   end if;
 
   select id into v_existing_id
@@ -3328,7 +3333,7 @@ begin
   end case;
 
   if v_snapshot is null then raise exception 'El contenido ya no existe'; end if;
-  if v_author_id = v_reporter then raise exception 'No puedes reportar tu propio contenido'; end if;
+  if v_author_id = v_reporter and p_reason <> 'owner_removal' then raise exception 'No puedes reportar tu propio contenido'; end if;
 
   insert into public.content_reports (
     target_type, target_id, reporter_id, reason, details, snapshot
@@ -3370,20 +3375,24 @@ create or replace function public.resolve_moderation_report(
 returns public.content_reports
 language plpgsql
 security definer
-set search_path = public
+set search_path = public, pg_temp
 as $fn$
 declare
   v_report public.content_reports;
 begin
   if public.user_role() <> 'admin' then raise exception 'Acceso exclusivo para administradores'; end if;
-  if p_action not in ('dismiss', 'delete') then raise exception 'Acción inválida'; end if;
+  if p_action is null or p_action not in ('dismiss', 'delete') then raise exception 'Acción inválida'; end if;
   if char_length(coalesce(p_note, '')) > 1000 then raise exception 'La nota no puede superar 1000 caracteres'; end if;
 
   select * into v_report from public.content_reports where id = p_report_id for update;
   if v_report.id is null then raise exception 'Reporte inexistente'; end if;
   if v_report.status in ('resolved', 'dismissed') then raise exception 'El reporte ya fue resuelto'; end if;
 
-  if p_action = 'delete' then
+  if v_report.reason = 'owner_removal' and p_action = 'delete' then
+    delete from public.pins where id = v_report.target_id and type = 'place'
+      and is_permanent and creator_id = v_report.reporter_id;
+    if not found then raise exception 'INVALID_REMOVAL_TARGET'; end if;
+  elsif p_action = 'delete' then
     case v_report.target_type
       when 'pin' then delete from public.pins where id = v_report.target_id;
       when 'pin_comment' then delete from public.pin_comments where id = v_report.target_id;
@@ -3405,9 +3414,12 @@ begin
     v_report.reporter_id,
     'moderation_update',
     'profile',
-    'Revisión de reporte completada',
-    case when p_action = 'delete'
-      then 'El contenido reportado fue eliminado.'
+    case when v_report.reason = 'owner_removal' then 'Solicitud de eliminación revisada'
+      else 'Revisión de reporte completada' end,
+    case
+      when v_report.reason = 'owner_removal' and p_action = 'delete' then 'Se eliminó el lugar que solicitaste retirar.'
+      when v_report.reason = 'owner_removal' then 'El equipo decidió conservar el lugar en el mapa.'
+      when p_action = 'delete' then 'El contenido reportado fue eliminado.'
       else 'El reporte fue revisado y descartado.'
     end,
     '/perfil',
@@ -3786,6 +3798,49 @@ create trigger on_official_event_notification
   after insert or update of is_official on public.pins
   for each row execute function public.notify_faculty_official_event();
 
+create or replace function public.notify_verified_place_edit()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  fields text[];
+begin
+  if not old.is_permanent or not new.is_permanent or new.type <> 'place'
+     or auth.uid() is null or new.creator_id is distinct from auth.uid()
+     or public.user_role() <> 'student' then return new; end if;
+
+  fields := array_remove(array[
+    case when old.title is distinct from new.title then 'nombre' end,
+    case when old.description is distinct from new.description then 'descripción' end,
+    case when old.floor is distinct from new.floor then 'piso' end,
+    case when old.room_code is distinct from new.room_code then 'código' end
+  ], null);
+  if cardinality(fields) = 0 then return new; end if;
+
+  -- Un aviso por lugar y administrador. Otra edición lo vuelve a marcar pendiente.
+  insert into public.notifications
+    (user_id, actor_id, type, category, audience, title, body, url, payload, dedupe_key)
+  select id, auth.uid(), 'moderation_update', 'moderation', 'admin',
+    'Lugar editado · ' || new.title, 'El autor actualizó ' || array_to_string(fields, ', ') || '.',
+    '/mapa?pin=' || new.id::text,
+    jsonb_build_object('kind', 'verified_place_edit', 'pinId', new.id, 'fields', fields),
+    'verified_place_edit:' || new.id::text
+  from public.profiles where role = 'admin'
+  on conflict (user_id, dedupe_key) do update
+    set title = excluded.title, body = excluded.body, payload = excluded.payload,
+        actor_id = excluded.actor_id, created_at = now(), read_at = null;
+  return new;
+end;
+$fn$;
+
+revoke execute on function public.notify_verified_place_edit() from public, anon, authenticated;
+drop trigger if exists on_verified_place_edit on public.pins;
+create trigger on_verified_place_edit
+  after update of title, description, floor, room_code on public.pins
+  for each row execute function public.notify_verified_place_edit();
+
 drop trigger if exists on_pin_verified_notification on public.pins;
 create trigger on_pin_verified_notification
   after update of is_permanent on public.pins
@@ -4037,8 +4092,8 @@ create policy pins_mod_update on public.pins
 drop policy if exists pins_owner_delete on public.pins;
 create policy pins_owner_delete on public.pins
   for delete using (
-    creator_id = auth.uid()
-    or public.user_role() = any (array['moderator', 'admin'])
+    (creator_id = auth.uid() and not is_permanent)
+    or public.user_role() in ('moderator', 'admin')
   );
 
 
@@ -4287,7 +4342,9 @@ grant all on public.building_floors to anon, authenticated;
 grant all on public.areas           to anon, authenticated;
 grant all on public.nav_nodes       to anon, authenticated;
 grant all on public.nav_edges       to anon, authenticated;
-grant all on public.pins          to anon, authenticated;
+revoke all on public.pins from public, anon, authenticated;
+grant select on public.pins to anon, authenticated;
+grant update, delete on public.pins to authenticated;
 grant all on public.pin_photos    to anon, authenticated;
 grant all on public.place_photos  to anon, authenticated;
 grant all on public.pin_comments  to anon, authenticated;
@@ -4383,7 +4440,7 @@ grant execute on function public.validate_rsvp_targets_event() to anon, authenti
 grant execute on function public.create_pin_with_daily_limit(
   public.pin_type, text, text, text, text, double precision, double precision,
   boolean, text, timestamptz, timestamptz, timestamptz, integer, text, uuid, text
-) to anon, authenticated, service_role;
+) to authenticated, service_role;
 
 -- Solo con sesión iniciada.
 grant execute on function public.vote_pin(uuid, smallint)                    to authenticated, service_role;

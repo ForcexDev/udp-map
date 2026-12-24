@@ -18,7 +18,8 @@ La categoría agrupa presentación y preferencias; no es el tipo del evento.
 | `forum_reply`       | forum / personal      | Respuesta al hilo o comentario padre; `/foro?thread=…`                                           |
 | `achievement`       | profile / personal    | Insignia; `/perfil?tab=badges`                                                                   |
 | `event_reminder`    | events / personal     | Evento marcado dentro de la ventana de 20 días; `/eventos?event=…`                               |
-| `moderation_report` | moderation / admin    | Denuncia nueva; SQL guarda `/moderacion?report=…` y el router conserva el parámetro al redirigir |
+| `moderation_update` | moderation / admin | Cambio del autor en lugar verificado. Última edición agrupada por lugar, solo en la aplicación, con enlace al pin |
+| `moderation_report` | moderation / admin    | Denuncia o solicitud de eliminación nueva; SQL guarda `/moderacion?report=…` y el router conserva el parámetro al redirigir |
 | `moderation_update` | profile / personal    | Resolución del reporte propio; `/perfil`                                                         |
 | `announcement`      | system / personal     | Difusión o autotest; ruta elegida o `/`                                                          |
 | `pin_verified`      | pins / personal       | Verifican una publicación propia; `/mapa?pin=…`                                                  |
@@ -37,8 +38,13 @@ admin no se silencian. Las reglas de permisos y dedupe están en la referencia D
 
 ## Bandeja y avisos del equipo
 
-`NotificationCenter` muestra audiencia personal, agrupada en Hoy, Esta semana
-y Antes, con filtros por categoría. No limita a tres avisos por sección ni
+La pestaña Avisos abre la actividad personal en `NotificationCenter`. Agrupa por
+fecha local en Hoy, Ayer, Últimos 7 días y Antes. Los filtros incluyen Sin leer
+y categoría. Los comentarios y respuestas usan los perfiles públicos en una sola
+consulta y conservan el texto aunque el avatar no cargue. Preferencias contiene
+el estado push y los canales por categoría. Las acciones de cada fila y de la
+bandeja se abren desde los puntos suspensivos. La lectura masiva aplica solo
+a la audiencia personal en caché, demo y servidor. No limita a tres avisos por sección ni
 marca todo como leído por abrir un filtro. Abrir un aviso lo marca; los botones
 permiten cambiar leído/no leído, marcar todos y borrar. «Vaciar todo» pide
 confirmación y borra solo personales: no destruye trabajo administrativo oculto.
@@ -52,7 +58,7 @@ categoría desconocida tiene respaldo para no romper el render.
 Los avisos de equipo están en `ReportsPanel/TeamInbox`, dentro de
 `/admin/moderacion`. Su lectura masiva es una acción explícita; montar el panel
 no acredita que los casos hayan sido atendidos.
-`NotificationBanner` es la presentación en primer plano y no sustituye Web Push.
+`NotificationBanner` abre el destino desde el cuerpo del aviso o la bandeja si no hay enlace. La cruz solo descarta el banner. Web Push se gestiona por separado.
 
 ## Estado del dispositivo y sesión
 
@@ -226,7 +232,12 @@ como garantía suficiente.
 
 ## Moderación
 
-`create_content_report` acepta contenido ajeno existente, genera snapshot
+El motivo `owner_removal` permite al autor solicitar la eliminación de su propio
+lugar verificado. Se avisa a administración y se comunica el resultado por
+`moderation_update` personal según las preferencias de perfil. La edición directa
+usa `payload.kind = verified_place_edit`, que no encola entregas push.
+
+Para denuncias, `create_content_report` acepta contenido ajeno existente, genera snapshot
 servidor y valida motivo y detalle de hasta 1000 caracteres. Evita duplicar
 casos activos del mismo reportante/destino. La cola conserva el snapshot al
 resolver aunque el original desaparezca.

@@ -22,7 +22,7 @@ push por encima de las rutas; `Layout` organiza navegación pública y modales.
 | `/perfil`           | `profile/pages/ProfilePage`                                |
 | `/moderacion`       | `LegacyModerationRedirect` conserva `?report=` al reenviar |
 | `/admin`            | `AdminLayout` y `DashboardPanel` (pestañas Estado y Actividad) |
-| `/admin/moderacion` | `ReportsPanel` (Revisión) y avisos del equipo              |
+| `/admin/moderacion` | `ReportsPanel` (Revisión), solicitudes de eliminación y avisos del equipo              |
 | `/admin/usuarios`   | `UsersPanel` y capacidades                                 |
 | `/admin/contenido`  | `ContentPanel` (pestañas Pines y Facultades)               |
 | `/admin/facultades` | Redirige a `/admin/contenido?tab=facultades`               |
@@ -154,9 +154,8 @@ Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial` en el n
 
 El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el
 contorno de `public/udp-logo.png` con margen rojo amplio y pliegue central neutro.
-El selector de sede del mapa (y su equivalente en `/mapa/tutorial`) y el diálogo
-«Sobre nosotros» reutilizan ese archivo como marca de la aplicación, sin ocupar
-controles ni imitar un marcador. El menú conserva la marca roja de
+El diálogo «Sobre nosotros» reutiliza ese archivo. El selector de sede del mapa
+y su equivalente en `/mapa/tutorial` solo muestran el texto y la flecha. El menú conserva la marca roja de
 `udp-logo-full.png` y aclara solo el nombre en modo oscuro. Con
 `node scripts/generate-icons.mjs` se regeneran ICO, iconos PWA, Apple y máscara
 (con escala `0.82` dentro de la zona segura). La marca institucional del menú y
@@ -379,6 +378,13 @@ no una suscripción que dispare el fetch en cada movimiento. `CreatePinModal` e
 y acciones. El ciclo de vida, campos protegidos y cupos están en
 [base de datos](base-de-datos.md#ciclo-de-vida-de-un-pin).
 
+Para un lugar verificado, `PinDetail` ofrece «Solicitar eliminación» al autor
+estudiante. `ReportContentDialog` omite los motivos de denuncia en este caso y
+`ReportsPanel` permite conservar o eliminar. Las correcciones de texto, código
+y planta se guardan sin aprobación y aparecen en la bandeja de administración.
+En entornos existentes aplicar primero `20261224020000_student_place_suggestions.sql`
+y después `20261224030000_verified_place_review.sql`, ambas en `supabase/migrations/`.
+
 La creación del pin y la carga de fotos/programa no forman una sola transacción
 cliente. `CreatedPin` puede devolver `photosFailed` o `scheduleFailed`:
 el pin ya existe aunque esa parte accesoria falle. Recupera esa parte sobre el
@@ -423,7 +429,7 @@ correo. Eso no prueba privacidad de la tabla `profiles`: revisa
 permiten cambiar rol y editar nombre, facultad, carrera y año de ingreso
 mediante `admin_update_user_profile` (también en demo sobre `MOCK_PROFILES`),
 registrando `profile_updated` en `ActivityLogPanel`. `NotificationCenter` muestra
-avisos personales. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
+avisos personales y preferencias. `features/notifications/inbox.css` presenta la bandeja, el menú de acciones y los estados vacíos. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
 de inicio (`profileSetupPreview`, `LoginModal` con `useOneTap={!user}` y
 bienvenida) para probar sobre `/mapa` sin modificar el perfil ni la base;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque

@@ -192,15 +192,13 @@ export async function createPin(
   if (!supabase) {
     const role = useAuthStore.getState().role
     const isModerator = role === 'moderator' || role === 'admin'
+    if (input.categoryId === 'entrada' && (!isModerator || !isPlace))
+      throw new Error('ENTRANCE_REQUIRES_STAFF_PLACE')
     if (isPlace && !isModerator && !isStudentPlaceCategory(input.categoryId)) {
       throw new Error('Esta categoría de lugar solo puede publicarla un moderador o administrador')
     }
     const isPermanent = isPlace && isModerator
-    const demoExpiresAt = isPermanent
-      ? null
-      : isPlace
-        ? expiresAtFromTtl(720)
-        : expires_at
+    const demoExpiresAt = isPermanent ? null : isPlace ? expiresAtFromTtl(720) : expires_at
     const hasDailyLimit = !isModerator
     if (hasDailyLimit && hasReachedDailyPinLimit(demoPinCreationEvents, input.userId)) {
       throw new Error('DAILY_PIN_LIMIT_REACHED')
@@ -394,19 +392,28 @@ export async function updatePin(
   if (!supabase) {
     const pin = demoDb.pins.find((p) => p.id === pinId)
     if (pin) {
-      if (input.title !== undefined) pin.title = input.title
-      if (input.description !== undefined) pin.description = input.description
-
       const isModerator = can(useAuthStore.getState().role, 'pin.moderate')
       const isVerified = pin.is_permanent
       const canEditStruct = !isVerified || isModerator
 
+      const nextType = isModerator ? (input.type ?? pin.type) : pin.type
+      const nextCategory = input.categoryId === undefined ? pin.category_id : input.categoryId
+      if (nextCategory === 'entrada' && (!isModerator || nextType !== 'place' || !isVerified))
+        throw new Error('ENTRANCE_REQUIRES_STAFF_PLACE')
+      if (
+        !isModerator &&
+        nextType === 'place' &&
+        !isVerified &&
+        !isStudentPlaceCategory(nextCategory)
+      )
+        throw new Error('INVALID_PLACE_CATEGORY')
+      const before = { ...pin }
       if (canEditStruct) {
         if (input.categoryId !== undefined) pin.category_id = input.categoryId
         if (input.facultyId !== undefined) pin.faculty_id = input.facultyId
       }
 
-      if (input.type !== undefined) pin.type = input.type
+      pin.type = nextType
       // La planta y el código los elige el autor, verificado el pin o no:
       // corregir en qué piso está una sala es justo la edición que hace falta.
       if (input.floor !== undefined && input.floor !== pin.floor) {
@@ -427,9 +434,15 @@ export async function updatePin(
         pin.area_id = null
         pin.floor = input.floor
       }
+      if (input.title !== undefined) pin.title = input.title
+      if (input.description !== undefined) pin.description = input.description
       if (input.roomCode !== undefined) pin.room_code = input.roomCode
-      if (input.isOfficial !== undefined) pin.is_official = input.isOfficial
-      if (input.officialEntityName !== undefined)
+      if (isVerified && !isModerator && pin.creator_id === useAuthStore.getState().user?.id) {
+        const { recordDemoPlaceEdit } = await import('@/features/notifications/api')
+        recordDemoPlaceEdit(before, pin)
+      }
+      if (isModerator && input.isOfficial !== undefined) pin.is_official = input.isOfficial
+      if (isModerator && input.officialEntityName !== undefined)
         pin.official_entity_name = input.officialEntityName
       if (input.startsAt !== undefined) pin.starts_at = input.startsAt
       if (input.endsAt !== undefined) {
@@ -492,6 +505,9 @@ export async function updatePin(
 
 export async function deletePin(pin: Pin): Promise<void> {
   if (!supabase) {
+    const current = demoDb.pins.find((p) => p.id === pin.id)
+    if (current?.is_permanent && !can(useAuthStore.getState().role, 'pin.moderate'))
+      throw new Error('REVIEW_REQUIRED')
     demoDb.pins = demoDb.pins.filter((p) => p.id !== pin.id)
     demoDb.comments.delete(pin.id)
     demoDb.votes.delete(pin.id)
@@ -503,7 +519,7 @@ export async function deletePin(pin: Pin): Promise<void> {
   // recolector. Así queda un único dueño de esa limpieza, que además cubre los
   // otros tres caminos de borrado —panel de admin, moderación y el cron de
   // expiración— que antes dejaban los archivos colgando.
-  const { error } = await supabase.from('pins').delete().eq('id', pin.id)
+  const { error } = await supabase.from('pins').delete().eq('id', pin.id).select('id').single()
   if (error) throw error
 }
 
@@ -551,17 +567,16 @@ export async function votePin(
 
 export async function makePermanent(
   pinId: string,
-  verifierName: string = 'Centro de Alumnos FIC',
+  verifierName: string = 'Equipo UDP',
 ): Promise<void> {
   return verifyPin(pinId, verifierName)
 }
 
-export async function verifyPin(
-  pinId: string,
-  verifierName: string = 'Centro de Alumnos FIC',
-): Promise<void> {
+export async function verifyPin(pinId: string, verifierName: string = 'Equipo UDP'): Promise<void> {
   if (!supabase) {
-    demoVerifyPin(pinId, verifierName)
+    const role = useAuthStore.getState().role
+    if (!can(role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
+    demoVerifyPin(pinId, role === 'admin' ? 'Administración UDP' : 'Equipo UDP')
     return
   }
   const { error } = await supabase.rpc('verify_and_make_permanent', {
@@ -572,7 +587,7 @@ export async function verifyPin(
 }
 
 /**
- * Deshace una verificación: el pin vuelve a ser un reporte con plazo y el autor
+ * Deshace una verificación: recupera el tipo original con plazo y el autor
  * devuelve los 25 de karma que le dio la verificación. La insignia de
  * Cartógrafo no se retira: los badges de este proyecto son permanentes.
  *
@@ -582,6 +597,7 @@ export async function verifyPin(
  */
 export async function unverifyPin(pinId: string, hours: number = 24): Promise<void> {
   if (!supabase) {
+    if (!can(useAuthStore.getState().role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
     demoUnverifyPin(pinId, hours)
     return
   }

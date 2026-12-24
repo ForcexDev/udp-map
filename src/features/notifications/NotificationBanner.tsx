@@ -6,7 +6,7 @@ import type { AppNotification } from '@/shared/types/database'
 import { useSetNotificationRead, useNotificationRealtime } from './useNotifications'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { notificationLook } from './notificationMeta'
-import { IconButton } from '@/shared/ui/Button'
+import { useAuthStore } from '@/features/auth/authStore'
 
 export function NotificationBanner() {
   const { t } = useTranslation()
@@ -18,7 +18,8 @@ export function NotificationBanner() {
   // El setter de useState es estable: el canal de Realtime no se rehace.
   useNotificationRealtime(setActiveBanner)
 
-  if (!activeBanner) return null
+  const userId = useAuthStore((s) => s.user?.id)
+  if (!activeBanner || activeBanner.user_id !== userId) return null
 
   const handleView = () => {
     if (!activeBanner.read_at) {
@@ -49,48 +50,35 @@ export function NotificationBanner() {
       className="fixed left-3 right-3 z-[3500] pointer-events-auto sm:left-auto sm:right-4 sm:w-96 animate-fade-up"
       style={{ top: 'calc(0.75rem + env(safe-area-inset-top, 0px))' }}
     >
-      <div className="glass-hud p-4 rounded-2xl shadow-2xl border border-[#E6E0D5] dark:border-white/[0.08] flex items-start gap-3 bg-card/95 backdrop-blur-md">
-        <div
-          className={`w-9 h-9 rounded-xl flex items-center justify-center flex-shrink-0 mt-0.5 ${look.bg} ${look.fg}`}
+      <div className="pointer-events-auto flex items-center gap-1 rounded-2xl border border-warm bg-sheet px-2 shadow-xl">
+        <button
+          type="button"
+          onClick={handleView}
+          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-3 pl-2 text-left"
         >
-          <CategoryIcon size={18} strokeWidth={2.2} />
-        </div>
-
-        <div className="flex-1 min-w-0">
-          <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
-            {activeBanner.title}
-          </p>
-          <p className="text-[11px] text-stone-600 dark:text-stone-300 font-normal line-clamp-2 mt-0.5 leading-snug">
-            {activeBanner.body}
-          </p>
-
-          <div className="flex items-center gap-2 mt-2.5">
-            <button
-              type="button"
-              onClick={handleView}
-              className="px-3 py-1 rounded-xl bg-brand hover:bg-[#a8242f] dark:hover:bg-[#c22b38] text-white text-xs font-semibold h-8 ui-press transition-colors shadow-sm cursor-pointer"
-            >
-              {t('notifications.bannerView', 'Ver')}
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveBanner(null)}
-              className="px-2.5 py-1 rounded-xl bg-subtle text-stone-600 dark:text-stone-300 text-xs font-semibold h-8 hover:bg-[#E2DDD2] dark:hover:bg-white/[0.12] hover:text-stone-900 dark:hover:text-white ui-press transition-colors cursor-pointer"
-            >
-              {t('notifications.bannerDismiss', 'Ignorar')}
-            </button>
-          </div>
-        </div>
-
-        <IconButton
+          <CategoryIcon
+            size={20}
+            strokeWidth={1.7}
+            className="shrink-0 text-stone-700 dark:text-stone-200"
+            aria-hidden
+          />
+          <span className="min-w-0" role="status">
+            <span className="block truncate text-sm font-semibold text-stone-900 dark:text-stone-100">
+              {activeBanner.title}
+            </span>
+            <span className="line-clamp-2 text-[13px] text-stone-600 dark:text-stone-300">
+              {activeBanner.body}
+            </span>
+          </span>
+        </button>
+        <button
+          type="button"
           onClick={() => setActiveBanner(null)}
-          variant="muted"
-          shape="square"
-          size="sm"
+          className="grid size-11 shrink-0 place-items-center rounded-full text-stone-600 dark:text-stone-300 hover:bg-subtle cursor-pointer"
           aria-label={t('common.close', 'Cerrar')}
         >
-          <X size={16} aria-hidden="true" />
-        </IconButton>
+          <X size={17} aria-hidden />
+        </button>
       </div>
     </div>
   )
