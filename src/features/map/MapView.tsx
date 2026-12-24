@@ -17,6 +17,8 @@ import {
   MAP_STYLE_DARK,
   DEFAULT_ZOOM,
   applyMapThemePalette,
+  installMissingSpriteFallback,
+  sanitizeBaseMapStyle,
   shrinkBaseMapLabels,
 } from './mapConfig'
 import {
@@ -234,6 +236,8 @@ export function MapView({
     map.on('rotate', updateOrientation)
     map.on('pitch', updateOrientation)
 
+    const detachSpriteFallback = installMissingSpriteFallback(map)
+
     map.on('style.load', () => {
       const t = useUIStore.getState().theme
       const isDark =
@@ -241,6 +245,7 @@ export function MapView({
         (t === 'system' &&
           typeof document !== 'undefined' &&
           document.documentElement.classList.contains('dark'))
+      sanitizeBaseMapStyle(map)
       applyMapThemePalette(map, isDark)
       shrinkBaseMapLabels(map)
       addFacultyLayers(map)
@@ -323,6 +328,7 @@ export function MapView({
     const markers = markersRef.current
     return () => {
       publishMap(null)
+      detachSpriteFallback()
       resizeObserver.disconnect()
       window.removeEventListener('faculty-flyto', onFacultyFlyTo)
       map.off('rotate', updateOrientation)

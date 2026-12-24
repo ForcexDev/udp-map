@@ -1,7 +1,6 @@
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { create } from 'zustand'
-import { AREA_STYLES } from '@/features/mapping/areaStyles'
-import type { AreaKind } from '@/shared/types/database'
+import { getAreaStyle } from '@/features/mapping/areaStyles'
 import type { NavGraph } from '@/shared/utils/indoor/graph'
 import {
   closestOnSegment,
@@ -134,7 +133,7 @@ export function buildFloorPrisms({ buildings, areas, graph, gap, dark }: SceneIn
       })
 
       for (const area of floorAreas) {
-        const style = AREA_STYLES[area.kind as AreaKind] ?? AREA_STYLES.other
+        const style = getAreaStyle(area.kind)
         prisms.push({
           rings: [area.ring],
           base: z,

@@ -292,4 +292,14 @@ describe('MapView', () => {
     expect(ui.selectedFacultyId).toBeNull()
     expect(ui.placeFocus).toBeNull()
   })
+
+  it('registra y limpia el respaldo de sprites faltantes al montar y desmontar', () => {
+    const { unmount } = renderMap()
+
+    expect(mockMapEvents.get('styleimagemissing')?.length).toBe(1)
+
+    unmount()
+
+    expect(mockMapEvents.get('styleimagemissing')?.length).toBe(0)
+  })
 })

@@ -5,7 +5,12 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Feature, FeatureCollection, Polygon, Position } from 'geojson'
 import type { Area, Building, NavNodeRow, Pin } from '@/shared/types/database'
 import { facultyPerimeter, useFaculties } from '@/shared/data/facultyStore'
-import { MAP_STYLE_LIGHT, applyMapThemePalette } from '@/features/map/mapConfig'
+import {
+  MAP_STYLE_LIGHT,
+  applyMapThemePalette,
+  installMissingSpriteFallback,
+  sanitizeBaseMapStyle,
+} from '@/features/map/mapConfig'
 import { useUIStore } from '@/shared/stores/uiStore'
 import {
   clampToPolygon,
@@ -24,10 +29,10 @@ import {
   orthogonalSnap,
 } from '@/shared/utils/geometry'
 import {
-  AREA_STYLES,
   BUILDING_COLOR,
   DEFAULT_CORE_HEIGHT_M,
   buildingHeightM,
+  getAreaStyle,
   isCoreKind,
 } from './areaStyles'
 import { doorFeatures } from './doorShapes'
@@ -89,14 +94,15 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 const NAV_NODES_LAYER = 'nav-nodes'
 
 function areaFeature(area: Area): Feature<Polygon> {
+  const style = getAreaStyle(area.kind)
   return {
     type: 'Feature',
     id: area.id,
     properties: {
       id: area.id,
       name: area.name,
-      color: area.color ?? AREA_STYLES[area.kind].color,
-      opacity: AREA_STYLES[area.kind].opacity,
+      color: area.color ?? style.color,
+      opacity: style.opacity,
     },
     geometry: area.polygon,
   }
@@ -266,6 +272,14 @@ export function MappingCanvas({
       const tilted = map.getPitch() > 5
       setOverhead(!tilted)
       if (tilted) setPitched(true)
+    })
+
+    const detachSpriteFallback = installMissingSpriteFallback(map)
+
+    // Parchear filtros/extrusiones del estilo base antes de que el worker
+    // evalúe las teselas (antes de `load`).
+    map.on('style.load', () => {
+      sanitizeBaseMapStyle(map)
     })
 
     map.on('load', () => {
@@ -793,6 +807,7 @@ export function MappingCanvas({
     mapRef.current = map
     return () => {
       readyRef.current = false
+      detachSpriteFallback()
       map.remove()
       mapRef.current = null
     }

@@ -41,7 +41,7 @@ import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { floorRejectionKey } from '@/shared/utils/floorValidation'
 import type { Polygon } from 'geojson'
 import { polygonCentroid } from '@/shared/utils/geometry'
-import { AREA_STYLES } from '@/features/mapping/areaStyles'
+import { getAreaStyle } from '@/features/mapping/areaStyles'
 import { useMapping } from '@/features/mapping/useMapping'
 import { IndoorRouteSheet, type StreetRoute } from '@/features/wayfinding/IndoorRouteSheet'
 import { IndoorScene } from '@/features/wayfinding/IndoorScene'
@@ -489,7 +489,7 @@ export function MapPage() {
             <MapPin size={14} className="text-stone-500 dark:text-stone-400" strokeWidth={2.2} />
           }
           title={a.name}
-          subtitle={(a.kind === 'other' && a.custom_kind) || AREA_STYLES[a.kind].label}
+          subtitle={(a.kind === 'other' && a.custom_kind) || getAreaStyle(a.kind).label}
           onClick={() => handleSelectMapped(a.polygon, a.faculty_id, a.floor)}
         />
       ))}

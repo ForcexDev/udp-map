@@ -26,7 +26,6 @@ import {
   countFloors,
 } from './floorPlan'
 import {
-  AREA_STYLES,
   BUILDING_COLOR,
   CORE_KINDS,
   DEFAULT_CORE_HEIGHT_M,
@@ -34,6 +33,7 @@ import {
   OUTDOOR_KINDS,
   UNDEFINED_ROOM,
   floorName,
+  getAreaStyle,
   isCoreKind,
 } from './areaStyles'
 import {
@@ -201,7 +201,7 @@ export function MappingProperties({
     } else if (hasDraft) {
       setAreaForm((prev) => ({
         ...prev,
-        name: newCoreKind ? AREA_STYLES[newCoreKind].label : '',
+        name: newCoreKind ? getAreaStyle(newCoreKind).label : '',
         // Sin cubo en curso, no se arrastra el tipo del último que se dibujó.
         kind: newCoreKind ?? (isCoreKind(prev.kind) ? 'other' : prev.kind),
         customKind:
@@ -623,7 +623,7 @@ export function MappingProperties({
                   type="button"
                   onClick={() => {
                     // Un tipo de exterior no vale dentro: pasa a «Otro».
-                    if (AREA_STYLES[areaForm.kind].outdoor) {
+                    if (getAreaStyle(areaForm.kind).outdoor) {
                       setAreaForm((prev) => ({ ...prev, kind: 'other' }))
                     }
                     onMoveDraftToFloor(floorChoice.buildingId, level)
@@ -668,9 +668,9 @@ export function MappingProperties({
                   ? 'text-white'
                   : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
               }`}
-              style={areaForm.kind === kind ? { background: AREA_STYLES[kind].color } : undefined}
+              style={areaForm.kind === kind ? { background: getAreaStyle(kind).color } : undefined}
             >
-              {AREA_STYLES[kind].label}
+              {getAreaStyle(kind).label}
             </button>
           ))}
         </div>
@@ -839,7 +839,7 @@ export function MappingProperties({
             type="color"
             aria-label="Color"
             className="h-7 w-10 cursor-pointer rounded border border-neutral-200 bg-transparent dark:border-neutral-700"
-            value={areaForm.color ?? AREA_STYLES[areaForm.kind].color}
+            value={areaForm.color ?? getAreaStyle(areaForm.kind).color}
             onChange={(e) => setAreaForm({ ...areaForm, color: e.target.value })}
           />
           {areaForm.color && (

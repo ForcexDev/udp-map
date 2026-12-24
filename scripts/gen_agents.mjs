@@ -16,8 +16,8 @@
 //
 // Y se comprueba con `npm run gen:agents -- --check`, que falla si alguno
 // quedó desincronizado en vez de reescribirlo. Ese paso todavía no está en CI.
-// En Windows con core.autocrlf la comparación byte a byte puede fallar por los
-// finales de línea aunque el contenido coincida.
+// Las comparaciones normalizan CRLF/LF para evitar falsos positivos en Windows
+// cuando Git usa core.autocrlf y el contenido real coincide.
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { dirname, join, relative } from 'node:path'
@@ -40,11 +40,15 @@ const AVISO = [
 ]
 
 const source = readFileSync(join(root, SOURCE), 'utf8')
+// Conserva el salto de línea del origen para no producir archivos mezclados
+// con cabecera LF y cuerpo CRLF en Windows.
+const eol = source.includes('\r\n') ? '\r\n' : '\n'
+const normalizeEol = (text) => text.replace(/\r\n/g, '\n')
 
 function render(target) {
   const aviso = target.markdown
-    ? `<!--\n  ${AVISO.join('\n  ')}\n-->\n\n`
-    : `${AVISO.map((line) => `# ${line}`).join('\n')}\n\n`
+    ? `<!--${eol}  ${AVISO.join(`${eol}  `)}${eol}-->${eol}${eol}`
+    : `${AVISO.map((line) => `# ${line}`).join(eol)}${eol}${eol}`
   // Copilot vive en .github: las mismas reglas necesitan enlaces relativos
   // a esa carpeta, no a la raíz. Se adapta al generar, nunca a mano.
   const prefix = relative(dirname(join(root, target.file)), root).replace(/\\/g, '/')
@@ -63,6 +67,7 @@ const desincronizados = []
 for (const target of TARGETS) {
   const path = join(root, target.file)
   const expected = render(target)
+  const expectedNormalized = normalizeEol(expected)
 
   if (check) {
     let actual = null
@@ -71,7 +76,9 @@ for (const target of TARGETS) {
     } catch {
       /* no existe: cuenta como desincronizado */
     }
-    if (actual !== expected) desincronizados.push(target.file)
+    if (actual === null || normalizeEol(actual) !== expectedNormalized) {
+      desincronizados.push(target.file)
+    }
     continue
   }
 
@@ -84,7 +91,7 @@ for (const target of TARGETS) {
   } catch {
     /* aún no existe */
   }
-  if (actual === expected) continue
+  if (actual !== null && normalizeEol(actual) === expectedNormalized) continue
 
   mkdirSync(dirname(path), { recursive: true })
   writeFileSync(path, expected)

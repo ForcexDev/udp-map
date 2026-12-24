@@ -11,6 +11,8 @@ import {
   MAP_STYLE_LIGHT,
   DEFAULT_ZOOM,
   applyMapThemePalette,
+  installMissingSpriteFallback,
+  sanitizeBaseMapStyle,
   shrinkBaseMapLabels,
 } from '../mapConfig'
 import { addFacultyLayers } from '../facultyLayers'
@@ -87,7 +89,10 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
     map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left')
     map.touchPitch?.disable()
 
+    const detachSpriteFallback = installMissingSpriteFallback(map)
+
     map.on('style.load', () => {
+      sanitizeBaseMapStyle(map)
       applyMapThemePalette(map, oscuro)
       shrinkBaseMapLabels(map)
       addFacultyLayers(map)
@@ -109,6 +114,7 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
     mapRef.current = map
     const markers = markersRef.current
     return () => {
+      detachSpriteFallback()
       observer.disconnect()
       map.remove()
       mapRef.current = null

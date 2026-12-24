@@ -1,0 +1,117 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { FeatureCollection, Polygon } from 'geojson'
+import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { Area, AreaKind, Building } from '@/shared/types/database'
+import { AREA_STYLES } from '@/features/mapping/areaStyles'
+import { updateMappingData } from './mappingLayers'
+
+const SQUARE: Polygon = {
+  type: 'Polygon',
+  coordinates: [
+    [
+      [-70.661, -33.452],
+      [-70.6609, -33.452],
+      [-70.6609, -33.4521],
+      [-70.661, -33.4521],
+      [-70.661, -33.452],
+    ],
+  ],
+}
+
+function fakeMap() {
+  const sources = new Map<
+    string,
+    { data: FeatureCollection | null; setData: ReturnType<typeof vi.fn> }
+  >()
+  for (const id of ['mapping-buildings', 'mapping-areas']) {
+    const entry = {
+      data: null as FeatureCollection | null,
+      setData: vi.fn((fc: FeatureCollection) => {
+        entry.data = fc
+      }),
+    }
+    sources.set(id, entry)
+  }
+  const map = {
+    getSource: vi.fn((id: string) => sources.get(id)),
+  } as unknown as MapLibreMap
+  return { map, sources }
+}
+
+describe('updateMappingData', () => {
+  it('no revienta con un area.kind desconocido, custom_kind relleno y color null', () => {
+    // Regresión del crash en producción: la base tenía filas con un kind que el
+    // bundle desplegado aún no conocía, `custom_kind` no nulo (saltaba `.label`)
+    // y `color: null`, reventando en `areaFeature` con `reading 'color'`.
+    const { map, sources } = fakeMap()
+    const areas: Area[] = [
+      {
+        id: 'area-future',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'future_core_kind' as AreaKind,
+        custom_kind: 'u:1',
+        name: 'Escalera',
+        polygon: SQUARE,
+        color: null,
+        height_m: 14.6,
+        sort_order: 0,
+      },
+      {
+        id: 'area-other',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'other',
+        custom_kind: 'Bodega',
+        name: 'Bodega Norte',
+        polygon: SQUARE,
+        color: '#123456',
+        height_m: null,
+        sort_order: 1,
+      },
+    ]
+
+    expect(() => updateMappingData(map, [], [], areas, null, null)).not.toThrow()
+
+    const fc = sources.get('mapping-areas')?.data
+    expect(fc?.features).toHaveLength(2)
+    expect(fc?.features[0].properties).toMatchObject({
+      id: 'area-future',
+      kindLabel: AREA_STYLES.other.label,
+      color: AREA_STYLES.other.color,
+      opacity: AREA_STYLES.other.opacity,
+    })
+    expect(fc?.features[1].properties).toMatchObject({
+      id: 'area-other',
+      kindLabel: 'Bodega',
+      color: '#123456',
+      opacity: AREA_STYLES.other.opacity,
+    })
+  })
+
+  it('siempre emite height numérico (0 si height_m es null) para edificios', () => {
+    const { map, sources } = fakeMap()
+    const buildings: Building[] = [
+      {
+        id: 'ingenieria-e441',
+        faculty_id: 'ingenieria',
+        name: 'Edificio Ejército 441',
+        short_name: 'E441',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: null,
+        color: null,
+        sort_order: 0,
+      },
+    ]
+
+    updateMappingData(map, buildings, [], [], null, null)
+
+    const fc = sources.get('mapping-buildings')?.data
+    expect(fc?.features[0].properties?.height).toBe(0)
+    expect(typeof fc?.features[0].properties?.height).toBe('number')
+  })
+})

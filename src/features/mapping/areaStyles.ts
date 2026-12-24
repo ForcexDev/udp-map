@@ -54,8 +54,26 @@ export const UNDEFINED_ROOM = 'Sin definir'
 export const INDOOR_KINDS = AREA_KINDS.filter((k) => !AREA_STYLES[k].outdoor && !isCoreKind(k))
 export const OUTDOOR_KINDS = AREA_KINDS.filter((k) => AREA_STYLES[k].outdoor)
 
-export function areaColor(kind: AreaKind, override: string | null): string {
-  return override ?? AREA_STYLES[kind].color
+/**
+ * Estilo del tipo de área, con respaldo a `other`.
+ *
+ * La base puede adelantarse al cliente (un enum nuevo ya migrado en Supabase
+ * mientras un navegador sirve un bundle o PWA en caché). Leer
+ * `AREA_STYLES[kind]` directo devolvía `undefined` y tumbaba el mapa entero
+ * al leer `.color`.
+ */
+export function getAreaStyle(kind: string | null | undefined): AreaStyle {
+  if (kind && Object.prototype.hasOwnProperty.call(AREA_STYLES, kind)) {
+    return AREA_STYLES[kind as AreaKind]
+  }
+  return AREA_STYLES.other
+}
+
+export function areaColor(
+  kind: AreaKind | string | null | undefined,
+  override: string | null,
+): string {
+  return override ?? getAreaStyle(kind).color
 }
 
 /** Rojo UDP: el mismo de los perímetros y los edificios 3D. */
@@ -76,7 +94,9 @@ export const BUILDING_COLOR = '#D41F2D'
  * cada lado, la vista previa acabaría mintiendo sobre lo que se va a ver.
  */
 export function buildingHeightM(building: { height_m: number | null }): number {
-  return building.height_m && building.height_m > 0 ? building.height_m : 0
+  if (building.height_m === null) return 0
+  const height = Number(building.height_m)
+  return Number.isFinite(height) && height > 0 ? height : 0
 }
 
 /**

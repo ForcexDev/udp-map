@@ -1,4 +1,4 @@
-import type { Map as MapLibreMap } from 'maplibre-gl'
+import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl'
 
 /** Estilo vectorial de OpenFreeMap; contrato en docs/referencia/repositorio.md. */
 export const MAP_STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
@@ -119,6 +119,177 @@ export function scaleTextSize(value: unknown, factor: number): unknown {
 // Tamaño original por mapa y capa: style.load se repite al cambiar el estilo y
 // escalar sobre lo ya escalado encogería las etiquetas en cada recarga.
 const originalLabelSizes = new WeakMap<MapLibreMap, Map<string, unknown>>()
+
+const NUMERIC_COMPARISON_OPS = new Set(['<', '<=', '>', '>='])
+
+function isBareGet(node: unknown): node is ['get', string] {
+  return (
+    Array.isArray(node) && node.length === 2 && node[0] === 'get' && typeof node[1] === 'string'
+  )
+}
+
+function typeofNumberGuardProp(node: unknown): string | null {
+  if (
+    Array.isArray(node) &&
+    node.length === 3 &&
+    node[0] === '==' &&
+    Array.isArray(node[1]) &&
+    node[1].length === 2 &&
+    node[1][0] === 'typeof' &&
+    isBareGet(node[1][1]) &&
+    node[2] === 'number'
+  ) {
+    return node[1][1][1]
+  }
+  return null
+}
+
+function numericComparisonProp(node: unknown): string | null {
+  if (!Array.isArray(node) || node.length !== 3 || typeof node[0] !== 'string') return null
+  if (!NUMERIC_COMPARISON_OPS.has(node[0])) return null
+  const [, left, right] = node
+  if (isBareGet(left) && typeof right === 'number') return left[1]
+  if (isBareGet(right) && typeof left === 'number') return right[1]
+  return null
+}
+
+function guardNumericFilterRec(expr: unknown, guardedProps: ReadonlySet<string>): unknown {
+  if (!Array.isArray(expr) || expr.length === 0) return expr
+  const [op] = expr
+
+  if (op === 'all') {
+    const guarded = new Set(guardedProps)
+    let changed = false
+    const next: unknown[] = ['all']
+
+    for (let i = 1; i < expr.length; i++) {
+      const item = expr[i]
+      // Si el estilo ya comprueba `typeof` de esta propiedad (como `boundary_3`),
+      // recordarla para no duplicar la guarda en las comparaciones que siguen.
+      const alreadyGuarded = typeofNumberGuardProp(item)
+      if (alreadyGuarded) {
+        guarded.add(alreadyGuarded)
+        next.push(item)
+        continue
+      }
+
+      const prop = numericComparisonProp(item)
+      if (prop) {
+        if (!guarded.has(prop)) {
+          next.push(['==', ['typeof', ['get', prop]], 'number'])
+          guarded.add(prop)
+          changed = true
+        }
+        next.push(item)
+        continue
+      }
+
+      const mapped = guardNumericFilterRec(item, guarded)
+      if (mapped !== item) changed = true
+      next.push(mapped)
+    }
+    return changed ? next : expr
+  }
+
+  const prop = numericComparisonProp(expr)
+  if (prop) {
+    if (guardedProps.has(prop)) return expr
+    return ['all', ['==', ['typeof', ['get', prop]], 'number'], expr]
+  }
+
+  // Fuera de `all` (p. ej. `any`, `!`) una guarda hermana no protege al resto.
+  const empty = new Set<string>()
+  let changed = false
+  const next = expr.map((item, index) => {
+    if (index === 0) return item
+    const mapped = guardNumericFilterRec(item, empty)
+    if (mapped !== item) changed = true
+    return mapped
+  })
+  return changed ? next : expr
+}
+
+/**
+ * Resguarda las comparaciones numéricas de un filtro MapLibre ante propiedades
+ * ausentes (`null`).
+ *
+ * OpenFreeMap Liberty compara `['<=', ['get', 'ref_length'], 6]` en sus tres
+ * capas de escudos viales (`highway-shield-*`, `road_shield_us`) y `rank` en
+ * POIs sin verificar antes el tipo; en calles urbanas sin `ref_length` el
+ * worker de MapLibre registra `Expected value to be of type number, but found
+ * null instead.`. Es idempotente y respeta capas ya protegidas (`boundary_3`).
+ */
+export function guardNumericFilter(expr: unknown): unknown {
+  return guardNumericFilterRec(expr, new Set())
+}
+
+/**
+ * Parchea expresiones del estilo base OpenFreeMap Liberty que emiten avisos de
+ * tipo en el worker cuando una feature no trae `ref_length`, `render_height` o
+ * `render_min_height`. Solo toca capas de `openmaptiles` y es idempotente.
+ */
+export function sanitizeBaseMapStyle(map: MapLibreMap): void {
+  if (typeof map.getStyle !== 'function') return
+  const layers = map.getStyle()?.layers ?? []
+
+  for (const layer of layers) {
+    if (!('source' in layer) || layer.source !== 'openmaptiles') continue
+
+    if ('filter' in layer && layer.filter && typeof map.setFilter === 'function') {
+      const guarded = guardNumericFilter(layer.filter)
+      if (guarded !== layer.filter) {
+        try {
+          map.setFilter(layer.id, guarded as FilterSpecification)
+        } catch {
+          // Un filtro heredado no convertible conserva su definición original.
+        }
+      }
+    }
+
+    if (
+      layer.type === 'fill-extrusion' &&
+      'paint' in layer &&
+      layer.paint &&
+      typeof map.setPaintProperty === 'function'
+    ) {
+      const paint = layer.paint as Record<string, unknown>
+      for (const prop of ['fill-extrusion-height', 'fill-extrusion-base'] as const) {
+        if (isBareGet(paint[prop])) {
+          safeSetPaint(map, layer.id, prop, ['coalesce', paint[prop], 0])
+        }
+      }
+    }
+  }
+}
+
+// Prefijos reservados para eventuales sprites propios de la aplicación: si
+// faltara alguno de esos, conviene que MapLibre siga avisando en vez de taparlo.
+const APP_SPRITE_PREFIXES = ['udp-', 'campus-', 'indoor-', 'mapping-', 'pin-']
+
+/**
+ * Sustituye por un píxel transparente los iconos de POI que el estilo base de
+ * OpenFreeMap solicita pero su hoja de sprites no incluye (`hackerspace`,
+ * `office`, `atm`, `gate`…), evitando avisos repetidos en consola sin ocultar
+ * recursos propios de la app.
+ */
+export function installMissingSpriteFallback(map: MapLibreMap): () => void {
+  if (typeof map.on !== 'function') return () => {}
+  const onMissing = (event: { id?: string }) => {
+    const id = event?.id
+    if (!id || APP_SPRITE_PREFIXES.some((prefix) => id.startsWith(prefix))) return
+    if (typeof map.hasImage === 'function' && map.hasImage(id)) return
+    if (typeof map.addImage !== 'function') return
+    try {
+      map.addImage(id, { width: 1, height: 1, data: new Uint8Array(4) })
+    } catch {
+      // Ignorar si el mapa está desmontándose o el estilo en transición.
+    }
+  }
+  map.on('styleimagemissing', onMissing)
+  return () => {
+    if (typeof map.off === 'function') map.off('styleimagemissing', onMissing)
+  }
+}
 
 /** Reduce un poco las etiquetas del estilo base (calles, POI, lugares). */
 export function shrinkBaseMapLabels(map: MapLibreMap, factor = BASE_LABEL_SCALE): void {

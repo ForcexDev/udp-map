@@ -459,9 +459,8 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 `public/fonts/allo/` sirve la tipografía de la interfaz (Allo, OFL 1.1, con su
 licencia al lado): `index.html` la precarga e `index.css` declara el
 `@font-face`. Google Fonts queda solo para Space Grotesk y JetBrains Mono.
-Los scripts de iconos pueden sobrescribir assets. `bundle.mjs`, `geocode.js` y
-`engineering_polygon.json` son restos o herramientas fuera del arranque normal;
-no son fuentes del catálogo vivo ni una razón para restaurar perímetros estáticos.
+Los scripts de iconos pueden sobrescribir assets. Los perímetros de facultad
+viven solo en la base de datos y no deben restaurarse desde archivos estáticos.
 
 ## Desajustes locales conservados
 

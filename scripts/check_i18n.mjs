@@ -22,52 +22,112 @@ import { fileURLToPath } from 'node:url'
 const raiz = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const fuente = readFileSync(path.join(raiz, 'src/shared/lib/i18n.ts'), 'utf8')
 
-/** Extrae un bloque `const <nombre> = { … }` equilibrando llaves. */
-function extraerBloque(nombre) {
+/**
+ * Extrae y aplana un objeto `const <nombre> = { … }` a claves `a.b.c`.
+ *
+ * Se lee carácter a carácter en vez de línea a línea porque Prettier parte
+ * cadenas largas en dos líneas (`clave:\n  'valor',`) y compacta objetos cortos
+ * en una sola (`nav: { map: 'Mapa', … }`), dos formas que un analizador por
+ * líneas saltaba en silencio dando falsos "faltan claves".
+ */
+function clavesDeBloque(nombre) {
   const inicio = fuente.indexOf(`const ${nombre} = {`)
   if (inicio === -1) throw new Error(`No se encontró el bloque ${nombre}`)
-  let profundidad = 0
-  for (let i = fuente.indexOf('{', inicio); i < fuente.length; i += 1) {
-    if (fuente[i] === '{') profundidad += 1
-    else if (fuente[i] === '}') {
-      profundidad -= 1
-      if (profundidad === 0) return fuente.slice(inicio, i + 1)
-    }
-  }
-  throw new Error(`Bloque ${nombre} sin cerrar`)
-}
 
-/** Las claves con su valor, aplanadas a `a.b.c`. */
-function claves(bloque) {
+  let i = fuente.indexOf('{', inicio)
   const encontradas = new Map()
-  const pila = []
-  // Un analizador de línea basta: el archivo es un literal de objeto escrito a
-  // mano, no JavaScript arbitrario.
-  for (const linea of bloque.split('\n')) {
-    const limpia = linea.trim()
-    if (!limpia || limpia.startsWith('//')) continue
 
-    const abre = limpia.match(/^([A-Za-z0-9_]+)\s*:\s*\{$/)
-    if (abre) {
-      pila.push(abre[1])
-      continue
-    }
-    if (limpia.startsWith('}')) {
-      pila.pop()
-      continue
-    }
-
-    const par = limpia.match(/^([A-Za-z0-9_]+)\s*:\s*(['"`])([\s\S]*)$/)
-    if (par) {
-      const ruta = [...pila, par[1]].join('.')
-      encontradas.set(ruta, par[3].replace(/['"`],?$/, ''))
+  const saltarBasura = () => {
+    while (i < fuente.length) {
+      const c = fuente[i]
+      if (/\s/.test(c)) {
+        i += 1
+      } else if (c === '/' && fuente[i + 1] === '/') {
+        while (i < fuente.length && fuente[i] !== '\n') i += 1
+      } else if (c === '/' && fuente[i + 1] === '*') {
+        i += 2
+        while (i < fuente.length && !(fuente[i] === '*' && fuente[i + 1] === '/')) i += 1
+        i += 2
+      } else {
+        break
+      }
     }
   }
+
+  const leerCadena = () => {
+    const comilla = fuente[i]
+    i += 1
+    let texto = ''
+    while (i < fuente.length) {
+      const c = fuente[i]
+      if (c === '\\') {
+        i += 1
+        if (i < fuente.length) {
+          texto += fuente[i]
+          i += 1
+        }
+        continue
+      }
+      if (c === comilla) {
+        i += 1
+        return texto
+      }
+      texto += c
+      i += 1
+    }
+    throw new Error(`Cadena sin cerrar en bloque ${nombre}`)
+  }
+
+  const leerClave = () => {
+    saltarBasura()
+    if (fuente[i] === "'" || fuente[i] === '"') return leerCadena()
+    const desde = i
+    while (i < fuente.length && /[A-Za-z0-9_$]/.test(fuente[i])) i += 1
+    if (i === desde) throw new Error(`Clave inesperada en bloque ${nombre} (pos ${i})`)
+    return fuente.slice(desde, i)
+  }
+
+  const leerObjeto = (ruta) => {
+    i += 1 // '{'
+    while (i < fuente.length) {
+      saltarBasura()
+      if (fuente[i] === '}') {
+        i += 1
+        return
+      }
+      const clave = leerClave()
+      saltarBasura()
+      if (fuente[i] !== ':') throw new Error(`Se esperaba ':' tras ${clave} en bloque ${nombre}`)
+      i += 1
+      saltarBasura()
+      const siguienteRuta = [...ruta, clave]
+      if (fuente[i] === '{') {
+        leerObjeto(siguienteRuta)
+      } else if (fuente[i] === "'" || fuente[i] === '"' || fuente[i] === '`') {
+        let valor = leerCadena()
+        saltarBasura()
+        while (fuente[i] === '+') {
+          i += 1
+          saltarBasura()
+          valor += leerCadena()
+          saltarBasura()
+        }
+        encontradas.set(siguienteRuta.join('.'), valor)
+      } else {
+        throw new Error(`Valor inesperado en ${siguienteRuta.join('.')} del bloque ${nombre}`)
+      }
+      saltarBasura()
+      if (fuente[i] === ',') i += 1
+    }
+    throw new Error(`Bloque ${nombre} sin cerrar`)
+  }
+
+  leerObjeto([])
   return encontradas
 }
 
-const es = claves(extraerBloque('es'))
-const en = claves(extraerBloque('en'))
+const es = clavesDeBloque('es')
+const en = clavesDeBloque('en')
 
 const faltanEnIngles = [...es.keys()].filter((k) => !en.has(k))
 const faltanEnEspanol = [...en.keys()].filter((k) => !es.has(k))

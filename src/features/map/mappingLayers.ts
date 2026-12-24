@@ -1,7 +1,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { Area, Building, BuildingFloor } from '@/shared/types/database'
-import { AREA_STYLES, BUILDING_COLOR, buildingHeightM } from '@/features/mapping/areaStyles'
+import { BUILDING_COLOR, buildingHeightM, getAreaStyle } from '@/features/mapping/areaStyles'
 import { areaVisibleOnFloor } from '@/shared/utils/floorVisibility'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -79,7 +79,7 @@ function buildingFeature(building: Building, height: number, dimmed: boolean): F
 }
 
 function areaFeature(area: Area): Feature<Polygon> {
-  const style = AREA_STYLES[area.kind]
+  const style = getAreaStyle(area.kind)
   return {
     type: 'Feature',
     id: area.id,
@@ -87,8 +87,9 @@ function areaFeature(area: Area): Feature<Polygon> {
       id: area.id,
       facultyId: area.faculty_id,
       name: area.name,
-      // El tipo libre gana cuando existe: "Bodega" dice más que "Otro".
-      kindLabel: area.custom_kind ?? style.label,
+      // El tipo libre solo aplica a `other`; en núcleos (escaleras/ascensores)
+      // `custom_kind` guarda la configuración interna (`u:1`, `e:5:0:0`).
+      kindLabel: area.kind === 'other' && area.custom_kind ? area.custom_kind : style.label,
       color: area.color ?? style.color,
       opacity: style.opacity,
     },
