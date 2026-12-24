@@ -96,6 +96,11 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       simultáneamente ficha del área y del pin.
 - [ ] Detalle por zoom facultad → edificio → pin y transiciones.
       No hay clustering completo por el hecho de reducir infraestructura.
+- [ ] Mejorar búsqueda y compartido por **direcciones, códigos de sala y
+      alias**: permitir buscar por calle/número (p. ej. «Vergara 432», «Avenida
+      Ejército…»), encontrar salas por código indicando con claridad su facultad
+      y edificio, y revisar cómo se comparte un lugar para incluir referencias
+      legibles en vez de depender solo de coordenadas o enlaces crudos.
 - [ ] Ruteo accesible fino donde no haya grafo: la guía de tres pasos toma
       primeros candidatos; no comprueba cercanía, conectividad ni todas las
       paradas, y los respaldos OSRM/recta no heredan garantía wheelchair. Con grafo

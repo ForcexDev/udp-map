@@ -6,6 +6,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { GoogleLogin } from '@react-oauth/google'
 import { useAuthStore } from './authStore'
 import { isSupabaseConfigured } from '@/shared/lib/supabase'
+import { dbErrorMessage } from '@/shared/utils/dbError'
 
 export function LoginModal() {
   const { t } = useTranslation()
@@ -14,6 +15,7 @@ export function LoginModal() {
   const signInWithIdToken = useAuthStore((s) => s.signInWithIdToken)
   const signInDemo = useAuthStore((s) => s.signInDemo)
   const user = useAuthStore((s) => s.user)
+  const showToast = useUIStore((s) => s.showToast)
 
   return (
     <Dialog
@@ -26,13 +28,22 @@ export function LoginModal() {
         {isSupabaseConfigured ? (
           <div className="flex flex-col items-center justify-center py-2 gap-3">
             <GoogleLogin
-              onSuccess={(res) => {
-                if (res.credential) {
-                  void signInWithIdToken(res.credential)
+              onSuccess={async (res) => {
+                if (!res.credential) return
+                try {
+                  await signInWithIdToken(res.credential)
                   close()
+                } catch (err) {
+                  const message = dbErrorMessage(err)
+                  showToast(
+                    /mail\.udp\.cl/i.test(message) ? t('auth.onlyUdp') : t('common.error'),
+                  )
                 }
               }}
-              onError={() => console.error('Google Login Error')}
+              onError={() => {
+                console.error('Google Login Error')
+                showToast(t('common.error'))
+              }}
               useOneTap={!user}
               hosted_domain="mail.udp.cl"
               shape="rectangular"

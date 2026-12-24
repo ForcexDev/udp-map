@@ -37,11 +37,15 @@ async function fetchProfile(userId: string): Promise<{
 }> {
   if (!supabase)
     return { role: 'guest', name: null, faculty_id: null, career: null, created_at: null }
-  const { data } = await supabase
+  const { data, error } = await supabase
     .from('profiles')
     .select('role, name, faculty_id, career, created_at')
     .eq('id', userId)
     .single()
+
+  // Propagar el fallo evita devolver `faculty_id: null` por un corte de red y
+  // encerrar a una cuenta ya configurada en el modal obligatorio de facultad.
+  if (error) throw error
 
   const role = (data?.role as Role | undefined) ?? 'student'
   let name = data?.name as string | undefined
@@ -136,7 +140,13 @@ export const useAuthStore = create<AuthState>((set) => ({
       //
       // Nadie más lee `loading` salvo ese guard, así que estirarlo hasta saber
       // el rol no le añade esperas a ninguna otra pantalla.
-      set({ user })
+      set((state) =>
+        // Conservar el perfil ya cargado evita vaciar `faculty_id` o `name`
+        // mientras llega la consulta tras eventos como TOKEN_REFRESHED.
+        state.user?.id === su.id
+          ? state
+          : { user },
+      )
       void fetchProfile(su.id)
         .then(({ role, name, faculty_id, career, created_at }) => {
           set((state) => ({
@@ -181,6 +191,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     })
     if (error) {
       console.error('Error in Google ID Token sign in:', error.message)
+      throw error
     }
   },
 
@@ -222,14 +233,24 @@ export const useAuthStore = create<AuthState>((set) => ({
     if (!user) return
 
     const trimmedName = name?.trim()
+    const normalizedCareer = career.trim() || null
     if (supabase) {
-      const payload: Record<string, string> = { faculty_id: facultyId, career }
+      const payload: Record<string, string | null> = {
+        faculty_id: facultyId,
+        career: normalizedCareer,
+      }
       if (trimmedName) payload.name = trimmedName
-      await supabase.from('profiles').update(payload).eq('id', user.id)
+      const { error } = await supabase.from('profiles').update(payload).eq('id', user.id)
+      if (error) throw error
     }
     set((state) => ({
       user: state.user
-        ? { ...state.user, faculty_id: facultyId, career, name: trimmedName || state.user.name }
+        ? {
+            ...state.user,
+            faculty_id: facultyId,
+            career: normalizedCareer,
+            name: trimmedName || state.user.name,
+          }
         : null,
     }))
   },

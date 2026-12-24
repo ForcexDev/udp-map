@@ -45,6 +45,7 @@ export function CustomSelect({
     top: number
     left: number
     width: number
+    maxHeight: number
     openUp: boolean
   } | null>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -78,11 +79,15 @@ export function CustomSelect({
     if (!isOpen || !containerRef.current) return
     const rect = containerRef.current.getBoundingClientRect()
     const menuHeight = 240 // max-h-60
-    const openUp = rect.bottom + menuHeight > window.innerHeight && rect.top > menuHeight
+    const spaceBelow = window.innerHeight - rect.bottom - 12
+    const spaceAbove = rect.top - 12
+    const openUp = spaceBelow < menuHeight && spaceAbove > spaceBelow
+    const available = openUp ? spaceAbove : spaceBelow
     setMenuStyle({
       top: openUp ? rect.top : rect.bottom,
       left: rect.left,
       width: rect.width,
+      maxHeight: Math.max(120, Math.min(menuHeight, available)),
       openUp,
     })
   }, [isOpen])
@@ -171,6 +176,7 @@ export function CustomSelect({
               bottom: menuStyle.openUp ? window.innerHeight - menuStyle.top + 4 : undefined,
               left: menuStyle.left,
               width: menuStyle.width,
+              maxHeight: menuStyle.maxHeight,
               // Radix Dialog (modal) apaga los pointer-events del <body> y solo los
               // reactiva dentro de su Content. Como el menú vive en <body> (portal),
               // sin esto heredaría pointer-events:none y los clicks lo ATRAVESARÍAN

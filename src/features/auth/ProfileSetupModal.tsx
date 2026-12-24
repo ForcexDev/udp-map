@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/Button'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { CAREERS, academicFaculties } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
+import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 
 export function ProfileSetupModal() {
   const { t, i18n } = useTranslation()
@@ -88,6 +89,8 @@ export function ProfileSetupModal() {
           )
         }, 300)
       }
+    } catch (err) {
+      showToast(isUserFacingDbError(err) ? dbErrorMessage(err) : t('common.error'))
     } finally {
       setLoading(false)
     }
@@ -125,6 +128,8 @@ export function ProfileSetupModal() {
             {t('auth.faculty', 'Facultad')}
           </label>
           <CustomSelect
+            searchable
+            searchPlaceholder={t('sidebar.searchFaculty', 'Buscar facultad...')}
             options={selectableFaculties.map((f) => ({
               value: f.id,
               label: i18n.language === 'en' ? f.name_en : f.name,

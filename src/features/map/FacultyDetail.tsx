@@ -427,49 +427,52 @@ export function FacultyDetail() {
 
         {/* Cabecera pegajosa con arquitectura de 2 filas desahogadas */}
         <div className="sticky top-0 z-10 glass-hud border-b border-warm">
-          {/* Fila 1: Subtítulo contextual + Nombre de facultad a la izquierda, botones holgados a la derecha */}
-          <div className="flex shrink-0 items-center justify-between gap-3 px-5 py-3.5">
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="truncate text-xs font-semibold text-stone-500 dark:text-stone-400">
+          {/* Fila 1: subtítulo + acciones; el nombre baja a ancho completo para no truncarse */}
+          <div className="flex shrink-0 flex-col gap-1 px-5 py-3.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-stone-500 dark:text-stone-400">
                 {contextualSubtitle}
               </span>
-              <h2 className="truncate text-base font-bold text-stone-900 sm:text-lg dark:text-stone-100">
-                {localizedName(faculty, i18n.language)}
-              </h2>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <PlaceGalleryEditButton owner={galleryOwner} />
+                <IconButton
+                  onClick={() => {
+                    selectFaculty(null)
+                    startPickingLocation()
+                  }}
+                  aria-label={t('pin.create', 'Publicar')}
+                  title={t('pin.create', 'Publicar')}
+                  variant="subtle"
+                  shape="square"
+                  size="sm"
+                >
+                  <Plus size={16} aria-hidden />
+                </IconButton>
+                <IconButton
+                  onClick={handleShare}
+                  aria-label={t('common.share', 'Compartir')}
+                  title={t('common.share', 'Compartir')}
+                  variant="subtle"
+                  shape="square"
+                  size="sm"
+                >
+                  <Share2 size={15} aria-hidden />
+                </IconButton>
+                <IconButton
+                  onClick={() => selectFaculty(null)}
+                  aria-label={t('common.close', 'Cerrar')}
+                  title={t('common.close', 'Cerrar')}
+                  variant="subtle"
+                  shape="square"
+                  size="sm"
+                >
+                  <X size={16} aria-hidden />
+                </IconButton>
+              </div>
             </div>
-            <div className="flex shrink-0 items-center gap-1.5">
-              <PlaceGalleryEditButton owner={galleryOwner} />
-              <IconButton
-                onClick={() => {
-                  selectFaculty(null)
-                  startPickingLocation()
-                }}
-                aria-label={t('pin.create', 'Publicar')}
-                title={t('pin.create', 'Publicar')}
-                variant="subtle"
-                shape="square"
-              >
-                <Plus size={18} aria-hidden />
-              </IconButton>
-              <IconButton
-                onClick={handleShare}
-                aria-label={t('common.share', 'Compartir')}
-                title={t('common.share', 'Compartir')}
-                variant="subtle"
-                shape="square"
-              >
-                <Share2 size={16} aria-hidden />
-              </IconButton>
-              <IconButton
-                onClick={() => selectFaculty(null)}
-                aria-label={t('common.close', 'Cerrar')}
-                title={t('common.close', 'Cerrar')}
-                variant="subtle"
-                shape="square"
-              >
-                <X size={18} aria-hidden />
-              </IconButton>
-            </div>
+            <h2 className="text-[17px] font-bold leading-snug tracking-tight text-stone-900 sm:text-xl dark:text-stone-100">
+              {localizedName(faculty, i18n.language)}
+            </h2>
           </div>
 
           {/* Fila 2: Fila horizontal dedicada a chips de lugar y plantas con padding holgado */}

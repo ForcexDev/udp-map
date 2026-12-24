@@ -8,6 +8,7 @@ import { Button } from '@/shared/ui/Button'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { CAREERS, academicFaculties } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
+import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 
 interface EditProfileModalProps {
   open: boolean
@@ -55,6 +56,8 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
       await updateProfile(facultyId, career, name)
       showToast(t('profile.updated'))
       onOpenChange(false)
+    } catch (err) {
+      showToast(isUserFacingDbError(err) ? dbErrorMessage(err) : t('common.error'))
     } finally {
       setLoading(false)
     }
