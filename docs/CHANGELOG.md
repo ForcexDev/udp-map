@@ -1,37 +1,23 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
-- Las tarjetas de **Eventos** ahora muestran la foto o afiche de portada del evento (con contador si hay varias), se agregó un filtro por facultad (con «Todas las facultades» por defecto) y en **Perfil** la pestaña `Reportes` pasa a llamarse `Pines` porque reúne lugares, eventos y reportes creados. El modo demo incluye fotos locales realistas en `public/demo/` (excluidas del precache PWA).
-
-- Eventos rediseñado con el estilo editorial de Avisos, Foro, Perfil y Administración (tarjetas limpias con icono de categoría, pestañas de rango arriba de `En vivo ahora` con conteo por sección y sin doble línea divisoria, calendario con mes bien escrito y lista de asistentes con avatar). Además, ahora pide iniciar sesión a invitados y avisa si falla el RSVP, notifica si un enlace `?event=` ya expiró, permite a administración ver «Quién va», agrupa correctamente los eventos de varios días al filtrar por fecha y reparte los eventos demo en distintas fechas para probar los filtros.
-- Nuevo icono de puesto/stand para la categoría `Feria` en mapa, Nuevo Pin, Filtros, Perfil y Eventos.
-- Perfil rediseñado con el estilo editorial de Avisos, Foro y Administración: cabecera con icono de carrera y facultad en dos líneas, tarjetas limpias con icono de categoría SVG en `Reportes` (con enlace real desde el contador de comentarios al mapa), margen derecho cómodo en `Karma` de `Clasificación`, insignias sin cajas pesadas y modal de edición más simple.
-- El diálogo para reportar contenido (en pines, foro y comentarios) se renovó con el mismo estilo limpio de Avisos y Administración. En móvil, el título del canal del foro se muestra completo y el hilo abre a pantalla completa.
-- Foro rediseñado con el lenguaje limpio de Avisos y Administración: lista abierta con separadores finos, canales sin recortar en escritorio, pestañas de orden integradas, selector de canal desde el título en móvil y vista de hilo sin cajas anidadas.
-- Puedes encontrar una facultad por sus distintas direcciones y copiar la que buscaste.
-- Lugares vuelve a agrupar las fichas de facultad por sede. Copiar la dirección tiene un botón propio. El buscador del mapa reconoce «sala de estudio» y «Vergara 432 SE».
-- DM Sans se usa en toda la interfaz. Ajustes aprovecha mejor la altura del teléfono y conserva el desplazamiento cuando hace falta.
-- El mapa y Lugares permiten buscar por calle, número y siglas. Al buscar una calle, las direcciones se ordenan por número. Si falta ubicar el edificio exacto, puedes copiar la dirección.
-- Los avisos nuevos en Android usan la silueta del mapa plegado en la barra de estado.
-- Avisos reúne la actividad por día y permite ver solo lo que falta leer. Los comentarios y respuestas muestran el avatar cuando está disponible. Marcar todos como leídos conserva los avisos de administración.
-- El buscador y los accesos de Ayuda y Administración en Ajustes tienen un diseño más sencillo.
-- Puedes corregir tus lugares verificados sin perder la autoría. Administración recibe un aviso interno y revisa las solicitudes para retirarlos. Solo moderadores y administradores pueden registrar entradas como lugares permanentes.
-- En «Nuevo pin» ahora aparecen las pestañas `Lugar → Evento → Reporte` y los estudiantes pueden sugerir lugares de infraestructura (`sala`, `computacion`, `casino`, `ascensor`, `escalera`, `rampa`) con vigencia de 30 días pendiente de verificación.
-- Rediseño del panel de administración con papel y tinta de la bienvenida y acentos en rojo UDP: 7 secciones agrupadas (`Resumen` con pestañas Estado/Actividad, `Revisión`, `Difusión`, `Usuarios`, `Contenido` con Pines/Facultades, `Ajustes` y `Mapeo` a ancho completo), barra inferior y hoja compacta «Más» en móvil.
-- Al fijar o mover un pin, el botón de ubicación sube al borde superior, el marcador central es más fino y la tarjeta inferior aclara la acción sin repetir el icono.
-- Categorías ordenadas alfabéticamente al publicar y en filtros, selector de idioma con banderas SVG de Chile y Reino Unido, duración extendida para salas de computación y aviso claro cuando una facultad aún no tiene plantas cargadas.
-- La bienvenida ilustrada permite avanzar y volver, y siempre muestra la lámina final del perrito: si ya instalaste la app, te avisa que ya la tienes instalada junto al acceso a la práctica guiada.
-- Desde Administración > Usuarios ya puedes editar nombre, facultad, carrera y año de ingreso de cada cuenta, y en Ajustes simular la selección de facultad (con vuelo en el mapa), el inicio de sesión y la bienvenida sin tocar tu perfil.
-- La cabecera de facultad y biblioteca muestra el nombre completo en móvil sin quedar recortada por los botones de acción.
-- El inicio de sesión y la elección de facultad ahora avisan claramente si falla la conexión o se rechaza el correo, sin perder el perfil ya cargado al renovar la sesión.
-- Rediseño de «Sobre nosotros» con el perrito y el estilo visual de la bienvenida, lista limpia del equipo y acceso rápido para repetir el recorrido.
-- Nuevo icono de UDP Map (plano plegado más limpio, presente en «Sobre nosotros» y retirado del selector de sede), marca visible en modo oscuro y cierre de sesión más compacto en Ajustes.
-- Los comentarios de los pines muestran el avatar, la fecha y las acciones como en el foro.
-- Botones con tamaños uniformes en toda la aplicación y respuesta suave al pulsarlos
-- Navegación con teclado más clara: todos los controles muestran el foco
-- Mejor compatibilidad con lectores de pantalla en botones, formularios y avisos
-- Paneles y listas con más aire entre elementos y entradas animadas sutiles
-- Si tu sistema pide reducir el movimiento, la aplicación desactiva las animaciones decorativas
-- El tutorial del mapa ya no se traba al elegir la facultad: la lista se desplaza sola hasta ella
+- Nuevo diseño más limpio en Foro, Perfil, Eventos, Administración, Avisos y «Sobre nosotros»
+- Eventos con fotos de portada, filtro por facultad y pestañas de fecha más claras
+- Nuevo icono de Feria en el mapa, filtros y eventos
+- En Perfil, la pestaña `Reportes` ahora se llama `Pines` y los comentarios abren directo en el mapa
+- Las listas desplegables con buscador ya no recortan opciones al desplazarte
+- Avisos claros al marcar asistencia sin sesión o al abrir un evento ya finalizado
+- Diálogo para reportar contenido renovado y lectura a pantalla completa en hilos del foro en móvil
+- Tipografía DM Sans unificada en toda la aplicación
+- Búsqueda por calle, número y alias con copia rápida de la dirección encontrada
+- Categorías ordenadas alfabéticamente y banderas de idioma en Ajustes
+- En «Nuevo pin» ahora aparecen Lugar, Evento y Reporte; los estudiantes pueden sugerir lugares de campus
+- Puedes corregir tus lugares verificados sin perder la autoría
+- Nueva bienvenida ilustrada y acceso directo a la práctica guiada
+- Mejoras en el inicio de sesión, selección de facultad, accesibilidad y reducción de movimiento
+- Edición de facultad, carrera y año de ingreso desde Administración > Usuarios
+- Al fijar un pin, ubicación más accesible y marcador más preciso
+- Nuevo icono de UDP Map y silueta mejorada para notificaciones en Android
+- El tutorial del mapa ya no se traba al elegir la facultad
 
 ## 1.0.0-alpha.1 — 2026-11-18
 

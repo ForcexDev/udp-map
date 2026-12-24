@@ -266,9 +266,34 @@ export function EventsPage() {
               </p>
             )}
 
-            {/* Pestañas de rango arriba del listado (como Foro y Perfil), con el
-                botón de calendario fijo fuera del scroll horizontal. */}
-            <div className="mb-3 flex items-end justify-between gap-3 border-b border-[var(--events-line)]">
+            {/* Filtro por facultad arriba de las pestañas de fecha (igual que el
+                canal en Foro: primero el lugar, luego el rango temporal). */}
+            <div className="mb-3 flex items-center gap-2">
+              <CustomSelect
+                options={facultyOptions}
+                value={facultyFilter}
+                onChange={setFacultyFilter}
+                searchable
+                searchPlaceholder={t('events.searchFaculty', 'Buscar facultad…')}
+                className="w-full sm:w-auto sm:min-w-[290px] sm:max-w-sm"
+                buttonClassName="!h-9 !rounded-full !border-[var(--events-line)] !bg-[var(--events-surface)] !px-3.5 !text-[12.5px] !font-medium !text-[var(--events-ink)] !shadow-none"
+              />
+              {facultyFilter !== 'all' && (
+                <button
+                  type="button"
+                  onClick={() => setFacultyFilter('all')}
+                  aria-label={t('events.clearFaculty', 'Ver todas las facultades')}
+                  title={t('events.clearFaculty', 'Ver todas las facultades')}
+                  className="events-icon-btn ui-press shrink-0 border-0 bg-transparent"
+                >
+                  <X size={15} aria-hidden="true" />
+                </button>
+              )}
+            </div>
+
+            {/* Pestañas de rango + salto a fecha: botón de calendario fijo fuera
+                del scroll horizontal. */}
+            <div className="mb-5 flex items-end justify-between gap-3 border-b border-[var(--events-line)]">
               <div className="hide-scrollbar flex min-w-0 flex-1 items-center gap-5 overflow-x-auto">
                 {pickedDay ? (
                   <button
@@ -308,31 +333,6 @@ export function EventsPage() {
                 <CalendarDays size={16} aria-hidden="true" />
                 <span className="hidden sm:inline">{t('events.goToDate', 'Ir a una fecha')}</span>
               </button>
-            </div>
-
-            {/* Filtro por facultad: arranca siempre en "Todas las facultades"
-                para no esconder actividades abiertas de otras sedes. */}
-            <div className="mb-5 flex items-center gap-2">
-              <CustomSelect
-                options={facultyOptions}
-                value={facultyFilter}
-                onChange={setFacultyFilter}
-                searchable
-                searchPlaceholder={t('events.searchFaculty', 'Buscar facultad…')}
-                className="w-full sm:w-auto sm:min-w-[240px] sm:max-w-xs"
-                buttonClassName="!h-9 !rounded-full !border-[var(--events-line)] !bg-[var(--events-surface)] !px-3.5 !text-[12.5px] !font-medium !text-[var(--events-ink)] !shadow-none"
-              />
-              {facultyFilter !== 'all' && (
-                <button
-                  type="button"
-                  onClick={() => setFacultyFilter('all')}
-                  aria-label={t('events.clearFaculty', 'Ver todas las facultades')}
-                  title={t('events.clearFaculty', 'Ver todas las facultades')}
-                  className="events-icon-btn ui-press shrink-0 border-0 bg-transparent"
-                >
-                  <X size={15} aria-hidden="true" />
-                </button>
-              )}
             </div>
 
             {/* En vivo: se muestra primero bajo los filtros; al elegir una fecha

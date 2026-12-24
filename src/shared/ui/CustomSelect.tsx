@@ -187,12 +187,12 @@ export function CustomSelect({
             // (z-4510) de Radix Dialog. Con z-50 el menú quedaba pintado DETRÁS
             // del overlay cuando el CustomSelect vivía dentro de un modal
             // (ProfileSetupModal), así que "no dejaba seleccionar la facultad".
-            className={`z-[4520] max-h-60 overflow-y-auto bg-card border border-[#E6E0D5] dark:border-white/[0.09] rounded-2xl premium-shadow p-1.5 animate-scale-in hide-scrollbar ${dropdownClassName}`}
+            className={`z-[4520] flex flex-col overflow-hidden max-h-60 bg-card border border-[#E6E0D5] dark:border-white/[0.09] rounded-2xl premium-shadow animate-scale-in ${dropdownClassName}`}
           >
             {searchable && (
-              // `sticky` y no fuera del contenedor con scroll: así el campo se
-              // queda a la vista mientras recorres una lista larga.
-              <div className="sticky top-0 z-10 -m-1.5 mb-1 border-b border-[#E6E0D5] bg-card p-2 dark:border-white/[0.07]">
+              // Cabecera fija fuera del scroll de opciones: evita que la fila
+              // seleccionada asome por encima del buscador al hacer scroll.
+              <div className="shrink-0 border-b border-[#E6E0D5] bg-card p-2 dark:border-white/[0.07]">
                 <div className="flex items-center gap-2 rounded-xl bg-subtle px-2.5 py-1.5">
                   <Search size={13} className="shrink-0 text-stone-400 dark:text-stone-500" />
                   <input
@@ -218,39 +218,41 @@ export function CustomSelect({
               </div>
             )}
 
-            {visibleOptions.length === 0 && (
-              <p
-                className="px-3 py-4 text-center text-xs font-medium text-stone-500 dark:text-stone-500"
-                role="status"
-              >
-                Nada coincide con «{query.trim()}».
-              </p>
-            )}
-
-            {visibleOptions.map((option) => {
-              const isSelected = option.value === value
-              return (
-                <button
-                  key={option.value}
-                  type="button"
-                  onClick={() => {
-                    onChange(option.value)
-                    setIsOpen(false)
-                  }}
-                  className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left cursor-pointer my-0.5 ${
-                    isSelected
-                      ? 'bg-brand text-white shadow-xs'
-                      : 'text-stone-700 dark:text-stone-200 hover:bg-subtle'
-                  }`}
+            <div className="min-h-0 flex-1 overflow-y-auto p-1.5 hide-scrollbar">
+              {visibleOptions.length === 0 && (
+                <p
+                  className="px-3 py-4 text-center text-xs font-medium text-stone-500 dark:text-stone-500"
+                  role="status"
                 >
-                  <span className="flex items-center gap-2 truncate">
-                    {option.icon}
-                    <span className="truncate">{option.label}</span>
-                  </span>
-                  {isSelected && <Check size={14} className="shrink-0" />}
-                </button>
-              )
-            })}
+                  Nada coincide con «{query.trim()}».
+                </p>
+              )}
+
+              {visibleOptions.map((option) => {
+                const isSelected = option.value === value
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => {
+                      onChange(option.value)
+                      setIsOpen(false)
+                    }}
+                    className={`w-full flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-semibold transition-all text-left cursor-pointer my-0.5 ${
+                      isSelected
+                        ? 'bg-brand text-white shadow-xs'
+                        : 'text-stone-700 dark:text-stone-200 hover:bg-subtle'
+                    }`}
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      {option.icon}
+                      <span className="truncate">{option.label}</span>
+                    </span>
+                    {isSelected && <Check size={14} className="shrink-0" />}
+                  </button>
+                )
+              })}
+            </div>
           </div>,
           document.body,
         )}
