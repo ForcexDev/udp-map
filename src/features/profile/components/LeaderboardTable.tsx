@@ -24,13 +24,11 @@ export function LeaderboardTable({
   const { t, i18n } = useTranslation()
 
   return (
-    <div className="px-5 pb-6">
+    <div className="px-5 pt-4 pb-8">
       <div className="mb-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
         <div>
-          <h2 className="m-0 text-xs font-bold text-stone-500 dark:text-stone-400">
-            {t('profile.leaderboard', 'Clasificación')}
-          </h2>
-          <p className="mt-1 mb-0 text-xs font-medium text-stone-500 dark:text-stone-400">
+          <h2 className="profile-label m-0">{t('profile.leaderboard', 'Clasificación')}</h2>
+          <p className="mt-1 mb-0 text-[13px] text-[var(--profile-quiet)]">
             {t('profile.leaderboardDesc', 'Estudiantes más activos por Karma')}
           </p>
         </div>
@@ -47,94 +45,87 @@ export function LeaderboardTable({
           ]}
           value={faculty}
           onChange={(val) => onFacultyChange(val)}
-          className="w-full sm:w-auto sm:min-w-[200px]"
+          className="w-full sm:w-auto sm:min-w-[210px]"
+          buttonClassName="!h-10 !rounded-[14px] !border-[var(--profile-line)] !bg-[var(--profile-surface)] !text-[13px] !font-medium !text-[var(--profile-ink)] !shadow-none"
         />
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-12">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--profile-red)] border-t-transparent" />
         </div>
       ) : (
-        <div className="overflow-hidden rounded-2xl border border-[#E6E0D5] bg-card shadow-xs dark:border-white/[0.07]">
-          <table className="w-full border-collapse text-left">
-            <thead>
-              <tr className="border-b border-warm bg-[#FAF8F5] text-xs font-semibold text-stone-500 dark:bg-white/[0.04] dark:text-stone-400">
-                <th className="w-10 px-4 py-3 text-center">#</th>
-                <th className="px-4 py-3">{t('profile.user', 'Usuario')}</th>
-                <th className="px-4 py-3 pr-6 text-right">{t('profile.karma', 'Karma')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data?.map((profile, idx) => {
-                const isMe = profile.id === currentUserId
-                const rank = idx + 1
-                const medalClass =
-                  rank === 1
-                    ? 'text-amber-500 dark:text-amber-400'
-                    : rank === 2
-                      ? 'text-stone-400 dark:text-stone-300'
-                      : rank === 3
-                        ? 'text-amber-700 dark:text-amber-600'
-                        : 'text-stone-400 dark:text-stone-500'
+        <table className="w-full border-collapse text-left">
+          <thead>
+            <tr className="border-b border-[var(--profile-line)] text-[12px] font-semibold text-[var(--profile-quiet)]">
+              <th className="w-9 py-2.5 text-center">#</th>
+              <th className="px-2 py-2.5">{t('profile.user', 'Usuario')}</th>
+              <th className="py-2.5 pl-2 text-right">{t('profile.karma', 'Karma')}</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-[var(--profile-line)]">
+            {data?.map((profile, idx) => {
+              const isMe = profile.id === currentUserId
+              const rank = idx + 1
+              const rankClass =
+                rank === 1
+                  ? 'text-[var(--profile-red)] font-bold'
+                  : rank <= 3
+                    ? 'text-[var(--profile-ink)] font-semibold'
+                    : 'text-[var(--profile-quiet)] font-medium'
 
-                return (
-                  <tr
-                    key={profile.id}
-                    className={`border-b border-[#E5DEC9]/60 text-xs transition-colors last:border-0 dark:border-white/[0.05] ${
-                      isMe
-                        ? 'bg-[#FBECEB]/60 dark:bg-[#D93846]/10'
-                        : 'hover:bg-[#FAF8F5] dark:hover:bg-white/[0.04]'
-                    }`}
-                  >
-                    <td
-                      className={`px-4 py-3.5 text-center text-xs font-bold tabular-nums ${medalClass}`}
+              return (
+                <tr
+                  key={profile.id}
+                  className={
+                    isMe ? 'bg-[var(--profile-red-soft)]' : 'profile-row'
+                  }
+                >
+                  <td className={`py-3 text-center text-[13px] tabular-nums ${rankClass}`}>
+                    {rank}
+                  </td>
+                  <td className="px-2 py-3">
+                    <button
+                      type="button"
+                      onClick={() => onViewProfile(profile.id)}
+                      className="flex cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left text-[14px] font-semibold text-[var(--profile-ink)] hover:underline"
                     >
-                      {rank}
-                    </td>
-                    <td className="px-4 py-3.5">
-                      <button
-                        type="button"
-                        onClick={() => onViewProfile(profile.id)}
-                        className="flex cursor-pointer items-center gap-2.5 border-none bg-transparent p-0 text-left text-xs font-semibold text-stone-900 hover:underline dark:text-stone-100"
-                      >
-                        <UserAvatar
-                          name={profile.name}
-                          src={profile.avatar_url}
-                          className="h-7 w-7 text-[26px]"
-                        />
-                        <span className="max-w-[140px] truncate sm:max-w-none">
-                          {profile.name || 'Estudiante UDP'}
+                      <UserAvatar
+                        name={profile.name}
+                        src={profile.avatar_url}
+                        className="h-7 w-7 shrink-0 text-[24px] ring-1 ring-[var(--profile-line)]"
+                      />
+                      <span className="max-w-[160px] truncate sm:max-w-none">
+                        {profile.name || t('comments.student', 'Estudiante UDP')}
+                      </span>
+                      {isMe && (
+                        <span className="shrink-0 rounded-full bg-[var(--profile-red-soft)] px-2 py-0.5 text-[11px] font-semibold text-[var(--profile-red)]">
+                          {t('profile.you', 'Tú')}
                         </span>
-                        {isMe && (
-                          <span className="rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-2 py-0.5 text-xs font-semibold text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300">
-                            Tú
-                          </span>
-                        )}
-                      </button>
-                    </td>
-                    <td className="px-4 py-3.5 pr-6 text-right text-xs font-bold tabular-nums text-amber-600 dark:text-amber-400">
-                      {profile.karma}
-                    </td>
-                  </tr>
-                )
-              })}
-              {(!data || data.length === 0) && (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="px-4 py-8 text-center text-xs font-medium text-stone-400 dark:text-stone-500"
-                  >
-                    {t(
-                      'profile.leaderboardEmpty',
-                      'No hay usuarios registrados en esta clasificación.',
-                    )}
+                      )}
+                    </button>
+                  </td>
+                  <td className="py-3 pl-2 text-right text-[14px] font-semibold text-[var(--profile-ink)] tabular-nums">
+                    {profile.karma}
                   </td>
                 </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
+              )
+            })}
+            {(!data || data.length === 0) && (
+              <tr>
+                <td
+                  colSpan={3}
+                  className="py-10 text-center text-[13px] text-[var(--profile-quiet)]"
+                >
+                  {t(
+                    'profile.leaderboardEmpty',
+                    'No hay usuarios registrados en esta clasificación.',
+                  )}
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
       )}
     </div>
   )

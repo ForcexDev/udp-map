@@ -12,11 +12,17 @@ interface ReportTimelineProps {
   pins: Pin[]
   loading: boolean
   onViewOnMap: (pin: Pin) => void
+  onViewComments?: (pin: Pin) => void
 }
 
 const AGO_KEY = { minute: 'agoMinutes', hour: 'agoHours', day: 'agoDays' } as const
 
-export function ReportTimeline({ pins, loading, onViewOnMap }: ReportTimelineProps) {
+export function ReportTimeline({
+  pins,
+  loading,
+  onViewOnMap,
+  onViewComments,
+}: ReportTimelineProps) {
   const { t, i18n } = useTranslation()
 
   const pinIds = useMemo(() => pins.map((p) => p.id).sort(), [pins])
@@ -29,29 +35,27 @@ export function ReportTimeline({ pins, loading, onViewOnMap }: ReportTimelinePro
   const commentCounts = commentCountsQuery.data ?? {}
 
   return (
-    <div className="px-5 pb-6">
-      <div className="mb-3 flex items-baseline justify-between">
-        <h2 className="m-0 text-xs font-bold text-stone-500 dark:text-stone-400">
-          {t('profile.activePosts', 'Publicaciones activas')}
-        </h2>
-        <span className="text-xs font-semibold text-stone-400 dark:text-stone-500">
+    <div className="px-5 pt-4 pb-8">
+      <div className="mb-2 flex items-baseline justify-between">
+        <h2 className="profile-label m-0">{t('profile.activePosts', 'Publicaciones activas')}</h2>
+        <span className="text-[12px] font-medium text-[var(--profile-quiet)] tabular-nums">
           {t('profile.total', { n: pins.length, defaultValue: `${pins.length} total` })}
         </span>
       </div>
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-brand border-t-transparent" />
+          <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--profile-red)] border-t-transparent" />
         </div>
       ) : pins.length === 0 ? (
-        <div className="flex flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-card px-6 py-12 text-center shadow-xs dark:border-white/[0.07]">
-          <MapPinned size={36} strokeWidth={1.5} className="text-stone-300 dark:text-stone-600" />
-          <p className="m-0 mt-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+        <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+          <MapPinned size={30} strokeWidth={1.4} className="text-[var(--profile-quiet)] opacity-55" />
+          <p className="m-0 mt-1 text-[14px] font-medium text-[var(--profile-quiet)]">
             {t('profile.noActivePosts', 'No hay publicaciones activas.')}
           </p>
         </div>
       ) : (
-        <div className="flex flex-col gap-3.5">
+        <div className="divide-y divide-[var(--profile-line)] border-t border-[var(--profile-line)]">
           {pins.map((pin) => {
             const faculty = pin.faculty_id ? FACULTIES.find((f) => f.id === pin.faculty_id) : null
             const facultyName = faculty
@@ -93,6 +97,7 @@ export function ReportTimeline({ pins, loading, onViewOnMap }: ReportTimelinePro
                 photoCount={pin.pin_photos?.length}
                 commentCount={commentCounts[pin.id] ?? 0}
                 onViewOnMap={() => onViewOnMap(pin)}
+                onViewComments={() => (onViewComments ?? onViewOnMap)(pin)}
               />
             )
           })}

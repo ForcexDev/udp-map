@@ -1,0 +1,172 @@
+/* Mismo lenguaje de papel, tinta y rojo UDP que Avisos (inbox.css), /admin y Foro. */
+.profile-shell {
+  --profile-paper: #fafaf9;
+  --profile-surface: #ffffff;
+  --profile-wash: rgba(25, 26, 32, 0.05);
+  --profile-ink: #171719;
+  --profile-quiet: #59595d;
+  --profile-line: rgba(25, 26, 32, 0.1);
+  --profile-red: #c62030;
+  --profile-red-solid: #c62030;
+  --profile-red-soft: rgba(198, 32, 48, 0.08);
+  color: var(--profile-ink);
+  background: var(--profile-paper);
+  accent-color: var(--profile-red);
+  caret-color: var(--profile-red);
+}
+
+.dark .profile-shell {
+  --profile-paper: #151820;
+  --profile-surface: #1b1f29;
+  --profile-wash: rgba(255, 255, 255, 0.06);
+  --profile-ink: #f5f5f4;
+  --profile-quiet: #a8acb6;
+  --profile-line: rgba(255, 255, 255, 0.1);
+  --profile-red: #ff666e;
+  --profile-red-solid: #c81e2d;
+  --profile-red-soft: rgba(255, 102, 110, 0.14);
+}
+
+.profile-shell ::selection {
+  background: var(--profile-red-soft);
+  color: var(--profile-ink);
+}
+
+@layer components {
+  .profile-heading {
+    color: var(--profile-ink);
+    font-weight: 600;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+  }
+
+  .profile-quiet {
+    color: var(--profile-quiet);
+  }
+
+  .profile-label {
+    color: var(--profile-quiet);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+
+  .profile-input {
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid var(--profile-line);
+    background: var(--profile-surface);
+    color: var(--profile-ink);
+    transition:
+      border-color 150ms ease,
+      background-color 150ms ease;
+  }
+
+  .profile-input::placeholder {
+    color: var(--profile-quiet);
+    opacity: 0.72;
+  }
+
+  .profile-input:focus {
+    outline: none;
+    border-color: var(--profile-red);
+  }
+
+  .profile-tab {
+    position: relative;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    border: 0;
+    background: transparent;
+    padding: 0 6px;
+    margin: 0 -6px;
+    color: var(--profile-quiet);
+    font-size: 13px;
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+    outline: none;
+    transition: color 150ms ease;
+  }
+
+  .profile-tab:hover {
+    color: var(--profile-ink);
+  }
+
+  /* Indicador activo solo en el borde inferior; el foco de teclado no toca los glifos. */
+  .profile-tab[data-state='active'] {
+    color: var(--profile-ink);
+    font-weight: 680;
+    box-shadow: inset 0 -2px 0 var(--profile-red);
+  }
+
+  .profile-tab:focus-visible {
+    outline: 1.5px solid color-mix(in srgb, var(--profile-red) 55%, transparent);
+    outline-offset: -2px;
+    border-radius: 6px;
+  }
+
+  .profile-btn-primary {
+    background: var(--profile-red-solid);
+    color: #ffffff;
+    border-radius: 999px;
+    font-weight: 600;
+    transition:
+      opacity 150ms ease,
+      transform 120ms ease;
+  }
+
+  .profile-btn-primary:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  .profile-btn-primary:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  .profile-btn-ghost {
+    border: 1px solid var(--profile-line);
+    background: var(--profile-surface);
+    color: var(--profile-ink);
+    border-radius: 999px;
+    font-weight: 600;
+    transition:
+      background-color 150ms ease,
+      border-color 150ms ease;
+  }
+
+  .profile-btn-ghost:hover:not(:disabled) {
+    background: var(--profile-wash);
+  }
+
+  .profile-icon-btn {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--profile-quiet);
+    cursor: pointer;
+    transition:
+      background-color 150ms ease,
+      color 150ms ease;
+  }
+
+  .profile-icon-btn:hover {
+    background: var(--profile-wash);
+    color: var(--profile-ink);
+  }
+
+  .profile-row {
+    transition: background-color 150ms ease;
+  }
+
+  @media (hover: hover) {
+    .profile-row:hover {
+      background: var(--profile-wash);
+    }
+  }
+}

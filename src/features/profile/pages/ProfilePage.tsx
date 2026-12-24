@@ -14,6 +14,7 @@ import { LeaderboardTable } from '../components/LeaderboardTable'
 
 import { EditProfileModal } from '../EditProfileModal'
 import { PublicProfileModal } from '../PublicProfileModal'
+import '../profile.css'
 import {
   fetchPublicProfile,
   fetchUserPins,
@@ -30,6 +31,7 @@ export function ProfilePage() {
   const role = useAuthStore((s) => s.role)
   const signOut = useAuthStore((s) => s.signOut)
   const selectPin = useUIStore((s) => s.selectPin)
+  const openPinComments = useUIStore((s) => s.openPinComments)
 
   const [editOpen, setEditOpen] = useState(false)
   const [activeTab, setActiveTab] = useState<'reports' | 'badges' | 'events' | 'leaderboard'>(() =>
@@ -100,18 +102,23 @@ export function ProfilePage() {
     navigate('/mapa')
   }
 
+  const openCommentsOnMap = (pin: Pin) => {
+    openPinComments(pin.id)
+    navigate('/mapa')
+  }
+
   return (
-    <div className="h-full w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-x-none bg-sheet touch-pan-y">
-      <div className="mx-auto min-h-full w-full max-w-2xl overflow-x-hidden pt-safe pb-16">
+    <div className="profile-shell h-full w-full max-w-full overflow-x-hidden overflow-y-auto overscroll-x-none touch-pan-y">
+      <div className="mx-auto min-h-full w-full max-w-2xl overflow-x-hidden pt-safe pb-20">
         {/* Topbar */}
-        <div className="flex items-center justify-between px-5 py-3.5">
-          <h1 className="m-0 text-2xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
+        <div className="flex items-center justify-between px-5 pt-4 pb-2 sm:pt-6">
+          <h1 className="profile-heading m-0 text-[26px] sm:text-[28px]">
             {t('profile.title', 'Perfil')}
           </h1>
           <button
             type="button"
             onClick={() => void signOut()}
-            className="cursor-pointer border-none bg-transparent p-0 text-xs font-semibold text-stone-500 transition-colors hover:text-brand dark:text-stone-400"
+            className="cursor-pointer rounded-full border-0 bg-transparent px-2.5 py-1.5 text-[13px] font-medium text-[var(--profile-quiet)] transition-colors hover:bg-[var(--profile-wash)] hover:text-[var(--profile-red)]"
           >
             {t('auth.signOut', 'Cerrar sesión')}
           </button>
@@ -134,6 +141,7 @@ export function ProfilePage() {
           activeTab={activeTab}
           onTabChange={handleTabChange}
           onViewOnMap={openOnMap}
+          onViewComments={openCommentsOnMap}
           onEditProfile={() => setEditOpen(true)}
           onAdminPanel={() => navigate('/admin')}
           myEvents={

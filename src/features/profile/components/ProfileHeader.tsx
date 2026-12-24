@@ -24,29 +24,33 @@ export function ProfileHeader({
   const { t } = useTranslation()
 
   return (
-    <div className="px-5 pt-5">
+    <div className="px-5 pt-4">
       <div className="flex items-center gap-4">
-        <UserAvatar name={name} src={avatarUrl} className="w-[58px] h-[58px] text-[46px]" />
-        <div className="min-w-0">
-          <p className="m-0 truncate text-[18px] font-bold tracking-tight text-stone-900 dark:text-stone-100">
-            {name}
-          </p>
-          <p className="m-0 mt-0.5 truncate text-xs font-medium text-stone-500 dark:text-stone-400">
+        <UserAvatar
+          name={name}
+          src={avatarUrl}
+          className="h-[60px] w-[60px] shrink-0 text-[46px] ring-1 ring-[var(--profile-line)]"
+        />
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+            <p className="profile-heading m-0 truncate text-[20px] sm:text-[22px]">{name}</p>
+            <span className={`shrink-0 text-[12px] font-semibold ${ROLE_COLORS[role]}`}>
+              {t(`profile.roles.${role}`, role)}
+            </span>
+          </div>
+          <p className="m-0 mt-0.5 truncate text-[13px] text-[var(--profile-quiet)]">
             {handleFromEmail(email, name)}
-          </p>
-          <p className={`mt-1 text-xs font-semibold ${ROLE_COLORS[role]}`}>
-            {t(`profile.roles.${role}`, role)}
           </p>
         </div>
       </div>
 
       {(onEditProfile || onAdminPanel) && (
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           {onEditProfile && (
             <button
               type="button"
               onClick={onEditProfile}
-              className="ui-press flex-1 cursor-pointer rounded-2xl border border-[#E6E0D5] bg-card px-4 h-9 text-xs font-semibold text-stone-900 shadow-xs transition-all hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:text-stone-100 dark:hover:bg-white/[0.04]"
+              className="profile-btn-ghost ui-press inline-flex h-9 cursor-pointer items-center justify-center px-4 text-[13px]"
             >
               {t('profile.editProfile', 'Editar perfil')}
             </button>
@@ -55,7 +59,7 @@ export function ProfileHeader({
             <button
               type="button"
               onClick={onAdminPanel}
-              className="ui-press flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 h-9 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] dark:hover:bg-[#c22b38]"
+              className="profile-btn-primary ui-press inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 px-4 text-[13px]"
             >
               <ShieldAlert size={14} aria-hidden="true" />
               {t('profile.adminPanel', 'Panel admin')}

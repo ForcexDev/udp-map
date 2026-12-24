@@ -27,8 +27,8 @@ export function handleFromEmail(
 }
 
 export const ROLE_COLORS: Record<Role, string> = {
-  guest: 'text-stone-500',
-  student: 'text-blue-600 dark:text-blue-400',
-  moderator: 'text-amber-600 dark:text-amber-500',
-  admin: 'text-brand',
+  guest: 'text-[var(--profile-quiet)]',
+  student: 'text-[var(--profile-quiet)]',
+  moderator: 'text-[var(--profile-ink)]',
+  admin: 'text-[var(--profile-red)]',
 }

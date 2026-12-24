@@ -18,17 +18,16 @@ export interface ReportCardProps {
   userVote?: 1 | -1 | 0
   onVote?: (value: 1 | -1) => void
   onViewOnMap?: () => void
+  onViewComments?: () => void
 }
 
-// Mismos estilos de voto que PinDetail y el Foro: el perfil no inventa su propio
-// control.
-const VOTE_SEGMENT =
-  'px-3 flex items-center justify-center gap-1.5 text-xs font-semibold transition-colors cursor-pointer'
+const VOTE_PILL =
+  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12px] font-semibold transition-colors'
 const VOTE_INACTIVE =
-  'text-stone-500 hover:bg-subtle dark:text-stone-400'
-const LIKE_ACTIVE = 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-const DISLIKE_ACTIVE =
-  'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
+  'text-[var(--profile-quiet)] hover:bg-[var(--profile-wash)] hover:text-[var(--profile-ink)]'
+const LIKE_ACTIVE =
+  'bg-emerald-500/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
+const DISLIKE_ACTIVE = 'bg-[var(--profile-red-soft)] text-[var(--profile-red)]'
 
 export function ReportCard({
   title,
@@ -45,33 +44,33 @@ export function ReportCard({
   userVote = 0,
   onVote,
   onViewOnMap,
+  onViewComments,
 }: ReportCardProps) {
   const { t } = useTranslation()
+  const handleCommentsClick = onViewComments ?? onViewOnMap
 
   return (
-    <article className="flex flex-col gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-4 shadow-xs dark:border-white/[0.07]">
-      {/* Meta: categoría + antigüedad. El autor es siempre el dueño del perfil,
-          así que repetirlo en cada tarjeta no aporta nada. */}
-      <div className="flex items-center justify-between gap-2">
-        <span className="flex min-w-0 items-center gap-1.5 rounded-xl bg-subtle px-2.5 py-1 text-xs font-semibold text-stone-700 dark:text-stone-300">
+    <article className="flex flex-col gap-2.5 py-4 sm:py-5">
+      {/* Meta: categoría + antigüedad */}
+      <div className="flex items-center gap-2 text-[12px] text-[var(--profile-quiet)]">
+        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[var(--profile-ink)]">
           <span
-            className="h-1.5 w-1.5 rounded-full shrink-0"
-            style={{ backgroundColor: categoryColor ?? '#a3a3a3' }}
+            className="h-2 w-2 shrink-0 rounded-full"
+            style={{ backgroundColor: categoryColor ?? '#8b8b90' }}
           />
           <span className="truncate">{categoryLabel}</span>
         </span>
-        <span className="shrink-0 text-xs font-medium text-stone-400 dark:text-stone-500">
-          {timeAgo}
-        </span>
+        <span aria-hidden="true">·</span>
+        <span className="shrink-0 tabular-nums">{timeAgo}</span>
       </div>
 
       {/* Cuerpo */}
       <div className="space-y-1">
-        <h3 className="m-0 text-[15px] font-bold leading-snug tracking-tight text-stone-900 dark:text-stone-100">
+        <h3 className="m-0 text-[16px] font-semibold leading-snug tracking-[-0.015em] text-[var(--profile-ink)]">
           {title}
         </h3>
         {description && (
-          <p className="m-0 line-clamp-3 text-[13px] leading-relaxed text-stone-600 dark:text-stone-400">
+          <p className="m-0 line-clamp-3 text-[14px] leading-relaxed text-[var(--profile-quiet)]">
             {description}
           </p>
         )}
@@ -79,11 +78,11 @@ export function ReportCard({
 
       {/* Foto */}
       {photoCount > 0 && photoUrl && (
-        <div className="relative h-[150px] overflow-hidden rounded-2xl bg-subtle">
+        <div className="relative mt-1 h-[168px] overflow-hidden rounded-xl bg-[var(--profile-wash)]">
           <img src={photoUrl} alt={title} className="h-full w-full object-cover" loading="lazy" />
           {photoCount > 1 && (
-            <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-xl bg-black/60 px-2.5 py-1 text-xs font-semibold text-white backdrop-blur-sm">
-              <Images size={11} />
+            <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
+              <Images size={11} aria-hidden="true" />
               <span className="tabular-nums">{photoCount}</span>
             </span>
           )}
@@ -92,52 +91,57 @@ export function ReportCard({
 
       {/* Ubicación */}
       {location && (
-        <div className="flex items-center gap-1.5 text-xs font-medium text-stone-400 dark:text-stone-500">
-          <MapPin size={12} className="shrink-0" />
+        <div className="flex items-center gap-1.5 text-[12px] text-[var(--profile-quiet)]">
+          <MapPin size={12} className="shrink-0" aria-hidden="true" />
           <span className="truncate">{location}</span>
         </div>
       )}
 
-      {/* Pie: votos + comentarios + acción */}
-      <div className="flex items-center justify-between gap-2 border-t border-warm pt-2.5">
-        <div className="flex min-w-0 items-center gap-2">
-          <div
-            role="group"
-            aria-label={t('profile.voteGroup', 'Votar')}
-            className="flex h-8 shrink-0 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-sheet dark:border-white/[0.07]"
+      {/* Pie: votos + comentarios interactivos + acción mapa */}
+      <div className="flex items-center justify-between gap-2 pt-1">
+        <div className="flex min-w-0 items-center gap-1" role="group" aria-label={t('profile.voteGroup', 'Votar')}>
+          <button
+            type="button"
+            onClick={() => onVote?.(1)}
+            aria-pressed={userVote === 1}
+            className={`${VOTE_PILL} ${userVote === 1 ? LIKE_ACTIVE : VOTE_INACTIVE}`}
           >
-            <button
-              type="button"
-              onClick={() => onVote?.(1)}
-              aria-pressed={userVote === 1}
-              className={`${VOTE_SEGMENT} ${userVote === 1 ? LIKE_ACTIVE : VOTE_INACTIVE}`}
-            >
-              <ThumbsUp size={13} strokeWidth={2.2} aria-hidden="true" />
-              <span className="tabular-nums">{votesUp}</span>
-            </button>
-            <div className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
-            <button
-              type="button"
-              onClick={() => onVote?.(-1)}
-              aria-pressed={userVote === -1}
-              className={`${VOTE_SEGMENT} ${userVote === -1 ? DISLIKE_ACTIVE : VOTE_INACTIVE}`}
-            >
-              <ThumbsDown size={13} strokeWidth={2.2} aria-hidden="true" />
-              <span className="tabular-nums">{votesDown}</span>
-            </button>
-          </div>
+            <ThumbsUp size={13} strokeWidth={2} aria-hidden="true" />
+            <span className="tabular-nums">{votesUp}</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onVote?.(-1)}
+            aria-pressed={userVote === -1}
+            className={`${VOTE_PILL} ${userVote === -1 ? DISLIKE_ACTIVE : VOTE_INACTIVE}`}
+          >
+            <ThumbsDown size={13} strokeWidth={2} aria-hidden="true" />
+            <span className="tabular-nums">{votesDown}</span>
+          </button>
 
-          <div
-            className="flex h-8 shrink-0 items-center gap-1.5 rounded-xl bg-subtle px-2.5 text-xs font-semibold text-stone-700 dark:text-stone-300"
-            title={t('comments.title', 'Comentarios')}
-          >
-            <MessageSquare
-              size={13}
-              className="text-stone-500 dark:text-stone-500"
-              aria-hidden="true"
-            />
-            <span className="tabular-nums">{commentCount}</span>
-          </div>
+          {handleCommentsClick ? (
+            <button
+              type="button"
+              onClick={handleCommentsClick}
+              aria-label={t('profile.openComments', {
+                n: commentCount,
+                defaultValue: `Ver comentarios (${commentCount})`,
+              })}
+              title={t('comments.title', 'Comentarios')}
+              className={`${VOTE_PILL} ${VOTE_INACTIVE}`}
+            >
+              <MessageSquare size={13} strokeWidth={2} aria-hidden="true" />
+              <span className="tabular-nums">{commentCount}</span>
+            </button>
+          ) : (
+            <span
+              className="inline-flex h-8 items-center gap-1.5 px-2.5 text-[12px] font-semibold text-[var(--profile-quiet)]"
+              title={t('comments.title', 'Comentarios')}
+            >
+              <MessageSquare size={13} strokeWidth={2} aria-hidden="true" />
+              <span className="tabular-nums">{commentCount}</span>
+            </span>
+          )}
         </div>
 
         {onViewOnMap && (
@@ -145,9 +149,9 @@ export function ReportCard({
             type="button"
             onClick={onViewOnMap}
             aria-label={t('profile.viewOnMap', 'Ver en mapa')}
-            className="flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-subtle px-3 text-xs font-semibold text-stone-700 transition-colors hover:bg-[#e4dfd4] dark:text-stone-300 dark:hover:bg-white/[0.12]"
+            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3 text-[12px] font-semibold text-[var(--profile-quiet)] transition-colors hover:bg-[var(--profile-wash)] hover:text-[var(--profile-red)]"
           >
-            <MapPin size={13} />
+            <MapPin size={13} strokeWidth={2} aria-hidden="true" />
             {t('profile.viewOnMap', 'Ver en mapa')}
           </button>
         )}

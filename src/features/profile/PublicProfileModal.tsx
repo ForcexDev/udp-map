@@ -9,7 +9,7 @@ import { ProfileView } from './components/ProfileView'
 import { fetchPublicProfile, fetchUserPins, fetchUserBadges, fetchBadges } from './publicProfileApi'
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
-import { IconButton } from '@/shared/ui/Button'
+import './profile.css'
 
 interface PublicProfileModalProps {
   userId: string | null
@@ -26,6 +26,7 @@ function PublicProfileModalContent({ userId, onClose }: { userId: string; onClos
   const { t } = useTranslation()
   const navigate = useNavigate()
   const selectPin = useUIStore((s) => s.selectPin)
+  const openPinComments = useUIStore((s) => s.openPinComments)
 
   const [activeTab, setActiveTab] = useState<'reports' | 'badges'>('reports')
 
@@ -59,6 +60,12 @@ function PublicProfileModalContent({ userId, onClose }: { userId: string; onClos
     onClose()
   }
 
+  const openCommentsOnMap = (pin: Pin) => {
+    openPinComments(pin.id)
+    navigate('/mapa')
+    onClose()
+  }
+
   return (
     <RadixDialog.Root open onOpenChange={(open) => !open && onClose()}>
       <RadixDialog.Portal>
@@ -71,36 +78,35 @@ function PublicProfileModalContent({ userId, onClose }: { userId: string; onClos
             los z-40/z-50 que tenía, abrirlo desde la lista de asistentes lo
             dejaba pintado detrás: existía, respondía al teclado, y solo se veía
             borroso al fondo. */}
-        <RadixDialog.Overlay className="fixed inset-0 z-[4600] bg-black/60 backdrop-blur-sm" />
+        <RadixDialog.Overlay className="fixed inset-0 z-[4600] bg-black/55 backdrop-blur-sm" />
         <RadixDialog.Content
           aria-describedby={undefined}
-          className="fixed inset-0 z-[4610] flex flex-col overflow-hidden premium-shadow
-                     bg-sheet border-[#E6E0D5] dark:border-white/[0.07]
+          className="profile-shell fixed inset-0 z-[4610] flex flex-col overflow-hidden premium-shadow
+                     border-[var(--profile-line)]
                      sm:inset-auto sm:left-1/2 sm:top-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2
                      sm:h-auto sm:max-h-[85dvh] sm:w-[calc(100vw-4rem)] sm:max-w-xl
                      sm:rounded-3xl sm:border"
         >
-          {/* Topbar: anatomía compacta y elegante */}
-          <div className="flex items-center justify-between gap-3 px-5 pt-[calc(0.875rem+env(safe-area-inset-top,0px))] pb-3 sm:py-3.5 shrink-0 border-b border-[#E6E0D5] dark:border-white/[0.07] bg-card">
-            <RadixDialog.Title className="text-base sm:text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100 m-0">
+          {/* Topbar editorial */}
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--profile-line)] px-5 pt-[calc(0.875rem+env(safe-area-inset-top,0px))] pb-3 sm:py-3.5">
+            <RadixDialog.Title className="profile-heading m-0 text-[18px]">
               {t('profile.title', 'Perfil')}
             </RadixDialog.Title>
             <RadixDialog.Close asChild>
-              <IconButton
-                variant="subtle"
-                shape="square"
-                size="sm"
+              <button
+                type="button"
+                className="profile-icon-btn border-0 bg-transparent"
                 aria-label={t('common.close', 'Cerrar')}
               >
-                <X size={16} strokeWidth={2.2} />
-              </IconButton>
+                <X size={18} strokeWidth={2} />
+              </button>
             </RadixDialog.Close>
           </div>
 
-          <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain touch-pan-y hide-scrollbar pb-safe">
+          <div className="hide-scrollbar min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain touch-pan-y pb-safe">
             {loading ? (
-              <div className="flex justify-center items-center h-40">
-                <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+              <div className="flex h-40 items-center justify-center">
+                <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--profile-red)] border-t-transparent" />
               </div>
             ) : profile ? (
               <ProfileView
@@ -122,9 +128,10 @@ function PublicProfileModalContent({ userId, onClose }: { userId: string; onClos
                 activeTab={activeTab}
                 onTabChange={(v) => setActiveTab(v as 'reports' | 'badges')}
                 onViewOnMap={openOnMap}
+                onViewComments={openCommentsOnMap}
               />
             ) : (
-              <div className="py-10 text-center text-sm font-semibold text-stone-500 dark:text-stone-400">
+              <div className="py-12 text-center text-[14px] text-[var(--profile-quiet)]">
                 {t('profile.notFound', 'Usuario no encontrado.')}
               </div>
             )}

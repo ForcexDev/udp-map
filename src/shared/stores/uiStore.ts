@@ -66,6 +66,10 @@ interface UIState {
 
   selectedPinId: string | null
   selectPin: (id: string | null) => void
+  /** Pin cuyos comentarios deben enfocarse al abrir su ficha en el mapa. */
+  focusCommentsPinId: string | null
+  openPinComments: (id: string) => void
+  clearFocusComments: () => void
 
   selectedFacultyId: string | null
   selectFaculty: (id: string | null) => void
@@ -208,7 +212,23 @@ export const useUIStore = create<UIState>((set) => {
 
     selectedPinId: null,
     selectPin: (id) =>
-      set({ selectedPinId: id, selectedFacultyId: null, movingPinId: null, placeFocus: null }),
+      set({
+        selectedPinId: id,
+        selectedFacultyId: null,
+        movingPinId: null,
+        placeFocus: null,
+        focusCommentsPinId: null,
+      }),
+    focusCommentsPinId: null,
+    openPinComments: (id) =>
+      set({
+        selectedPinId: id,
+        selectedFacultyId: null,
+        movingPinId: null,
+        placeFocus: null,
+        focusCommentsPinId: id,
+      }),
+    clearFocusComments: () => set({ focusCommentsPinId: null }),
 
     selectedFacultyId: null,
     // Los dos paneles del mapa —el pin y la facultad— se excluyen entre sí: son
@@ -222,6 +242,7 @@ export const useUIStore = create<UIState>((set) => {
         selectedFacultyId: id,
         selectedPinId: null,
         movingPinId: null,
+        focusCommentsPinId: null,
         ...(id === null ? { placeFocus: null } : {}),
       }),
 

@@ -31,11 +31,11 @@ interface MyEventsListProps {
 }
 
 /** Cuándo ocurre, en una línea. Sin año si es de este. */
-function whenLabel(pin: Pin): string {
+function whenLabel(pin: Pin, lang: string): string {
   const iso = pin.starts_at ?? pin.created_at
   const date = new Date(iso)
   const esteAno = date.getFullYear() === new Date().getFullYear()
-  return date.toLocaleDateString('es-CL', {
+  return date.toLocaleDateString(lang === 'en' ? 'en-US' : 'es-CL', {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -69,20 +69,20 @@ export function MyEventsList({ events, loading, onViewOnMap }: MyEventsListProps
 
   if (loading) {
     return (
-      <p className="px-5 py-8 text-center text-sm font-semibold text-stone-400">
-        {t('common.loading', 'Cargando…')}
-      </p>
+      <div className="flex items-center justify-center py-14">
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--profile-red)] border-t-transparent" />
+      </div>
     )
   }
 
   if (events.length === 0) {
     return (
-      <div className="mx-5 flex flex-col items-center gap-2 rounded-3xl border border-dashed border-warm p-10 text-center">
-        <CalendarDays size={34} strokeWidth={1.5} className="text-stone-300 dark:text-stone-600" />
-        <p className="mt-1 font-bold text-stone-700 dark:text-stone-300">
+      <div className="flex flex-col items-center gap-2 px-6 py-16 text-center">
+        <CalendarDays size={30} strokeWidth={1.4} className="text-[var(--profile-quiet)] opacity-55" />
+        <p className="m-0 mt-1 text-[15px] font-semibold text-[var(--profile-ink)]">
           {t('profile.noEvents', 'Todavía no marcaste ningún evento')}
         </p>
-        <p className="max-w-[18rem] text-xs font-medium leading-relaxed text-stone-500 dark:text-stone-400">
+        <p className="m-0 max-w-[19rem] text-[13px] leading-relaxed text-[var(--profile-quiet)]">
           {t(
             'profile.noEventsHint',
             'Cuando marques “Asistiré” o “Me interesa” en Eventos, aparecerán aquí.',
@@ -93,7 +93,7 @@ export function MyEventsList({ events, loading, onViewOnMap }: MyEventsListProps
   }
 
   return (
-    <div className="flex flex-col gap-6 px-5">
+    <div className="flex flex-col gap-6 px-5 pt-4 pb-8">
       {proximos.length > 0 && (
         <Section
           title={t('profile.eventsUpcoming', 'Por venir')}
@@ -132,8 +132,10 @@ function Section({
 
   return (
     <section>
-      <h3 className="mb-2.5 text-xs font-bold text-stone-500 dark:text-stone-400">{title}</h3>
-      <ul className={`m-0 flex list-none flex-col gap-2 p-0 ${faded ? 'opacity-60' : ''}`}>
+      <h3 className="profile-label m-0 mb-2">{title}</h3>
+      <ul
+        className={`m-0 list-none divide-y divide-[var(--profile-line)] border-t border-[var(--profile-line)] p-0 ${faded ? 'opacity-65' : ''}`}
+      >
         {events.map(({ pin, status }) => {
           const faculty = pin.faculty_id ? FACULTIES.find((f) => f.id === pin.faculty_id) : null
           const live = eventPhase(pin.starts_at, pin.ends_at, now) === 'live'
@@ -142,42 +144,58 @@ function Section({
               <button
                 type="button"
                 onClick={() => onViewOnMap(pin)}
-                className="flex w-full cursor-pointer items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 text-left shadow-xs transition-all hover:shadow-md active:scale-[0.99] dark:border-white/[0.07]"
+                className="profile-row flex w-full cursor-pointer items-center gap-3.5 border-0 bg-transparent px-1 py-3.5 text-left"
               >
                 <span
-                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-xl ${
+                  className={`grid h-10 w-10 shrink-0 place-items-center rounded-full ${
                     status === 'going'
-                      ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                      : 'bg-subtle text-stone-600 dark:text-stone-300'
+                      ? 'bg-[var(--profile-red-soft)] text-[var(--profile-red)]'
+                      : 'bg-[var(--profile-wash)] text-[var(--profile-quiet)]'
                   }`}
                 >
-                  {status === 'going' ? <CalendarCheck size={18} /> : <Star size={18} />}
+                  {status === 'going' ? (
+                    <CalendarCheck size={17} aria-hidden="true" />
+                  ) : (
+                    <Star size={17} aria-hidden="true" />
+                  )}
                 </span>
 
                 <span className="min-w-0 flex-1">
-                  <span className="flex items-center gap-1.5">
-                    <span className="min-w-0 truncate text-sm font-bold text-stone-900 dark:text-stone-100">
+                  <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                    <span className="min-w-0 truncate text-[15px] font-semibold text-[var(--profile-ink)]">
                       {pin.title}
                     </span>
                     {live && (
-                      <span className="shrink-0 rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-2 py-0.5 text-xs font-semibold text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300">
+                      <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-semibold text-[var(--profile-red)]">
+                        <span
+                          aria-hidden="true"
+                          className="h-1.5 w-1.5 rounded-full bg-[var(--profile-red)]"
+                        />
                         {t('events.live', 'En vivo')}
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block truncate text-xs font-medium text-stone-500 dark:text-stone-400">
-                    {whenLabel(pin)}
+                  <span className="mt-0.5 block truncate text-[13px] text-[var(--profile-quiet)]">
+                    {whenLabel(pin, i18n.language)}
                     {faculty && ` · ${localizedName(faculty, i18n.language)}`}
                   </span>
-                  <span className="mt-1 flex items-center gap-1 text-xs font-semibold text-stone-400 dark:text-stone-500">
-                    {status === 'going' ? <Check size={11} /> : <Star size={11} />}
+                  <span className="mt-0.5 flex items-center gap-1 text-[12px] font-medium text-[var(--profile-quiet)]">
+                    {status === 'going' ? (
+                      <Check size={12} aria-hidden="true" />
+                    ) : (
+                      <Star size={12} aria-hidden="true" />
+                    )}
                     {status === 'going'
                       ? t('events.rsvpGoing', 'Asistiré')
                       : t('events.rsvpInterested', 'Me interesa')}
                   </span>
                 </span>
 
-                <MapPin size={15} className="mt-1 shrink-0 text-stone-300 dark:text-stone-600" />
+                <MapPin
+                  size={15}
+                  aria-hidden="true"
+                  className="shrink-0 text-[var(--profile-quiet)] opacity-60"
+                />
               </button>
             </li>
           )

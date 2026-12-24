@@ -32,6 +32,7 @@ interface ProfileViewProps {
   activeTab: string
   onTabChange: (value: string) => void
   onViewOnMap: (pin: Pin) => void
+  onViewComments?: (pin: Pin) => void
 
   /** Solo en el perfil propio. */
   onEditProfile?: () => void
@@ -64,6 +65,7 @@ export function ProfileView({
   activeTab,
   onTabChange,
   onViewOnMap,
+  onViewComments,
   onEditProfile,
   onAdminPanel,
   leaderboard,
@@ -96,7 +98,12 @@ export function ProfileView({
         showEvents={Boolean(myEvents)}
       >
         <Tabs.Content value="reports" className="animate-fade-in">
-          <ReportTimeline pins={pins} loading={pinsLoading} onViewOnMap={onViewOnMap} />
+          <ReportTimeline
+            pins={pins}
+            loading={pinsLoading}
+            onViewOnMap={onViewOnMap}
+            onViewComments={onViewComments}
+          />
         </Tabs.Content>
 
         <Tabs.Content value="badges" className="animate-fade-in">

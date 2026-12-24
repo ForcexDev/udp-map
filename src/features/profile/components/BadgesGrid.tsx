@@ -13,7 +13,7 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
   if (loading) {
     return (
       <div className="flex items-center justify-center py-12">
-        <div className="w-6 h-6 border-2 border-brand border-t-transparent rounded-full animate-spin" />
+        <div className="h-5 w-5 animate-spin rounded-full border-2 border-[var(--profile-red)] border-t-transparent" />
       </div>
     )
   }
@@ -25,17 +25,15 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
   })
 
   return (
-    <div className="px-5 pb-6">
-      <div className="mb-4">
-        <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400 m-0">
-          {t('profile.badges', 'Insignias')}
-        </h2>
-        <p className="text-xs font-medium text-stone-500 dark:text-stone-400 mt-1 mb-0">
+    <div className="px-5 pt-4 pb-8">
+      <div className="mb-3">
+        <h2 className="profile-label m-0">{t('profile.badges', 'Insignias')}</h2>
+        <p className="mt-1 mb-0 text-[13px] text-[var(--profile-quiet)]">
           {t('profile.badgesDesc', 'Logros y reconocimientos en la comunidad')}
         </p>
       </div>
 
-      <div className="grid gap-3.5 sm:grid-cols-2">
+      <div className="divide-y divide-[var(--profile-line)] border-t border-[var(--profile-line)] sm:grid sm:grid-cols-2 sm:gap-x-8 sm:divide-y-0">
         {sortedBadges.map((badge) => {
           const unlockedBadge = userBadges.find((ub) => ub.badge_id === badge.id)
           const isUnlocked = !!unlockedBadge
@@ -45,33 +43,26 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
           return (
             <div
               key={badge.id}
-              className={`relative flex items-start gap-3.5 p-4 rounded-2xl border transition-all ${
-                isUnlocked
-                  ? 'bg-card border-[#E6E0D5] dark:border-white/[0.07] shadow-sm'
-                  : 'bg-[#FAF8F5]/60 dark:bg-[#151820]/40 border-[#E6E0D5]/70 dark:border-white/[0.04] opacity-50'
-              }`}
+              className="flex items-start gap-3.5 py-4 sm:border-b sm:border-[var(--profile-line)]"
             >
               <div
-                className={`flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-xl ${
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${
                   isUnlocked
-                    ? 'bg-amber-100 dark:bg-amber-950/40'
-                    : 'bg-[#EFECE4] dark:bg-white/[0.06]'
+                    ? 'bg-[var(--profile-red-soft)] text-[var(--profile-red)]'
+                    : 'bg-[var(--profile-wash)] text-[var(--profile-quiet)] opacity-50'
                 }`}
               >
                 <svg
                   viewBox="0 0 32 36"
                   fill="none"
                   xmlns="http://www.w3.org/2000/svg"
-                  className={`w-7 h-7 ${
-                    isUnlocked
-                      ? 'text-amber-600 dark:text-amber-400'
-                      : 'text-stone-400 dark:text-stone-600'
-                  }`}
+                  className="h-6 w-6"
+                  aria-hidden="true"
                 >
                   <path
                     d="M16 1L2 7v10c0 8.3 5.9 16 14 18 8.1-2 14-9.7 14-18V7L16 1z"
                     fill="currentColor"
-                    fillOpacity={isUnlocked ? 0.18 : 0.1}
+                    fillOpacity={isUnlocked ? 0.16 : 0.08}
                     stroke="currentColor"
                     strokeWidth="1.8"
                     strokeLinejoin="round"
@@ -79,13 +70,13 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
                   <path
                     d="M16 7L8 10.5v6c0 4.15 2.95 8 8 9 5.05-1 8-4.85 8-9v-6L16 7z"
                     fill="currentColor"
-                    fillOpacity={isUnlocked ? 0.35 : 0.15}
+                    fillOpacity={isUnlocked ? 0.28 : 0.12}
                   />
                   {isUnlocked && (
                     <path
                       d="M11.5 18l3 3 6-6"
                       stroke="currentColor"
-                      strokeWidth="2"
+                      strokeWidth="2.1"
                       strokeLinecap="round"
                       strokeLinejoin="round"
                     />
@@ -94,23 +85,27 @@ export function BadgesGrid({ badges, userBadges, loading }: BadgesGridProps) {
               </div>
 
               <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
                   <h3
-                    className={`text-sm font-bold m-0 ${isUnlocked ? 'text-stone-900 dark:text-stone-100' : 'text-stone-500 dark:text-stone-400'}`}
+                    className={`m-0 text-[15px] font-semibold leading-snug ${
+                      isUnlocked
+                        ? 'text-[var(--profile-ink)]'
+                        : 'text-[var(--profile-quiet)]'
+                    }`}
                   >
                     {badgeName}
                   </h3>
                   {isUnlocked && (
-                    <span className="inline-block px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/50 text-[10px] font-semibold text-emerald-700 dark:text-emerald-400">
-                      Obtenida
+                    <span className="text-[11px] font-semibold text-[var(--profile-red)]">
+                      {t('profile.badgeUnlocked', 'Obtenida')}
                     </span>
                   )}
                 </div>
-                <p className="mt-1 mb-0 text-xs font-medium text-stone-500 dark:text-stone-400 leading-snug">
+                <p className="mt-0.5 mb-0 text-[13px] leading-snug text-[var(--profile-quiet)]">
                   {badgeDesc}
                 </p>
                 {isUnlocked && unlockedBadge.awarded_at && (
-                  <p className="mt-2 mb-0 text-[10px] font-medium text-stone-400 dark:text-stone-500 tabular-nums">
+                  <p className="mt-1.5 mb-0 text-[11px] text-[var(--profile-quiet)] opacity-80 tabular-nums">
                     {t('profile.unlockedAt', 'Desbloqueada el')}:{' '}
                     {new Date(unlockedBadge.awarded_at).toLocaleDateString(i18n.language)}
                   </p>

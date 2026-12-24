@@ -434,8 +434,12 @@ son la barrera de privacidad. `useMyEvents` lleva los eventos marcados al perfil
 
 ## Foro, perfiles y administración
 
-El foro (`forum/forum.css`, ámbito `.forum-shell`) usa el mismo lenguaje de
-papel, tinta y rojo UDP que `Avisos` y `/admin`. El foro y `pins/CommentSection`
+El foro (`forum/forum.css`, ámbito `.forum-shell`) y el perfil
+(`profile/profile.css`, ámbito `.profile-shell`) usan el mismo lenguaje de
+papel, tinta y rojo UDP que `Avisos` y `/admin`. Pulsar el contador de
+comentarios en `profile/components/ReportCard` llama a `uiStore.openPinComments`
+y abre la ficha del mapa enfocando `pins/CommentSection`. El foro y
+`pins/CommentSection`
 comparten `shared/ui/CommentItem` y
 `shared/utils/comments.ts`. Los pines mantienen enlaces, denuncias de tipo
 `pin_comment`, confirmación de borrado y límite de 400 caracteres con mención.

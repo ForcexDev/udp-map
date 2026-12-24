@@ -12,12 +12,18 @@ export function ProfileStatsLine({ postCount, karma, createdAt }: ProfileStatsLi
   const sinceStr = memberSince(createdAt, i18n.language)
 
   return (
-    <p className="mt-4 px-5 text-[12.5px] font-medium text-stone-500 dark:text-stone-400 m-0">
-      <b className="font-bold text-stone-900 dark:text-stone-100 tabular-nums">{postCount}</b>{' '}
-      {t('profile.posts', { count: postCount, defaultValue: 'publicaciones' })} ·{' '}
-      <b className="font-bold text-amber-600 dark:text-amber-400 tabular-nums">{karma}</b>{' '}
-      {t('profile.karma', 'Karma').toLowerCase()} · {t('profile.memberSince', 'Miembro desde')}{' '}
-      {sinceStr.toLowerCase()}
-    </p>
+    <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-1.5 px-5 text-[13px] text-[var(--profile-quiet)]">
+      <span>
+        <b className="font-semibold text-[var(--profile-ink)] tabular-nums">{postCount}</b>{' '}
+        {t('profile.posts', { count: postCount, defaultValue: 'publicaciones' })}
+      </span>
+      <span>
+        <b className="font-semibold text-[var(--profile-red)] tabular-nums">{karma}</b>{' '}
+        {t('profile.karma', 'Karma').toLowerCase()}
+      </span>
+      <span className="tabular-nums">
+        {t('profile.memberSince', 'Miembro desde')} {sinceStr.toLowerCase()}
+      </span>
+    </div>
   )
 }

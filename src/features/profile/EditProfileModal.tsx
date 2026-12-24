@@ -1,14 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { GraduationCap, MapPin, UserRound } from 'lucide-react'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
-import { Button } from '@/shared/ui/Button'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { CAREERS, academicFaculties } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
+import './profile.css'
 
 interface EditProfileModalProps {
   open: boolean
@@ -63,8 +62,8 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
     }
   }
 
-  const fieldClass =
-    'w-full p-3 rounded-2xl bg-sheet border border-[#E6E0D5] dark:border-white/[0.07] text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 focus:border-brand focus:bg-card transition-all shadow-sm'
+  const selectTriggerClass =
+    '!h-11 !rounded-[14px] !border-[var(--profile-line)] !bg-[var(--profile-surface)] !text-[14px] !font-medium !text-[var(--profile-ink)] !shadow-none'
 
   return (
     <Dialog
@@ -72,16 +71,12 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
       onOpenChange={onOpenChange}
       title={t('profile.editProfile')}
       description={t('profile.editProfileDesc')}
-      contentClassName="!bg-card sm:max-w-md shadow-2xl rounded-3xl border border-[#E6E0D5] dark:border-white/[0.07] overflow-x-hidden max-w-full overscroll-x-none touch-pan-y"
+      contentClassName="profile-shell !bg-[var(--profile-paper)] sm:max-w-md rounded-3xl border border-[var(--profile-line)] shadow-2xl overflow-x-hidden max-w-full overscroll-x-none touch-pan-y"
     >
-      <div className="flex flex-col gap-5 py-2 overflow-x-hidden max-w-full overscroll-x-none touch-pan-y">
+      <div className="flex flex-col gap-4 py-1 overflow-x-hidden max-w-full overscroll-x-none touch-pan-y">
         {/* Nombre */}
-        <div className="flex flex-col gap-2">
-          <label
-            htmlFor="profile-name"
-            className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2"
-          >
-            <UserRound size={16} className="text-brand" />
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor="profile-name" className="profile-label">
             {t('profile.name')}
           </label>
           <input
@@ -91,16 +86,13 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
             onChange={(e) => setName(e.target.value)}
             placeholder={t('profile.namePlaceholder')}
             maxLength={60}
-            className={fieldClass}
+            className="profile-input h-11 px-3.5 text-[14px] font-medium"
           />
         </div>
 
         {/* Facultad */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <MapPin size={16} className="text-brand" />
-            {t('auth.faculty', 'Facultad')}
-          </label>
+        <div className="flex flex-col gap-1.5">
+          <span className="profile-label">{t('auth.faculty', 'Facultad')}</span>
           <CustomSelect
             options={selectableFaculties.map((f) => ({
               value: f.id,
@@ -113,15 +105,13 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
             }}
             placeholder={t('auth.selectFaculty', 'Selecciona tu facultad')}
             className="w-full"
+            buttonClassName={selectTriggerClass}
           />
         </div>
 
         {/* Carrera */}
-        <div className="flex flex-col gap-2">
-          <label className="text-sm font-bold text-stone-900 dark:text-stone-100 flex items-center gap-2">
-            <GraduationCap size={16} className="text-brand" />
-            {t('auth.career', 'Carrera')}
-          </label>
+        <div className="flex flex-col gap-1.5">
+          <span className="profile-label">{t('auth.career', 'Carrera')}</span>
           <CustomSelect
             options={availableCareers.map((c) => ({
               value: c.name,
@@ -137,25 +127,27 @@ export function EditProfileModal({ open, onOpenChange }: EditProfileModalProps) 
                   : t('auth.selectCareer', 'Selecciona tu carrera')
             }
             className="w-full"
+            buttonClassName={selectTriggerClass}
           />
         </div>
       </div>
 
-      <div className="mt-6 flex gap-2 pt-3 border-t border-[#E6E0D5] dark:border-white/[0.07]">
-        <Button
-          variant="secondary"
+      <div className="mt-5 flex gap-2 border-t border-[var(--profile-line)] pt-4">
+        <button
+          type="button"
           onClick={() => onOpenChange(false)}
-          className="flex-1 rounded-2xl"
+          className="profile-btn-ghost ui-press h-10 flex-1 cursor-pointer px-4 text-[13px]"
         >
           {t('common.cancel')}
-        </Button>
-        <Button
+        </button>
+        <button
+          type="button"
           onClick={handleSave}
           disabled={!canSave || loading}
-          className="flex-1 bg-brand hover:bg-[#a8242f] dark:hover:bg-[#c22b38] text-white rounded-2xl"
+          className="profile-btn-primary ui-press h-10 flex-1 cursor-pointer px-4 text-[13px]"
         >
           {loading ? t('common.saving', 'Guardando...') : t('common.save', 'Guardar')}
-        </Button>
+        </button>
       </div>
     </Dialog>
   )

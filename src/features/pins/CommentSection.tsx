@@ -1,7 +1,8 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Send } from 'lucide-react'
 import { useSheetState } from '@/shared/ui/sheetState'
+import { useUIStore } from '@/shared/stores/uiStore'
 import { useComments } from './useComments'
 import { useGuard } from '@/features/auth/useGuard'
 import { buildCommentTree, buildReplyContent } from '@/shared/utils/comments'
@@ -16,7 +17,21 @@ export function CommentSection({ pinId }: { pinId: string }) {
   const { comments, isLoading, send, remove } = useComments(pinId)
   const guard = useGuard()
   const { expand } = useSheetState()
+  const focusCommentsPinId = useUIStore((s) => s.focusCommentsPinId)
+  const clearFocusComments = useUIStore((s) => s.clearFocusComments)
+  const sectionRef = useRef<HTMLElement>(null)
   const [replyingToId, setReplyingToId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (focusCommentsPinId !== pinId) return
+    expand?.()
+    // Espera un frame y el despliegue de la hoja para que scrollIntoView apunte a su posición final.
+    const timer = window.setTimeout(() => {
+      sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      clearFocusComments()
+    }, 220)
+    return () => window.clearTimeout(timer)
+  }, [focusCommentsPinId, pinId, expand, clearFocusComments])
   const [replyText, setReplyText] = useState('')
   // select('*') solo incluye la columna después de aplicar la migración manual.
   const supportsReplies = comments.some(
@@ -53,7 +68,9 @@ export function CommentSection({ pinId }: { pinId: string }) {
 
   return (
     <section
+      ref={sectionRef}
       aria-label={t('comments.title')}
+      className="scroll-mt-4"
       onClickCapture={expand}
       onFocusCapture={(e) => {
         if (e.target.matches('input,textarea')) expand?.()

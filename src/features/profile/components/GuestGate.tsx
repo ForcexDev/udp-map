@@ -1,31 +1,32 @@
 import { useTranslation } from 'react-i18next'
 import { UserRound } from 'lucide-react'
-import { Button } from '@/shared/ui/Button'
 import { useUIStore } from '@/shared/stores/uiStore'
+import '../profile.css'
 
 export function GuestGate() {
   const { t } = useTranslation()
   const openLoginModal = useUIStore((s) => s.openLoginModal)
 
   return (
-    <div className="flex h-full flex-col items-center justify-center gap-4 p-8 text-center bg-sheet">
-      <div className="w-20 h-20 rounded-full bg-subtle flex items-center justify-center">
-        <UserRound size={40} className="text-stone-400 dark:text-stone-500" />
+    <div className="profile-shell flex h-full flex-col items-center justify-center gap-4 p-8 text-center">
+      <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[var(--profile-wash)]">
+        <UserRound size={30} strokeWidth={1.6} className="text-[var(--profile-quiet)]" />
       </div>
       <div>
-        <h1 className="text-xl font-bold text-stone-900 dark:text-stone-100">
+        <h1 className="profile-heading m-0 text-[24px]">
           {t('profile.title', 'Perfil')}
         </h1>
-        <p className="mt-1 text-sm font-medium text-stone-500 dark:text-stone-400">
+        <p className="mt-1.5 mb-0 max-w-xs text-[14px] leading-relaxed text-[var(--profile-quiet)]">
           {t('auth.guestGateBody', 'Inicia sesión para ver tu perfil.')}
         </p>
       </div>
-      <Button
+      <button
+        type="button"
         onClick={openLoginModal}
-        className="mt-2 px-8 rounded-2xl bg-brand hover:bg-[#a8242f] text-white"
+        className="profile-btn-primary ui-press mt-2 h-10 cursor-pointer px-7 text-[13px]"
       >
         {t('auth.signIn', 'Iniciar sesión')}
-      </Button>
+      </button>
     </div>
   )
 }
