@@ -434,7 +434,9 @@ son la barrera de privacidad. `useMyEvents` lleva los eventos marcados al perfil
 
 ## Foro, perfiles y administración
 
-El foro y `pins/CommentSection` comparten `shared/ui/CommentItem` y
+El foro (`forum/forum.css`, ámbito `.forum-shell`) usa el mismo lenguaje de
+papel, tinta y rojo UDP que `Avisos` y `/admin`. El foro y `pins/CommentSection`
+comparten `shared/ui/CommentItem` y
 `shared/utils/comments.ts`. Los pines mantienen enlaces, denuncias de tipo
 `pin_comment`, confirmación de borrado y límite de 400 caracteres con mención.
 Al interactuar con los comentarios se expande la ficha móvil mediante `sheetState`.

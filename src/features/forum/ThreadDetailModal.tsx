@@ -1,7 +1,7 @@
 import { localizedName } from '@/shared/utils/localized'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { BadgeCheck, Pin as PinIcon, Trash2, ThumbsUp, ThumbsDown, Send, Flag } from 'lucide-react'
+import { BadgeCheck, Flag, Pin as PinIcon, Send, ThumbsDown, ThumbsUp, Trash2 } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { PublicProfileModal } from '@/features/profile/PublicProfileModal'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -9,19 +9,20 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { relativeTime } from '@/shared/utils/datetime'
 import { FACULTIES } from '@/shared/data/campusData'
 import {
-  useThread,
   useComments,
   useCreateComment,
   useDeleteComment,
-  useVoteThread,
-  useUserVoteOnThread,
   useDeleteThread,
+  useThread,
   useTogglePinThread,
+  useUserVoteOnThread,
+  useVoteThread,
 } from './useForum'
 import { buildCommentTree, buildReplyContent } from '@/shared/utils/comments'
 import { CommentItem } from '@/shared/ui/CommentItem'
 import { UserAvatar } from '@/shared/ui/UserAvatar'
 import { ReportContentDialog, type ReportTarget } from '@/features/moderation/ReportContentDialog'
+import './forum.css'
 
 interface ThreadDetailModalProps {
   threadId: string | null
@@ -63,7 +64,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
       return
     }
     if (voteMutation.isPending) return
-    voteMutation.mutate({ threadId: threadId, value: val })
+    voteMutation.mutate({ threadId, value: val })
   }
 
   const handlePinToggle = () => {
@@ -108,7 +109,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
 
     createCommentMutation.mutate(
       {
-        threadId: threadId,
+        threadId,
         parentCommentId: null,
         content: newCommentText.trim(),
         authorId: user.id,
@@ -132,7 +133,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
 
     createCommentMutation.mutate(
       {
-        threadId: threadId,
+        threadId,
         parentCommentId: parentId,
         content: buildReplyContent(replyText, authorName),
         authorId: user.id,
@@ -160,94 +161,97 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
     <Dialog
       open={true}
       onOpenChange={(o) => !o && onClose()}
-      title={t('forum.threadDetail', 'Hilo de Foro')}
-      contentClassName="!bg-card border border-[#E6E0D5] dark:border-white/[0.07] sm:max-w-xl flex flex-col !overflow-hidden h-[90dvh] max-h-[90dvh] sm:h-[650px] sm:max-h-[85dvh] !rounded-t-[32px] sm:!rounded-3xl max-sm:fixed max-sm:bottom-0 max-sm:left-0 max-sm:right-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:top-auto max-sm:w-full"
+      title={t('forum.threadDetail', 'Hilo')}
+      contentClassName="forum-shell !bg-[var(--forum-paper)] !border-[var(--forum-line)] sm:max-w-xl flex flex-col !overflow-hidden h-[90dvh] max-h-[90dvh] sm:h-[660px] sm:max-h-[85dvh] !rounded-t-[28px] sm:!rounded-3xl max-sm:fixed max-sm:bottom-0 max-sm:left-0 max-sm:right-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:top-auto max-sm:w-full"
     >
       {isLoadingThread && !thread ? (
-        <div className="flex h-48 items-center justify-center text-sm font-semibold text-stone-500">
+        <div className="forum-quiet flex h-48 items-center justify-center text-sm font-medium">
           {t('common.loading')}
         </div>
       ) : (
         thread && (
-          <div className="flex flex-1 flex-col min-h-0">
-            {/* Scrollable Area (Body, Vote bar, Comments) */}
-            <div className="-mx-6 flex flex-1 min-h-0 flex-col gap-4 overflow-y-auto px-6 pb-20">
-              {/* Header info / Meta */}
-              <div className="flex items-center justify-between gap-3 border-b border-warm pb-3.5">
-                <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-h-0 flex-1 flex-col">
+            <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-8">
+              {/* Autor + acciones circulares discretas (igual que Avisos) */}
+              <div className="forum-line flex items-center justify-between gap-2 border-b pb-3.5">
+                <div className="flex min-w-0 flex-1 items-center gap-3">
                   <UserAvatar
                     name={thread.author_name}
                     src={
                       thread.author_avatar_url ||
                       (user && user.id === thread.author_id ? user.avatarUrl : null)
                     }
-                    className="h-10 w-10 shrink-0 cursor-pointer text-3xl"
+                    className="h-9 w-9 shrink-0 cursor-pointer text-[36px]"
                     onClick={() => thread.author_id && setProfileId(thread.author_id)}
                   />
-                  <div className="flex min-w-0 flex-col">
+                  <div className="min-w-0 flex-1">
                     <button
+                      type="button"
                       onClick={() => thread.author_id && setProfileId(thread.author_id)}
-                      className="cursor-pointer text-left text-[14px] font-bold text-stone-900 hover:underline dark:text-stone-100"
+                      className="flex max-w-full cursor-pointer items-center gap-1 text-left text-[14px] font-semibold leading-tight text-[var(--forum-ink)] hover:underline"
                     >
-                      <span className="flex items-center gap-1.5">
+                      <span className="truncate">
                         {thread.is_official
                           ? thread.official_entity_name ||
                             t('pin.officialEntityDefault', 'Administración UDP')
                           : thread.author_name || 'Estudiante UDP'}
-                        {thread.is_official && (
-                          <BadgeCheck
-                            size={15}
-                            className="text-blue-500"
-                            aria-label={t('forum.official', 'Oficial')}
-                          />
-                        )}
                       </span>
+                      {thread.is_official && (
+                        <BadgeCheck
+                          size={14}
+                          className="shrink-0 text-blue-500"
+                          aria-label={t('forum.official', 'Oficial')}
+                        />
+                      )}
                     </button>
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-stone-500 dark:text-stone-500">
-                      <span>
+                    <p className="forum-quiet m-0 mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-tight">
+                      <span className="tabular-nums">
                         {relTime
                           ? relTime.value === 0
                             ? 'Ahora'
                             : `hace ${relTime.value} ${relTime.unit === 'day' ? 'd' : relTime.unit === 'hour' ? 'h' : 'min'}`
                           : ''}
                       </span>
-                      <span>•</span>
-                      <span className="font-bold text-brand">
+                      <span aria-hidden>·</span>
+                      <span className="font-medium text-[var(--forum-red)]">
                         {faculty
-                          ? localizedName(faculty, i18n.language)
+                          ? localizedName(faculty, i18n.language).replace(
+                              /^Facultad de |^Faculty of /,
+                              '',
+                            )
                           : t('forum.general', 'General')}
                       </span>
-                    </div>
+                      {thread.is_pinned && (
+                        <>
+                          <span aria-hidden>·</span>
+                          <span className="inline-flex items-center gap-0.5 font-semibold text-[var(--forum-red)]">
+                            <PinIcon size={11} aria-hidden />
+                            {t('forum.pinned', 'Fijado')}
+                          </span>
+                        </>
+                      )}
+                    </p>
                   </div>
                 </div>
 
-                {/* Actions: Pin, Delete, Report */}
-                <div className="flex shrink-0 items-center gap-1.5">
-                  {thread.is_pinned && (
-                    <span className="flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400">
-                      <PinIcon size={11} />
-                      {t('forum.pinned', 'Fijado')}
-                    </span>
-                  )}
+                <div className="flex shrink-0 items-center">
                   {user && !isOwner && role !== 'guest' && (
                     <button
                       type="button"
                       onClick={() => setReportTarget({ type: 'forum_thread', id: thread.id })}
-                      className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] text-stone-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-500 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-red-900/50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                      className="forum-icon-btn ui-press hover:!text-[var(--forum-red)]"
                       title={t('forum.reportThread', 'Reportar hilo')}
                       aria-label={t('forum.reportThread', 'Reportar hilo')}
                     >
-                      <Flag size={15} aria-hidden="true" />
+                      <Flag size={16} strokeWidth={1.85} aria-hidden="true" />
                     </button>
                   )}
                   {isModerator && (
                     <button
                       type="button"
                       onClick={handlePinToggle}
-                      className={`ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border transition-colors ${
-                        thread.is_pinned
-                          ? 'border-amber-400 bg-amber-50 text-amber-600 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-400'
-                          : 'border-[#E6E0D5] text-stone-500 hover:text-amber-600 dark:border-white/[0.07] dark:text-stone-400'
+                      className={`forum-icon-btn ui-press ${
+                        thread.is_pinned ? '!text-[var(--forum-red)]' : ''
                       }`}
                       title={
                         thread.is_pinned ? t('forum.unpin', 'Desfijar') : t('forum.pin', 'Fijar')
@@ -257,136 +261,120 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                       }
                       aria-pressed={thread.is_pinned}
                     >
-                      <PinIcon size={15} aria-hidden="true" />
+                      <PinIcon size={16} strokeWidth={thread.is_pinned ? 2.2 : 1.85} aria-hidden="true" />
                     </button>
                   )}
                   {(isOwner || isModerator) && (
                     <button
                       type="button"
                       onClick={handleDeleteThread}
-                      className="ui-press flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-[#E6E0D5] text-stone-500 transition-colors hover:border-red-300 hover:bg-red-50 hover:text-red-500 dark:border-white/[0.07] dark:text-stone-400 dark:hover:border-red-900/50 dark:hover:bg-red-950/30 dark:hover:text-red-400"
+                      className="forum-icon-btn ui-press hover:!text-[var(--forum-red)]"
                       title={t('common.delete', 'Eliminar')}
                       aria-label={t('common.delete', 'Eliminar')}
                     >
-                      <Trash2 size={15} aria-hidden="true" />
+                      <Trash2 size={16} strokeWidth={1.85} aria-hidden="true" />
                     </button>
                   )}
                 </div>
               </div>
 
-              {/* Title & Structured Description Block (Matching PinDetail) */}
+              {/* Contenido directo sobre el papel (sin caja anidada) */}
               <div className="space-y-3">
-                <h2 className="text-lg font-bold leading-tight text-stone-900 sm:text-xl dark:text-stone-100">
+                <h2 className="forum-heading m-0 text-[1.25rem] sm:text-[1.35rem]">
                   {thread.title}
                 </h2>
                 {thread.content && (
-                  <div className="rounded-2xl border border-[#E6E0D5] bg-sheet p-4 dark:border-white/[0.07]">
-                    <span className="mb-1 block text-xs font-bold text-stone-500 dark:text-stone-400">
-                      {t('forum.description', 'Descripción')}
-                    </span>
-                    <p className="text-[13.5px] leading-relaxed font-normal whitespace-pre-line text-stone-800 sm:text-[14px] dark:text-stone-200">
-                      {thread.content}
-                    </p>
-                  </div>
+                  <p className="m-0 max-w-[65ch] whitespace-pre-line text-[14.5px] leading-relaxed text-[var(--forum-ink)] opacity-90">
+                    {thread.content}
+                  </p>
+                )}
+                {thread.tags.length > 0 && (
+                  <p className="forum-quiet m-0 text-[12.5px] font-medium">
+                    {thread.tags.map((tag) => `#${tag}`).join('  ')}
+                  </p>
                 )}
               </div>
 
-              {/* Tags */}
-              {thread.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {thread.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="rounded-xl bg-subtle px-2.5 py-0.5 text-xs font-semibold text-stone-700 dark:text-stone-300"
-                    >
-                      #{tag}
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {/* Unified Vote Segment (Matching PinDetail) */}
-              <div className="flex items-center gap-3 pt-1">
-                <div
-                  role="group"
-                  aria-label={t('forum.voteGroup', 'Votar hilo')}
-                  className="flex h-9 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-sheet dark:border-white/[0.07]"
+              {/* Votos ligeros */}
+              <div
+                role="group"
+                aria-label={t('forum.voteGroup', 'Votar hilo')}
+                className="flex items-center gap-1.5"
+              >
+                <button
+                  type="button"
+                  onClick={() => handleVote(1)}
+                  aria-pressed={userVote === 1}
+                  disabled={voteMutation.isPending}
+                  className={`ui-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                    userVote === 1
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                      : 'bg-[var(--forum-wash)] text-[var(--forum-quiet)] hover:text-[var(--forum-ink)]'
+                  }`}
                 >
-                  <button
-                    type="button"
-                    onClick={() => handleVote(1)}
-                    disabled={voteMutation.isPending}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 px-4 text-xs font-semibold transition-colors ${
-                      userVote === 1
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                        : 'text-stone-500 hover:bg-subtle dark:text-stone-400'
-                    }`}
-                  >
-                    <ThumbsUp size={14} strokeWidth={2.2} />
-                    <span className="tabular-nums">{thread.votes_up}</span>
-                  </button>
-                  <div className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
-                  <button
-                    type="button"
-                    onClick={() => handleVote(-1)}
-                    disabled={voteMutation.isPending}
-                    className={`flex cursor-pointer items-center justify-center gap-1.5 px-4 text-xs font-semibold transition-colors ${
-                      userVote === -1
-                        ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                        : 'text-stone-500 hover:bg-subtle dark:text-stone-400'
-                    }`}
-                  >
-                    <ThumbsDown size={14} strokeWidth={2.2} />
-                    <span className="tabular-nums">{thread.votes_down}</span>
-                  </button>
-                </div>
+                  <ThumbsUp size={14} strokeWidth={2} aria-hidden />
+                  <span className="tabular-nums">{thread.votes_up}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleVote(-1)}
+                  aria-pressed={userVote === -1}
+                  disabled={voteMutation.isPending}
+                  className={`ui-press inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-[13px] font-semibold transition-colors ${
+                    userVote === -1
+                      ? 'bg-[var(--forum-red-soft)] text-[var(--forum-red)]'
+                      : 'bg-[var(--forum-wash)] text-[var(--forum-quiet)] hover:text-[var(--forum-ink)]'
+                  }`}
+                >
+                  <ThumbsDown size={14} strokeWidth={2} aria-hidden />
+                  <span className="tabular-nums">{thread.votes_down}</span>
+                </button>
               </div>
 
-              {/* Comments Section Header (Matching PinDetail) */}
-              <div className="mt-4 flex items-center justify-between border-t border-warm pt-4">
-                <h3 className="text-[16px] font-bold text-stone-900 sm:text-[17px] dark:text-stone-100">
+              {/* Comentarios */}
+              <div className="forum-line flex flex-col gap-3 border-t pt-4">
+                <h3 className="m-0 text-[15px] font-semibold tracking-[-0.015em] text-[var(--forum-ink)]">
                   {t('forum.repliesCount', {
                     defaultValue: 'Comentarios ({{count}})',
                     count: comments.length,
                   })}
                 </h3>
-              </div>
 
-              {/* Comments List */}
-              {isLoadingComments ? (
-                <div className="py-6 text-center text-xs font-semibold text-stone-400">
-                  {t('common.loading')}
-                </div>
-              ) : commentTree.length === 0 ? (
-                <p className="py-6 text-center text-xs italic text-stone-400">
-                  {t('forum.noComments', 'Sé el primero en comentar...')}
-                </p>
-              ) : (
-                <div className="flex flex-col gap-3">
-                  {commentTree.map((node) => (
-                    <CommentItem
-                      key={node.id}
-                      node={node}
-                      depth={0}
-                      replyingToId={replyingToId}
-                      setReplyingToId={setReplyingToId}
-                      replyText={replyText}
-                      setReplyText={setReplyText}
-                      isSubmitting={createCommentMutation.isPending}
-                      onAddReply={handleAddReply}
-                      onDeleteComment={handleDeleteComment}
-                      onUserClick={setProfileId}
-                      onReport={(id) => setReportTarget({ type: 'forum_comment', id })}
-                    />
-                  ))}
-                </div>
-              )}
+                {isLoadingComments ? (
+                  <div className="forum-quiet py-6 text-center text-xs font-medium">
+                    {t('common.loading')}
+                  </div>
+                ) : commentTree.length === 0 ? (
+                  <p className="forum-quiet py-6 text-center text-sm">
+                    {t('forum.noComments', 'Sé el primero en comentar...')}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-3">
+                    {commentTree.map((node) => (
+                      <CommentItem
+                        key={node.id}
+                        node={node}
+                        depth={0}
+                        replyingToId={replyingToId}
+                        setReplyingToId={setReplyingToId}
+                        replyText={replyText}
+                        setReplyText={setReplyText}
+                        isSubmitting={createCommentMutation.isPending}
+                        onAddReply={handleAddReply}
+                        onDeleteComment={handleDeleteComment}
+                        onUserClick={setProfileId}
+                        onReport={(id) => setReportTarget({ type: 'forum_comment', id })}
+                      />
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
 
-            {/* Fixed Bottom Reply Input Bar (Matching CommentSection.tsx rectangular style) */}
+            {/* Barra de respuesta fija */}
             <form
               onSubmit={handleAddComment}
-              className="-mx-6 -mb-6 mt-auto flex shrink-0 items-center gap-2 overflow-hidden rounded-b-[32px] border-t border-warm bg-card px-6 pt-3.5 pb-4 sm:rounded-b-3xl"
+              className="forum-line -mx-6 -mb-6 mt-auto flex shrink-0 items-center gap-2 rounded-b-[28px] border-t bg-[var(--forum-paper)] px-5 pb-4 pt-3 sm:rounded-b-3xl sm:px-6"
             >
               <input
                 type="text"
@@ -394,22 +382,21 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                 onChange={(e) => setNewCommentText(e.target.value)}
                 placeholder={t('forum.addCommentPlaceholder', 'Escribe un comentario...')}
                 aria-label={t('forum.addCommentPlaceholder', 'Escribe un comentario...')}
-                className="min-w-0 flex-1 rounded-2xl border border-[#E6E0D5] bg-sheet px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-900 transition-all focus:border-brand dark:border-white/[0.07] dark:text-stone-100"
+                className="forum-input h-10 min-w-0 flex-1 rounded-full px-4 text-[13.5px]"
               />
               <button
                 type="submit"
                 disabled={createCommentMutation.isPending || !newCommentText.trim()}
                 aria-label={t('forum.sendComment', 'Enviar comentario')}
-                className="ui-press flex h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-brand text-white transition-colors hover:bg-[#a8242f] disabled:opacity-50 dark:hover:bg-[#c22b38]"
+                className="forum-btn-primary ui-press grid h-10 w-10 shrink-0 cursor-pointer place-items-center disabled:opacity-40"
               >
-                <Send size={16} aria-hidden="true" />
+                <Send size={15} aria-hidden="true" />
               </button>
             </form>
           </div>
         )
       )}
 
-      {/* Public Profile Modal */}
       <PublicProfileModal userId={profileId} onClose={() => setProfileId(null)} />
       <ReportContentDialog target={reportTarget} onClose={() => setReportTarget(null)} />
     </Dialog>

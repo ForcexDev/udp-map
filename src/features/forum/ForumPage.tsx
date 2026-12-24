@@ -4,18 +4,15 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import {
   BadgeCheck,
-  MessagesSquare,
-  Plus,
-  Pin,
-  MessageSquare,
-  ThumbsUp,
-  ThumbsDown,
-  SlidersHorizontal,
-  ChevronRight,
+  Check,
   ChevronDown,
-  Megaphone,
-  GraduationCap,
+  MessageSquare,
+  MessagesSquare,
+  Pin,
+  Plus,
   Search,
+  ThumbsDown,
+  ThumbsUp,
 } from 'lucide-react'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { useUIStore } from '@/shared/stores/uiStore'
@@ -25,13 +22,32 @@ import { useThreads, useVoteThread, useUserVoteOnThread } from './useForum'
 import { CreateThreadModal } from './CreateThreadModal'
 import { ThreadDetailModal } from './ThreadDetailModal'
 import { Dialog } from '@/shared/ui/Dialog'
-import { CustomSelect } from '@/shared/ui/CustomSelect'
 import type { Faculty, ForumThread } from '@/shared/types/database'
-
 import { UserAvatar } from '@/shared/ui/UserAvatar'
 import { relativeTime } from '@/shared/utils/datetime'
+import './forum.css'
 
-function ThreadCard({ thread, onSelect }: { thread: ForumThread; onSelect: (id: string) => void }) {
+/** Acorta «Facultad de ...» solo en navegación para evitar nombres truncados. */
+function shortFacultyName(faculty: Faculty, language: string): string {
+  return localizedName(faculty, language).replace(/^Facultad de |^Faculty of /, '')
+}
+
+function formatRelTime(iso: string): string {
+  const rel = relativeTime(iso)
+  if (rel.value === 0) return 'Ahora'
+  const unit = rel.unit === 'day' ? 'd' : rel.unit === 'hour' ? 'h' : 'min'
+  return `hace ${rel.value} ${unit}`
+}
+
+function ThreadRow({
+  thread,
+  showFaculty,
+  onSelect,
+}: {
+  thread: ForumThread
+  showFaculty: boolean
+  onSelect: (id: string) => void
+}) {
   const { t, i18n } = useTranslation()
   const faculties = useFaculties()
   const user = useAuthStore((s) => s.user)
@@ -41,9 +57,7 @@ function ThreadCard({ thread, onSelect }: { thread: ForumThread; onSelect: (id: 
   const voteMutation = useVoteThread()
   const { data: userVote = null } = useUserVoteOnThread(thread.id)
 
-  const relTime = relativeTime(thread.created_at)
-
-  const handleCardVote = (e: React.MouseEvent, val: 1 | -1) => {
+  const handleVote = (e: React.MouseEvent, val: 1 | -1) => {
     e.stopPropagation()
     if (voteMutation.isPending) return
     if (!user || role === 'guest') {
@@ -54,153 +68,140 @@ function ThreadCard({ thread, onSelect }: { thread: ForumThread; onSelect: (id: 
   }
 
   const faculty = faculties.find((f) => f.id === thread.faculty_id)
+  const authorLabel = thread.is_official
+    ? thread.official_entity_name || t('pin.officialEntityDefault', 'Administración UDP')
+    : thread.author_name || 'Estudiante UDP'
 
   return (
-    <div
+    <article
       role="button"
       tabIndex={0}
       onClick={() => onSelect(thread.id)}
       onKeyDown={(e) => {
-        // Solo la tarjeta: Enter/Espacio en los botones de voto no debe abrir el hilo
+        // Solo la fila: Enter/Espacio en los botones de voto no debe abrir el hilo.
         if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ')) {
           e.preventDefault()
           onSelect(thread.id)
         }
       }}
-      className="animate-fade-up group relative flex cursor-pointer flex-col gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-4 shadow-xs transition-all hover:shadow-md sm:p-5 dark:border-white/[0.07]"
+      className="forum-row -mx-3 flex cursor-pointer flex-col gap-2 rounded-2xl px-3 py-5 text-left sm:-mx-4 sm:px-4"
     >
-      {/* Header: Author Avatar + Name + Relative Time + Category Badge */}
-      <div className="flex items-center justify-between gap-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <UserAvatar
-            name={thread.author_name}
-            src={
-              thread.author_avatar_url ||
-              (user && user.id === thread.author_id ? user.avatarUrl : null)
-            }
-            className="h-8.5 w-8.5 text-2xl shrink-0"
-          />
-          <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-[13.5px] font-bold leading-tight text-stone-900 dark:text-stone-100">
-              <span className="flex items-center gap-1.5 truncate">
-                {thread.is_official
-                  ? thread.official_entity_name ||
-                    t('pin.officialEntityDefault', 'Administración UDP')
-                  : thread.author_name || 'Estudiante UDP'}
-                {thread.is_official && (
-                  <BadgeCheck
-                    size={14}
-                    className="text-blue-500 shrink-0"
-                    aria-label={t('forum.official', 'Oficial')}
-                  />
-                )}
-              </span>
-            </span>
-            <span className="mt-0.5 text-[11px] font-medium leading-none text-stone-500 dark:text-stone-500">
-              {relTime.value === 0
-                ? 'Ahora'
-                : `hace ${relTime.value} ${relTime.unit === 'day' ? 'd' : relTime.unit === 'hour' ? 'h' : 'min'}`}
-            </span>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-1.5">
-          {thread.is_pinned && (
-            <span className="flex shrink-0 items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-400">
-              <Pin size={11} />
-              {t('forum.pinned', 'Fijado')}
-            </span>
-          )}
-          <span className="rounded-xl bg-subtle px-2.5 py-0.5 text-xs font-semibold whitespace-nowrap text-stone-700 dark:text-stone-300">
-            {faculty
-              ? localizedName(faculty, i18n.language).replace(/^Facultad de |^Faculty of /, '')
-              : t('forum.general', 'General')}
+      {/* Autor + fecha + indicador discreto de fijado */}
+      <div className="flex min-w-0 items-center gap-2">
+        <UserAvatar
+          name={thread.author_name}
+          src={
+            thread.author_avatar_url ||
+            (user && user.id === thread.author_id ? user.avatarUrl : null)
+          }
+          className="h-6 w-6 shrink-0 text-[24px]"
+        />
+        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12.5px] leading-tight">
+          <span className="inline-flex min-w-0 items-center gap-1 font-semibold text-[var(--forum-ink)]">
+            <span className="truncate">{authorLabel}</span>
+            {thread.is_official && (
+              <BadgeCheck
+                size={13}
+                className="shrink-0 text-blue-500"
+                aria-label={t('forum.official', 'Oficial')}
+              />
+            )}
           </span>
+          <span className="forum-quiet" aria-hidden>
+            ·
+          </span>
+          <span className="forum-quiet tabular-nums">{formatRelTime(thread.created_at)}</span>
+          {showFaculty && faculty && (
+            <>
+              <span className="forum-quiet" aria-hidden>
+                ·
+              </span>
+              <span className="forum-quiet truncate">{shortFacultyName(faculty, i18n.language)}</span>
+            </>
+          )}
         </div>
-      </div>
-
-      {/* Body: Title & Content */}
-      <div className="space-y-1">
-        <h3 className="line-clamp-2 text-[15px] font-bold leading-snug text-stone-900 transition-colors group-hover:text-brand sm:text-[16px] dark:text-stone-100">
-          {thread.title}
-        </h3>
-        {thread.content && (
-          <p className="line-clamp-2 text-xs leading-relaxed text-stone-600 sm:text-[13px] dark:text-stone-400">
-            {thread.content}
-          </p>
+        {thread.is_pinned && (
+          <span className="inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[var(--forum-red)]">
+            <Pin size={12} strokeWidth={2.2} aria-hidden />
+            {t('forum.pinned', 'Fijado')}
+          </span>
         )}
       </div>
 
-      {/* Tags */}
-      {thread.tags.length > 0 && (
-        <div className="flex flex-wrap gap-1.5">
-          {thread.tags.map((tag) => (
-            <span
-              key={tag}
-              className="rounded-xl bg-subtle px-2.5 py-0.5 text-xs font-medium text-stone-700 dark:text-stone-300"
-            >
-              #{tag}
-            </span>
-          ))}
-        </div>
-      )}
+      {/* Título y extracto */}
+      <div className="space-y-1 pl-8">
+        <h3 className="m-0 line-clamp-2 text-[16px] font-semibold leading-snug tracking-[-0.02em] text-[var(--forum-ink)]">
+          {thread.title}
+        </h3>
+        {thread.content && (
+          <p className="forum-quiet m-0 line-clamp-2 text-[14px] leading-relaxed">
+            {thread.content}
+          </p>
+        )}
 
-      {/* Footer: Vote Segment + Comment Count */}
-      <div className="mt-1 flex items-center justify-between gap-3 border-t border-warm pt-2.5">
-        {/* Unified Vote Segment (Matching PinDetail) */}
+        {/* Etiquetas ligeras en línea (sin sopa de chips con borde) */}
+        {thread.tags.length > 0 && (
+          <p className="forum-quiet m-0 pt-0.5 text-[12px] font-medium opacity-85">
+            {thread.tags.map((tag) => `#${tag}`).join('  ')}
+          </p>
+        )}
+
+        {/* Acciones minimalistas */}
         <div
           role="group"
           aria-label={t('forum.voteGroup', 'Votar hilo')}
           onClick={(e) => e.stopPropagation()}
-          className="flex h-8 items-stretch overflow-hidden rounded-xl border border-[#E6E0D5] bg-sheet dark:border-white/[0.07]"
+          className="flex items-center gap-1 pt-1.5"
         >
           <button
             type="button"
-            onClick={(e) => handleCardVote(e, 1)}
+            onClick={(e) => handleVote(e, 1)}
             aria-pressed={userVote === 1}
             aria-label={t('forum.voteUp', 'Votar a favor')}
             disabled={voteMutation.isPending}
-            className={`ui-press flex cursor-pointer items-center justify-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
+            className={`ui-press inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${
               userVote === 1
-                ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
-                : 'text-stone-500 hover:bg-subtle dark:text-stone-400'
+                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                : 'forum-quiet hover:bg-[var(--forum-wash)] hover:text-[var(--forum-ink)]'
             }`}
           >
-            <ThumbsUp size={13} strokeWidth={2.2} aria-hidden="true" />
+            <ThumbsUp size={13} strokeWidth={2} aria-hidden="true" />
             <span className="tabular-nums">{thread.votes_up}</span>
           </button>
-          <div className="w-px bg-[#E6E0D5] dark:bg-white/[0.07]" />
+
           <button
             type="button"
-            onClick={(e) => handleCardVote(e, -1)}
+            onClick={(e) => handleVote(e, -1)}
             aria-pressed={userVote === -1}
             aria-label={t('forum.voteDown', 'Votar en contra')}
             disabled={voteMutation.isPending}
-            className={`ui-press flex cursor-pointer items-center justify-center gap-1.5 px-3 text-xs font-semibold transition-colors ${
+            className={`ui-press inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-semibold transition-colors ${
               userVote === -1
-                ? 'border border-[#F2D0CE] bg-[#FBECEB] text-[#B02330] dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300'
-                : 'text-stone-500 hover:bg-subtle dark:text-stone-400'
+                ? 'bg-[var(--forum-red-soft)] text-[var(--forum-red)]'
+                : 'forum-quiet hover:bg-[var(--forum-wash)] hover:text-[var(--forum-ink)]'
             }`}
           >
-            <ThumbsDown size={13} strokeWidth={2.2} aria-hidden="true" />
+            <ThumbsDown size={13} strokeWidth={2} aria-hidden="true" />
             <span className="tabular-nums">{thread.votes_down}</span>
           </button>
-        </div>
 
-        {/* Comment Count Chip */}
-        <div className="flex items-center gap-1.5 rounded-xl bg-subtle px-3 py-1 text-xs font-semibold text-stone-700 dark:text-stone-300">
-          <MessageSquare
-            size={13}
-            className="text-stone-400 dark:text-stone-500"
-            aria-hidden="true"
-          />
-          <span className="tabular-nums">{thread.comment_count ?? 0}</span>
-          <span className="ml-0.5 hidden text-[11px] font-medium text-stone-500 sm:inline dark:text-stone-400">
-            respuestas
-          </span>
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation()
+              onSelect(thread.id)
+            }}
+            className="forum-quiet ui-press ml-1 inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-2.5 text-[12.5px] font-medium transition-colors hover:bg-[var(--forum-wash)] hover:text-[var(--forum-ink)]"
+          >
+            <MessageSquare size={13} strokeWidth={2} aria-hidden="true" />
+            <span className="tabular-nums">{thread.comment_count ?? 0}</span>
+            <span className="hidden sm:inline">
+              {t('forum.repliesWord', 'respuestas')}
+            </span>
+          </button>
         </div>
       </div>
-    </div>
+    </article>
   )
 }
 
@@ -211,7 +212,7 @@ export function ForumPage() {
   const showToast = useUIStore((s) => s.showToast)
   const [searchParams, setSearchParams] = useSearchParams()
 
-  const [activeFacultyId, setActiveFacultyId] = useState<string | null>(null) // null = General Tab
+  const [activeFacultyId, setActiveFacultyId] = useState<string | null>(null)
   const [sortBy, setSortBy] = useState<'recent' | 'top'>('recent')
   const [createModalOpen, setCreateModalOpen] = useState(false)
   const [channelDrawerOpen, setChannelDrawerOpen] = useState(false)
@@ -248,7 +249,6 @@ export function ForumPage() {
     })
   }
 
-  // Actualizar marca de lectura al cambiar de canal activo
   useEffect(() => {
     markChannelVisited(activeFacultyId)
   }, [activeFacultyId])
@@ -262,31 +262,27 @@ export function ForumPage() {
     }
   }
 
-  // Fetch todos los hilos recientes para calcular los puntos de lectura
   const { data: allRecentThreads = [] } = useThreads(null, 'recent')
   const { data: threads = [], isLoading, error } = useThreads(activeFacultyId, sortBy)
 
-  // Map de canal -> boolean (true si hay un hilo no visto en ese canal)
   const recentActivityMap = useMemo(() => {
     const map: Record<string, boolean> = {}
     const latestThreadByChannel: Record<string, string> = {}
 
-    allRecentThreads.forEach((t) => {
-      const key = t.faculty_id || 'general'
+    allRecentThreads.forEach((th) => {
+      const key = th.faculty_id || 'general'
       if (
         !latestThreadByChannel[key] ||
-        new Date(t.created_at) > new Date(latestThreadByChannel[key])
+        new Date(th.created_at) > new Date(latestThreadByChannel[key])
       ) {
-        latestThreadByChannel[key] = t.created_at
+        latestThreadByChannel[key] = th.created_at
       }
     })
 
     const currentActiveKey = activeFacultyId || 'general'
-
     Object.keys(latestThreadByChannel).forEach((key) => {
       const threadTime = new Date(latestThreadByChannel[key]).getTime()
       const visitedTime = lastVisitedMap[key] ? new Date(lastVisitedMap[key]).getTime() : 0
-
       if (threadTime > visitedTime && currentActiveKey !== key) {
         map[key] = true
       }
@@ -304,178 +300,178 @@ export function ForumPage() {
     if (!channelSearch.trim()) return faculties
     const query = channelSearch.toLowerCase()
     return faculties.filter((f) => localizedName(f, i18n.language).toLowerCase().includes(query))
-    // `i18n.language` entra en las dependencias: al cambiar de idioma, buscar
-    // "engineering" tiene que encontrar lo que en español era "ingeniería".
   }, [faculties, channelSearch, i18n.language])
 
-  const activeChannelName = activeFacultyId
-    ? faculties.find((f) => f.id === activeFacultyId)?.name
+  const activeFaculty = activeFacultyId
+    ? faculties.find((f) => f.id === activeFacultyId) ?? null
+    : null
+  const activeChannelName = activeFaculty
+    ? shortFacultyName(activeFaculty, i18n.language)
+    : t('forum.generalTab', 'Tablón General')
+  const activeFullName = activeFaculty
+    ? localizedName(activeFaculty, i18n.language)
     : t('forum.generalTab', 'Tablón General')
 
   return (
-    <div className="flex h-full w-full flex-col overflow-hidden bg-sheet pt-safe lg:flex-row">
-      {/* ── BARRA LATERAL (PC Deskop) ── */}
-      <div className="hidden w-72 shrink-0 flex-col overflow-y-auto border-r border-warm bg-white lg:flex dark:bg-[#1E222D]/60">
-        <div className="border-b border-warm p-4">
-          <h2 className="text-xs font-bold text-stone-500 dark:text-stone-400">
-            {t('forum.channels', 'Canales / Foros')}
-          </h2>
-        </div>
-        <div className="flex flex-col gap-1 overflow-y-auto p-2">
+    <div className="forum-shell flex h-full w-full flex-col overflow-hidden pt-safe lg:flex-row">
+      {/* Rail lateral editorial en escritorio (nombres cortos, sin iconos repetidos ni flechas) */}
+      <aside className="forum-line hidden w-[256px] shrink-0 flex-col border-r px-3.5 pb-4 pt-7 lg:flex">
+        <span className="forum-label mb-3 px-3">{t('forum.channels', 'Canales')}</span>
+        <nav
+          aria-label={t('forum.channels', 'Canales')}
+          className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto no-scrollbar"
+        >
           <button
+            type="button"
+            data-active={activeFacultyId === null || undefined}
             onClick={() => setActiveFacultyId(null)}
-            className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold transition-all ${
-              activeFacultyId === null
-                ? 'bg-brand text-white shadow-xs'
-                : 'bg-transparent text-stone-700 hover:bg-subtle dark:text-stone-300'
-            }`}
+            className="forum-nav-item flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] font-medium"
           >
-            <span className="flex items-center gap-2 truncate">
-              <Megaphone size={15} />
-              {t('forum.generalTab', 'Tablón General')}
-              {recentActivityMap['general'] && activeFacultyId !== null && (
-                <span
-                  className="h-2 w-2 shrink-0 rounded-full bg-brand animate-pulse"
-                  title="Publicaciones recientes"
-                />
-              )}
-            </span>
-            <ChevronRight size={14} className="opacity-50" />
+            <span className="truncate">{t('forum.generalTab', 'Tablón General')}</span>
+            {recentActivityMap['general'] && activeFacultyId !== null && (
+              <span
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--forum-red)]"
+                title="Publicaciones recientes"
+              />
+            )}
           </button>
 
-          {faculties.map((f) => (
-            <button
-              key={f.id}
-              onClick={() => setActiveFacultyId(f.id)}
-              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold transition-all ${
-                activeFacultyId === f.id
-                  ? 'bg-brand text-white shadow-xs'
-                  : 'bg-transparent text-stone-700 hover:bg-subtle dark:text-stone-300'
-              }`}
-            >
-              <span className="flex items-center gap-2 truncate">
-                <GraduationCap size={15} className="shrink-0" />
-                {localizedName(f, i18n.language)}
-                {recentActivityMap[f.id] && activeFacultyId !== f.id && (
+          <div className="forum-line my-2 border-t" aria-hidden />
+
+          {faculties.map((f) => {
+            const isActive = activeFacultyId === f.id
+            return (
+              <button
+                key={f.id}
+                type="button"
+                data-active={isActive || undefined}
+                onClick={() => setActiveFacultyId(f.id)}
+                className="forum-nav-item flex h-9 shrink-0 cursor-pointer items-center justify-between gap-2 rounded-xl px-3 text-left text-[13.5px] font-medium"
+              >
+                <span className="truncate">{shortFacultyName(f, i18n.language)}</span>
+                {recentActivityMap[f.id] && !isActive && (
                   <span
-                    className="h-2 w-2 shrink-0 rounded-full bg-brand animate-pulse"
+                    className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--forum-red)]"
                     title="Publicaciones recientes"
                   />
                 )}
-              </span>
-              <ChevronRight size={14} className="opacity-50" />
-            </button>
-          ))}
-        </div>
-      </div>
+              </button>
+            )
+          })}
+        </nav>
+      </aside>
 
-      {/* ── BARRA SELECTORA DE CANAL EN MÓVIL (Reemplazo de Píldoras Cortadas) ── */}
-      <div className="flex items-center justify-between gap-2 border-b border-warm bg-card p-3 lg:hidden">
-        <button
-          type="button"
-          onClick={() => setChannelDrawerOpen(true)}
-          className="flex flex-1 cursor-pointer items-center justify-between rounded-2xl border border-[#E6E0D5] bg-sheet px-3.5 py-2.5 text-xs font-semibold text-stone-900 shadow-xs transition-all hover:bg-subtle dark:border-white/[0.07] dark:text-stone-100"
-        >
-          <div className="flex min-w-0 items-center gap-2">
-            {activeFacultyId === null ? (
-              <Megaphone size={16} className="shrink-0 text-brand" />
+      {/* Columna principal */}
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto pb-12">
+          <div className="mx-auto w-full max-w-3xl px-5 pt-6 sm:px-8 sm:pt-8">
+            {/* Cabecera limpia compartida con Avisos y /admin */}
+            <header className="forum-line mb-1 border-b">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0 flex-1">
+                  {/* En móvil el título mismo abre el selector de canal (un solo gesto) */}
+                  <button
+                    type="button"
+                    onClick={() => setChannelDrawerOpen(true)}
+                    aria-haspopup="dialog"
+                    className="group -ml-1.5 flex max-w-full cursor-pointer items-center gap-1.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-[var(--forum-wash)] lg:hidden"
+                  >
+                    <h1 className="forum-heading m-0 truncate text-[1.65rem]">
+                      {activeChannelName}
+                    </h1>
+                    {recentActivityMap[activeFacultyId || 'general'] && (
+                      <span
+                        className="h-2 w-2 shrink-0 rounded-full bg-[var(--forum-red)]"
+                        title="Hilo nuevo reciente"
+                      />
+                    )}
+                    <ChevronDown size={18} className="forum-quiet shrink-0" aria-hidden />
+                  </button>
+
+                  <h1 className="forum-heading m-0 hidden text-[clamp(1.75rem,3vw,2.15rem)] lg:block">
+                    {activeFullName}
+                  </h1>
+
+                  <p className="forum-quiet mt-1.5 max-w-[54ch] text-[14px] leading-relaxed">
+                    {t('forum.desc', 'Foro comunitario para debatir, informar y consultar.')}
+                  </p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={handleCreateClick}
+                  className="forum-btn-primary ui-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-4 text-[13px]"
+                >
+                  <Plus size={15} strokeWidth={2.2} aria-hidden />
+                  <span>{t('forum.createThread', 'Crear hilo')}</span>
+                </button>
+              </div>
+
+              {/* Pestañas de orden integradas en la línea editorial (igual que Avisos) */}
+              <div
+                role="group"
+                aria-label={t('forum.sortLabel', 'Ordenar hilos')}
+                className="-mb-px mt-4 flex items-center gap-6"
+              >
+                <button
+                  type="button"
+                  aria-pressed={sortBy === 'recent'}
+                  onClick={() => setSortBy('recent')}
+                  className="forum-tab"
+                >
+                  {t('forum.sortByRecent', 'Más recientes')}
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={sortBy === 'top'}
+                  onClick={() => setSortBy('top')}
+                  className="forum-tab"
+                >
+                  {t('forum.sortByTop', 'Más votados')}
+                </button>
+              </div>
+            </header>
+
+            {/* Listado abierto separado por líneas finas */}
+            {isLoading ? (
+              <div className="forum-quiet flex h-56 items-center justify-center text-sm font-medium">
+                {t('common.loading')}
+              </div>
+            ) : error ? (
+              <div className="flex h-56 items-center justify-center text-sm font-medium text-[var(--forum-red)]">
+                {t('common.error')}
+              </div>
+            ) : threads.length === 0 ? (
+              <div className="mx-auto mt-10 flex max-w-sm flex-col items-center gap-2 py-12 text-center">
+                <MessagesSquare
+                  size={34}
+                  strokeWidth={1.4}
+                  className="forum-quiet opacity-50"
+                  aria-hidden
+                />
+                <h3 className="m-0 mt-2 text-base font-semibold tracking-[-0.015em]">
+                  {t('forum.noThreadsTitle', 'No hay hilos aún')}
+                </h3>
+                <p className="forum-quiet m-0 text-sm leading-relaxed">
+                  {t(
+                    'forum.noThreadsDesc',
+                    '¡Sé el primero en iniciar la conversación publicando una pregunta o anuncio!',
+                  )}
+                </p>
+              </div>
             ) : (
-              <GraduationCap size={16} className="shrink-0 text-brand" />
+              <div className="divide-y divide-[var(--forum-line)]">
+                {threads.map((thread) => (
+                  <ThreadRow
+                    key={thread.id}
+                    thread={thread}
+                    showFaculty={activeFacultyId === null}
+                    onSelect={setSelectedThreadId}
+                  />
+                ))}
+              </div>
             )}
-            <span className="truncate text-[13px]">{activeChannelName}</span>
-            {recentActivityMap[activeFacultyId || 'general'] && (
-              <span
-                className="h-2 w-2 shrink-0 rounded-full bg-brand animate-pulse"
-                title="Hilo nuevo reciente"
-              />
-            )}
           </div>
-          <div className="ml-2 flex shrink-0 items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400">
-            <span>Cambiar foro</span>
-            <ChevronDown size={14} />
-          </div>
-        </button>
-      </div>
-
-      {/* ── SECCIÓN CENTRAL: Listado de Hilos ── */}
-      <div className="flex h-full flex-1 flex-col overflow-hidden">
-        {/* Header / HUD */}
-        <div className="flex flex-col justify-between gap-3 border-b border-warm bg-white p-3.5 sm:p-5 lg:flex-row lg:items-center dark:bg-[#1E222D]/30">
-          <div>
-            <h1 className="hidden items-center gap-2 text-xl font-bold tracking-tight text-stone-900 sm:text-2xl lg:flex dark:text-stone-100">
-              <MessagesSquare className="text-brand" />
-              {activeChannelName}
-            </h1>
-            <p className="text-xs font-medium text-stone-500 dark:text-stone-400">
-              {t('forum.desc', 'Foro comunitario para debatir, informar y consultar.')}
-            </p>
-          </div>
-
-          <div className="flex w-full items-center justify-between gap-2.5 lg:w-auto lg:justify-end">
-            {/* Sort Dropdown (CustomSelect Capsule Button) */}
-            <CustomSelect
-              options={[
-                {
-                  value: 'recent',
-                  label: t('forum.sortByRecent', 'Más Recientes'),
-                  icon: <SlidersHorizontal size={13} className="text-stone-400" />,
-                },
-                {
-                  value: 'top',
-                  label: t('forum.sortByTop', 'Más Votados'),
-                  icon: <SlidersHorizontal size={13} className="text-stone-400" />,
-                },
-              ]}
-              value={sortBy}
-              onChange={(val) => setSortBy(val as 'recent' | 'top')}
-              buttonClassName="!rounded-2xl !h-9 !px-3.5 !py-0 !border-[#E6E0D5] dark:!border-white/[0.07] !bg-card text-xs font-semibold text-stone-700 dark:text-stone-200"
-            />
-
-            {/* Create Thread Button */}
-            <button
-              onClick={handleCreateClick}
-              className="flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 rounded-2xl bg-brand px-4 text-xs font-semibold text-white shadow-xs transition-all hover:bg-[#a8242f] active:scale-95 dark:hover:bg-[#c22b38]"
-            >
-              <Plus size={15} />
-              {t('forum.createThread', 'Crear Hilo')}
-            </button>
-          </div>
-        </div>
-
-        {/* Content list */}
-        <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4 sm:p-6">
-          {isLoading ? (
-            <div className="flex h-64 items-center justify-center text-sm font-semibold text-stone-500">
-              {t('common.loading')}
-            </div>
-          ) : error ? (
-            <div className="flex h-64 items-center justify-center text-sm font-semibold text-red-500">
-              {t('common.error')}
-            </div>
-          ) : threads.length === 0 ? (
-            <div className="mx-auto mt-12 flex max-w-md flex-col items-center gap-2 rounded-3xl border border-[#E6E0D5] bg-card p-12 text-center text-stone-400 shadow-xs dark:border-white/[0.07] dark:text-stone-500">
-              <MessagesSquare
-                size={40}
-                strokeWidth={1.5}
-                className="text-stone-300 dark:text-stone-600"
-              />
-              <h3 className="mt-2 font-bold text-stone-700 dark:text-stone-300">
-                {t('forum.noThreadsTitle', 'No hay hilos aún')}
-              </h3>
-              <p className="text-xs">
-                {t(
-                  'forum.noThreadsDesc',
-                  '¡Sé el primero en iniciar la conversación publicando una pregunta o anuncio!',
-                )}
-              </p>
-            </div>
-          ) : (
-            <div className="grid max-w-4xl grid-cols-1 gap-4">
-              {threads.map((thread) => (
-                <ThreadCard key={thread.id} thread={thread} onSelect={setSelectedThreadId} />
-              ))}
-            </div>
-          )}
         </div>
       </div>
 
@@ -497,83 +493,83 @@ export function ForumPage() {
       />
       {selectedThreadId && <ThreadDetailModal threadId={selectedThreadId} onClose={closeThread} />}
 
-      {/* ── MODAL SELECTOR DE CANALES EN MÓVIL ── */}
+      {/* Selector de canales en móvil */}
       <Dialog
         open={channelDrawerOpen}
         onOpenChange={setChannelDrawerOpen}
-        title={t('forum.selectChannel', 'Seleccionar Foro / Facultad')}
-        contentClassName="!bg-card border border-[#E6E0D5] dark:border-white/[0.07] flex flex-col max-h-[85dvh] sm:max-w-md rounded-3xl"
+        title={t('forum.selectChannel', 'Canales')}
+        contentClassName="forum-shell !bg-[var(--forum-paper)] !border-[var(--forum-line)] flex flex-col max-h-[85dvh] sm:max-w-md rounded-3xl"
       >
-        <div className="flex flex-col gap-3 py-2">
-          {/* Buscador de Canales */}
+        <div className="flex flex-col gap-3">
           <div className="relative flex items-center">
-            <Search size={15} className="absolute left-3 text-stone-500" aria-hidden="true" />
+            <Search
+              size={15}
+              className="forum-quiet pointer-events-none absolute left-3.5"
+              aria-hidden="true"
+            />
             <input
               type="text"
               value={channelSearch}
               onChange={(e) => setChannelSearch(e.target.value)}
               placeholder={t('map.searchFaculty', 'Buscar facultad…')}
               aria-label={t('map.searchFaculty', 'Buscar facultad…')}
-              className="w-full rounded-2xl border border-[#E6E0D5] bg-sheet py-2.5 pl-9 pr-3 text-xs font-medium text-stone-900 placeholder:text-stone-400 transition-all focus:border-brand dark:border-white/[0.07] dark:text-stone-100"
+              className="forum-input h-10 rounded-full pl-10 pr-4 text-[13px]"
             />
           </div>
 
-          {/* Lista de Canales / Facultades */}
-          <div className="flex max-h-[55dvh] flex-col gap-1 overflow-y-auto pr-1">
-            {/* Tablón General */}
-            <button
-              onClick={() => {
-                setActiveFacultyId(null)
-                setChannelDrawerOpen(false)
-              }}
-              className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-3 text-left text-xs font-semibold transition-all ${
-                activeFacultyId === null
-                  ? 'bg-brand text-white shadow-xs'
-                  : 'bg-sheet text-stone-800 hover:bg-subtle dark:text-stone-200'
-              }`}
-            >
-              <span className="flex items-center gap-2 font-bold text-[13px]">
-                <Megaphone size={16} /> Tablón General
-              </span>
-              {recentActivityMap['general'] && activeFacultyId !== null && (
-                <span
-                  className="h-2.5 w-2.5 rounded-full bg-brand animate-pulse"
-                  title="Hilo nuevo"
-                />
-              )}
-            </button>
+          <ul className="m-0 flex max-h-[55dvh] list-none flex-col divide-y divide-[var(--forum-line)] overflow-y-auto p-0">
+            <li>
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveFacultyId(null)
+                  setChannelDrawerOpen(false)
+                }}
+                className="forum-row flex w-full cursor-pointer items-center justify-between gap-2 px-2 py-3 text-left text-[14.5px]"
+              >
+                <span className={activeFacultyId === null ? 'font-semibold' : 'font-medium'}>
+                  {t('forum.generalTab', 'Tablón General')}
+                </span>
+                <span className="flex items-center gap-2">
+                  {recentActivityMap['general'] && activeFacultyId !== null && (
+                    <span className="h-2 w-2 rounded-full bg-[var(--forum-red)]" />
+                  )}
+                  {activeFacultyId === null && (
+                    <Check size={16} className="text-[var(--forum-red)]" aria-hidden />
+                  )}
+                </span>
+              </button>
+            </li>
 
-            {/* Facultades */}
             {filteredFaculties.map((f: Faculty) => {
               const isActive = activeFacultyId === f.id
               const hasNew = recentActivityMap[f.id]
               return (
-                <button
-                  key={f.id}
-                  onClick={() => {
-                    setActiveFacultyId(f.id)
-                    setChannelDrawerOpen(false)
-                  }}
-                  className={`flex w-full cursor-pointer items-center justify-between gap-2 rounded-2xl px-3.5 py-3 text-left text-xs font-semibold transition-all ${
-                    isActive
-                      ? 'bg-brand text-white shadow-xs'
-                      : 'bg-sheet text-stone-800 hover:bg-subtle dark:text-stone-200'
-                  }`}
-                >
-                  <span className="flex items-center gap-2 truncate font-semibold text-[12.5px]">
-                    <GraduationCap size={16} className="shrink-0" />{' '}
-                    {localizedName(f, i18n.language)}
-                  </span>
-                  {hasNew && !isActive && (
-                    <span
-                      className="h-2.5 w-2.5 shrink-0 rounded-full bg-brand animate-pulse"
-                      title="Hilo nuevo"
-                    />
-                  )}
-                </button>
+                <li key={f.id}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setActiveFacultyId(f.id)
+                      setChannelDrawerOpen(false)
+                    }}
+                    className="forum-row flex w-full cursor-pointer items-center justify-between gap-2 px-2 py-3 text-left text-[14.5px]"
+                  >
+                    <span className={`truncate ${isActive ? 'font-semibold' : 'font-medium'}`}>
+                      {shortFacultyName(f, i18n.language)}
+                    </span>
+                    <span className="flex shrink-0 items-center gap-2">
+                      {hasNew && !isActive && (
+                        <span className="h-2 w-2 rounded-full bg-[var(--forum-red)]" />
+                      )}
+                      {isActive && (
+                        <Check size={16} className="text-[var(--forum-red)]" aria-hidden />
+                      )}
+                    </span>
+                  </button>
+                </li>
               )
             })}
-          </div>
+          </ul>
         </div>
       </Dialog>
     </div>

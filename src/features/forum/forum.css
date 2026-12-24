@@ -1,0 +1,158 @@
+/* Mismo lenguaje de papel, tinta y rojo UDP que Avisos (inbox.css) y /admin. */
+.forum-shell {
+  --forum-paper: #fafaf9;
+  --forum-surface: #ffffff;
+  --forum-wash: rgba(25, 26, 32, 0.05);
+  --forum-ink: #171719;
+  --forum-quiet: #59595d;
+  --forum-line: rgba(25, 26, 32, 0.1);
+  --forum-red: #c62030;
+  --forum-red-solid: #c62030;
+  --forum-red-soft: rgba(198, 32, 48, 0.08);
+  color: var(--forum-ink);
+  background: var(--forum-paper);
+}
+
+.dark .forum-shell {
+  --forum-paper: #151820;
+  --forum-surface: #1b1f29;
+  --forum-wash: rgba(255, 255, 255, 0.06);
+  --forum-ink: #f5f5f4;
+  --forum-quiet: #a8acb6;
+  --forum-line: rgba(255, 255, 255, 0.1);
+  --forum-red: #ff666e;
+  --forum-red-solid: #c81e2d;
+  --forum-red-soft: rgba(255, 102, 110, 0.14);
+}
+
+@layer components {
+  .forum-heading {
+    color: var(--forum-ink);
+    font-weight: 600;
+    letter-spacing: -0.035em;
+    line-height: 1.12;
+  }
+
+  .forum-quiet {
+    color: var(--forum-quiet);
+  }
+
+  .forum-line {
+    border-color: var(--forum-line);
+  }
+
+  .forum-label {
+    color: var(--forum-quiet);
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: -0.005em;
+  }
+
+  .forum-input {
+    width: 100%;
+    border-radius: 14px;
+    border: 1px solid var(--forum-line);
+    background: var(--forum-surface);
+    color: var(--forum-ink);
+    transition: border-color 150ms ease, background-color 150ms ease;
+  }
+
+  .forum-input::placeholder {
+    color: var(--forum-quiet);
+    opacity: 0.72;
+  }
+
+  .forum-input:focus {
+    outline: none;
+    border-color: var(--forum-red);
+  }
+
+  .forum-nav-item {
+    color: var(--forum-quiet);
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .forum-nav-item:hover {
+    background: var(--forum-wash);
+    color: var(--forum-ink);
+  }
+
+  .forum-nav-item[data-active='true'] {
+    background: var(--forum-red-solid);
+    color: #ffffff;
+  }
+
+  .forum-tab {
+    position: relative;
+    height: 40px;
+    display: inline-flex;
+    align-items: center;
+    color: var(--forum-quiet);
+    font-size: 13px;
+    font-weight: 550;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 150ms ease;
+  }
+
+  .forum-tab:hover {
+    color: var(--forum-ink);
+  }
+
+  .forum-tab[aria-pressed='true'] {
+    color: var(--forum-ink);
+    font-weight: 680;
+    box-shadow: inset 0 -2px 0 var(--forum-red);
+  }
+
+  .forum-icon-btn {
+    width: 38px;
+    height: 38px;
+    display: grid;
+    place-items: center;
+    border-radius: 999px;
+    color: var(--forum-quiet);
+    cursor: pointer;
+    transition: background-color 150ms ease, color 150ms ease;
+  }
+
+  .forum-icon-btn:hover {
+    background: var(--forum-wash);
+    color: var(--forum-ink);
+  }
+
+  .forum-btn-primary {
+    background: var(--forum-red-solid);
+    color: #ffffff;
+    border-radius: 999px;
+    font-weight: 600;
+    transition: opacity 150ms ease, transform 120ms ease;
+  }
+
+  .forum-btn-primary:hover:not(:disabled) {
+    opacity: 0.9;
+  }
+
+  .forum-btn-ghost {
+    border: 1px solid var(--forum-line);
+    background: var(--forum-surface);
+    color: var(--forum-ink);
+    border-radius: 999px;
+    font-weight: 600;
+    transition: background-color 150ms ease, border-color 150ms ease;
+  }
+
+  .forum-btn-ghost:hover:not(:disabled) {
+    background: var(--forum-wash);
+  }
+
+  .forum-row {
+    transition: background-color 150ms ease;
+  }
+
+  @media (hover: hover) {
+    .forum-row:hover {
+      background: var(--forum-wash);
+    }
+  }
+}
