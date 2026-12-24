@@ -168,7 +168,9 @@ el premio y devuelve un plazo; las insignias no se retiran.
 
 `protect_pin_sensitive_fields` limita al autor no moderador: conserva campos
 administrados como tipo, permanencia, oficialidad, autoría y contadores fuera
-de la RPC de voto. La categoría de un permanente no puede cambiarse.
+de la RPC de voto. La categoría de un permanente no puede cambiarse y, en un
+`place` pendiente, tampoco puede cambiarse a una categoría fuera de la lista
+permitida (como `entrada`).
 Un autor de evento puede cambiar `ends_at` y `expires_at` juntos bajo las
 condiciones de la función; no vaciar la fecha para volverlo eterno.
 `floor` y `room_code` son editables: cambiar la planta libera `area_id`,

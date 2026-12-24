@@ -209,3 +209,64 @@ $fn$;
 
 revoke execute on function public.verify_and_make_permanent(uuid, text) from public, anon;
 grant execute on function public.verify_and_make_permanent(uuid, text) to authenticated, service_role;
+
+-- Cierra el desvío por UPDATE directo: sin esto, un estudiante podía crear un
+-- `place` permitido (ej. `sala`) y luego hacer PATCH a `category_id = 'entrada'`
+-- o cualquier categoría fuera de la lista mientras is_permanent fuera false.
+create or replace function public.protect_pin_sensitive_fields()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+begin
+  if public.user_role() not in ('moderator', 'admin') then
+    -- Campos que el autor no decide nunca.
+    new.is_permanent := old.is_permanent;
+    new.verifier_entity_name := old.verifier_entity_name;
+    new.is_official := old.is_official;
+    new.official_entity_name := old.official_entity_name;
+    new.type := old.type;
+    new.creator_id := old.creator_id;
+    new.reports := old.reports;
+    new.building_id := old.building_id;
+
+    if new.floor is distinct from old.floor then
+      new.area_id := null;
+    else
+      new.area_id := old.area_id;
+    end if;
+
+    if old.is_permanent and new.category_id is distinct from old.category_id then
+      raise exception 'No puedes cambiar la categoría de un pin verificado.';
+    end if;
+
+    if old.type = 'place'
+       and not old.is_permanent
+       and new.category_id is distinct from old.category_id
+       and (
+         new.category_id is null
+         or new.category_id not in (
+           'sala', 'computacion', 'casino', 'ascensor', 'escalera', 'rampa'
+         )
+       ) then
+      raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador.';
+    end if;
+
+    if new.expires_at is distinct from old.expires_at then
+      if old.is_permanent
+         or old.type <> 'event'
+         or new.expires_at is null
+         or new.expires_at is distinct from new.ends_at then
+        new.expires_at := old.expires_at;
+      end if;
+    end if;
+
+    if current_setting('udpmap.vote_rpc', true) is distinct from 'on' then
+      new.votes_up := old.votes_up;
+      new.votes_down := old.votes_down;
+    end if;
+  end if;
+  return new;
+end;
+$fn$;

@@ -863,6 +863,20 @@ begin
       raise exception 'No puedes cambiar la categoría de un pin verificado.';
     end if;
 
+    -- Impide que el autor cambie un `place` sugerido a una categoría reservada
+    -- (p. ej. `entrada`) mediante UPDATE directo mientras sigue pendiente.
+    if old.type = 'place'
+       and not old.is_permanent
+       and new.category_id is distinct from old.category_id
+       and (
+         new.category_id is null
+         or new.category_id not in (
+           'sala', 'computacion', 'casino', 'ascensor', 'escalera', 'rampa'
+         )
+       ) then
+      raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador.';
+    end if;
+
     -- Un evento tiene dos fechas: ends_at, que ve el usuario, y expires_at, que
     -- decide si el pin sigue vivo. El autor puede mover la suya mientras las dos
     -- vayan juntas. Se exige que no sea null para que nadie deje su evento
