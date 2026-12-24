@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { MapPinOff, ShieldCheck, Trash2 } from 'lucide-react'
 import type { Pin, PinType } from '@/shared/types/database'
@@ -8,7 +9,10 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { categoryById } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
-import { AdminEmpty, AdminLoading, AdminScreen } from './AdminScreen'
+import { AdminEmpty, AdminLoading, AdminScreen, AdminTabs } from './AdminScreen'
+import { FacultiesPanel } from './FacultiesPanel'
+
+type ContentTab = 'pins' | 'faculties'
 
 const TYPE_OPTIONS: readonly { value: PinType | 'all'; label: string }[] = [
   { value: 'all', label: 'Todo' },
@@ -25,6 +29,12 @@ const TYPE_LABEL: Record<PinType, string> = {
 
 export function ContentPanel() {
   const { t } = useTranslation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: ContentTab = searchParams.get('tab') === 'facultades' ? 'faculties' : 'pins'
+  const setTab = (next: ContentTab) => {
+    setSearchParams(next === 'faculties' ? { tab: 'facultades' } : {}, { replace: true })
+  }
+
   const queryClient = useQueryClient()
   const showToast = useUIStore((s) => s.showToast)
   const faculties = useFaculties()
@@ -34,6 +44,7 @@ export function ContentPanel() {
   const { data: pins = [], isLoading } = useQuery({
     queryKey: ['admin', 'pins', typeFilter],
     queryFn: () => fetchAdminPins({ type: typeFilter }),
+    enabled: tab === 'pins',
   })
 
   const deleteMutation = useMutation({
@@ -54,8 +65,23 @@ export function ContentPanel() {
       title={t('admin.sections.content')}
       description={t('admin.sections.contentHint')}
       width="narrow"
+      tabs={
+        <AdminTabs<ContentTab>
+          ariaLabel={t('admin.sections.content')}
+          active={tab}
+          onChange={setTab}
+          items={[
+            { id: 'pins', label: t('admin.tabPins', 'Pines') },
+            { id: 'faculties', label: t('admin.tabFaculties', 'Facultades') },
+          ]}
+        />
+      }
     >
-      <div
+      {tab === 'faculties' ? (
+        <FacultiesPanel embedded />
+      ) : (
+        <>
+          <div
         role="group"
         aria-label={t('admin.filterByType')}
         className="mb-6 flex flex-wrap gap-1.5"
@@ -159,6 +185,8 @@ export function ContentPanel() {
           confirmText={deleteMutation.isPending ? 'Eliminando…' : 'Eliminar'}
           onConfirm={() => deleteMutation.mutate(pendingDelete.id)}
         />
+      )}
+        </>
       )}
     </AdminScreen>
   )

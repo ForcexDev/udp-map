@@ -1,9 +1,7 @@
 import {
-  Activity,
   Building2,
   LayoutDashboard,
   Megaphone,
-  MapPin,
   PenTool,
   Settings,
   ShieldAlert,
@@ -25,6 +23,8 @@ import {
 // (Denuncias), y al final las herramientas.
 // ─────────────────────────────────────────────────────────────────────────────
 
+export type AdminSectionGroup = 'daily' | 'community' | 'system'
+
 export interface AdminSection {
   /** Ruta absoluta. `end` marca la que solo casa exacta. */
   to: string
@@ -32,68 +32,82 @@ export interface AdminSection {
   labelKey: string
   /** Se enseña bajo el título de la sección: para qué sirve esta pantalla. */
   descriptionKey: string
+  group: AdminSectionGroup
   icon: LucideIcon
   /** Trazar polígonos pide ratón. La lista lo dice en vez de dejar que alguien
    *  lo descubra abriendo una pantalla vacía en el teléfono. */
   desktopOnly?: boolean
 }
 
+export const ADMIN_SECTION_GROUPS: ReadonlyArray<{
+  id: AdminSectionGroup
+  labelKey: string
+  fallback: string
+}> = [
+  { id: 'daily', labelKey: 'admin.groupDaily', fallback: 'Día a día' },
+  { id: 'community', labelKey: 'admin.groupCommunity', fallback: 'Comunidad y mapa' },
+  { id: 'system', labelKey: 'admin.groupSystem', fallback: 'Sistema' },
+]
+
+/** Accesos directos de la barra inferior en móvil (el resto queda en «Más»). */
+export const MOBILE_PRIMARY_PATHS: readonly string[] = [
+  '/admin',
+  '/admin/moderacion',
+  '/admin/usuarios',
+  '/admin/difusion',
+]
+
 export const ADMIN_SECTIONS: AdminSection[] = [
   {
     to: '/admin',
     end: true,
+    group: 'daily',
     labelKey: 'admin.sections.dashboard',
     descriptionKey: 'admin.sections.dashboardHint',
     icon: LayoutDashboard,
   },
   {
     to: '/admin/moderacion',
+    group: 'daily',
     labelKey: 'admin.sections.reports',
     descriptionKey: 'admin.sections.reportsHint',
     icon: ShieldAlert,
   },
   {
+    to: '/admin/difusion',
+    group: 'daily',
+    labelKey: 'admin.sections.broadcast',
+    descriptionKey: 'admin.sections.broadcastHint',
+    icon: Megaphone,
+  },
+  {
     to: '/admin/usuarios',
+    group: 'community',
     labelKey: 'admin.sections.users',
     descriptionKey: 'admin.sections.usersHint',
     icon: Users,
   },
   {
     to: '/admin/contenido',
+    group: 'community',
     labelKey: 'admin.sections.content',
     descriptionKey: 'admin.sections.contentHint',
-    icon: MapPin,
-  },
-  {
-    to: '/admin/facultades',
-    labelKey: 'admin.sections.faculties',
-    descriptionKey: 'admin.sections.facultiesHint',
     icon: Building2,
   },
   {
-    to: '/admin/difusion',
-    labelKey: 'admin.sections.broadcast',
-    descriptionKey: 'admin.sections.broadcastHint',
-    icon: Megaphone,
-  },
-  {
-    to: '/admin/actividad',
-    labelKey: 'admin.sections.activity',
-    descriptionKey: 'admin.sections.activityHint',
-    icon: Activity,
+    to: '/admin/ajustes',
+    group: 'system',
+    labelKey: 'admin.sections.settings',
+    descriptionKey: 'admin.sections.settingsHint',
+    icon: Settings,
   },
   {
     to: '/admin/mapeo',
+    group: 'system',
     labelKey: 'admin.sections.mapping',
     descriptionKey: 'admin.sections.mappingHint',
     icon: PenTool,
     desktopOnly: true,
-  },
-  {
-    to: '/admin/ajustes',
-    labelKey: 'admin.sections.settings',
-    descriptionKey: 'admin.sections.settingsHint',
-    icon: Settings,
   },
 ]
 

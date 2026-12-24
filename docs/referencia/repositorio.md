@@ -21,13 +21,13 @@ push por encima de las rutas; `Layout` organiza navegación pública y modales.
 | `/foro`             | `ForumPage` e hilos                                        |
 | `/perfil`           | `profile/pages/ProfilePage`                                |
 | `/moderacion`       | `LegacyModerationRedirect` conserva `?report=` al reenviar |
-| `/admin`            | `AdminLayout` y `DashboardPanel`                           |
-| `/admin/moderacion` | `ReportsPanel` y avisos del equipo                         |
+| `/admin`            | `AdminLayout` y `DashboardPanel` (pestañas Estado y Actividad) |
+| `/admin/moderacion` | `ReportsPanel` (Revisión) y avisos del equipo              |
 | `/admin/usuarios`   | `UsersPanel` y capacidades                                 |
-| `/admin/contenido`  | `ContentPanel`                                             |
-| `/admin/facultades` | `FacultiesPanel`                                           |
+| `/admin/contenido`  | `ContentPanel` (pestañas Pines y Facultades)               |
+| `/admin/facultades` | Redirige a `/admin/contenido?tab=facultades`               |
 | `/admin/difusion`   | `BroadcastPanel`                                           |
-| `/admin/actividad`  | `ActivityLogPanel`                                         |
+| `/admin/actividad`  | Redirige a `/admin?tab=actividad`                          |
 | `/admin/mapeo`      | `MappingPage`                                              |
 | `/admin/ajustes`    | `SettingsPanel`                                            |
 
@@ -429,9 +429,13 @@ bienvenida) para probar sobre `/mapa` sin modificar el perfil ni la base;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque
 parte de su alcance aún no se aplica a todas las RPC/interfaz.
 El diseño editorial de `/admin` vive en `admin/admin.css` (ámbito `.admin-shell`,
-papel/tinta y `DM Sans Variable` compartidos con la bienvenida); `AdminLayout`
-muestra navegación lateral en escritorio (`lg+`) y la oculta en `/admin/mapeo`
-para preservar el ancho del lienzo.
+papel/tinta y `DM Sans Variable` compartidos con la bienvenida, con acento rojo
+UDP en navegación y métricas clave); `AdminLayout` agrupa las 7 secciones en
+tres bloques (`Día a día`, `Comunidad y mapa`, `Sistema`) con `Actividad` como
+pestaña de `Resumen`, `Facultades` como pestaña de `Contenido` y `Denuncias`
+renombrado a `Revisión`. Muestra rail lateral en escritorio (`lg+`) y barra
+inferior de 4 accesos + hoja compacta «Más» (3 elementos) en móvil/tablet; ambas
+se ocultan en `/admin/mapeo` para preservar el lienzo.
 El contrato de sesiones y avisos está en [notificaciones](notificaciones.md).
 
 ## Base visual compartida

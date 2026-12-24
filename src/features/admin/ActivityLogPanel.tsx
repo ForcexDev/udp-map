@@ -51,7 +51,7 @@ function dayLabel(date: Date): string {
 
 const dayKey = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`
 
-export function ActivityLogPanel() {
+export function ActivityLogPanel({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation()
   const { data, isLoading, error } = useQuery({
     queryKey: ['admin', 'activity'],
@@ -70,13 +70,7 @@ export function ActivityLogPanel() {
     return [...byDay.values()].sort((a, b) => b.date.getTime() - a.date.getTime())
   }, [data])
 
-  return (
-    <AdminScreen
-      title={t('admin.sections.activity')}
-      description={t('admin.sections.activityHint')}
-      width="narrow"
-    >
-      {isLoading ? (
+  const body = isLoading ? (
         <AdminLoading />
       ) : error ? (
         <AdminError message={t('admin.activityFailed')} />
@@ -158,7 +152,17 @@ export function ActivityLogPanel() {
             ))
           )}
         </div>
-      )}
+      )
+
+  if (embedded) return body
+
+  return (
+    <AdminScreen
+      title={t('admin.sections.activity')}
+      description={t('admin.sections.activityHint')}
+      width="narrow"
+    >
+      {body}
     </AdminScreen>
   )
 }

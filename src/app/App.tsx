@@ -10,9 +10,7 @@ import { DashboardPanel } from '@/features/admin/DashboardPanel'
 import { ReportsPanel } from '@/features/admin/ReportsPanel'
 import { UsersPanel } from '@/features/admin/UsersPanel'
 import { ContentPanel } from '@/features/admin/ContentPanel'
-import { FacultiesPanel } from '@/features/admin/FacultiesPanel'
 import { BroadcastPanel } from '@/features/admin/BroadcastPanel'
-import { ActivityLogPanel } from '@/features/admin/ActivityLogPanel'
 import { SettingsPanel } from '@/features/admin/SettingsPanel'
 import { MappingPage } from '@/features/mapping/MappingPage'
 import { LegacyModerationRedirect } from '@/features/admin/LegacyModerationRedirect'
@@ -68,9 +66,12 @@ export function App() {
           <Route path="moderacion" element={<ReportsPanel />} />
           <Route path="usuarios" element={<UsersPanel />} />
           <Route path="contenido" element={<ContentPanel />} />
-          <Route path="facultades" element={<FacultiesPanel />} />
+          <Route
+            path="facultades"
+            element={<Navigate to="/admin/contenido?tab=facultades" replace />}
+          />
           <Route path="difusion" element={<BroadcastPanel />} />
-          <Route path="actividad" element={<ActivityLogPanel />} />
+          <Route path="actividad" element={<Navigate to="/admin?tab=actividad" replace />} />
           <Route path="mapeo" element={<MappingPage />} />
           <Route path="ajustes" element={<SettingsPanel />} />
         </Route>

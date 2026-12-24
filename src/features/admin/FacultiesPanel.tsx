@@ -15,7 +15,7 @@ import { AdminEmpty, AdminError, AdminLoading, AdminScreen } from './AdminScreen
 
 const CAMPUS_OPTIONS = CAMPUSES.map((c) => ({ value: c.id, label: c.name }))
 
-export function FacultiesPanel() {
+export function FacultiesPanel({ embedded = false }: { embedded?: boolean }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const showToast = useUIStore((s) => s.showToast)
@@ -58,12 +58,8 @@ export function FacultiesPanel() {
 
   const campusName = (id: string) => CAMPUSES.find((c) => c.id === id)?.name ?? id
 
-  return (
-    <AdminScreen
-      title={t('admin.sections.faculties')}
-      description={t('admin.sections.facultiesHint')}
-      width="narrow"
-    >
+  const body = (
+    <>
       {isLoading ? (
         <AdminLoading />
       ) : error ? (
@@ -136,6 +132,18 @@ export function FacultiesPanel() {
         onClose={() => setEditing(null)}
         onSave={(values) => save.mutate(values)}
       />
+    </>
+  )
+
+  if (embedded) return body
+
+  return (
+    <AdminScreen
+      title={t('admin.sections.faculties')}
+      description={t('admin.sections.facultiesHint')}
+      width="narrow"
+    >
+      {body}
     </AdminScreen>
   )
 }

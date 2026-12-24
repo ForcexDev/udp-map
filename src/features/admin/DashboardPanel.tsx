@@ -1,12 +1,31 @@
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { Link } from 'react-router-dom'
-import { ArrowRight, Building2, PenTool, ShieldAlert } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import {
+  ArrowRight,
+  Building2,
+  CheckCircle2,
+  MapPin,
+  Megaphone,
+  PenTool,
+  ShieldAlert,
+  Users,
+} from 'lucide-react'
 import { fetchDashboardStats } from './api'
-import { AdminError, AdminLoading, AdminScreen } from './AdminScreen'
+import { AdminError, AdminLoading, AdminScreen, AdminTabs } from './AdminScreen'
+import { ActivityLogPanel } from './ActivityLogPanel'
+
+type DashboardTab = 'overview' | 'activity'
 
 export function DashboardPanel() {
   const { t } = useTranslation()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: DashboardTab = searchParams.get('tab') === 'actividad' ? 'activity' : 'overview'
+
+  const setTab = (next: DashboardTab) => {
+    setSearchParams(next === 'activity' ? { tab: 'actividad' } : {}, { replace: true })
+  }
+
   const {
     data: stats,
     isLoading,
@@ -20,15 +39,29 @@ export function DashboardPanel() {
     <AdminScreen
       title={t('admin.sections.dashboard')}
       description={t('admin.sections.dashboardHint')}
+      width={tab === 'activity' ? 'narrow' : 'wide'}
+      tabs={
+        <AdminTabs<DashboardTab>
+          ariaLabel={t('admin.sections.dashboard')}
+          active={tab}
+          onChange={setTab}
+          items={[
+            { id: 'overview', label: t('admin.tabOverview', 'Estado') },
+            { id: 'activity', label: t('admin.tabActivity', 'Actividad') },
+          ]}
+        />
+      }
     >
-      {isLoading ? (
+      {tab === 'activity' ? (
+        <ActivityLogPanel embedded />
+      ) : isLoading ? (
         <AdminLoading />
       ) : error || !stats ? (
         <AdminError message={t('admin.statsFailed')} />
       ) : (
-        <div className="flex flex-col gap-10">
-          {/* Alerta accionable: solo aparece cuando hay denuncias por revisar. */}
-          {stats.pendingReports > 0 && (
+        <div className="flex flex-col gap-9">
+          {/* Estado de moderación: siempre visible para confirmar si hay trabajo */}
+          {stats.pendingReports > 0 ? (
             <Link
               to="/admin/moderacion"
               className="group flex items-center gap-4 rounded-2xl border border-[var(--admin-red)]/35 bg-[var(--admin-red-soft)] px-5 py-4 transition-opacity hover:opacity-90 ui-press"
@@ -40,7 +73,7 @@ export function DashboardPanel() {
                 aria-hidden
               />
               <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold tracking-[-0.015em]">
+                <p className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--admin-ink)]">
                   {t('admin.pendingReports', { count: stats.pendingReports })}
                 </p>
                 <p className="admin-muted mt-0.5 text-xs">{t('admin.pendingReportsHint')}</p>
@@ -51,32 +84,79 @@ export function DashboardPanel() {
                 aria-hidden
               />
             </Link>
+          ) : (
+            <Link
+              to="/admin/moderacion"
+              className="admin-surface admin-line admin-row-hover group flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 ui-press"
+            >
+              <CheckCircle2
+                size={18}
+                strokeWidth={2}
+                className="shrink-0 text-emerald-600 dark:text-emerald-400"
+                aria-hidden
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-[14px] font-semibold tracking-[-0.01em]">
+                  {t('admin.allClearTitle', 'Todo al día')}
+                </p>
+                <p className="admin-muted text-xs">
+                  {t('admin.allClearHint', 'Sin denuncias pendientes de revisión.')}
+                </p>
+              </div>
+              <ArrowRight
+                size={15}
+                className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--admin-red)]"
+                aria-hidden
+              />
+            </Link>
           )}
 
-          {/* Comunidad */}
+          {/* Accesos rápidos útiles en teléfono y escritorio */}
+          <section>
+            <h2 className="admin-label mb-2.5">{t('admin.quickActions', 'Acciones rápidas')}</h2>
+            <div className="flex flex-wrap gap-2">
+              <Link
+                to="/admin/difusion"
+                className="inline-flex h-10 items-center gap-2 rounded-full bg-[var(--admin-red-solid)] px-4 text-xs font-semibold text-white transition-opacity hover:opacity-90 ui-press"
+              >
+                <Megaphone size={14} aria-hidden />
+                {t('admin.sections.broadcast')}
+              </Link>
+              <Link
+                to="/admin/usuarios"
+                className="admin-btn-ghost inline-flex h-10 items-center gap-2 px-4 text-xs ui-press"
+              >
+                <Users size={14} aria-hidden />
+                {t('admin.sections.users')}
+              </Link>
+              <Link
+                to="/admin/contenido"
+                className="admin-btn-ghost inline-flex h-10 items-center gap-2 px-4 text-xs ui-press"
+              >
+                <MapPin size={14} aria-hidden />
+                {t('admin.sections.content')}
+              </Link>
+            </div>
+          </section>
+
+          {/* Resumen equilibrado: gap-px elimina costuras sueltas en rejillas 2D */}
           <section>
             <h2 className="admin-label mb-3">{t('admin.community')}</h2>
-            <dl className="admin-line m-0 grid grid-cols-2 divide-x divide-y divide-[var(--admin-line)] border-y sm:grid-cols-3 sm:divide-y-0">
+            <dl
+              className="admin-line m-0 grid grid-cols-2 gap-px border-y sm:grid-cols-3"
+              style={{ background: 'var(--admin-line)' }}
+            >
               <MetricCell
                 label={t('admin.totalUsers')}
                 value={stats.totalUsers}
                 to="/admin/usuarios"
               />
-              <MetricCell label={t('admin.totalKarma')} value={stats.totalKarma} />
               <MetricCell
                 label={t('admin.pushSubscribers')}
                 value={stats.pushSubscribers}
                 hint={t('admin.pushSubscribersHint')}
                 to="/admin/difusion"
-                className="col-span-2 sm:col-span-1"
               />
-            </dl>
-          </section>
-
-          {/* Mapa */}
-          <section>
-            <h2 className="admin-label mb-3">{t('admin.theMap')}</h2>
-            <dl className="admin-line m-0 grid grid-cols-2 divide-x divide-y divide-[var(--admin-line)] border-y sm:grid-cols-3 sm:divide-y-0">
               <MetricCell
                 label={t('admin.activePins')}
                 value={stats.activePins}
@@ -88,18 +168,18 @@ export function DashboardPanel() {
                 value={stats.pinsToday}
                 accent={stats.pinsToday > 0}
               />
-              <MetricCell
-                label={t('admin.upcomingEvents')}
-                value={stats.upcomingEvents}
-                className="col-span-2 sm:col-span-1"
-              />
+              <MetricCell label={t('admin.upcomingEvents')} value={stats.upcomingEvents} />
+              <MetricCell label={t('admin.totalKarma')} value={stats.totalKarma} />
             </dl>
           </section>
 
           {/* Distribución de roles */}
           <section>
             <h2 className="admin-label mb-3">{t('admin.roles')}</h2>
-            <dl className="admin-line m-0 grid grid-cols-2 divide-x divide-y divide-[var(--admin-line)] border-y sm:grid-cols-4 sm:divide-y-0">
+            <dl
+              className="admin-line m-0 grid grid-cols-2 gap-px border-y sm:grid-cols-4"
+              style={{ background: 'var(--admin-line)' }}
+            >
               <RoleCell label={t('admin.students')} value={stats.roleCounts.student} />
               <RoleCell label={t('admin.moderators')} value={stats.roleCounts.moderator} />
               <RoleCell label={t('admin.admins')} value={stats.roleCounts.admin} highlight />
@@ -107,21 +187,22 @@ export function DashboardPanel() {
             </dl>
           </section>
 
-          {/* Accesos rápidos */}
+          {/* Herramientas */}
           <section>
             <h2 className="admin-label mb-3">{t('admin.tools')}</h2>
             <div className="admin-line divide-y divide-[var(--admin-line)] border-y">
+              <ToolRow
+                to="/admin/contenido?tab=facultades"
+                icon={Building2}
+                label={t('admin.facultiesTool')}
+                hint={t('admin.facultiesToolHint')}
+              />
               <ToolRow
                 to="/admin/mapeo"
                 icon={PenTool}
                 label={t('admin.mappingTool')}
                 hint={t('admin.mappingToolHint')}
-              />
-              <ToolRow
-                to="/admin/facultades"
-                icon={Building2}
-                label={t('admin.facultiesTool')}
-                hint={t('admin.facultiesToolHint')}
+                desktopOnly
               />
             </div>
           </section>
@@ -137,29 +218,27 @@ function MetricCell({
   hint,
   to,
   accent = false,
-  className = '',
 }: {
   label: string
   value: number
   hint?: string
   to?: string
   accent?: boolean
-  className?: string
 }) {
   const inner = (
-    <div className="flex flex-col-reverse gap-1.5">
+    <div className="flex h-full flex-col-reverse justify-end gap-1.5">
       <dt className="admin-muted flex items-end justify-between gap-2 text-[13px] font-medium leading-snug">
         <span>{label}</span>
         {to && (
           <ArrowRight
             size={14}
-            className="mb-0.5 shrink-0 opacity-45 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+            className="mb-0.5 shrink-0 text-[var(--admin-red)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
             aria-hidden
           />
         )}
       </dt>
       <dd
-        className={`admin-metric m-0 text-[clamp(2rem,4vw,2.65rem)] ${
+        className={`admin-metric m-0 text-[clamp(1.9rem,4vw,2.55rem)] ${
           accent ? 'text-[var(--admin-red)]' : ''
         }`}
       >
@@ -170,12 +249,12 @@ function MetricCell({
   )
 
   if (!to) {
-    return <div className={`px-4 py-5 first:pl-0 sm:px-6 ${className}`}>{inner}</div>
+    return <div className="bg-[var(--admin-paper)] px-4 py-5 sm:px-6">{inner}</div>
   }
   return (
     <Link
       to={to}
-      className={`admin-row-hover group block px-4 py-5 sm:px-6 ${className}`}
+      className="group block bg-[var(--admin-paper)] px-4 py-5 transition-colors hover:bg-[var(--admin-subtle)] sm:px-6"
     >
       {inner}
     </Link>
@@ -192,11 +271,9 @@ function RoleCell({
   highlight?: boolean
 }) {
   return (
-    <div className="flex flex-col-reverse gap-1 px-4 py-4 sm:px-5">
+    <div className="flex flex-col-reverse gap-1 bg-[var(--admin-paper)] px-4 py-4 sm:px-5">
       <dt className="admin-muted text-xs font-medium">{label}</dt>
-      <dd
-        className={`admin-metric m-0 text-2xl ${highlight ? 'text-[var(--admin-red)]' : ''}`}
-      >
+      <dd className={`admin-metric m-0 text-2xl ${highlight ? 'text-[var(--admin-red)]' : ''}`}>
         {value}
       </dd>
     </div>
@@ -208,15 +285,27 @@ function ToolRow({
   icon: Icon,
   label,
   hint,
+  desktopOnly = false,
 }: {
   to: string
   icon: typeof PenTool
   label: string
   hint: string
+  desktopOnly?: boolean
 }) {
   return (
-    <Link to={to} className="admin-row-hover group flex items-center gap-4 px-2 py-4">
-      <Icon size={18} strokeWidth={1.8} className="admin-muted shrink-0" aria-hidden />
+    <Link
+      to={to}
+      className={`admin-row-hover group flex items-center gap-4 px-2 py-4 ${
+        desktopOnly ? 'opacity-80 lg:opacity-100' : ''
+      }`}
+    >
+      <Icon
+        size={18}
+        strokeWidth={1.8}
+        className="admin-muted shrink-0 transition-colors group-hover:text-[var(--admin-red)]"
+        aria-hidden
+      />
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-semibold tracking-[-0.015em]">{label}</span>
         <span className="admin-muted block text-xs leading-snug">{hint}</span>
