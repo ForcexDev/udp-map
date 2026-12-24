@@ -1,7 +1,7 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router-dom'
-import { ArrowLeft, Download } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, Download } from 'lucide-react'
 import * as Dialog from '@radix-ui/react-dialog'
 import '@fontsource-variable/dm-sans'
 import './walkthrough.css'
@@ -62,16 +62,20 @@ function Walkthrough({ close }: { close: () => void }) {
         'Con tu cuenta UDP puedes publicar con el botón +, comentar y votar.',
       ),
     },
-  ]
-  if (!standalone)
-    slides.push({
+    {
       scene: 'pocket',
       title: t('tutorial.pocket', 'Siempre a mano'),
-      body: t(
-        'tutorial.installBenefit',
-        'Agrega UDP Map a tu pantalla de inicio para abrirlo con un toque.',
-      ),
-    })
+      body: standalone
+        ? t(
+            'tutorial.installedBody',
+            'La app ya está en tu pantalla de inicio, lista para abrirla con un toque.',
+          )
+        : t(
+            'tutorial.installBenefit',
+            'Agrega UDP Map a tu pantalla de inicio para abrirlo con un toque.',
+          ),
+    },
+  ]
 
   const last = step === slides.length - 1
   const { scene, title, body } = slides[step]
@@ -165,8 +169,15 @@ function Walkthrough({ close }: { close: () => void }) {
             <footer className="welcome-footer">
               {last && (
                 <div className="welcome-actions">
-                  {!standalone && (
-                    <Install installed={installed} onAccepted={() => setInstalled(true)} />
+                  {standalone || installed ? (
+                    <p role="status" className="welcome-installed">
+                      <CheckCircle2 size={17} aria-hidden />
+                      {standalone
+                        ? t('tutorial.alreadyInstalled', 'Ya tienes instalada UDP Map')
+                        : t('tutorial.installed', '¡UDP Map instalada en tu dispositivo!')}
+                    </p>
+                  ) : (
+                    <Install onAccepted={() => setInstalled(true)} />
                   )}
                   <button type="button" className="welcome-learn" onClick={practice}>
                     {t('tutorial.learn', 'Aprender a usarlo')}
@@ -201,11 +212,21 @@ function Walkthrough({ close }: { close: () => void }) {
   )
 }
 
-function Install({ installed, onAccepted }: { installed: boolean; onAccepted: () => void }) {
+function Install({ onAccepted }: { onAccepted: () => void }) {
   const { t } = useTranslation()
   const [pending, setPending] = useState(false)
   const [guide, setGuide] = useState(false)
-  const ios = isIOSDevice()
+  const [hasPrompt, setHasPrompt] = useState(() => Boolean(window.__deferredPwaPrompt))
+
+  useEffect(() => {
+    const onPrompt = () => setHasPrompt(true)
+    window.addEventListener('beforeinstallprompt', onPrompt)
+    return () => window.removeEventListener('beforeinstallprompt', onPrompt)
+  }, [])
+
+  // En iOS real no existe beforeinstallprompt; si el navegador sí lo entregó
+  // (p. ej. DevTools en PC emulando iPhone), priorizamos la instalación nativa.
+  const ios = isIOSDevice() && !hasPrompt
   async function install() {
     const prompt = window.__deferredPwaPrompt
     if (!prompt) {
@@ -225,8 +246,6 @@ function Install({ installed, onAccepted }: { installed: boolean; onAccepted: ()
       setPending(false)
     }
   }
-  if (installed)
-    return <p role="status">{t('tutorial.installed', '¡UDP Map instalada en tu dispositivo!')}</p>
   return (
     <>
       <button

@@ -12,6 +12,7 @@ import {
   Trash2,
   TriangleAlert,
   UserCog,
+  UserPen,
   type LucideIcon,
 } from 'lucide-react'
 import type { ActivityAction, ActivityEntry } from './types'
@@ -93,6 +94,12 @@ const LOOKS: Record<ActivityAction, ActionLook> = {
     icon: UserCog,
     fg: 'text-purple-600 dark:text-purple-400',
     bg: 'bg-purple-50 dark:bg-purple-950/30',
+  },
+  profile_updated: {
+    label: 'Perfil editado',
+    icon: UserPen,
+    fg: 'text-sky-600 dark:text-sky-400',
+    bg: 'bg-sky-50 dark:bg-sky-950/30',
   },
   broadcast_sent: {
     label: 'Difusión enviada',

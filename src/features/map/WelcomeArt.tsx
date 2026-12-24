@@ -401,3 +401,34 @@ export function WelcomeArt({ scene }: { scene: SceneName }) {
     </svg>
   )
 }
+
+/** Versión compacta del perrito de la bienvenida para «Sobre nosotros». */
+export function AboutDogArt() {
+  return (
+    <svg
+      className="about-dog-art"
+      viewBox="0 0 240 122"
+      aria-hidden="true"
+      stroke={ink}
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    >
+      <path d="M22 108H218M68 115H136" stroke={mid} />
+      <ellipse cx="122" cy="110" rx="52" ry="4" fill={shade} stroke="none" />
+      <g transform="translate(36 105) scale(.42)">
+        <Tree />
+      </g>
+      <g transform="translate(192 106) scale(.34)">
+        <Tree />
+      </g>
+      <g transform="translate(172 90) scale(.62)">
+        <Pin x={0} y={0} />
+      </g>
+      <g transform="translate(64 13) scale(.96)">
+        <SmilingDog />
+      </g>
+    </svg>
+  )
+}

@@ -85,16 +85,18 @@ describe('Bienvenida del mapa', () => {
     expect(useUIStore.getState().tutorialOpen).toBe(false)
   })
 
-  it('en modo instalado pasa de la quinta lámina directamente a la práctica', () => {
+  it('en modo instalado mantiene la sexta lámina y muestra que ya está instalada', () => {
     const original = window.matchMedia
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
       ...original(query),
       matches: query === '(display-mode: standalone)',
     }))
     mount()
-    click('Tú también construyes el mapa')
-    expect(screen.getByText('Paso 5 de 5')).toBeInTheDocument()
-    expect(screen.queryByText('Instalar UDP Map')).toBeNull()
+    click('Siempre a mano')
+    expect(screen.getByText('Paso 6 de 6')).toBeInTheDocument()
+    expect(heading()).toBe('Siempre a mano')
+    expect(screen.getByRole('status')).toHaveTextContent('Ya tienes instalada UDP Map')
+    expect(screen.queryByRole('button', { name: 'Instalar UDP Map' })).toBeNull()
     click('Aprender a usarlo')
     expect(heading()).toBe('Práctica')
     expect(localStorage.getItem('udpmap.tutorial')).toBe('true')
@@ -108,6 +110,18 @@ describe('Bienvenida del mapa', () => {
     expect(screen.getByRole('status')).toHaveTextContent('Agregar a inicio')
     click('Explorar mapa')
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('si hay beforeinstallprompt usa el botón nativo aunque el UA diga iPhone', () => {
+    vi.spyOn(navigator, 'userAgent', 'get').mockReturnValue('iPhone')
+    window.__deferredPwaPrompt = Object.assign(new Event('beforeinstallprompt'), {
+      prompt: vi.fn().mockResolvedValue(undefined),
+      userChoice: Promise.resolve({ outcome: 'dismissed' as const }),
+    })
+    mount()
+    click('Siempre a mano')
+    expect(button('Instalar UDP Map')).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Cómo instalar en iPhone' })).toBeNull()
   })
 
   it('la instalación es opcional y no se ofrece dos veces al volver', async () => {

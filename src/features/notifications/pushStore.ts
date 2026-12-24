@@ -117,7 +117,10 @@ export function pushApiSupported(): boolean {
  * que `pushApiSupported()`.
  */
 export function iosNeedsInstall(): boolean {
-  return isIOSDevice() && !isStandaloneDisplay()
+  // En iOS real nunca se dispara beforeinstallprompt; si existe, el navegador
+  // sí ofrece instalación nativa (p. ej. emulación de iPhone en DevTools).
+  const hasNativeInstall = typeof window !== 'undefined' && Boolean(window.__deferredPwaPrompt)
+  return isIOSDevice() && !isStandaloneDisplay() && !hasNativeInstall
 }
 
 /**

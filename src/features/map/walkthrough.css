@@ -1,10 +1,16 @@
-.walkthrough {
+.walkthrough,
+.about-sheet {
   --paper: #fafaf9;
   --ink: #171719;
   --muted: #59595d;
   --shade: #e5e5e3;
   --mid: #a3a3a5;
   --red: #d1232a;
+  font-family: 'DM Sans Variable', system-ui, sans-serif;
+  color: var(--ink);
+  background: var(--paper);
+}
+.walkthrough {
   position: fixed;
   inset: 0;
   z-index: 4510;
@@ -12,14 +18,11 @@
   overflow-y: auto;
   overscroll-behavior: contain;
   touch-action: pan-y pinch-zoom;
-  font:
-    400 1rem/1.5 'DM Sans Variable',
-    system-ui,
-    sans-serif;
-  color: var(--ink);
-  background: var(--paper);
+  font-size: 1rem;
+  line-height: 1.5;
 }
-.dark .walkthrough {
+.dark .walkthrough,
+.dark .about-sheet {
   --paper: #151820;
   --ink: #f8f7f4;
   --muted: #c0c2ca;
@@ -130,6 +133,19 @@
   color: var(--muted);
   font-size: 0.94rem;
   padding-block: 6px;
+}
+.welcome-actions .welcome-installed {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 18px;
+  border-radius: 100px;
+  background: var(--shade);
+  color: var(--ink);
+  font-size: 0.9375rem;
+  font-weight: 500;
 }
 .walkthrough .welcome-install {
   display: flex;
@@ -243,6 +259,11 @@
     width: 100%;
     text-align: right;
   }
+  .welcome-actions .welcome-installed {
+    order: 0;
+    width: auto;
+    text-align: left;
+  }
   .welcome-install {
     padding-inline: 28px;
   }
@@ -279,10 +300,50 @@
 @media (prefers-reduced-motion: reduce) {
   .welcome-copy h2,
   .welcome-copy p,
-  .welcome-art {
+  .welcome-art,
+  .about-dog-art {
     animation: none;
   }
   .welcome-steps button::before {
     transition: none;
+  }
+}
+
+.about-sheet {
+  border-color: var(--shade);
+}
+.about-dog-art {
+  display: block;
+  width: min(232px, 100%);
+  height: auto;
+  margin-inline: auto;
+  overflow: visible;
+  animation: welcome-in 260ms ease-out;
+}
+.about-title {
+  color: var(--ink);
+  font-weight: 520;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  font-size: clamp(1.75rem, 6vw, 2.05rem);
+}
+.about-muted {
+  color: var(--muted);
+}
+.about-divider {
+  border-color: var(--shade);
+}
+.about-action {
+  color: var(--ink);
+  transition: color 150ms ease;
+}
+.about-icon-link {
+  color: var(--muted);
+  transition: color 150ms ease;
+}
+@media (hover: hover) {
+  .about-action:hover,
+  .about-icon-link:hover {
+    color: var(--red);
   }
 }

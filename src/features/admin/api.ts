@@ -162,6 +162,50 @@ export async function adminSetUserRole(targetUserId: string, newRole: Role): Pro
   if (error) throw error
 }
 
+export interface AdminUserProfileUpdate {
+  name: string | null
+  facultyId: string | null
+  career: string | null
+  year: number | null
+}
+
+export async function adminUpdateUserProfile(
+  targetUserId: string,
+  patch: AdminUserProfileUpdate,
+): Promise<void> {
+  const name = patch.name?.trim() || null
+  const facultyId = patch.facultyId?.trim() || null
+  const career = patch.career?.trim() || null
+  const year = patch.year ?? null
+
+  if (!supabase) {
+    const target = MOCK_PROFILES.find((u) => u.id === targetUserId)
+    if (target) {
+      target.name = name
+      target.faculty_id = facultyId
+      target.career = career
+      target.year = year
+    }
+    return
+  }
+
+  const { error } = await supabase.rpc('admin_update_user_profile', {
+    target_user_id: targetUserId,
+    p_name: name,
+    p_faculty_id: facultyId,
+    p_career: career,
+    p_year: year,
+  })
+  if (error) {
+    if (isMissingFunction(error)) {
+      throw new Error(
+        'Editar perfiles requiere la migración 20261224010000_admin_update_user_profile.sql aplicada en Supabase.',
+      )
+    }
+    throw new Error(error.message || 'No se pudo actualizar el perfil.')
+  }
+}
+
 export async function fetchAdminPins(filter?: AdminPinFilter): Promise<Pin[]> {
   const safeSearch = sanitizePostgrestSearch(filter?.search)
 

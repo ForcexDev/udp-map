@@ -84,8 +84,15 @@ La protección de perfiles usa dos barreras: el cliente autenticado solo tiene
 `UPDATE` de `name`, `avatar_url`, `faculty_id`, `career` y `year`; la RLS sigue
 limitando las filas. `protect_profile_privileged_fields` es `SECURITY INVOKER`,
 por lo que comprueba el rol que ejecuta el UPDATE y no el dueño del trigger.
-Las RPC `admin_set_user_role` y `adjust_karma` conservan su ejecución DEFINER;
-la primera comprueba administrador y la segunda no es invocable por el cliente.
+Las RPC `admin_set_user_role`, `admin_update_user_profile` y `adjust_karma` conservan su ejecución DEFINER;
+las dos primeras comprueban administrador (`admin_update_user_profile`, migración
+`20261224010000_admin_update_user_profile.sql`, actualiza `name`, `faculty_id`,
+`career` y `year` sin depender de una política manual en `profiles`, valida la
+facultad contra `faculties`, el largo de nombre/carrera y el rango de año
+`1982..año actual + 1`, y registra `profile_updated` en `activity_log`) y
+`adjust_karma` no es invocable por el cliente.
+Aplicar manualmente `20261224010000_admin_update_user_profile.sql` en el SQL
+Editor de cada entorno antes de editar perfiles desde `/admin/usuarios`.
 La excepción de mantenimiento privilegiado se mantiene para SQL de confianza.
 La migración `20261105000000_protect_profile_role_karma` se aplicó mediante
 SQL Editor en producción (`udpmap`) el 5 de noviembre de 2026. Se comprobó allí
@@ -439,7 +446,8 @@ de «nota interna». La [referencia de avisos](notificaciones.md#moderacion)
 describe el flujo UI sin convertirlo en una garantía del endpoint.
 
 `activity_log` es append-only desde funciones/triggers para altas, bajas,
-verificaciones, reportes y cambios de rol. Guarda resumen de hasta 200
+verificaciones, reportes, cambios de rol y ediciones administrativas de perfil
+(`profile_updated`, migración `20261224010000_admin_update_user_profile.sql`). Guarda resumen de hasta 200
 caracteres, IDs y metadatos, no una copia íntegra del contenido.
 `admin_activity_log` permite lectura administrativa.
 `log_activity` registra warning si falla para no abortar la operación original.

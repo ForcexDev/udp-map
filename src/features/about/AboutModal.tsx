@@ -1,7 +1,10 @@
-import { Github, Linkedin } from 'lucide-react'
+import * as RadixDialog from '@radix-ui/react-dialog'
+import { Github, Linkedin, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
-import { Dialog } from '@/shared/ui/Dialog'
+import '@fontsource-variable/dm-sans'
+import '@/features/map/walkthrough.css'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { AboutDogArt } from '@/features/map/WelcomeArt'
 
 const TEAM = [
   {
@@ -28,83 +31,104 @@ export function AboutModal() {
   const { t } = useTranslation()
   const open = useUIStore((s) => s.aboutOpen)
   const close = useUIStore((s) => s.closeAbout)
+  const openTutorial = useUIStore((s) => s.openTutorial)
+
+  const handleOpenWelcome = () => {
+    close()
+    openTutorial()
+  }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(nextOpen) => !nextOpen && close()}
-      title={t('about.title', 'Sobre nosotros')}
-      description={t('about.description', 'Conoce al equipo detrás de UDP Map.')}
-      contentClassName="sm:max-w-lg max-h-[85dvh] p-4 sm:p-6"
-    >
-      <div className="flex flex-col gap-3.5">
-        <div className="flex items-start gap-3 rounded-2xl border border-[#E6E0D5] bg-card p-3.5 sm:p-4 dark:border-white/[0.07]">
-          <img
-            src="/favicon.svg"
-            alt=""
-            width={40}
-            height={40}
-            aria-hidden
-            className="h-10 w-10 shrink-0 rounded-[10px] shadow-xs"
-          />
-          <p className="text-xs sm:text-sm leading-relaxed text-stone-600 dark:text-stone-300">
-            {t(
-              'about.body',
-              'UDP Map es una iniciativa creada para ayudar a la comunidad UDP a explorar sus campus, compartir información y mantenerse conectada.',
-            )}
-          </p>
-        </div>
+    <RadixDialog.Root open={open} onOpenChange={(nextOpen) => !nextOpen && close()}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-[4500] bg-black/45 backdrop-blur-xs" />
+        <RadixDialog.Content className="about-sheet fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-[28px] border px-7 pb-6 pt-5 premium-shadow animate-scale-in focus:outline-none">
+          <div className="flex items-center justify-between gap-3">
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <img
+                src="/favicon.svg"
+                alt=""
+                width={20}
+                height={20}
+                aria-hidden
+                className="h-5 w-5 shrink-0 rounded-[5px]"
+              />
+              <span>UDP Map</span>
+            </span>
+            <RadixDialog.Close asChild>
+              <button
+                type="button"
+                aria-label={t('common.close', 'Cerrar')}
+                className="about-action -mr-2 grid h-10 w-10 cursor-pointer place-items-center rounded-full ui-press"
+              >
+                <X size={20} strokeWidth={1.8} aria-hidden />
+              </button>
+            </RadixDialog.Close>
+          </div>
 
-        <div className="grid gap-2.5">
-          {TEAM.map((member) => (
-            <article
-              key={member.handle}
-              className="flex items-center justify-between gap-2.5 rounded-2xl border border-[#E6E0D5] bg-card p-2.5 sm:p-3.5 dark:border-white/[0.07]"
+          <div className="mt-2 text-center">
+            <AboutDogArt />
+            <RadixDialog.Title className="about-title mt-3 text-balance">
+              {t('about.title', 'Sobre nosotros')}
+            </RadixDialog.Title>
+            <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[34ch] text-[15px] leading-relaxed text-balance">
+              {t(
+                'about.body',
+                'UDP Map es una iniciativa creada para ayudar a la comunidad UDP a explorar sus campus, compartir información y mantenerse conectada.',
+              )}
+            </RadixDialog.Description>
+          </div>
+
+          <div className="about-divider mt-7 border-t">
+            <ul className="m-0 list-none p-0">
+              {TEAM.map((member) => (
+                <li
+                  key={member.handle}
+                  className="about-divider flex items-center justify-between gap-3 border-b py-3.5"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-[15px] font-semibold leading-tight">
+                      {member.name}
+                    </p>
+                    <p className="about-muted mt-0.5 truncate text-[13px]">@{member.handle}</p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <a
+                      href={member.github}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${member.name} en GitHub`}
+                      className="about-icon-link grid h-9 w-9 place-items-center rounded-full ui-press"
+                    >
+                      <Github size={17} strokeWidth={1.8} aria-hidden />
+                    </a>
+                    <a
+                      href={member.linkedin}
+                      target="_blank"
+                      rel="noreferrer"
+                      aria-label={`${member.name} en LinkedIn`}
+                      className="about-icon-link grid h-9 w-9 place-items-center rounded-full ui-press"
+                    >
+                      <Linkedin size={17} strokeWidth={1.8} aria-hidden />
+                    </a>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <footer className="mt-5 flex items-center justify-between gap-3 text-[13px]">
+            <span className="about-muted tabular-nums">v{__APP_VERSION__}</span>
+            <button
+              type="button"
+              onClick={handleOpenWelcome}
+              className="about-action cursor-pointer font-semibold ui-press"
             >
-              <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
-                <div className="flex h-8 w-8 sm:h-10 sm:w-10 shrink-0 items-center justify-center rounded-xl bg-[#FBECEB] text-[11px] sm:text-xs font-bold text-[#B02330] dark:bg-[#D93846]/15 dark:text-rose-300">
-                  {member.name
-                    .split(' ')
-                    .map((part) => part[0])
-                    .join('')}
-                </div>
-                <div className="min-w-0 flex-1">
-                  <h3 className="truncate text-xs sm:text-sm font-bold text-stone-900 dark:text-stone-100 leading-tight">
-                    {member.name}
-                  </h3>
-                  <p className="truncate text-[11px] sm:text-xs font-normal text-stone-500 dark:text-stone-400 mt-0.5">
-                    @{member.handle}
-                  </p>
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
-                <a
-                  href={member.github}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${member.name} en GitHub`}
-                  className="rounded-xl p-1.5 sm:p-2 text-stone-500 transition-colors hover:bg-subtle hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
-                >
-                  <Github size={16} className="sm:w-[17px] sm:h-[17px]" />
-                </a>
-                <a
-                  href={member.linkedin}
-                  target="_blank"
-                  rel="noreferrer"
-                  aria-label={`${member.name} en LinkedIn`}
-                  className="rounded-xl p-1.5 sm:p-2 text-stone-500 transition-colors hover:bg-sky-50 hover:text-sky-600 dark:text-stone-400 dark:hover:bg-sky-950/40 dark:hover:text-sky-300"
-                >
-                  <Linkedin size={16} className="sm:w-[17px] sm:h-[17px]" />
-                </a>
-              </div>
-            </article>
-          ))}
-        </div>
-
-        <div className="mt-2 text-center text-xs font-medium tabular-nums text-stone-400 dark:text-stone-500">
-          UDP Map v{__APP_VERSION__}
-        </div>
-      </div>
-    </Dialog>
+              {t('about.viewWelcome', 'Ver bienvenida')}
+            </button>
+          </footer>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
   )
 }

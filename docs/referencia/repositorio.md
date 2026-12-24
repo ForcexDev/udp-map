@@ -143,8 +143,12 @@ al tema, al movimiento reducido y al tamaño de pantalla. DM Sans se sirve con l
 aplicación solo para este recorrido. Se puede volver o avanzar con los botones,
 los puntos, las flechas del teclado o un gesto horizontal.
 
-La última lámina permite instalar la app, abrir la práctica o explorar directamente.
-En modo instalado se omite la lámina de instalación y la quinta ofrece ambas salidas.
+La última lámina («Siempre a mano») se muestra siempre, incluso con la app
+instalada: si ya está instalada indica «Ya tienes instalada UDP Map» en lugar
+del botón de instalación; si no, permite instalarla (priorizando
+`beforeinstallprompt` sobre el user-agent de iOS, para que emular iPhone en PC
+muestre el botón nativo). En ambos casos ofrece abrir la práctica o explorar
+directamente.
 Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial` en el navegador.
 `map/TutorialModal.test.tsx` cubre el recorrido, los accesos y la instalación opcional.
 
@@ -415,7 +419,10 @@ mientras se conoce el rol. Los perfiles públicos usan `profiles_public` sin
 correo. Eso no prueba privacidad de la tabla `profiles`: revisa
 [las observaciones SQL](base-de-datos.md#discrepancias-y-observaciones-abiertas).
 
-`ReportsPanel` reúne cola y avisos del equipo. `NotificationCenter` muestra
+`ReportsPanel` reúne cola y avisos del equipo. `UsersPanel` y `EditUserDialog`
+permiten cambiar rol y editar nombre, facultad, carrera y año de ingreso
+mediante `admin_update_user_profile` (también en demo sobre `MOCK_PROFILES`),
+registrando `profile_updated` en `ActivityLogPanel`. `NotificationCenter` muestra
 avisos personales. `SettingsPanel` concentra autotest y entregas por servicio;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque
 parte de su alcance aún no se aplica a todas las RPC/interfaz.

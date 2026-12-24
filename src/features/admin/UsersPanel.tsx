@@ -1,14 +1,17 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { Search, UserRound } from 'lucide-react'
+import { Pencil, Search, UserRound } from 'lucide-react'
 import type { Role, Profile } from '@/shared/types/database'
+import { useFaculties } from '@/shared/data/facultyStore'
 import { fetchAdminUsers, adminSetUserRole } from './api'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { Fragment } from 'react'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
+import { Button, IconButton } from '@/shared/ui/Button'
 import { CapabilitiesEditor } from './CapabilitiesEditor'
+import { EditUserDialog } from './EditUserDialog'
 import { UserAvatar } from '@/shared/ui/UserAvatar'
 import { FilterPills } from '@/shared/ui/FilterPills'
 import { AdminEmpty, AdminLoading, AdminScreen } from './AdminScreen'
@@ -45,7 +48,8 @@ const ROLE_TONE: Record<Role, string> = {
 }
 
 export function UsersPanel() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
+  const faculties = useFaculties()
   const roleOptions = ROLE_OPTION_VALUES.map((value) => ({
     value,
     label: t(ROLE_OPTION_KEYS[value]),
@@ -56,6 +60,14 @@ export function UsersPanel() {
   const [search, setSearch] = useState('')
   const [roleFilter, setRoleFilter] = useState<Role | 'all'>('all')
   const [pendingChange, setPendingChange] = useState<{ user: Profile; nextRole: Role } | null>(null)
+  const [editingUser, setEditingUser] = useState<Profile | null>(null)
+
+  const facultyLabel = (facultyId: string | null) => {
+    if (!facultyId) return t('admin.noFaculty', 'Sin facultad')
+    const found = faculties.find((f) => f.id === facultyId)
+    if (!found) return facultyId
+    return i18n.language === 'en' ? found.name_en : found.name
+  }
 
   const { data: users = [], isLoading } = useQuery({
     queryKey: ['admin', 'users', search, roleFilter],
@@ -145,21 +157,43 @@ export function UsersPanel() {
                   </span>
                 </div>
 
-                <div className="flex items-center gap-3 text-xs font-medium text-neutral-500 dark:text-neutral-400">
-                  <span className="capitalize">{u.faculty_id || 'Sin facultad'}</span>
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs font-medium text-neutral-500 dark:text-neutral-400">
+                  <span className="truncate">{facultyLabel(u.faculty_id)}</span>
+                  {u.career && (
+                    <>
+                      <span className="text-neutral-300 dark:text-neutral-700">·</span>
+                      <span className="truncate">{u.career}</span>
+                    </>
+                  )}
                   <span className="text-neutral-300 dark:text-neutral-700">·</span>
                   <span>
-                    <strong className="font-bold text-amber-500">{u.karma}</strong>{' '}
+                    <strong className="font-bold text-amber-500 tabular-nums">{u.karma}</strong>{' '}
                     {t('admin.karmaOf')}
                   </span>
                 </div>
 
-                <div className="border-t border-neutral-100 pt-3 dark:border-neutral-800">
-                  <CustomSelect
-                    options={assignable}
-                    value={u.role}
-                    onChange={(next) => setPendingChange({ user: u, nextRole: next as Role })}
-                  />
+                <div className="flex flex-col gap-2.5 border-t border-neutral-100 pt-3 dark:border-neutral-800">
+                  <div className="flex items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <CustomSelect
+                        options={assignable}
+                        value={u.role}
+                        onChange={(next) => setPendingChange({ user: u, nextRole: next as Role })}
+                      />
+                    </div>
+                    <Button
+                      variant="secondary"
+                      size="pill"
+                      onClick={() => setEditingUser(u)}
+                      aria-label={t('admin.editUserLabel', {
+                        name: u.name || u.email,
+                        defaultValue: 'Editar a {{name}}',
+                      })}
+                    >
+                      <Pencil size={14} aria-hidden />
+                      {t('common.edit', 'Editar')}
+                    </Button>
+                  </div>
                   {/* Solo a un moderador: al admin no hay nada que concederle y
                       a un estudiante la base lo rechaza. */}
                   {u.role === 'moderator' && <CapabilitiesEditor userId={u.id} name={u.name} />}
@@ -201,10 +235,17 @@ export function UsersPanel() {
                       <td className="px-4 py-3 font-medium text-neutral-500 dark:text-neutral-400">
                         {u.email}
                       </td>
-                      <td className="px-4 py-3 capitalize text-neutral-600 dark:text-neutral-300">
-                        {u.faculty_id || '—'}
+                      <td className="px-4 py-3 text-neutral-600 dark:text-neutral-300">
+                        <span className="block font-medium">
+                          {u.faculty_id ? facultyLabel(u.faculty_id) : '—'}
+                        </span>
+                        {(u.career || u.year) && (
+                          <span className="block text-[11px] text-neutral-400 dark:text-neutral-500">
+                            {[u.career, u.year].filter(Boolean).join(' · ')}
+                          </span>
+                        )}
                       </td>
-                      <td className="px-4 py-3 font-bold text-amber-500">{u.karma}</td>
+                      <td className="px-4 py-3 font-bold tabular-nums text-amber-500">{u.karma}</td>
                       <td className="px-4 py-3">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-black uppercase tracking-wider ${ROLE_TONE[u.role]}`}
@@ -213,14 +254,30 @@ export function UsersPanel() {
                         </span>
                       </td>
                       <td className="px-4 py-3">
-                        <div className="ml-auto w-40">
-                          <CustomSelect
-                            options={assignable}
-                            value={u.role}
-                            onChange={(next) =>
-                              setPendingChange({ user: u, nextRole: next as Role })
-                            }
-                          />
+                        <div className="ml-auto flex w-fit items-center gap-2">
+                          <div className="w-36">
+                            <CustomSelect
+                              options={assignable}
+                              value={u.role}
+                              onChange={(next) =>
+                                setPendingChange({ user: u, nextRole: next as Role })
+                              }
+                            />
+                          </div>
+                          <IconButton
+                            variant="ghost"
+                            shape="square"
+                            size="md"
+                            onClick={() => setEditingUser(u)}
+                            aria-label={t('admin.editUserLabel', {
+                              name: u.name || u.email,
+                              defaultValue: 'Editar a {{name}}',
+                            })}
+                            title={t('admin.editUser', 'Editar usuario')}
+                            className="border border-warm bg-card hover:bg-subtle"
+                          >
+                            <Pencil size={15} aria-hidden />
+                          </IconButton>
                         </div>
                       </td>
                     </tr>
@@ -239,6 +296,15 @@ export function UsersPanel() {
             </table>
           </div>
         </>
+      )}
+
+      {editingUser && (
+        <EditUserDialog
+          user={editingUser}
+          roleLabel={t(ROLE_KEY[editingUser.role])}
+          roleTone={ROLE_TONE[editingUser.role]}
+          onOpenChange={(open) => !open && setEditingUser(null)}
+        />
       )}
 
       {pendingChange && (

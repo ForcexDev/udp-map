@@ -22,6 +22,7 @@ export type ActivityAction =
   | 'report_resolved'
   | 'report_dismissed'
   | 'role_changed'
+  | 'profile_updated'
   | 'broadcast_sent'
 
 export interface ActivityEntry {

@@ -140,8 +140,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 ## Onboarding, mensajes e interacción
 
 - [ ] Rediseñar la práctica guiada de `/mapa/tutorial` en una entrega posterior. Revisar los pasos sobre el mapa y mantener la continuidad visual con la nueva bienvenida.
-- [ ] Evaluar con el usuario un selector vertical de pisos a la derecha. Comprobar solapamientos
-      con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
+- [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
       Omitir lleva directo al mapa para evitar dos decisiones seguidas. Ajustes
@@ -195,6 +194,10 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 El detalle de operación y rollback está en [despliegue](guias/despliegue.md), no
 en una lista de fases cerradas. El experimento de payload puro retirado y los
 diagnósticos anteriores permanecen accesibles desde [decisiones push](decisiones/notificaciones-push.md).
+
+## Administración
+
+- [ ] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación, tablas/tarjetas, formularios, espaciado y legibilidad).
 
 ## Deuda local sin corrección incidental
 
