@@ -58,9 +58,11 @@ export function LeaderboardTable({
         <table className="w-full border-collapse text-left">
           <thead>
             <tr className="border-b border-[var(--profile-line)] text-[12px] font-semibold text-[var(--profile-quiet)]">
-              <th className="w-9 py-2.5 text-center">#</th>
+              <th className="w-10 py-2.5 pl-3 pr-2 text-center">#</th>
               <th className="px-2 py-2.5">{t('profile.user', 'Usuario')}</th>
-              <th className="py-2.5 pl-2 text-right">{t('profile.karma', 'Karma')}</th>
+              <th className="whitespace-nowrap py-2.5 pl-2 pr-3 text-right">
+                {t('profile.karma', 'Karma')}
+              </th>
             </tr>
           </thead>
           <tbody className="divide-y divide-[var(--profile-line)]">
@@ -75,27 +77,26 @@ export function LeaderboardTable({
                     : 'text-[var(--profile-quiet)] font-medium'
 
               return (
-                <tr
-                  key={profile.id}
-                  className={
-                    isMe ? 'bg-[var(--profile-red-soft)]' : 'profile-row'
-                  }
-                >
-                  <td className={`py-3 text-center text-[13px] tabular-nums ${rankClass}`}>
+                <tr key={profile.id} className={isMe ? '' : 'profile-row'}>
+                  <td
+                    className={`py-3 pl-3 pr-2 text-center text-[13px] tabular-nums ${rankClass} ${
+                      isMe ? 'rounded-l-xl bg-[var(--profile-red-soft)]' : ''
+                    }`}
+                  >
                     {rank}
                   </td>
-                  <td className="px-2 py-3">
+                  <td className={`px-2 py-3 ${isMe ? 'bg-[var(--profile-red-soft)]' : ''}`}>
                     <button
                       type="button"
                       onClick={() => onViewProfile(profile.id)}
-                      className="flex cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left text-[14px] font-semibold text-[var(--profile-ink)] hover:underline"
+                      className="flex min-w-0 cursor-pointer items-center gap-2.5 border-0 bg-transparent p-0 text-left text-[14px] font-semibold text-[var(--profile-ink)] hover:underline"
                     >
                       <UserAvatar
                         name={profile.name}
                         src={profile.avatar_url}
                         className="h-7 w-7 shrink-0 text-[24px] ring-1 ring-[var(--profile-line)]"
                       />
-                      <span className="max-w-[160px] truncate sm:max-w-none">
+                      <span className="max-w-[145px] truncate sm:max-w-none">
                         {profile.name || t('comments.student', 'Estudiante UDP')}
                       </span>
                       {isMe && (
@@ -105,7 +106,11 @@ export function LeaderboardTable({
                       )}
                     </button>
                   </td>
-                  <td className="py-3 pl-2 text-right text-[14px] font-semibold text-[var(--profile-ink)] tabular-nums">
+                  <td
+                    className={`whitespace-nowrap py-3 pl-2 pr-3 text-right text-[14px] font-semibold text-[var(--profile-ink)] tabular-nums ${
+                      isMe ? 'rounded-r-xl bg-[var(--profile-red-soft)]' : ''
+                    }`}
+                  >
                     {profile.karma}
                   </td>
                 </tr>

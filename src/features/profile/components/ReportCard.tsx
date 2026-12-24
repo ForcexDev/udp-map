@@ -1,5 +1,15 @@
 import { useTranslation } from 'react-i18next'
-import { Images, MapPin, MessageSquare, ThumbsDown, ThumbsUp } from 'lucide-react'
+import {
+  BadgeCheck,
+  CalendarDays,
+  Flag,
+  Images,
+  MapPin,
+  MessageSquare,
+  ThumbsDown,
+  ThumbsUp,
+} from 'lucide-react'
+import type { PinType } from '@/shared/types/database'
 
 export interface ReportCardProps {
   title: string
@@ -8,6 +18,11 @@ export interface ReportCardProps {
   categoryLabel: string
   /** Color de la categoría en el mapa; null para el gris neutro. */
   categoryColor: string | null
+  /** Silueta vectorial (viewBox 24x24) de la categoría del mapa. */
+  categorySvgPath?: string | null
+  pinType?: PinType
+  /** Oficial o verificado con entidad verificadora. */
+  isVerified?: boolean
   timeAgo: string
   location: string | null
   photoUrl?: string | null
@@ -34,6 +49,9 @@ export function ReportCard({
   description,
   categoryLabel,
   categoryColor,
+  categorySvgPath,
+  pinType,
+  isVerified = false,
   timeAgo,
   location,
   photoUrl,
@@ -48,37 +66,67 @@ export function ReportCard({
 }: ReportCardProps) {
   const { t } = useTranslation()
   const handleCommentsClick = onViewComments ?? onViewOnMap
+  const accent = categoryColor ?? '#71717a'
+  const FallbackIcon = pinType === 'event' ? CalendarDays : pinType === 'place' ? MapPin : Flag
 
   return (
-    <article className="flex flex-col gap-2.5 py-4 sm:py-5">
-      {/* Meta: categoría + antigüedad */}
-      <div className="flex items-center gap-2 text-[12px] text-[var(--profile-quiet)]">
-        <span className="inline-flex min-w-0 items-center gap-1.5 font-medium text-[var(--profile-ink)]">
-          <span
-            className="h-2 w-2 shrink-0 rounded-full"
-            style={{ backgroundColor: categoryColor ?? '#8b8b90' }}
-          />
-          <span className="truncate">{categoryLabel}</span>
+    <article className="flex flex-col gap-3 rounded-2xl border border-[var(--profile-line)] bg-[var(--profile-surface)] p-4">
+      {/* Cabecera: icono de categoría + título + metadata compacta */}
+      <div className="flex items-start gap-3">
+        <span
+          aria-hidden="true"
+          className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
+          style={{
+            backgroundColor: `${accent}1A`,
+            color: accent,
+          }}
+        >
+          {categorySvgPath ? (
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d={categorySvgPath} />
+            </svg>
+          ) : (
+            <FallbackIcon size={17} strokeWidth={1.9} />
+          )}
         </span>
-        <span aria-hidden="true">·</span>
-        <span className="shrink-0 tabular-nums">{timeAgo}</span>
+
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center gap-1.5">
+            <h3 className="m-0 min-w-0 truncate text-[15.5px] font-semibold leading-snug tracking-[-0.015em] text-[var(--profile-ink)]">
+              {title}
+            </h3>
+            {isVerified && (
+              <BadgeCheck
+                size={15}
+                className="shrink-0 text-[var(--profile-red)]"
+                aria-hidden="true"
+              />
+            )}
+          </div>
+          <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] text-[var(--profile-quiet)]">
+            <span className="font-medium">{categoryLabel}</span>
+            <span aria-hidden="true">·</span>
+            <span className="tabular-nums">{timeAgo}</span>
+          </div>
+          {location && (
+            <div className="mt-1 flex items-center gap-1 text-[12px] text-[var(--profile-quiet)]">
+              <MapPin size={12} className="shrink-0 opacity-80" aria-hidden="true" />
+              <span className="truncate">{location}</span>
+            </div>
+          )}
+        </div>
       </div>
 
-      {/* Cuerpo */}
-      <div className="space-y-1">
-        <h3 className="m-0 text-[16px] font-semibold leading-snug tracking-[-0.015em] text-[var(--profile-ink)]">
-          {title}
-        </h3>
-        {description && (
-          <p className="m-0 line-clamp-3 text-[14px] leading-relaxed text-[var(--profile-quiet)]">
-            {description}
-          </p>
-        )}
-      </div>
+      {/* Descripción */}
+      {description && (
+        <p className="m-0 line-clamp-3 text-[13.5px] leading-relaxed text-[var(--profile-quiet)]">
+          {description}
+        </p>
+      )}
 
       {/* Foto */}
       {photoCount > 0 && photoUrl && (
-        <div className="relative mt-1 h-[168px] overflow-hidden rounded-xl bg-[var(--profile-wash)]">
+        <div className="relative h-[168px] overflow-hidden rounded-xl bg-[var(--profile-wash)]">
           <img src={photoUrl} alt={title} className="h-full w-full object-cover" loading="lazy" />
           {photoCount > 1 && (
             <span className="absolute bottom-2 left-2 flex items-center gap-1.5 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-semibold text-white backdrop-blur-sm">
@@ -89,17 +137,13 @@ export function ReportCard({
         </div>
       )}
 
-      {/* Ubicación */}
-      {location && (
-        <div className="flex items-center gap-1.5 text-[12px] text-[var(--profile-quiet)]">
-          <MapPin size={12} className="shrink-0" aria-hidden="true" />
-          <span className="truncate">{location}</span>
-        </div>
-      )}
-
       {/* Pie: votos + comentarios interactivos + acción mapa */}
-      <div className="flex items-center justify-between gap-2 pt-1">
-        <div className="flex min-w-0 items-center gap-1" role="group" aria-label={t('profile.voteGroup', 'Votar')}>
+      <div className="flex items-center justify-between gap-2 border-t border-[var(--profile-line)] pt-2.5">
+        <div
+          className="flex min-w-0 items-center gap-0.5"
+          role="group"
+          aria-label={t('profile.voteGroup', 'Votar')}
+        >
           <button
             type="button"
             onClick={() => onVote?.(1)}

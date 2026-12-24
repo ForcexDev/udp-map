@@ -36,7 +36,7 @@ export function ReportTimeline({
 
   return (
     <div className="px-5 pt-4 pb-8">
-      <div className="mb-2 flex items-baseline justify-between">
+      <div className="mb-3 flex items-baseline justify-between">
         <h2 className="profile-label m-0">{t('profile.activePosts', 'Publicaciones activas')}</h2>
         <span className="text-[12px] font-medium text-[var(--profile-quiet)] tabular-nums">
           {t('profile.total', { n: pins.length, defaultValue: `${pins.length} total` })}
@@ -55,7 +55,7 @@ export function ReportTimeline({
           </p>
         </div>
       ) : (
-        <div className="divide-y divide-[var(--profile-line)] border-t border-[var(--profile-line)]">
+        <div className="flex flex-col gap-3">
           {pins.map((pin) => {
             const faculty = pin.faculty_id ? FACULTIES.find((f) => f.id === pin.faculty_id) : null
             const facultyName = faculty
@@ -91,6 +91,9 @@ export function ReportTimeline({
                 description={pin.description}
                 categoryLabel={categoryLabel}
                 categoryColor={category?.color ?? null}
+                categorySvgPath={category?.svgPath ?? null}
+                pinType={pin.type}
+                isVerified={Boolean(pin.is_permanent && pin.verifier_entity_name) || pin.is_official}
                 timeAgo={timeAgo}
                 location={facultyName}
                 photoUrl={pin.pin_photos?.[0]?.url}

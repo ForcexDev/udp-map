@@ -1,6 +1,6 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
-- Perfil rediseñado con el estilo editorial de Avisos, Foro y Administración (listas limpias con separadores finos, métricas compactas, insignias y clasificación sin cajas anidadas y modal de edición más simple). El contador de comentarios en las publicaciones del perfil ahora abre el pin directamente en la sección de comentarios.
+- Perfil rediseñado con el estilo editorial de Avisos, Foro y Administración: cabecera con icono de carrera y facultad en dos líneas, tarjetas limpias con icono de categoría SVG en `Reportes` (con enlace real desde el contador de comentarios al mapa), margen derecho cómodo en `Karma` de `Clasificación`, insignias sin cajas pesadas y modal de edición más simple.
 - El diálogo para reportar contenido (en pines, foro y comentarios) se renovó con el mismo estilo limpio de Avisos y Administración. En móvil, el título del canal del foro se muestra completo y el hilo abre a pantalla completa.
 - Foro rediseñado con el lenguaje limpio de Avisos y Administración: lista abierta con separadores finos, canales sin recortar en escritorio, pestañas de orden integradas, selector de canal desde el título en móvil y vista de hilo sin cajas anidadas.
 - Puedes encontrar una facultad por sus distintas direcciones y copiar la que buscaste.
