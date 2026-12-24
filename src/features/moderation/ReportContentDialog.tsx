@@ -1,14 +1,13 @@
 import { useTranslation } from 'react-i18next'
 import { useState } from 'react'
 import {
-  Megaphone,
-  UserX,
   AlertTriangle,
+  Check,
   EyeOff,
   HelpCircle,
-  CheckCircle2,
-  ShieldAlert,
   Loader2,
+  Megaphone,
+  UserX,
 } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -94,55 +93,81 @@ export function ReportContentDialog({
             )
           : 'El equipo revisará tu reporte.'
       }
-      contentClassName="!bg-white dark:!bg-neutral-900 shadow-2xl rounded-[28px] border border-neutral-100 dark:border-neutral-800"
+      contentClassName="!bg-[#fafaf9] dark:!bg-[#151820] !border-[#191a20]/10 dark:!border-white/10 sm:max-w-md rounded-3xl"
     >
-      <div className="space-y-5 pt-1">
+      <div className="space-y-5">
         {!removal && (
           <div className="space-y-2">
-            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 flex items-center gap-1.5">
-              <ShieldAlert size={14} className="text-[#D41F2D]" />
+            <span className="block text-xs font-semibold text-[#59595d] dark:text-[#a8acb6]">
               Motivo del reporte
-            </label>
-            <div className="grid gap-2">
+            </span>
+            <ul
+              role="radiogroup"
+              aria-label="Motivo del reporte"
+              className="m-0 list-none divide-y divide-[#191a20]/10 border-y border-[#191a20]/10 p-0 dark:divide-white/10 dark:border-white/10"
+            >
               {REASONS.map((item) => {
                 const Icon = item.icon
                 const isSelected = reason === item.value
                 return (
-                  <button
-                    type="button"
-                    key={item.value}
-                    onClick={() => setReason(item.value)}
-                    className={`w-full flex items-center justify-between px-4 py-3 rounded-2xl border text-left transition-all cursor-pointer ${
-                      isSelected
-                        ? 'border-[#D41F2D] bg-red-50/60 dark:bg-red-950/30 text-neutral-900 dark:text-white shadow-sm ring-1 ring-[#D41F2D]/30'
-                        : 'border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/70 dark:bg-neutral-800/40 text-neutral-700 dark:text-neutral-300 hover:border-neutral-300 dark:hover:border-neutral-700'
-                    }`}
-                  >
-                    <div className="flex items-center gap-3">
-                      <div
-                        className={`w-7 h-7 rounded-xl flex items-center justify-center ${isSelected ? 'bg-[#D41F2D] text-white' : 'bg-neutral-200/60 dark:bg-neutral-700 text-neutral-500 dark:text-neutral-400'}`}
+                  <li key={item.value}>
+                    <button
+                      type="button"
+                      role="radio"
+                      aria-checked={isSelected}
+                      onClick={() => setReason(item.value)}
+                      className="flex w-full cursor-pointer items-center justify-between gap-3 px-1.5 py-3 text-left transition-colors hover:bg-[#191a20]/[0.04] dark:hover:bg-white/[0.05]"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Icon
+                          size={16}
+                          strokeWidth={isSelected ? 2.1 : 1.75}
+                          className={
+                            isSelected
+                              ? 'shrink-0 text-[#c62030] dark:text-[#ff666e]'
+                              : 'shrink-0 text-[#59595d] dark:text-[#a8acb6]'
+                          }
+                          aria-hidden
+                        />
+                        <span
+                          className={`text-[14px] leading-snug ${
+                            isSelected
+                              ? 'font-semibold text-[#171719] dark:text-[#f5f5f4]'
+                              : 'font-medium text-[#171719]/85 dark:text-[#f5f5f4]/80'
+                          }`}
+                        >
+                          {item.label}
+                        </span>
+                      </span>
+                      <span
+                        aria-hidden
+                        className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition-colors ${
+                          isSelected
+                            ? 'border-[#c62030] bg-[#c62030] text-white dark:border-[#c81e2d] dark:bg-[#c81e2d]'
+                            : 'border-[#191a20]/20 dark:border-white/25'
+                        }`}
                       >
-                        <Icon size={14} strokeWidth={2.2} />
-                      </div>
-                      <span className="text-xs font-bold">{item.label}</span>
-                    </div>
-                    {isSelected && <CheckCircle2 size={16} className="text-[#D41F2D] shrink-0" />}
-                  </button>
+                        {isSelected && <Check size={12} strokeWidth={3} />}
+                      </span>
+                    </button>
+                  </li>
                 )
               })}
-            </div>
+            </ul>
           </div>
         )}
-        {/* Detalle opcional */}
+
         <div className="space-y-1.5">
-          <div className="flex justify-between items-center">
+          <div className="flex items-center justify-between">
             <label
               htmlFor="report-details"
-              className="text-[11px] font-black uppercase tracking-wider text-neutral-400"
+              className="text-xs font-semibold text-[#59595d] dark:text-[#a8acb6]"
             >
               {t('report.detailsLabel', 'Detalle opcional')}
             </label>
-            <span className="text-[10px] font-bold text-neutral-400">{details.length}/1000</span>
+            <span className="text-[11px] font-medium tabular-nums text-[#59595d] dark:text-[#a8acb6]">
+              {details.length}/1000
+            </span>
           </div>
           <textarea
             id="report-details"
@@ -150,7 +175,7 @@ export function ReportContentDialog({
             onChange={(event) => setDetails(event.target.value)}
             maxLength={1000}
             rows={3}
-            className="w-full resize-none rounded-2xl border border-neutral-200 dark:border-neutral-700/80 bg-neutral-50 dark:bg-neutral-800/60 px-4 py-3 text-xs font-medium text-neutral-900 dark:text-white placeholder:text-neutral-400 focus:border-[#D41F2D] focus:bg-white dark:focus:bg-neutral-900 transition-all shadow-sm"
+            className="w-full resize-none rounded-2xl border border-[#191a20]/12 bg-white px-3.5 py-3 text-[13.5px] leading-relaxed text-[#171719] placeholder:text-[#59595d]/70 transition-colors focus:border-[#c62030] focus:outline-none dark:border-white/12 dark:bg-[#1b1f29] dark:text-[#f5f5f4] dark:placeholder:text-[#a8acb6]/70 dark:focus:border-[#ff666e]"
             placeholder={
               removal
                 ? t('report.removalWhy', '¿Por qué debería retirarse este lugar?')
@@ -159,12 +184,11 @@ export function ReportContentDialog({
           />
         </div>
 
-        {/* Acciones (Capsule Buttons) */}
-        <div className="flex items-center justify-end gap-2 pt-2 border-t border-neutral-100 dark:border-neutral-800">
+        <div className="flex items-center justify-end gap-2 border-t border-[#191a20]/10 pt-4 dark:border-white/10">
           <button
             type="button"
             onClick={onClose}
-            className="rounded-full px-5 py-2.5 text-xs font-extrabold text-neutral-500 dark:text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-all cursor-pointer"
+            className="ui-press h-10 cursor-pointer rounded-full border border-[#191a20]/12 bg-white px-5 text-xs font-semibold text-[#171719] transition-colors hover:bg-[#191a20]/[0.05] dark:border-white/12 dark:bg-[#1b1f29] dark:text-[#f5f5f4] dark:hover:bg-white/[0.06]"
           >
             Cancelar
           </button>
@@ -172,9 +196,9 @@ export function ReportContentDialog({
             type="button"
             onClick={submit}
             disabled={mutation.isPending}
-            className="rounded-full bg-[#D41F2D] hover:bg-[#b11a25] text-white px-6 py-2.5 text-xs font-extrabold uppercase tracking-wider shadow-md transition-all active:scale-95 disabled:opacity-50 flex items-center gap-2 cursor-pointer"
+            className="ui-press inline-flex h-10 cursor-pointer items-center gap-1.5 rounded-full bg-[#c62030] px-5 text-xs font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-50 dark:bg-[#c81e2d]"
           >
-            {mutation.isPending && <Loader2 size={14} className="animate-spin" />}
+            {mutation.isPending && <Loader2 size={13} className="animate-spin" aria-hidden />}
             {mutation.isPending
               ? 'Enviando…'
               : removal

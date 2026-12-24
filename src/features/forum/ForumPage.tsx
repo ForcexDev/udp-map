@@ -369,14 +369,14 @@ export function ForumPage() {
             <header className="forum-line mb-1 border-b">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  {/* En móvil el título mismo abre el selector de canal (un solo gesto) */}
+                  {/* En móvil el título usa todo el ancho para no recortar nombres */}
                   <button
                     type="button"
                     onClick={() => setChannelDrawerOpen(true)}
                     aria-haspopup="dialog"
                     className="group -ml-1.5 flex max-w-full cursor-pointer items-center gap-1.5 rounded-xl px-1.5 py-0.5 text-left transition-colors hover:bg-[var(--forum-wash)] lg:hidden"
                   >
-                    <h1 className="forum-heading m-0 truncate text-[1.65rem]">
+                    <h1 className="forum-heading m-0 text-[1.6rem] leading-tight">
                       {activeChannelName}
                     </h1>
                     {recentActivityMap[activeFacultyId || 'general'] && (
@@ -400,34 +400,45 @@ export function ForumPage() {
                 <button
                   type="button"
                   onClick={handleCreateClick}
-                  className="forum-btn-primary ui-press inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-4 text-[13px]"
+                  className="forum-btn-primary ui-press hidden h-10 shrink-0 cursor-pointer items-center gap-1.5 px-4 text-[13px] lg:inline-flex"
                 >
                   <Plus size={15} strokeWidth={2.2} aria-hidden />
                   <span>{t('forum.createThread', 'Crear hilo')}</span>
                 </button>
               </div>
 
-              {/* Pestañas de orden integradas en la línea editorial (igual que Avisos) */}
-              <div
-                role="group"
-                aria-label={t('forum.sortLabel', 'Ordenar hilos')}
-                className="-mb-px mt-4 flex items-center gap-6"
-              >
+              {/* Pestañas de orden + botón móvil en la misma fila */}
+              <div className="-mb-px mt-3.5 flex items-end justify-between gap-3">
+                <div
+                  role="group"
+                  aria-label={t('forum.sortLabel', 'Ordenar hilos')}
+                  className="flex items-center gap-5 sm:gap-6"
+                >
+                  <button
+                    type="button"
+                    aria-pressed={sortBy === 'recent'}
+                    onClick={() => setSortBy('recent')}
+                    className="forum-tab"
+                  >
+                    {t('forum.sortByRecent', 'Más recientes')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={sortBy === 'top'}
+                    onClick={() => setSortBy('top')}
+                    className="forum-tab"
+                  >
+                    {t('forum.sortByTop', 'Más votados')}
+                  </button>
+                </div>
+
                 <button
                   type="button"
-                  aria-pressed={sortBy === 'recent'}
-                  onClick={() => setSortBy('recent')}
-                  className="forum-tab"
+                  onClick={handleCreateClick}
+                  className="forum-btn-primary ui-press mb-2 inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 px-3.5 text-[12.5px] lg:hidden"
                 >
-                  {t('forum.sortByRecent', 'Más recientes')}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={sortBy === 'top'}
-                  onClick={() => setSortBy('top')}
-                  className="forum-tab"
-                >
-                  {t('forum.sortByTop', 'Más votados')}
+                  <Plus size={14} strokeWidth={2.2} aria-hidden />
+                  <span>{t('forum.createThread', 'Crear hilo')}</span>
                 </button>
               </div>
             </header>

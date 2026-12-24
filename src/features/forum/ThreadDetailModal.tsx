@@ -162,7 +162,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
       open={true}
       onOpenChange={(o) => !o && onClose()}
       title={t('forum.threadDetail', 'Hilo')}
-      contentClassName="forum-shell !bg-[var(--forum-paper)] !border-[var(--forum-line)] sm:max-w-xl flex flex-col !overflow-hidden h-[90dvh] max-h-[90dvh] sm:h-[660px] sm:max-h-[85dvh] !rounded-t-[28px] sm:!rounded-3xl max-sm:fixed max-sm:bottom-0 max-sm:left-0 max-sm:right-0 max-sm:translate-x-0 max-sm:translate-y-0 max-sm:top-auto max-sm:w-full"
+      contentClassName="forum-shell !bg-[var(--forum-paper)] !border-[var(--forum-line)] sm:max-w-xl flex flex-col !overflow-hidden max-sm:!inset-0 max-sm:!left-0 max-sm:!top-0 max-sm:!h-[100dvh] max-sm:!max-h-[100dvh] max-sm:!w-full max-sm:!max-w-none max-sm:!translate-x-0 max-sm:!translate-y-0 max-sm:!rounded-none max-sm:!border-0 max-sm:!pt-[max(1.25rem,env(safe-area-inset-top))] sm:h-[660px] sm:max-h-[85dvh] sm:!rounded-3xl"
     >
       {isLoadingThread && !thread ? (
         <div className="forum-quiet flex h-48 items-center justify-center text-sm font-medium">
@@ -174,7 +174,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
             <div className="-mx-6 flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-6 pb-8">
               {/* Autor + acciones circulares discretas (igual que Avisos) */}
               <div className="forum-line flex items-center justify-between gap-2 border-b pb-3.5">
-                <div className="flex min-w-0 flex-1 items-center gap-3">
+                <div className="flex min-w-0 flex-1 items-center gap-2.5">
                   <UserAvatar
                     name={thread.author_name}
                     src={
@@ -204,7 +204,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                         />
                       )}
                     </button>
-                    <p className="forum-quiet m-0 mt-0.5 flex flex-wrap items-center gap-x-1.5 text-[12px] leading-tight">
+                    <p className="forum-quiet m-0 mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[12px] leading-tight">
                       <span className="tabular-nums">
                         {relTime
                           ? relTime.value === 0
@@ -239,7 +239,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                     <button
                       type="button"
                       onClick={() => setReportTarget({ type: 'forum_thread', id: thread.id })}
-                      className="forum-icon-btn ui-press hover:!text-[var(--forum-red)]"
+                      className="forum-icon-btn !h-9 !w-9 ui-press hover:!text-[var(--forum-red)]"
                       title={t('forum.reportThread', 'Reportar hilo')}
                       aria-label={t('forum.reportThread', 'Reportar hilo')}
                     >
@@ -250,7 +250,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                     <button
                       type="button"
                       onClick={handlePinToggle}
-                      className={`forum-icon-btn ui-press ${
+                      className={`forum-icon-btn !h-9 !w-9 ui-press ${
                         thread.is_pinned ? '!text-[var(--forum-red)]' : ''
                       }`}
                       title={
@@ -268,7 +268,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
                     <button
                       type="button"
                       onClick={handleDeleteThread}
-                      className="forum-icon-btn ui-press hover:!text-[var(--forum-red)]"
+                      className="forum-icon-btn !h-9 !w-9 ui-press hover:!text-[var(--forum-red)]"
                       title={t('common.delete', 'Eliminar')}
                       aria-label={t('common.delete', 'Eliminar')}
                     >
@@ -371,10 +371,10 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
               </div>
             </div>
 
-            {/* Barra de respuesta fija */}
+            {/* Barra de respuesta fija (sin esquinas recortadas en móvil) */}
             <form
               onSubmit={handleAddComment}
-              className="forum-line -mx-6 -mb-6 mt-auto flex shrink-0 items-center gap-2 rounded-b-[28px] border-t bg-[var(--forum-paper)] px-5 pb-4 pt-3 sm:rounded-b-3xl sm:px-6"
+              className="forum-line -mx-6 -mb-6 mt-auto flex shrink-0 items-center gap-2 border-t bg-[var(--forum-paper)] px-5 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:rounded-b-3xl sm:px-6 sm:pb-4"
             >
               <input
                 type="text"

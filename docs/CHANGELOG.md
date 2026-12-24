@@ -1,5 +1,6 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
+- El diálogo para reportar contenido (en pines, foro y comentarios) se renovó con el mismo estilo limpio de Avisos y Administración. En móvil, el título del canal del foro se muestra completo y el hilo abre a pantalla completa.
 - Foro rediseñado con el lenguaje limpio de Avisos y Administración: lista abierta con separadores finos, canales sin recortar en escritorio, pestañas de orden integradas, selector de canal desde el título en móvil y vista de hilo sin cajas anidadas.
 - Puedes encontrar una facultad por sus distintas direcciones y copiar la que buscaste.
 - Lugares vuelve a agrupar las fichas de facultad por sede. Copiar la dirección tiene un botón propio. El buscador del mapa reconoce «sala de estudio» y «Vergara 432 SE».
