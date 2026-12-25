@@ -170,7 +170,10 @@ los datos propios (`HIDDEN_BASE_POI_CLASSES`: `college`, `university`,
 (`poi_transit`), comercios y demás referencias del entorno.
 
 `faculty-perimeter-fill` conserva opacidad cero como blanco de clic: no elimines
-esa capa por no verla. `faculty-perimeter-tint` aporta un tinte sutil por tema,
+esa capa por no verla. `faculty-perimeter-tint` aporta un tinte sutil por tema
+(y `setMappedFacultiesStyle` apaga desde zoom 16 tanto ese tinte como la
+etiqueta del perímetro en facultades que ya tienen edificios mapeados —incluido
+«Pisos rápidos»— para no duplicar el nombre ni sumar doble tinte rojo),
 `faculty-perimeter-line` dibuja el contorno afinado y `faculty-perimeter-labels`
 nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
 (`facultyLabelsGeoJSON`, sin índice paralelo), con anclaje variable y padding
@@ -300,7 +303,7 @@ rotar la pantalla o desplegar detalles, sin un bucle de redibujado permanente.
 | `wayfinding/useNavGraph`      | Grafo de una facultad (`['navGraph', facultyId]`), proyectado y con nombres de sala del área o del código                                                                                |
 | `wayfinding/resolveTarget`    | Pin → nodo: código normalizado, área, o nodo de paso más cercano de su planta (30 m). Elige entrada por cercanía + tiempo interior y ofrece orígenes sin GPS                             |
 | `wayfinding/IndoorRouteSheet` | Origen, sin escaleras, pasos, reproducción, cámara, voz y planta automática                                                                                                              |
-| `wayfinding/IndoorScene`      | Losas 3D (`SLAB_DEPTH = 0.45 m`, `slabAboveSurface: true`), muros bajos, núcleos 3D (`coreShapes`), nombres de edificio y pines elevados a la cota de su planta mediante `LabelOverlay` |
+| `wayfinding/IndoorScene`      | Losas 3D (`SLAB_DEPTH = 0.35 m`, translucidez `0.78`, `slabAboveSurface: true`), muros bajos, núcleos 3D (`coreShapes`), salas y pines elevados a la cota de su planta mediante `LabelOverlay` |
 | `wayfinding/LabelOverlay`     | Etiquetas y marcadores HTML a la altura de su planta con la matriz de MapLibre                                                                                                          |
 | `shared/lib/mapInstance`      | Instancia del mapa y época de estilo publicadas por `MapView`                                                                                                                            |
 
@@ -312,18 +315,21 @@ en cada frame.
 `uiStore.indoorNavFacultyId` marca la navegación: `MapView` deja de entrar o
 salir de facultades por zoom y no apaga las capas `indoor-*` en 2D.
 En modo `3d`, `IndoorScene` renderiza a TODOS los zooms las losas coloreadas
-(`buildings.color ?? BUILDING_COLOR`, coherentes con `/admin/mapeo`), los huecos
-reales de escaleras/ascensores (`safeCutHoles`) y los núcleos 3D (`coreShapes`,
-con descanso limpio al aislar el piso 1) de todas las facultades con interior
-mapeado (`allInteriorFacultyIds`). `MapView` oculta las huellas 2D y la caja
-maciza de esos edificios (`in3d: true`) y excluye en OSM (`setBaseBuildingsHidden`)
-tanto las huellas mapeadas como el perímetro de las facultades ya modeladas en
-3D (`excludedFacultyPolygons`) para evitar solapes con bloques OSM conectados.
-Al entrar en la facultad activa (`indoor3dFacultyId`), `IndoorScene` delega los
-nombres de edificio y pines interiores a `LabelOverlay` mediante
-`resolveElevatedPinBuildingId`, eleva subterráneos (`-1`, `-2`) hasta `z = 0`
-(`useIndoorLift`), destaca el edificio enfocado atenuando los vecinos y
-ocultando sus etiquetas y núcleos para despejar la escena, y filtra áreas
+(`buildings.color ?? BUILDING_COLOR`, opacidad `0.78` y acabado plano sin
+degradado, idéntico a `/admin/mapeo`), los huecos reales de escaleras/ascensores
+(`safeCutHoles`) y los núcleos 3D (`coreShapes`, con descanso limpio al aislar
+el piso 1) de todas las facultades con interior mapeado (`allInteriorFacultyIds`).
+Las capas `indoor-floor-*` y `indoor-cores-3d` se insertan debajo de
+`mapping-areas-label` y `mapping-buildings-label`, así los nombres de edificios
+conservan la tipografía cartográfica limpia con halo blanco (sin cajas blancas,
+idéntico a `/admin/mapeo`). `MapView` oculta las huellas 2D y la caja maciza de
+esos edificios (`in3d: true`) y excluye en OSM (`setBaseBuildingsHidden`) tanto
+las huellas mapeadas como el perímetro de las facultades ya modeladas en 3D
+(`excludedFacultyPolygons`). Al entrar en la facultad activa (`indoor3dFacultyId`),
+`IndoorScene` delega nombres de sala (con halo limpio) y pines interiores a
+`LabelOverlay` mediante `resolveElevatedPinBuildingId`, eleva subterráneos
+(`-1`, `-2`) hasta `z = 0` (`useIndoorLift`), destaca el edificio enfocado
+atenuando los vecinos y ocultando sus etiquetas y núcleos, y filtra áreas
 `Sin definir`. Mientras se navega se apaga `centerClampedToGround` para
 centrar plantas altas.
 

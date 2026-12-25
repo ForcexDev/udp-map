@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react'
 import type { Feature, FeatureCollection } from 'geojson'
-import { BUILDING_COLOR, isCoreKind, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
+import { isCoreKind, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
 import {
   allInteriorFacultyIds,
   interiorBuildingIds,
@@ -15,7 +15,7 @@ import { indoor3dFacultyId, useUIStore } from '@/shared/stores/uiStore'
 import { eventPhase } from '@/shared/utils/eventState'
 import { expiryState, FADE_WINDOW_MS } from '@/shared/utils/expiry'
 import { GROUND_LEVEL, pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
-import { openRing, polygonCentroid } from '@/shared/utils/geometry'
+import { openRing } from '@/shared/utils/geometry'
 import {
   computeLevelElevations,
   floorStepM,
@@ -52,7 +52,7 @@ import { useNavGraph } from './useNavGraph'
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FLOOR_LABELS = 'floor:'
-const SLAB_DEPTH = 0.45
+const SLAB_DEPTH = 0.35
 const prefersReducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
@@ -292,46 +292,16 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
       return elev ? Math.max(SLAB_DEPTH, elev.top) : SLAB_DEPTH
     }
 
-    // 1) Nombres de cada edificio elevados sobre su losa visible más alta.
-    // Si hay un edificio enfocado, se ocultan las etiquetas de los vecinos para
-    // despejar la escena (siguen siendo clicables en sus losas atenuadas).
-    if (!navigating) {
-      for (const raw of activeScene.rawBuildings) {
-        const isFocused = focusedBuildingId === raw.id
-        if (focusedBuildingId !== null && !isFocused) continue
-        const elevs = elevationsOf(raw.id).filter(
-          (e) => e.visible && (active === null || levelIndex(e.level) <= levelIndex(active)),
-        )
-        const topElev = elevs[elevs.length - 1]
-        if (!topElev) continue
-        const [lng, lat] = polygonCentroid(raw.footprint)
-        const label = raw.short_name || raw.name
-        const accent = raw.color ?? BUILDING_COLOR
-        const id = `${FLOOR_LABELS}bldg:${raw.id}`
-        wanted.add(id)
-        overlay.set(id, {
-          lngLat: [lng, lat],
-          altitude: topElev.top + 0.35,
-          html: isFocused
-            ? `<span class="inline-block max-w-[140px] truncate rounded-lg px-2 py-0.5 text-[11px] font-bold tracking-tight text-white shadow-xs transition-colors" style="background:${escapeHtml(accent)}">${escapeHtml(label)}</span>`
-            : `<span class="inline-block max-w-[140px] truncate rounded-lg bg-white/92 px-2 py-0.5 text-[11px] font-bold tracking-tight text-stone-800 shadow-xs ring-1 ring-black/10 transition-colors dark:bg-stone-900/88 dark:text-stone-100 dark:ring-white/15">${escapeHtml(label)}</span>`,
-          onClick: () => {
-            const ui = useUIStore.getState()
-            if (isFocused) {
-              ui.setFocusedBuilding(null)
-              if (ui.selectedFacultyId === raw.faculty_id) ui.setPlaceFocus(null)
-              return
-            }
-            ui.setFocusedBuilding(raw.id)
-            ui.setPlaceFocus({ kind: 'building', id: raw.id })
-            ui.selectFaculty(raw.faculty_id)
-          },
-        })
-      }
-    }
+    // Los nombres de edificios los pinta `mapping-buildings-label` (texto
+    // limpio con halo, sin cajas blancas, igual que `/admin/mapeo`, montado por
+    // encima de las losas 3D). `LabelOverlay` proyecta en altura solo nombres
+    // de salas y pines interiores.
 
-    // 2) Nombres de salas de la planta activa (excluye "Sin definir").
+    // 1) Nombres de salas de la planta activa (excluye "Sin definir"), con halo limpio.
     const labelFloor = active ?? GROUND_LEVEL
+    const haloShadow = dark
+      ? '0 0 3px #18181b, 0 0 3px #18181b, 0 1px 2px #18181b'
+      : '0 0 3px #ffffff, 0 0 3px #ffffff, 0 1px 2px #ffffff'
     for (const area of activeScene.sourceAreas) {
       if (navigating) continue
       if (
@@ -354,11 +324,13 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
       overlay.set(id, {
         lngLat: activeScene.plane.toLngLat(c),
         altitude: altitudeOf(area.building_id, labelFloor) + 0.35,
-        html: `<span class="rounded-md bg-white/90 px-1.5 py-0.5 text-[10px] font-semibold text-stone-700 shadow-xs dark:bg-stone-900/85 dark:text-stone-200">${escapeHtml(area.name)}</span>`,
+        html: `<span class="text-[11px] font-semibold tracking-tight ${
+          dark ? 'text-stone-100' : 'text-stone-800'
+        }" style="text-shadow:${haloShadow}">${escapeHtml(area.name)}</span>`,
       })
     }
 
-    // 3) Pines interiores elevados a la altura real de su planta (ej. Casino en piso 2).
+    // 2) Pines interiores elevados a la altura real de su planta (ej. Casino en piso 2).
     if (!navigating) {
       for (const pin of pins) {
         const buildingId = resolveElevatedPinBuildingId(
@@ -432,7 +404,7 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
     lift,
     epoch,
     navigating,
-    focusedBuildingId,
+    dark,
     mapping,
     pins,
     selectedPinId,

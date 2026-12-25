@@ -51,7 +51,7 @@ const LAYER_PREFIX = 'indoor-floor-'
 export const CORES_LAYER_ID = 'indoor-cores-3d'
 const layerId = (level: number) => `${LAYER_PREFIX}${level}`
 
-const SLAB_DEPTH = 0.45
+const SLAB_DEPTH = 0.35
 const WALL_HEIGHT = 1.3
 const WALL_THICKNESS = 0.18
 const STEPS_PER_FLIGHT = 10
@@ -184,11 +184,10 @@ export function buildFloorPrisms({
       slabAboveSurface: true,
     })
     const lowest = Math.min(...elevations.filter((e) => e.visible).map((e) => levelIndex(e.level)))
-    // Respeta los colores configurados por edificio en `/admin/mapeo` tanto en
-    // modo claro como en oscuro. Si hay un edificio enfocado, ese conserva su
-    // color vivo y los demás se atenúan suavemente para dar jerarquía clara.
-    const rawColor = building.color ?? BUILDING_COLOR
-    const ownColor = dark ? mix(rawColor, colors.base, 0.14) : rawColor
+    // Respeta los colores configurados por edificio en `/admin/mapeo` sin
+    // oscurecerlos ni saturarlos de más (el acabado suave viene de la opacidad
+    // 0.78 sobre el fondo del mapa, idéntico al editor `/admin/mapeo`).
+    const ownColor = building.color ?? BUILDING_COLOR
     const slabColor = hasOtherFocus
       ? mix(ownColor, colors.slabMuted, dark ? 0.78 : 0.82)
       : ownColor
@@ -556,15 +555,28 @@ export function setFloorFeatureData(
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.id.startsWith(LAYER_PREFIX) && !wanted.has(layer.id)) map.removeLayer(layer.id)
   }
+  // Insertamos las losas y núcleos 3D DEBAJO de `mapping-areas-label` y
+  // `mapping-buildings-label` para que los nombres cartográficos limpios de
+  // MapLibre (sin cajas blancas) queden siempre legibles encima, igual que en
+  // `/admin/mapeo`.
+  const beforeId = map.getLayer('mapping-areas-label')
+    ? 'mapping-areas-label'
+    : map.getLayer('mapping-buildings-label')
+      ? 'mapping-buildings-label'
+      : undefined
+
   for (const level of [...levels].sort((a, b) => levelIndex(a) - levelIndex(b))) {
     if (map.getLayer(layerId(level))) continue
-    map.addLayer({
-      id: layerId(level),
-      type: 'fill-extrusion',
-      source: SOURCE,
-      filter: ['==', ['get', 'level'], level] as unknown as FilterSpecification,
-      paint: { ...PRISM_PAINT, 'fill-extrusion-opacity': 1 },
-    })
+    map.addLayer(
+      {
+        id: layerId(level),
+        type: 'fill-extrusion',
+        source: SOURCE,
+        filter: ['==', ['get', 'level'], level] as unknown as FilterSpecification,
+        paint: { ...PRISM_PAINT, 'fill-extrusion-opacity': 0.78 },
+      },
+      beforeId,
+    )
   }
   ;(map.getSource(SOURCE) as GeoJSONSource).setData(floorData)
 
@@ -572,18 +584,21 @@ export function setFloorFeatureData(
     map.addSource(CORES_SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
   }
   if (!map.getLayer(CORES_LAYER_ID)) {
-    map.addLayer({
-      id: CORES_LAYER_ID,
-      type: 'fill-extrusion',
-      source: CORES_SOURCE,
-      paint: {
-        'fill-extrusion-color': ['get', 'color'],
-        'fill-extrusion-base': ['get', 'base'],
-        'fill-extrusion-height': ['get', 'top'],
-        'fill-extrusion-opacity': 0.96,
-        'fill-extrusion-vertical-gradient': true,
+    map.addLayer(
+      {
+        id: CORES_LAYER_ID,
+        type: 'fill-extrusion',
+        source: CORES_SOURCE,
+        paint: {
+          'fill-extrusion-color': ['get', 'color'],
+          'fill-extrusion-base': ['get', 'base'],
+          'fill-extrusion-height': ['get', 'top'],
+          'fill-extrusion-opacity': 0.9,
+          'fill-extrusion-vertical-gradient': false,
+        },
       },
-    })
+      beforeId,
+    )
   }
   ;(map.getSource(CORES_SOURCE) as GeoJSONSource).setData(coreData ?? EMPTY_COLLECTION)
 }
@@ -599,9 +614,10 @@ export function setFloorData(
 }
 
 /**
- * Con `active === null` («Todo» sin navegar): todas las plantas visibles apiladas.
- * Con una planta activa: la planta entera (1), las de abajo difuminadas (0.22)
- * y las de arriba ocultas (0, salvo en vista separada).
+ * Con `active === null` («Todo» sin navegar): todas las plantas apiladas con la
+ * misma translucidez suave (0.78) que `/admin/mapeo`.
+ * Con una planta activa: la planta protagonista (0.85 en exploración, 1 en
+ * navegación), las de abajo difuminadas (0.22) y las de arriba ocultas.
  */
 export function floorOpacity(
   level: number,
@@ -609,9 +625,9 @@ export function floorOpacity(
   navigating: boolean,
   separated: boolean,
 ): number {
-  if (active === null && !navigating) return 0.92
+  if (active === null && !navigating) return 0.78
   const ref = active ?? 1
-  if (level === ref) return 1
+  if (level === ref) return navigating ? 1 : 0.85
   if (levelIndex(level) < levelIndex(ref)) return 0.22
   if (navigating) return 0
   return separated ? 0.28 : 0
