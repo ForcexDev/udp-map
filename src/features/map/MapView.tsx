@@ -38,6 +38,8 @@ import {
   INDOOR_EXIT_MARGIN_M,
 } from './mappingLayers'
 import {
+  allInteriorBuildingIds,
+  allInteriorFacultyIds,
   buildingAt,
   facultyLevels,
   interiorBuildingIds,
@@ -856,6 +858,16 @@ export function MapView({
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
     addMappingLayers(map, isDarkMode)
+    const rendered3dIds = new Set(
+      viewMode === '3d'
+        ? allInteriorBuildingIds(mapping)
+        : interior3dFaculty
+          ? interiorBuildingIds(mapping, interior3dFaculty)
+          : [],
+    )
+    const elevatedLabelIds = new Set(
+      interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
+    )
     updateMappingData(
       map,
       mapping.buildings,
@@ -863,15 +875,17 @@ export function MapView({
       mapping.areas,
       activeFacultyId,
       activeFloor,
-      new Set(interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : []),
+      rendered3dIds,
+      elevatedLabelIds,
     )
-  }, [mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode, interior3dFaculty])
+  }, [mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode, interior3dFaculty, viewMode])
 
-  // ── Interior en 3D: exclusión continua de OSM para edificios mapeados ──
+  // ── Interior en 3D: exclusión continua de OSM para facultades y edificios mapeados ──
   //
-  // A TODOS los zooms en 3D se excluyen las cajas OSM debajo de los edificios
-  // que ya mapeamos (`allMappedFootprints`), evitando el doble edificio solapado.
-  // Si el usuario ocultó OSM (`hide`), se obedece también al alejar el zoom.
+  // A TODOS los zooms en 3D se excluyen tanto las huellas mapeadas como el
+  // perímetro de las facultades que ya tienen interior 3D propio: los polígonos
+  // conectados de OSM suelen ser más grandes que un edificio suelto y sin esto
+  // se solapaban encima de Vergara 432, Núcleo de Astronomía y E441.
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
@@ -879,17 +893,20 @@ export function MapView({
       setBaseBuildingsHidden(map, { mode: 'none' })
       return
     }
-    const interiorIds = new Set(
-      interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
-    )
+    const interiorIds = new Set(allInteriorBuildingIds(mapping))
     const mapped3dFootprints = mapping.buildings
       .filter((b) => interiorIds.has(b.id) || building3dMassHeight(b, mapping.floors) > 0)
       .map((b) => b.footprint)
+    const mappedFacultyPolygons = allInteriorFacultyIds(mapping)
+      .map((facId) => facultyPerimeter(facId))
+      .filter((p): p is NonNullable<typeof p> => p !== null)
+
     if (!interior3dFaculty || osmContextMode === 'show') {
       setBaseBuildingsHidden(map, {
         mode: 'faculty',
         facultyPolygon: null,
         excludedFootprints: mapped3dFootprints,
+        excludedFacultyPolygons: mappedFacultyPolygons,
       })
       return
     }
@@ -897,6 +914,7 @@ export function MapView({
       mode: 'faculty',
       facultyPolygon: facultyPerimeter(interior3dFaculty),
       excludedFootprints: mapped3dFootprints,
+      excludedFacultyPolygons: mappedFacultyPolygons,
     })
   }, [mapping, styleEpoch, interior3dFaculty, osmContextMode])
 
@@ -1019,8 +1037,9 @@ export function MapView({
         return
       }
 
-      // En escena 3D: tocar un área abre su pin social (`pins.area_id`) si existe,
-      // o resalta el edificio en azul (`focusedBuildingId`).
+      // En escena 3D: tocar un área abre su pin social (`pins.area_id`) si existe;
+      // tocar un edificio lo enfoca y abre la ficha arrastrable en vista baja (`peek`)
+      // mostrando sus publicaciones en la planta activa.
       if (indoorHits.length > 0) {
         const hitWithArea = indoorHits.find((f) => Boolean(f.properties?.areaId))
         const hitAreaId = hitWithArea ? String(hitWithArea.properties?.areaId) : null
@@ -1028,6 +1047,10 @@ export function MapView({
         const hitBuildingId = hitBuilding ? String(hitBuilding.properties?.buildingId) : null
 
         if (hitBuildingId) {
+          const buildingRow = mappingRef.current.buildings.find((b) => b.id === hitBuildingId)
+          if (buildingRow && ui.activeFacultyId !== buildingRow.faculty_id) {
+            ui.setActiveMappingFaculty(buildingRow.faculty_id, null)
+          }
           ui.setFocusedBuilding(hitBuildingId)
         }
         if (hitAreaId) {
@@ -1047,7 +1070,14 @@ export function MapView({
             return
           }
         }
-        if (hitBuildingId) return
+        if (hitBuildingId) {
+          const buildingRow = mappingRef.current.buildings.find((b) => b.id === hitBuildingId)
+          if (buildingRow) {
+            ui.setPlaceFocus({ kind: 'building', id: buildingRow.id })
+            ui.selectFaculty(buildingRow.faculty_id)
+          }
+          return
+        }
       }
 
       // Área y edificio: si el área tiene un pin enlazado (`pins.area_id`), abrir

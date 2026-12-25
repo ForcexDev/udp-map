@@ -113,15 +113,18 @@ define la apariencia; `campusBoundary` limita el área y publica límites.
 Desbloquearla es una herramienta de administrador, no un permiso de escritura
 sobre datos.
 
-El control de plantas se adapta al modo: en 2D vive en `FloorSelector.tsx`,
-columna vertical a la derecha con ventanilla animada (`.floor-roll-*`) y sin
-botón de separar pisos; al entrar en una facultad en 3D (`compact3dHud`),
-`IndoorTopBar.tsx` reemplaza suavemente búsqueda, campana y menú por una sola
-barra superior (`[ ← FIC / edificio ] | Todo · S1 · 1 · 2…`), se oculta el
-selector de sede y permanecen visibles `Filtros`, `Mi ubicación`, `Brújula` y
-`2D / 3D` (sin botón público `OSM`; el conmutador `OSM` de 3 estados sigue
-exclusivo de `/admin/mapeo`). `ContextLens.tsx` quedó retirado de `MapPage` y
-sin consumidor actual.
+El control de plantas se adapta al modo: en 2D vive en `FloorSelector.tsx`
+(columna vertical a la derecha con ventanilla animada `.floor-roll-*`) y también
+dentro de la cabecera de `FacultyDetail.tsx` (`Todo · S1 · P1 · P2…`, synced
+con `uiStore`, para cambiar de piso sin cerrar la ficha de un edificio). En 2D,
+al elegir planta se resaltan los edificios que llegan a ella y se atenúan tanto
+los que no llegan como las áreas exteriores (`Patio`, que actúan como planta 1).
+Al entrar en una facultad en 3D (`compact3dHud`), `IndoorTopBar.tsx` reemplaza
+búsqueda, campana y menú por una sola barra superior con el color del edificio
+enfocado, se oculta el selector de sede y al tocar un edificio se abre
+`FacultyDetail` en vista baja (`peek`, arrastrable) manteniendo `IndoorTopBar`
+visible arriba. `ContextLens.tsx` quedó retirado de `MapPage` y sin consumidor
+actual.
 
 La regla compartida vive en `floorVisibility.ts`:
 
@@ -300,20 +303,20 @@ en cada frame.
 
 `uiStore.indoorNavFacultyId` marca la navegación: `MapView` deja de entrar o
 salir de facultades por zoom y no apaga las capas `indoor-*` en 2D.
-`indoor3dFacultyId` (navegación, pisos separados o modo `3d` dentro de una
-facultad con mapeo interior) hace que `MapView` oculte las huellas 2D y la caja
-maciza de los edificios pintados por `IndoorScene` (`in3d: true`) y delegue sus
-pines a `LabelOverlay` mediante `resolveElevatedPinBuildingId` (sin duplicados).
-En `/mapa`, `mapping-buildings-3d` pinta volúmenes arquitectónicos neutros
-(`publicBuilding3dColor`, desde zoom 14, estimando altura por plantas declaradas
-cuando `height_m` es 0/null) y `setBaseBuildingsHidden` excluye siempre las
-cajas OSM debajo de los edificios mapeados en 3D a todos los zooms; al entrar en
-una facultad en 3D oculta además el resto de OSM fuera de su perímetro.
-`IndoorScene` eleva los subterráneos (`-1`, `-2`) hasta `z = 0` mediante
-`useIndoorLift`, resalta en azul el edificio enfocado (`focusedBuildingId`),
-filtra áreas `Sin definir`, proyecta nombres de edificio sobre su losa superior
-y dibuja escaleras, ascensores y puentes reales (`coreShapes`). Mientras se
-navega se apaga `centerClampedToGround` para centrar plantas altas.
+En modo `3d`, `IndoorScene` renderiza a TODOS los zooms las losas coloreadas
+(`buildings.color ?? BUILDING_COLOR`, coherentes con `/admin/mapeo`), los huecos
+reales de escaleras/ascensores (`safeCutHoles`) y los núcleos 3D (`coreShapes`,
+con descanso limpio al aislar el piso 1) de todas las facultades con interior
+mapeado (`allInteriorFacultyIds`). `MapView` oculta las huellas 2D y la caja
+maciza de esos edificios (`in3d: true`) y excluye en OSM (`setBaseBuildingsHidden`)
+tanto las huellas mapeadas como el perímetro de las facultades ya modeladas en
+3D (`excludedFacultyPolygons`) para evitar solapes con bloques OSM conectados.
+Al entrar en la facultad activa (`indoor3dFacultyId`), `IndoorScene` delega los
+nombres de edificio y pines interiores a `LabelOverlay` mediante
+`resolveElevatedPinBuildingId`, eleva subterráneos (`-1`, `-2`) hasta `z = 0`
+(`useIndoorLift`), destaca el edificio enfocado atenuando los vecinos y filtra
+áreas `Sin definir`. Mientras se navega se apaga `centerClampedToGround` para
+centrar plantas altas.
 
 El enlace directo `/sala/<código>?ir=1` que proponía el plan no existe: las
 salas se abren con `/mapa?pin=<id>`.
@@ -373,7 +376,9 @@ las áreas cambian de id y no vuelve lo que colgaba de ellas, como nodos de
 navegación o el `area_id` de un pin. El grafo de navegación y las facultades
 no entran en la pila.
 
-El editor permite selección, rectángulos, polígonos y calco, edición de vértices,
+El editor permite selección, rectángulos, polígonos y calco, edición de vértices
+con imán en vivo (`SNAP_TOLERANCE_M = 1.6 m`, tanto al arrastrar vértices sueltos
+como al mover rectángulos completos contra edificios vecinos o perímetro),
 ajuste a referencias y modo ortogonal, división y copia entre plantas. Consulta
 los handlers de teclado de `MappingPage` y los modos de `editorStore` antes de
 documentar un atajo. La herramienta de sala/importador coloca un pin: no propone

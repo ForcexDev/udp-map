@@ -456,7 +456,7 @@ export function MapPage() {
     !movingPinId &&
     !indoorTargetId &&
     !selectedPin &&
-    !selectedFacultyId &&
+    (!selectedFacultyId || selectedFacultyId === activeFacultyId) &&
     !routeTarget
 
   const handleExitIndoor3d = () => {

@@ -70,7 +70,7 @@ import { floorSlabs } from './floorPlan'
 // píxel.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const SNAP_TOLERANCE_M = 1
+const SNAP_TOLERANCE_M = 1.6
 
 interface MappingCanvasProps {
   mapping: FacultyMapping
@@ -1340,14 +1340,22 @@ export function MappingCanvas({
       }
 
       marker.on('drag', () => {
+        const state = useMappingEditor.getState()
         const { lng, lat } = marker.getLngLat()
         if (workingRect?.square) {
-          const next = resizeSquare(lng, lat, false)
+          const next = resizeSquare(lng, lat, true)
           if (next) syncRectVisual(next)
           return
         }
-        const next = [...draftVertices(useMappingEditor.getState().draft ?? draft)]
-        next[index] = [lng, lat]
+        // Imán en vivo durante el arrastre: permite acoplar vértices de patios,
+        // áreas exteriores o edificios directo contra esquinas y muros cercanos.
+        const snap = state.snapEnabled
+          ? snapToPolygons([lng, lat], snapReferences(), SNAP_TOLERANCE_M)
+          : null
+        const pos = keepInFloor(snap ? snap.position : [lng, lat])
+        if (snap) marker.setLngLat(pos as [number, number])
+        const next = [...draftVertices(state.draft ?? draft)]
+        next[index] = pos
         drawDraftPreview(next)
       })
       marker.on('dragend', () => {
@@ -1437,10 +1445,37 @@ export function MappingCanvas({
         if (!poly) return
         const prevCenter = polygonCentroid(poly)
         const { lng, lat } = moveMarker.getLngLat()
-        const anchor: Position = [
+        let anchor: Position = [
           current.anchor[0] + (lng - prevCenter[0]),
           current.anchor[1] + (lat - prevCenter[1]),
         ]
+        // Al mover un rectángulo entero con el imán activo, se imanta por su
+        // esquina más cercana contra edificios vecinos o el perímetro.
+        const state = useMappingEditor.getState()
+        if (state.snapEnabled) {
+          const movedPoly = draftPolygon({ ...current, anchor })
+          const refs = snapReferences()
+          if (movedPoly && refs.length > 0) {
+            let bestDelta: Position | null = null
+            let bestKind: 'vertex' | 'edge' | null = null
+            let bestDist = Infinity
+            for (const corner of openRing(movedPoly.coordinates[0] ?? [])) {
+              const hit = snapToPolygons(corner, refs, SNAP_TOLERANCE_M)
+              if (!hit) continue
+              const betterKind = hit.kind === 'vertex' && bestKind !== 'vertex'
+              const sameKindCloser =
+                (bestKind === null || hit.kind === bestKind) && hit.distanceM < bestDist
+              if (betterKind || sameKindCloser) {
+                bestKind = hit.kind
+                bestDist = hit.distanceM
+                bestDelta = [hit.position[0] - corner[0], hit.position[1] - corner[1]]
+              }
+            }
+            if (bestDelta) {
+              anchor = [anchor[0] + bestDelta[0], anchor[1] + bestDelta[1]]
+            }
+          }
+        }
         const next: RectDraft = { ...current, anchor }
         if (commit) useMappingEditor.getState().commitDraft(next)
         else syncRectVisual(next)

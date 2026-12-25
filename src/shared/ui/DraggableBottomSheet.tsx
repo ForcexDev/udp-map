@@ -101,6 +101,7 @@ export function DraggableBottomSheet({
   const stops: SheetStop[] = peekRatio ? ['peek', 'compact', 'expanded'] : ['compact', 'expanded']
   const yOf: Record<SheetStop, number> = { peek: peekY, compact: compactY, expanded: expandedY }
   const isExpanded = stop === 'expanded'
+  const isPeek = stop === 'peek'
 
   /** Un paso hacia arriba o hacia abajo. Desde el más bajo, hacia abajo, cierra. */
   const step = (direction: 1 | -1) => {
@@ -214,7 +215,7 @@ export function DraggableBottomSheet({
           }}
         >
           <SheetStateContext.Provider
-            value={{ isExpanded, isDesktop, expand: () => setStop('expanded') }}
+            value={{ isExpanded, isPeek, isDesktop, expand: () => setStop('expanded') }}
           >
             {children}
           </SheetStateContext.Provider>

@@ -363,7 +363,13 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
 export type OsmBuildingFilter =
   | { mode: 'all' }
   | { mode: 'none' }
-  | { mode: 'faculty'; facultyPolygon: Polygon | null; excludedFootprints: Polygon[] }
+  | {
+      mode: 'faculty'
+      facultyPolygon: Polygon | null
+      excludedFootprints: Polygon[]
+      /** Perímetros de facultades con 3D propio: evita solapes con bloques OSM conectados. */
+      excludedFacultyPolygons?: Polygon[]
+    }
 
 const osmFilterState = new WeakMap<MapLibreMap, OsmBuildingFilter>()
 const originalFilters = new WeakMap<MapLibreMap, Map<string, FilterSpecification | null>>()
@@ -391,8 +397,12 @@ function withOsmExclusion(
     // margen corto para no recortar edificios propios que rozan la fachada.
     clauses.push(['within', expandPolygon(state.facultyPolygon, 8)])
   }
-  if (state.excludedFootprints.length > 0) {
-    clauses.push(['!', ['any', ...state.excludedFootprints.map((p) => ['within', expandPolygon(p, 4)])]])
+  const exclusions = [
+    ...state.excludedFootprints.map((p) => ['within', expandPolygon(p, 4)]),
+    ...(state.excludedFacultyPolygons ?? []).map((p) => ['within', expandPolygon(p, 10)]),
+  ]
+  if (exclusions.length > 0) {
+    clauses.push(['!', ['any', ...exclusions]])
   }
   if (clauses.length === 0) return filter
   const combined = clauses.length === 1 ? clauses[0] : ['all', ...clauses]
