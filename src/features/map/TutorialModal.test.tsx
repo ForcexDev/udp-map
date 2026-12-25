@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import '@/shared/lib/i18n'
-import { useUIStore } from '@/shared/stores/uiStore'
+import { TUTORIAL_SEEN_KEY, useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { TutorialModal } from './TutorialModal'
 
@@ -76,7 +76,7 @@ describe('Bienvenida del mapa', () => {
     click('Siguiente')
     click('Omitir')
     expect(screen.queryByRole('dialog')).toBeNull()
-    expect(localStorage.getItem('udpmap.tutorial')).toBe('true')
+    expect(localStorage.getItem(TUTORIAL_SEEN_KEY)).toBe('true')
     act(() => useUIStore.getState().openTutorial())
     expect(heading()).toBe('Bienvenido a UDP Map')
     click('Siempre a mano')
@@ -99,7 +99,7 @@ describe('Bienvenida del mapa', () => {
     expect(screen.queryByRole('button', { name: 'Instalar UDP Map' })).toBeNull()
     click('Aprender a usarlo')
     expect(heading()).toBe('Práctica')
-    expect(localStorage.getItem('udpmap.tutorial')).toBe('true')
+    expect(localStorage.getItem(TUTORIAL_SEEN_KEY)).toBe('true')
   })
 
   it('en iPhone muestra instrucciones sin impedir la entrada al mapa', () => {

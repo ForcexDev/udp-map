@@ -152,6 +152,10 @@ function applyTheme(theme: Theme) {
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined
 
+// Cambia el sufijo de versión (p. ej. v2 → v3) cuando quieras volver a mostrar
+// la bienvenida una sola vez a quienes ya la habían cerrado.
+export const TUTORIAL_SEEN_KEY = 'udpmap.tutorial.v2'
+
 export const useUIStore = create<UIState>((set) => {
   const theme = initialTheme()
   applyTheme(theme)
@@ -176,10 +180,10 @@ export const useUIStore = create<UIState>((set) => {
     openProfileSetupPreview: () => set({ profileSetupPreview: true }),
     closeProfileSetupPreview: () => set({ profileSetupPreview: false }),
 
-    tutorialOpen: localStorage.getItem('udpmap.tutorial') !== 'true',
+    tutorialOpen: localStorage.getItem(TUTORIAL_SEEN_KEY) !== 'true',
     openTutorial: () => set({ tutorialOpen: true }),
     closeTutorial: () => {
-      localStorage.setItem('udpmap.tutorial', 'true')
+      localStorage.setItem(TUTORIAL_SEEN_KEY, 'true')
       set({ tutorialOpen: false })
     },
 

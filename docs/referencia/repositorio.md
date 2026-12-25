@@ -183,7 +183,7 @@ del botón de instalación; si no, permite instalarla (priorizando
 `beforeinstallprompt` sobre el user-agent de iOS, para que emular iPhone en PC
 muestre el botón nativo). En ambos casos ofrece abrir la práctica o explorar
 directamente.
-Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial` en el navegador.
+Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial.v2` en el navegador (subir el sufijo vuelve a mostrarla una sola vez a todos).
 `map/TutorialModal.test.tsx` cubre el recorrido, los accesos y la instalación opcional.
 
 El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el
