@@ -23,7 +23,17 @@ export function LoginModal() {
         <RadixDialog.Overlay className="fixed inset-0 z-[4500] bg-black/50 backdrop-blur-xs" />
         <RadixDialog.Content className="about-sheet fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-[28px] border px-7 pb-7 pt-5 premium-shadow animate-scale-in focus:outline-none">
           <div className="flex items-center justify-between gap-3">
-            <span className="text-sm font-semibold">UDP Map</span>
+            <span className="flex items-center gap-2 text-sm font-semibold">
+              <img
+                src="/favicon.svg"
+                alt=""
+                width={20}
+                height={20}
+                aria-hidden
+                className="h-5 w-5 shrink-0 rounded-[5px]"
+              />
+              <span>UDP Map</span>
+            </span>
             <RadixDialog.Close asChild>
               <button
                 type="button"
@@ -35,16 +45,8 @@ export function LoginModal() {
             </RadixDialog.Close>
           </div>
 
-          <div className="mt-4 text-center">
-            <img
-              src="/favicon.svg"
-              alt=""
-              width={48}
-              height={48}
-              aria-hidden
-              className="mx-auto h-12 w-12 rounded-2xl shadow-xs"
-            />
-            <RadixDialog.Title className="about-title mt-4 text-balance">
+          <div className="mt-5 text-center">
+            <RadixDialog.Title className="about-title text-balance">
               {t('auth.guestGateTitle')}
             </RadixDialog.Title>
             <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[32ch] text-[14.5px] leading-relaxed text-balance">
