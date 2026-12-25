@@ -161,8 +161,12 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       coincidencias, orden y duplicados del buscador general con Vergara 432,
       sus ascensores, rampas, Salas de Estudio y Núcleo de Astronomía. Confirmar
       la ubicación de Estudios Generales, Admisión y laboratorios antes de guiarlos.
-- [ ] Compartir lugares con dirección, código de sala y referencias legibles.
-      Completar las huellas de las direcciones que aún solo se pueden copiar.
+- [ ] **Compartir lugares y links con preview útil (WhatsApp / redes):** al
+      compartir una sala, lugar o evento, incluir dirección, código de sala y
+      referencias legibles — mostrando **edificio, piso y dirección real** en el
+      preview y al abrir la ficha (y si ese edificio aún no tiene plano, dejar
+      clara la calle/entrada). Completar las huellas de las direcciones que aún
+      solo se pueden copiar.
 - [ ] Ruteo accesible fino donde no haya grafo: la guía de tres pasos toma
       primeros candidatos; no comprueba cercanía, conectividad ni todas las
       paradas, y los respaldos OSRM/recta no heredan garantía wheelchair. Con grafo
@@ -275,8 +279,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       Los presupuestos de código no son throughput medido.
 - [ ] Revisar la espera sin timeout propio de `registration.update()` y su
       comportamiento real ante red/instalación fallida. Recargar no acredita relevo.
-- [ ] Optimizar `fic.png` y comprobar impacto del build antes de decidir volver
-      a precachearla. La exclusión existe; la reducción no está hecha.
+- [x] Reducir `public/fic.png` (`2560×1707`, 5,67 MB → `800×533`, ~936 KB) sin pérdida visual perceptible; sigue excluida del precache hasta decidir si conviene incluirla.
 - [ ] Definir/programar poda del registro de actividad si se requiere.
       `prune_activity_log` no se ejecuta automáticamente por existir.
 
@@ -290,9 +293,7 @@ diagnósticos anteriores permanecen accesibles desde [decisiones push](decisione
 
 ## Deuda local sin corrección incidental
 
-- [ ] Revisar coherencia de datos demo `ingenieria/fic`, colores de tema HTML/
-      manifiesto y declaraciones de variables de entorno, localizados en la
-      [referencia](referencia/repositorio.md#desajustes-locales-conservados).
+- [x] Alineados datos demo (`ingenieria` y nombre oficial de carrera), `theme-color` (`#d1232a` en `index.html` y manifiesto) y declaraciones de variables en `vite-env.d.ts` (ver [referencia](referencia/repositorio.md#desajustes-locales-conservados)).
 - [ ] Revisar el límite de 300 pines y la deduplicación parcial del importador
       antes de tratar sus resultados como inventario completo de una facultad.
 

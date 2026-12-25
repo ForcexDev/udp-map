@@ -564,11 +564,6 @@ viven solo en la base de datos y no deben restaurarse desde archivos estáticos.
 
 La reorganización no corrigió estos desajustes de aplicación/configuración:
 
-- `index.html` y el manifiesto de Vite usan `theme-color` distintos.
-- `vite-env.d.ts` no enumera `VITE_GOOGLE_CLIENT_ID` ni
-  `VITE_VAPID_PUBLIC_KEY`, aunque el código las consume.
-- Auth demo usa `faculty_id: ingenieria` y `publicProfileApi` conserva `fic`;
-  la coherencia de los datos demo requiere trabajo propio.
 - `udp-map-demo` pasa `--mode demo` pero eso no desactiva credenciales.
 - Los nombres oficiales fijos siguen dependiendo de revisar alcance de
   moderadores y atribución, no solo de traducir un texto.

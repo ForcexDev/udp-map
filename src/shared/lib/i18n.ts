@@ -898,6 +898,16 @@ const es = {
       agoDay: 'hace {{n}} día',
       agoDays: 'hace {{n}} días',
     },
+    update: {
+      titleVersion: 'Actualización disponible ({{version}})',
+      title: 'Actualización disponible',
+      subtitle: 'Hay una nueva versión de la aplicación.',
+      fallbackItem: 'Mejoras de rendimiento.',
+      updating: 'Actualizando…',
+      action: 'Actualizar ahora',
+      downloading: 'Descargando la versión nueva. Puede tardar unos segundos.',
+      later: 'Más tarde',
+    },
   },
 }
 
@@ -1780,6 +1790,16 @@ const en = {
       agoHours: '{{n}} h ago',
       agoDay: '{{n}} day ago',
       agoDays: '{{n}} days ago',
+    },
+    update: {
+      titleVersion: 'Update available ({{version}})',
+      title: 'Update available',
+      subtitle: 'A new version of the app is available.',
+      fallbackItem: 'Performance improvements.',
+      updating: 'Updating…',
+      action: 'Update now',
+      downloading: 'Downloading the new version. This may take a few seconds.',
+      later: 'Later',
     },
   },
 }

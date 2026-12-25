@@ -26,7 +26,7 @@ const MOCK_PROFILES: Profile[] = [
     name: 'Admin Demo',
     role: 'admin',
     faculty_id: 'ingenieria',
-    career: 'Ingeniería Civil Informática',
+    career: 'Ingeniería Civil en Informática y Telecomunicaciones',
     year: 2021,
     karma: 250,
     avatar_url: null,

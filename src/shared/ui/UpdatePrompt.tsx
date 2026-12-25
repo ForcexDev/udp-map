@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useTranslation } from 'react-i18next'
 import { ArrowDownToLine, CheckCircle2 } from 'lucide-react'
 import { shouldShowUpdate } from '@/shared/utils/pwa'
 import { applyUpdate } from '@/shared/utils/swUpdate'
@@ -37,6 +38,7 @@ async function fetchUpdateInfo(signal: AbortSignal): Promise<UpdateInfo | null> 
 }
 
 export function UpdatePrompt() {
+  const { t } = useTranslation()
   const [info, setInfo] = useState<UpdateInfo | null>(null)
   const [dismissedBuildId, setDismissedBuildId] = useState(() =>
     localStorage.getItem(DISMISSED_KEY),
@@ -99,11 +101,14 @@ export function UpdatePrompt() {
           <div>
             <h3 className="text-base font-bold tracking-tight text-stone-900 dark:text-stone-100 leading-tight">
               {info.version
-                ? `Actualización disponible (${info.version})`
-                : 'Actualización disponible'}
+                ? t('update.titleVersion', {
+                    version: info.version,
+                    defaultValue: 'Actualización disponible ({{version}})',
+                  })
+                : t('update.title', 'Actualización disponible')}
             </h3>
             <p className="text-xs font-normal mt-0.5 leading-snug px-2 text-stone-500 dark:text-stone-400">
-              Hay una nueva versión de la aplicación.
+              {t('update.subtitle', 'Hay una nueva versión de la aplicación.')}
             </p>
           </div>
         </div>
@@ -125,7 +130,7 @@ export function UpdatePrompt() {
               ))
             ) : (
               <li className="text-xs text-stone-500 dark:text-stone-400 text-center font-medium">
-                Mejoras de rendimiento.
+                {t('update.fallbackItem', 'Mejoras de rendimiento.')}
               </li>
             )}
           </ul>
@@ -147,13 +152,18 @@ export function UpdatePrompt() {
             aria-busy={isUpdating}
             className="w-full py-3 px-4 bg-brand hover:bg-[#A82430] dark:hover:bg-[#C22B38] text-white rounded-2xl text-sm font-semibold transition-all active:scale-95 shadow-xs disabled:cursor-wait disabled:opacity-70"
           >
-            {isUpdating ? 'Actualizando…' : 'Actualizar ahora'}
+            {isUpdating
+              ? t('update.updating', 'Actualizando…')
+              : t('update.action', 'Actualizar ahora')}
           </button>
           {isUpdating && (
             // La descarga puede tardar decenas de segundos con datos móviles.
             // Decirlo es lo que evita que se lea como "se quedó colgado".
             <p className="px-2 text-center text-xs font-normal leading-snug text-stone-500 dark:text-stone-400">
-              Descargando la versión nueva. Puede tardar unos segundos.
+              {t(
+                'update.downloading',
+                'Descargando la versión nueva. Puede tardar unos segundos.',
+              )}
             </p>
           )}
           {!isUpdating && (
@@ -162,7 +172,7 @@ export function UpdatePrompt() {
               onClick={handleDismiss}
               className="w-full py-2.5 px-4 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 rounded-2xl text-xs font-semibold transition-colors"
             >
-              Más tarde
+              {t('update.later', 'Más tarde')}
             </button>
           )}
         </div>

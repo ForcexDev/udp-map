@@ -4,15 +4,9 @@ Notas e ideas por evaluar **fuera del [roadmap](ROADMAP.md)**. Que algo esté
 aquí no significa que esté aprobado ni planificado: se mueve a `ROADMAP.md` solo
 después de revisarlo con calma y definir su alcance real.
 
-## A destacar para evaluar
+*(Los **links compartidos con preview útil** ya pasaron a [ROADMAP.md](ROADMAP.md).)*
 
-- **Links compartidos con preview útil (WhatsApp / redes):** al compartir una
-  sala, lugar o evento, mostrar en la vista previa y al abrir la ficha el
-  **edificio, piso y dirección real** (y si ese edificio aún no tiene plano,
-  dejar clara la calle/entrada para que nadie se confunda). *Idea anotada el 24
-  dic 2026.*
-
-## Otras ideas y riesgos por revisar antes de decidir
+## Ideas y riesgos por revisar antes de decidir
 
 - **Tope de 300 pines en `usePins`:** hoy el mapa trae máximo 300 pines vivos
   sin paginación. Si se cargan todas las salas y `computacion` de varias

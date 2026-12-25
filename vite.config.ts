@@ -108,7 +108,7 @@ export default defineConfig({
         short_name: 'UDP Map',
         description:
           'Mapa colaborativo de pines, eventos y foro para la comunidad de la Universidad Diego Portales',
-        theme_color: '#9d2235',
+        theme_color: '#d1232a',
         background_color: '#ffffff',
         display: 'standalone',
         lang: 'es',
