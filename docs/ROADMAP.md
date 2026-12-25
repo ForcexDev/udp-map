@@ -106,7 +106,9 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
         sin aprobación automática por reloj. Concretar caducidad/gracia y acceso
         efectivo preservando la preferencia administrativa registrada. El área no
         enlaza pines por el mero dibujo; se mantiene «solo punto» como aporte
-        recomendado (re-evaluar borrador opcional de área si hace falta).
+        recomendado (en `/admin/mapeo`, evaluar botón para generar un borrador
+        rápido de rectángulo sobre ese pin y ajustarlo en dos clics, apoyándose
+        en `corridor.ts`; un borrador dibujado por el estudiante queda opcional).
 - [ ] Completar la representación área + ficha social común: el polígono con
       código sustituye la chincheta al existir área; tocarlo abre la ficha del pin.
       Resolver asociación de salas ya existentes y trazo asistido dentro del
@@ -220,6 +222,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       - [x] **Avisos (`NotificationCenter`)**: actividad por fecha, filtro sin leer, acciones por aviso, preferencias y separación de la lectura administrativa.
 - [x] Revisar los 29 SVG en Nuevo pin, Filtros y los marcadores a tamaño real en ambos temas. Probar el centrado de las siluetas y distinguir las categorías sin depender del color.
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
+- [ ] **Vista despejada y revisión completa del modo 3D**: hoy la experiencia 3D está poco revisada. Evaluar ocultar o plegar partes de la UI (búsqueda, chips y controles secundarios) al explorar en 3D o tocar el mapa vacío —sobre todo en móvil—, siguiendo el criterio que ya usa la navegación interior para dejar la pantalla limpia.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
       Omitir lleva directo al mapa para evitar dos decisiones seguidas. Ajustes
