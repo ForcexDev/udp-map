@@ -416,6 +416,54 @@ function withOsmExclusion(
   return (filter ? ['all', filter, combined] : combined) as unknown as FilterSpecification
 }
 
+export function setMappedFacultiesStyle(
+  map: MapLibreMap,
+  mappedFacultyIds: string[],
+  dark: boolean,
+): void {
+  const palette = facultyStylePalette(dark)
+  const hasMapped = mappedFacultyIds.length > 0
+
+  if (map.getLayer(TINT_LAYER)) {
+    map.setPaintProperty(
+      TINT_LAYER,
+      'fill-opacity',
+      hasMapped
+        ? [
+            'step',
+            ['zoom'],
+            palette.tintOpacity,
+            16,
+            [
+              'case',
+              ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]],
+              0,
+              palette.tintOpacity,
+            ],
+          ]
+        : palette.tintOpacity,
+    )
+  }
+
+  if (map.getLayer(LABEL_LAYER)) {
+    map.setPaintProperty(
+      LABEL_LAYER,
+      'text-opacity',
+      hasMapped
+        ? [
+            'step',
+            ['zoom'],
+            0.92,
+            16,
+            ['case', ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]], 0, 0.88],
+            18.4,
+            ['case', ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]], 0, 0.65],
+          ]
+        : ['interpolate', ['linear'], ['zoom'], 14, 0.85, 15.5, 0.95, 17.4, 0.9, 18.4, 0.65],
+    )
+  }
+}
+
 /**
  * Controla qué cajas de OSM se muestran en 3D.
  * Acepta el nuevo `OsmBuildingFilter` o la lista clásica de huellas excluidas.

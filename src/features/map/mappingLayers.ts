@@ -86,7 +86,7 @@ function buildingFeature(
   dimmed: boolean,
   in3d: boolean,
   activeFloorSelected: boolean,
-  in3dLabel: boolean,
+  labelOpacity: number,
 ): Feature<Polygon> {
   return {
     type: 'Feature',
@@ -99,14 +99,14 @@ function buildingFeature(
       color: building.color ?? BUILDING_COLOR,
       height,
       in3d,
-      in3dLabel,
       // Cuando `IndoorScene` dibuja este edificio en 3D, su huella 2D plana se
-      // oculta (opacidad 0). En 2D con planta activa, los edificios que tienen
-      // esa planta se resaltan y el resto se atenúa con claridad (texto incluido).
-      opacity: in3d ? 0 : dimmed ? 0.03 : activeFloorSelected ? 0.26 : 0.16,
+      // oculta (opacidad 0). En 2D sin planta activa usa un tinte suave (0.09)
+      // para armonizar con facultades sin dividir; con planta activa resalta
+      // claramente (0.24) los edificios que la tienen y atenúa (0.03) el resto.
+      opacity: in3d ? 0 : dimmed ? 0.03 : activeFloorSelected ? 0.24 : 0.09,
       lineOpacity: in3d ? 0 : dimmed ? 0.14 : activeFloorSelected ? 0.95 : 0.72,
       lineWidth: activeFloorSelected && !dimmed ? 2 : 1.3,
-      textOpacity: dimmed ? 0.26 : 1,
+      textOpacity: labelOpacity,
     },
     geometry: building.footprint,
   }
@@ -152,8 +152,16 @@ function labelPaint(dark: boolean) {
  * Agrega las capas del mapeo. Idempotente: se puede repetir tras un setStyle,
  * y entonces solo refresca los colores que dependen del tema.
  */
+function buildingLabelPaint(dark: boolean) {
+  return {
+    'text-color': dark ? '#f5f5f4' : '#7f1d1d',
+    'text-halo-color': dark ? '#18181b' : '#ffffff',
+  }
+}
+
 export function addMappingLayers(map: MapLibreMap, dark = false): void {
   const label = labelPaint(dark)
+  const buildingLabel = buildingLabelPaint(dark)
   if (!map.getSource(BUILDINGS_SOURCE)) {
     map.addSource(BUILDINGS_SOURCE, { type: 'geojson', data: EMPTY })
   }
@@ -219,9 +227,8 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     })
   }
 
-  // Volumen 3D para edificios mapeados sin losas de IndoorScene (va DESPUÉS de
-  // las capas 2D de suelo para que ninguna línea del suelo se dibuje encima de
-  // las paredes y conserva el color asignado en `/admin/mapeo`).
+  // Volumen 3D para edificios mapeados sin losas de IndoorScene (misma
+  // translucidez 0.75 y acabado limpio sin degradado que `/admin/mapeo`).
   if (!map.getLayer('mapping-buildings-3d')) {
     map.addLayer({
       id: 'mapping-buildings-3d',
@@ -233,8 +240,8 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
         'fill-extrusion-color': ['get', 'color'],
         'fill-extrusion-height': ['get', 'height'],
         'fill-extrusion-base': 0,
-        'fill-extrusion-opacity': 1,
-        'fill-extrusion-vertical-gradient': true,
+        'fill-extrusion-opacity': 0.75,
+        'fill-extrusion-vertical-gradient': false,
       },
     })
   } else {
@@ -271,22 +278,19 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     map.setPaintProperty('mapping-areas-label', 'text-halo-color', label['text-halo-color'])
   }
 
-  // El nombre del edificio en 2D/zoom medio: va AL FINAL (mayor prioridad de
-  // colisión), aparece desde zoom 16 con su nombre corto (`E441`, `Casino y
-  // Kiosco`) y usa anclaje variable + padding compacto para no perderse junto a
-  // edificios vecinos. Cuando `IndoorScene` proyecta su etiqueta elevada
-  // (`in3dLabel: true`), esta capa plana se oculta.
+  // El nombre del edificio en 2D y 3D: mismo estilo cartográfico limpio de
+  // `/admin/mapeo` (Noto Sans Bold + halo blanco, sin píldoras blancas) y con
+  // prioridad sobre `mapping-areas-label` y sobre las losas `indoor-floor-*`.
   if (!map.getLayer('mapping-buildings-label')) {
     map.addLayer({
       id: 'mapping-buildings-label',
       type: 'symbol',
       source: BUILDINGS_SOURCE,
       minzoom: MAPPING_MIN_ZOOM,
-      filter: ['!', ['boolean', ['get', 'in3dLabel'], false]],
       layout: {
         'text-field': ['step', ['zoom'], ['get', 'shortName'], 18.2, ['get', 'name']],
         'text-size': ['step', ['zoom'], 10.5, 17.5, 11.5, 18.5, 12.5],
-        'text-font': ['Noto Sans Regular'],
+        'text-font': ['Noto Sans Bold'],
         'text-max-width': 7.5,
         'text-padding': 1,
         'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
@@ -295,15 +299,19 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
         'symbol-sort-key': 0,
       },
       paint: {
-        ...label,
+        ...buildingLabel,
         'text-halo-width': 1.6,
         'text-opacity': ['coalesce', ['get', 'textOpacity'], 1],
       },
     })
   } else {
-    map.setFilter('mapping-buildings-label', ['!', ['boolean', ['get', 'in3dLabel'], false]])
-    map.setPaintProperty('mapping-buildings-label', 'text-color', label['text-color'])
-    map.setPaintProperty('mapping-buildings-label', 'text-halo-color', label['text-halo-color'])
+    map.setFilter('mapping-buildings-label', null)
+    map.setPaintProperty('mapping-buildings-label', 'text-color', buildingLabel['text-color'])
+    map.setPaintProperty(
+      'mapping-buildings-label',
+      'text-halo-color',
+      buildingLabel['text-halo-color'],
+    )
   }
 }
 
@@ -324,8 +332,8 @@ export function updateMappingData(
   activeFloor: number | null,
   /** Edificios cuyo interior se pinta en 3D: su planta en 2D, a ras de suelo, sobra. */
   interior3d: ReadonlySet<string> = new Set(),
-  /** Edificios cuyas etiquetas ya proyecta `LabelOverlay` en altura (default: `interior3d`). */
-  interior3dLabels: ReadonlySet<string> = interior3d,
+  /** Edificio enfocado en 3D: oculta las etiquetas de los vecinos para despejar la vista. */
+  focusedBuildingId: string | null = null,
 ): void {
   const buildingsSource = map.getSource(BUILDINGS_SOURCE) as GeoJSONSource | undefined
   const areasSource = map.getSource(AREAS_SOURCE) as GeoJSONSource | undefined
@@ -338,13 +346,18 @@ export function updateMappingData(
     type: 'FeatureCollection',
     features: buildings.map((b) => {
       const in3d = interior3d.has(b.id)
-      const in3dLabel = interior3dLabels.has(b.id)
       const inActiveFaculty = activeFloor !== null && b.faculty_id === activeFacultyId
       const dimmed = inActiveFaculty && !hasLevel(b.id, activeFloor)
+      const hiddenByFocus =
+        in3d &&
+        focusedBuildingId !== null &&
+        b.faculty_id === activeFacultyId &&
+        b.id !== focusedBuildingId
+      const labelOpacity = hiddenByFocus ? 0 : dimmed ? 0.26 : 1
       // Si `IndoorScene` ya pinta las losas 3D de este edificio, apagamos su
       // caja maciza `mapping-buildings-3d` (height 0) y su huella 2D plana.
       const height = in3d ? 0 : building3dMassHeight(b, floors)
-      return buildingFeature(b, height, dimmed, in3d, inActiveFaculty, in3dLabel)
+      return buildingFeature(b, height, dimmed, in3d, inActiveFaculty, labelOpacity)
     }),
   })
 

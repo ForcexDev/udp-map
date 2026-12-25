@@ -226,7 +226,7 @@ describe('updateMappingData', () => {
 
     updateMappingData(map, buildings, floors, patio, 'ingenieria', 3, new Set())
     const bFeats = sources.get('mapping-buildings')?.data?.features ?? []
-    expect(bFeats[0].properties).toMatchObject({ opacity: 0.26, lineOpacity: 0.95, textOpacity: 1 })
+    expect(bFeats[0].properties).toMatchObject({ opacity: 0.24, lineOpacity: 0.95, textOpacity: 1 })
     expect(bFeats[1].properties).toMatchObject({
       opacity: 0.03,
       lineOpacity: 0.14,

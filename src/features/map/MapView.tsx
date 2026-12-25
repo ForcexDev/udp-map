@@ -26,6 +26,7 @@ import {
   PERIMETER_FILL_LAYER,
   refreshFacultyPerimeters,
   setBaseBuildingsHidden,
+  setMappedFacultiesStyle,
 } from './facultyLayers'
 import {
   addMappingLayers,
@@ -164,6 +165,7 @@ export function MapView({
   const faculties = useFaculties()
   const activeFacultyId = useUIStore((s) => s.activeFacultyId)
   const activeFloor = useUIStore((s) => s.activeFloor)
+  const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
   const osmContextMode = useUIStore((s) => s.osmContextMode)
   const interior3dFaculty = useUIStore(indoor3dFacultyId)
   const indoorNavigating = useUIStore((s) => s.indoorNavFacultyId !== null)
@@ -874,9 +876,6 @@ export function MapView({
           ? interiorBuildingIds(mapping, interior3dFaculty)
           : [],
     )
-    const elevatedLabelIds = new Set(
-      interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
-    )
     updateMappingData(
       map,
       mapping.buildings,
@@ -885,9 +884,22 @@ export function MapView({
       activeFacultyId,
       activeFloor,
       rendered3dIds,
-      elevatedLabelIds,
+      focusedBuildingId,
     )
-  }, [mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode, interior3dFaculty, viewMode])
+    // En facultades que ya tienen edificios mapeados (incluido «Pisos rápidos»),
+    // apagamos el tinte y la etiqueta duplicada del perímetro desde zoom 16.
+    const mappedFacultyIds = [...new Set(mapping.buildings.map((b) => b.faculty_id))]
+    setMappedFacultiesStyle(map, mappedFacultyIds, isDarkMode)
+  }, [
+    mapping,
+    activeFacultyId,
+    activeFloor,
+    focusedBuildingId,
+    styleEpoch,
+    isDarkMode,
+    interior3dFaculty,
+    viewMode,
+  ])
 
   // ── Interior en 3D: exclusión continua de OSM para facultades y edificios mapeados ──
   //

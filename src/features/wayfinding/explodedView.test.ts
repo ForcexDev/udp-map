@@ -40,9 +40,9 @@ describe('vista por plantas', () => {
     expect(floorOpacity(5, 4, false, false)).toBe(0)
     expect(floorOpacity(1, 4, true, false)).toBe(0.22)
     expect(floorOpacity(1, 4, false, true)).toBe(0.22)
-    // En vista «Todo» (active = null), todas las plantas permanecen visibles apiladas.
-    expect(floorOpacity(5, null, false, false)).toBeGreaterThan(0.8)
-    expect(floorOpacity(1, null, false, false)).toBeGreaterThan(0.8)
+    // En vista «Todo» (active = null), todas las plantas permanecen visibles apiladas (estilo mapeo 0.78).
+    expect(floorOpacity(5, null, false, false)).toBeCloseTo(0.78)
+    expect(floorOpacity(1, null, false, false)).toBeCloseTo(0.78)
   })
 
   it('separa las plantas sumando el gap a cada altura y da volumen real al piso 1', () => {
@@ -56,19 +56,19 @@ describe('vista por plantas', () => {
     }
     const prismsAt0 = buildFloorPrisms({ ...input, gap: 0 })
     const slab1 = prismsAt0.find(
-      (p) => p.props?.level === 1 && Math.abs(p.height - p.base - 0.45) < 1e-6,
+      (p) => p.props?.level === 1 && Math.abs(p.height - p.base - 0.35) < 1e-6,
     )
     expect(slab1?.base).toBeCloseTo(0)
-    expect(slab1?.height).toBeCloseTo(0.45)
+    expect(slab1?.height).toBeCloseTo(0.35)
 
     const slabTop = (gap: number, level: number) =>
       Math.max(
         ...buildFloorPrisms({ ...input, gap })
-          .filter((p) => p.props?.level === level && Math.abs(p.height - p.base - 0.45) < 1e-6)
+          .filter((p) => p.props?.level === level && Math.abs(p.height - p.base - 0.35) < 1e-6)
           .map((p) => p.height),
       )
-    expect(slabTop(0, 4)).toBeCloseTo(3 * 3.6 + 0.45)
-    expect(slabTop(7, 4)).toBeCloseTo(3 * (3.6 + 7) + 0.45)
+    expect(slabTop(0, 4)).toBeCloseTo(3 * 3.6 + 0.35)
+    expect(slabTop(7, 4)).toBeCloseTo(3 * (3.6 + 7) + 0.35)
     // Desde el piso 2 la losa lleva agujeros en los núcleos.
     const slab2 = prismsAt0.find((p) => p.props?.level === 2 && p.rings.length > 1)
     expect(slab2?.rings).toHaveLength(3)
