@@ -12,10 +12,10 @@
  * De lejos el problema no es que los pines sobren de tamaño, es que sobran de
  * número, y eso lo resuelve el detalle por zoom, no achicarlos.
  */
-const BASE_PX = 26
+const BASE_PX = 24
 
 export function pinScaleForZoom(zoom: number): number {
   if (zoom <= 18) return 1
-  const px = Math.min(30, 26 + (zoom - 18) * 4)
+  const px = Math.min(28, 24 + (zoom - 18) * 4)
   return Math.round((px / BASE_PX) * 1000) / 1000
 }
