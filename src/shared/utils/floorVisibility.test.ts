@@ -1,10 +1,87 @@
 import { describe, expect, it } from 'vitest'
-import { areaVisibleOnFloor, pinVisibleOnFloor } from './floorVisibility'
+import {
+  areaVisibleOnFloor,
+  floorRangesOverlap,
+  formatFloorRange,
+  normalizeFloorRange,
+  pinCoversFloor,
+  pinFloorBadge,
+  pinVisibleOnFloor,
+  preferredPinFloor,
+} from './floorVisibility'
 
 // La planta es un contexto de FACULTAD: elegir el 2 enseña el segundo piso de
 // todos sus edificios a la vez, y deja fuera lo que no esté en él.
 
 const FIC = 'ingenieria'
+
+describe('normalizeFloorRange', () => {
+  it('limpia floorTo cuando el pin es exterior o repite el mismo piso', () => {
+    expect(normalizeFloorRange(null, 2)).toEqual({ floor: null, floorTo: null })
+    expect(normalizeFloorRange(2, 2)).toEqual({ floor: 2, floorTo: null })
+    expect(normalizeFloorRange(-1, null)).toEqual({ floor: -1, floorTo: null })
+  })
+
+  it('ordena extremos invertidos de menor a mayor', () => {
+    expect(normalizeFloorRange(-1, -2)).toEqual({ floor: -2, floorTo: -1 })
+    expect(normalizeFloorRange(5, 1)).toEqual({ floor: 1, floorTo: 5 })
+    expect(normalizeFloorRange(-2, -1)).toEqual({ floor: -2, floorTo: -1 })
+  })
+})
+
+describe('pinCoversFloor y floorRangesOverlap', () => {
+  it('cubre todas las plantas del rango y nunca coincide con la planta 0', () => {
+    const ascensor = { floor: -1, floor_to: 3 }
+    expect(pinCoversFloor(ascensor, -1)).toBe(true)
+    expect(pinCoversFloor(ascensor, 0)).toBe(false)
+    expect(pinCoversFloor(ascensor, 1)).toBe(true)
+    expect(pinCoversFloor(ascensor, 2)).toBe(true)
+    expect(pinCoversFloor(ascensor, 3)).toBe(true)
+    expect(pinCoversFloor(ascensor, 4)).toBe(false)
+    expect(pinCoversFloor(ascensor, -2)).toBe(false)
+  })
+
+  it('detecta solapes de intervalos cerrados y separa rangos disjuntos', () => {
+    expect(floorRangesOverlap({ floor: -2, floor_to: -1 }, { floor: -1, floor_to: 2 })).toBe(true)
+    expect(floorRangesOverlap({ floor: -2, floor_to: -1 }, { floor: -2, floor_to: null })).toBe(true)
+    expect(floorRangesOverlap({ floor: -2, floor_to: -1 }, { floor: 1, floor_to: 2 })).toBe(false)
+    expect(floorRangesOverlap({ floor: null, floor_to: null }, { floor: 1, floor_to: 2 })).toBe(false)
+    expect(floorRangesOverlap({ floor: null, floor_to: null }, { floor: null, floor_to: null })).toBe(true)
+  })
+})
+
+describe('preferredPinFloor, pinFloorBadge y formatFloorRange', () => {
+  it('elige el piso más natural al abrir un pin multipiso', () => {
+    // Casino Biblioteca (-2 y -1): abre en -1 (más cercano a la calle)
+    expect(preferredPinFloor({ floor: -2, floor_to: -1 })).toBe(-1)
+    // Ascensor (-1 a 5): abarca planta baja → abre en 1
+    expect(preferredPinFloor({ floor: -1, floor_to: 5 })).toBe(1)
+    // Auditorio pisos 2 y 3: abre en el inferior (2)
+    expect(preferredPinFloor({ floor: 2, floor_to: 3 })).toBe(2)
+    expect(preferredPinFloor({ floor: null, floor_to: null })).toBeNull()
+  })
+
+  it('genera insignias compactas para marcadores', () => {
+    expect(pinFloorBadge(null, null)).toBeNull()
+    expect(pinFloorBadge(-1, null)).toBe('S1')
+    expect(pinFloorBadge(2, null)).toBe('2')
+    expect(pinFloorBadge(-2, -1)).toBe('S2-1')
+    expect(pinFloorBadge(-1, -2)).toBe('S2-1')
+    expect(pinFloorBadge(1, 5)).toBe('1-5')
+    expect(pinFloorBadge(-1, 4)).toBe('S1-4')
+  })
+
+  it('formatea texto legible en español respetando etiquetas personalizadas en un solo piso', () => {
+    const labelOf = (n: number) => (n === -1 ? 'Zócalo' : n < 0 ? `Subt. ${Math.abs(n)}` : `Piso ${n}`)
+    expect(formatFloorRange(null, null, labelOf)).toBeNull()
+    expect(formatFloorRange(-1, null, labelOf)).toBe('Zócalo')
+    expect(formatFloorRange(-2, -1, labelOf)).toBe('Subt. 1 y 2')
+    expect(formatFloorRange(-3, -1, labelOf)).toBe('Subt. 1 a 3')
+    expect(formatFloorRange(2, 3, labelOf)).toBe('Pisos 2 y 3')
+    expect(formatFloorRange(1, 5, labelOf)).toBe('Pisos 1 a 5')
+    expect(formatFloorRange(-1, 4, labelOf)).toBe('Subt. 1 a Piso 4')
+  })
+})
 
 describe('pinVisibleOnFloor', () => {
   it('sin planta activa se ve todo', () => {
@@ -16,6 +93,14 @@ describe('pinVisibleOnFloor', () => {
     expect(pinVisibleOnFloor({ faculty_id: FIC, floor: 2 }, FIC, 2)).toBe(true)
     expect(pinVisibleOnFloor({ faculty_id: FIC, floor: 3 }, FIC, 2)).toBe(false)
     expect(pinVisibleOnFloor({ faculty_id: FIC, floor: -1 }, FIC, 2)).toBe(false)
+  })
+
+  it('un pin multipiso aparece en todas las plantas de su rango y se oculta fuera', () => {
+    const casinoBiblio = { faculty_id: FIC, floor: -2, floor_to: -1 }
+    expect(pinVisibleOnFloor(casinoBiblio, FIC, null)).toBe(true)
+    expect(pinVisibleOnFloor(casinoBiblio, FIC, -2)).toBe(true)
+    expect(pinVisibleOnFloor(casinoBiblio, FIC, -1)).toBe(true)
+    expect(pinVisibleOnFloor(casinoBiblio, FIC, 1)).toBe(false)
   })
 
   it('un pin de exterior cuenta como planta baja', () => {

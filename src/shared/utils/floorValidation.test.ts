@@ -54,6 +54,49 @@ describe('validatePinFloor', () => {
     expect(validatePinFloor(MAPPING, { floor: 0, buildingId: null, facultyId: 'ingenieria' })).toBe(
       'FLOOR_ZERO',
     )
+    expect(
+      validatePinFloor(MAPPING, {
+        floor: -1,
+        floorTo: 0,
+        buildingId: 'v432',
+        facultyId: 'ingenieria',
+      }),
+    ).toBe('FLOOR_ZERO')
+  })
+
+  it('valida ambos extremos en un rango multipiso', () => {
+    expect(
+      validatePinFloor(MAPPING, {
+        floor: -1,
+        floorTo: 3,
+        buildingId: 'v432',
+        facultyId: 'ingenieria',
+      }),
+    ).toBeNull()
+    expect(
+      validatePinFloor(MAPPING, {
+        floor: 3,
+        floorTo: -1,
+        buildingId: 'v432',
+        facultyId: 'ingenieria',
+      }),
+    ).toBeNull()
+    expect(
+      validatePinFloor(MAPPING, {
+        floor: 1,
+        floorTo: 5,
+        buildingId: 'v432',
+        facultyId: 'ingenieria',
+      }),
+    ).toBe('INVALID_FLOOR_FOR_BUILDING')
+    expect(
+      validatePinFloor(MAPPING, {
+        floor: -2,
+        floorTo: 1,
+        buildingId: null,
+        facultyId: 'ingenieria',
+      }),
+    ).toBe('FLOOR_NOT_IN_FACULTY')
   })
 
   describe('dentro de un edificio', () => {

@@ -1,4 +1,5 @@
 import type { Pin } from '@/shared/types/database'
+import { GROUND_LEVEL, pinCoversFloor } from '@/shared/utils/floorVisibility'
 import { normalizeRoomCode } from '@/shared/utils/roomCatalog'
 import { WALK_SPEED } from '@/shared/utils/indoor/graph'
 import { dist, pointInRing } from '@/shared/utils/indoor/projection'
@@ -38,13 +39,24 @@ export function resolveTarget(pin: Pin, model: IndoorModel): string | null {
   if (pin.building_id && pin.floor !== null) {
     const here = model.plane.toLocal(pin.lng, pin.lat)
     let best: NavNode | null = null
-    let bestDistance = SNAP_MAX_M
+    let bestScore = Infinity
     for (const node of nodes) {
-      if (node.buildingId !== pin.building_id || node.floor !== pin.floor) continue
+      if (
+        node.buildingId !== pin.building_id ||
+        node.floor === null ||
+        !pinCoversFloor(pin, node.floor)
+      ) {
+        continue
+      }
       if (node.kind !== 'walk' && node.kind !== 'room') continue
       const d = dist(here, node.p)
-      if (d < bestDistance) {
-        bestDistance = d
+      if (d >= SNAP_MAX_M) continue
+      // En pines multipiso (ej. Casino en -2 y -1), si dos pisos tienen nodos a
+      // distancia similar, prefiere el más cercano a planta baja (`GROUND_LEVEL`).
+      const floorPenalty = Math.abs(node.floor - GROUND_LEVEL) * 0.5
+      const score = d + floorPenalty
+      if (score < bestScore) {
+        bestScore = score
         best = node
       }
     }

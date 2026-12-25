@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query'
 import type { Area, Building, BuildingFloor, Pin } from '@/shared/types/database'
 import { closestPointOnPolygon, smallestContaining } from '@/shared/utils/geometry'
+import {
+  formatFloorRange,
+  GROUND_LEVEL,
+  normalizeFloorRange,
+  pinCoversFloor,
+} from '@/shared/utils/floorVisibility'
 import { fetchAllMapping, type FacultyMapping } from './api'
 import { publishMapping } from './mappingCache'
 
@@ -156,7 +162,7 @@ export function allInteriorFacultyIds(mapping: FacultyMapping): string[] {
  * `IndoorScene` para no duplicar ni omitir marcadores.
  */
 export function resolveElevatedPinBuildingId(
-  pin: Pick<Pin, 'building_id' | 'faculty_id' | 'floor' | 'lat' | 'lng'>,
+  pin: Pick<Pin, 'building_id' | 'faculty_id' | 'floor' | 'floor_to' | 'lat' | 'lng'>,
   mapping: FacultyMapping,
   facultyId: string,
   elevatedIds: ReadonlySet<string>,
@@ -170,10 +176,14 @@ export function resolveElevatedPinBuildingId(
   const inside = buildingAt(candidates, pin.lng, pin.lat)
   if (inside) return inside.id
 
-  if (pin.faculty_id === facultyId && pin.floor !== null && pin.floor !== 1) {
+  const normalized = normalizeFloorRange(pin.floor, pin.floor_to)
+  const hasNonGroundFloor =
+    normalized.floor !== null &&
+    (normalized.floor !== GROUND_LEVEL || normalized.floorTo !== null)
+  if (pin.faculty_id === facultyId && hasNonGroundFloor) {
     const withFloor = new Set(
       mapping.floors
-        .filter((f) => elevatedIds.has(f.building_id) && f.level === pin.floor)
+        .filter((f) => elevatedIds.has(f.building_id) && pinCoversFloor(pin, f.level))
         .map((f) => f.building_id),
     )
     const pool = withFloor.size > 0 ? candidates.filter((b) => withFloor.has(b.id)) : candidates
@@ -193,13 +203,19 @@ export function resolveElevatedPinBuildingId(
 }
 
 /**
- * Dónde está un pin, en palabras: `Edificio de Salas · Piso 3 · Sala 301`.
- * Va degradando conforme falten datos, hasta desaparecer del todo si el pin
- * está al aire libre y no hay nada mapeado.
+ * Dónde está un pin, en palabras: `Edificio de Salas · Piso 3 · Sala 301` o
+ * `Biblioteca Nicanor Parra · Subt. 1 y 2`. Va degradando conforme falten
+ * datos, hasta desaparecer del todo si el pin está al aire libre y no hay nada
+ * mapeado.
  */
 export function locationBreadcrumb(
   mapping: FacultyMapping,
-  pin: { building_id?: string | null; area_id?: string | null; floor: number | null },
+  pin: {
+    building_id?: string | null
+    area_id?: string | null
+    floor: number | null
+    floor_to?: number | null
+  },
   floorLabel: (level: number, label: string | null) => string,
 ): string[] {
   const parts: string[] = []
@@ -210,10 +226,13 @@ export function locationBreadcrumb(
   if (building) parts.push(building.short_name || building.name)
 
   if (pin.floor !== null && pin.floor !== undefined) {
-    const floor = mapping.floors.find(
-      (f) => f.building_id === pin.building_id && f.level === pin.floor,
-    )
-    parts.push(floorLabel(pin.floor, floor?.label ?? null))
+    const formatted = formatFloorRange(pin.floor, pin.floor_to, (lvl) => {
+      const floor = mapping.floors.find(
+        (f) => f.building_id === pin.building_id && f.level === lvl,
+      )
+      return floorLabel(lvl, floor?.label ?? null)
+    })
+    if (formatted) parts.push(formatted)
   }
 
   const area = pin.area_id ? mapping.areas.find((a) => a.id === pin.area_id) : undefined

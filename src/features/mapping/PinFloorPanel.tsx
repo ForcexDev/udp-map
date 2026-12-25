@@ -6,6 +6,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { smallestContaining } from '@/shared/utils/geometry'
 import { categoryById } from '@/shared/data/campusData'
+import { formatFloorRange } from '@/shared/utils/floorVisibility'
 import { adminSetPinFloors } from '@/features/admin/api'
 import { floorName } from './areaStyles'
 import type { FacultyMapping } from './api'
@@ -58,7 +59,12 @@ export function PinFloorPanel({ mapping, pins, onSaved, onDraftFromPin }: PinFlo
 
   const save = useMutation({
     mutationFn: () =>
-      adminSetPinFloors([...pending.entries()].map(([pinId, floor]) => ({ pinId, floor }))),
+      adminSetPinFloors(
+        [...pending.entries()].map(([pinId, floor]) => {
+          const prev = pins.find((p) => p.id === pinId)
+          return { pinId, floor, clearFloorTo: prev?.floor_to != null }
+        }),
+      ),
     onSuccess: () => {
       showToast(`${pending.size} ${pending.size === 1 ? 'pin actualizado' : 'pines actualizados'}.`)
       setPending(new Map())
@@ -170,6 +176,14 @@ export function PinFloorPanel({ mapping, pins, onSaved, onDraftFromPin }: PinFlo
                           </p>
                           <p className="text-[10px] text-neutral-400">
                             {categoryById(pin.category_id)?.name ?? pin.type}
+                            {!changed && pin.floor_to != null && (
+                              <span className="ml-1.5 font-bold text-[#D41F2D]">
+                                ·{' '}
+                                {formatFloorRange(pin.floor, pin.floor_to, (lvl) =>
+                                  floorName(lvl, null),
+                                )}
+                              </span>
+                            )}
                           </p>
                         </div>
                       </div>

@@ -5,6 +5,12 @@ import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useMapping } from '@/features/mapping/useMapping'
 import { floorName } from '@/features/mapping/areaStyles'
+import {
+  formatFloorRange,
+  pinCoversFloor,
+  pinFloorBadge,
+  preferredPinFloor,
+} from '@/shared/utils/floorVisibility'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { IconButton } from '@/shared/ui/Button'
 
@@ -85,9 +91,18 @@ export function WayfinderSheet({
   }, [allPins, targetPin.building_id, accessibleRoute])
 
   const minutes = durationSeconds ? Math.max(1, Math.round(durationSeconds / 60)) : 2
-  const floorLabel = targetPin.floor
-    ? floorName(targetPin.floor, null)
-    : t('indoor.groundFloor', 'Planta baja')
+  const targetFloor = preferredPinFloor(targetPin)
+  const floorLabel =
+    formatFloorRange(targetPin.floor, targetPin.floor_to, (level) => floorName(level, null)) ??
+    t('indoor.groundFloor', 'Planta baja')
+  const isGroundAccessible = !targetPin.floor || pinCoversFloor(targetPin, 1)
+  const destBadge =
+    targetPin.floor === null
+      ? t('wayfinder.destBadge', 'Destino')
+      : targetPin.floor_to != null || targetPin.floor < 0
+        ? (pinFloorBadge(targetPin.floor, targetPin.floor_to) ??
+          t('wayfinder.destBadge', 'Destino'))
+        : t('indoor.floorN', { n: targetPin.floor, defaultValue: 'Piso {{n}}' })
 
   const steps = [
     {
@@ -112,20 +127,19 @@ export function WayfinderSheet({
     },
     {
       num: 2 as const,
-      title:
-        !targetPin.floor || targetPin.floor === 1
-          ? t('wayfinder.step2Ground', 'Avanza por {{area}}', {
-              area: area?.name ?? t('wayfinder.defaultLobby', 'el hall de acceso'),
-            })
-          : accessibleRoute
-            ? verticalConnector
-              ? t('wayfinder.step2Lift', 'Toma el ascensor hacia {{floor}}', { floor: floorLabel })
-              : t('wayfinder.step2NoLiftWarning', 'Sin ascensor registrado hacia {{floor}}', {
-                  floor: floorLabel,
-                })
-            : t('wayfinder.step2Vertical', 'Sube por escalera o ascensor a {{floor}}', {
+      title: isGroundAccessible
+        ? t('wayfinder.step2Ground', 'Avanza por {{area}}', {
+            area: area?.name ?? t('wayfinder.defaultLobby', 'el hall de acceso'),
+          })
+        : accessibleRoute
+          ? verticalConnector
+            ? t('wayfinder.step2Lift', 'Toma el ascensor hacia {{floor}}', { floor: floorLabel })
+            : t('wayfinder.step2NoLiftWarning', 'Sin ascensor registrado hacia {{floor}}', {
                 floor: floorLabel,
-              }),
+              })
+          : t('wayfinder.step2Vertical', 'Sube por escalera o ascensor a {{floor}}', {
+              floor: floorLabel,
+            }),
       subtitle:
         verticalConnector?.title ??
         t('wayfinder.step2SubDefault', 'Conector vertical dentro de {{bldg}}', {
@@ -134,7 +148,7 @@ export function WayfinderSheet({
       badge: t('wayfinder.indoorBadge', 'Interior'),
       onSelect: () => {
         setActiveStep(2)
-        if (targetPin.floor) setActiveFloor(targetPin.floor)
+        if (targetFloor !== null) setActiveFloor(targetFloor)
       },
     },
     {
@@ -152,12 +166,10 @@ export function WayfinderSheet({
       ]
         .filter(Boolean)
         .join(' · '),
-      badge: targetPin.floor
-        ? t('indoor.floorN', { n: targetPin.floor, defaultValue: 'Piso {{n}}' })
-        : t('wayfinder.destBadge', 'Destino'),
+      badge: destBadge,
       onSelect: () => {
         setActiveStep(3)
-        if (targetPin.floor) setActiveFloor(targetPin.floor)
+        if (targetFloor !== null) setActiveFloor(targetFloor)
       },
     },
   ]

@@ -58,6 +58,25 @@ describe('navegación en modo demo', () => {
     expect(resolveTarget({ ...printer, building_id: null }, model)).toBeNull()
   })
 
+  it('en un pin multipiso elige el nodo más cercano priorizando el piso próximo a planta baja', async () => {
+    const model = await demoModel()
+    const corridorP2 = model.graph.node('demo-v432-2:c16')
+    const [lng, lat] = model.plane.toLngLat({ x: corridorP2.p.x + 0.5, y: corridorP2.p.y })
+    // Pin multipiso 2..4: encuentra el nodo del piso 2 antes que pisos más altos.
+    const multi = {
+      ...pin('v432-s413'),
+      room_code: null,
+      area_id: null,
+      floor: 2,
+      floor_to: 4,
+      lat,
+      lng,
+    }
+    const targetId = resolveTarget(multi, model)
+    expect(targetId).not.toBeNull()
+    expect(model.graph.node(targetId!).floor).toBe(2)
+  })
+
   it('elige la entrada por cercanía y tiempo interior', async () => {
     const model = await demoModel()
     const target = resolveTarget(pin('v432-s413'), model)!

@@ -136,6 +136,12 @@ La regla compartida vive en `floorVisibility.ts`:
   conservan su visibilidad.
 - Un pin con `floor: null` es exterior: cuenta como suelo y se ve con planta 1,
   no en plantas superiores de esa facultad.
+- Un pin multipiso (`floor`..`floor_to`, p. ej. `-2` a `-1` o `1` a `5`) cubre
+  todas las plantas de su rango (saltando el inexistente `0`), se muestra en
+  cada una de ellas con insignia compacta (`pinFloorBadge`: `S2-1`, `1-5`),
+  una sola vez en «Todo» y en `IndoorScene` se ubica en la planta activa del
+  rango. `normalizeFloorRange`, `pinCoversFloor`, `floorRangesOverlap`,
+  `preferredPinFloor` y `formatFloorRange` centralizan esta regla.
 - Las áreas exteriores se ven en todas las plantas. Sin planta activa, el
   interior muestra la planta por defecto de cada edificio; no apila todas.
 
@@ -302,7 +308,7 @@ rotar la pantalla o desplegar detalles, sin un bucle de redibujado permanente.
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `shared/utils/indoor/`        | Lógica pura en metros y geometría 3D compartida: proyección, grafo, instrucciones, microdirección, línea de tiempo, pasillo generado, `floorLayout` (cotas y `basementLift`), `coreShapes` (escaleras/ascensores/puertas/`safeCutHoles`), `wallSegments` y `suggestRoomBox` (borradores acotados desde pines) |
 | `wayfinding/useNavGraph`      | Grafo de una facultad (`['navGraph', facultyId]`), proyectado y con nombres de sala del área o del código                                                                                |
-| `wayfinding/resolveTarget`    | Pin → nodo: código normalizado, área, o nodo de paso más cercano de su planta (30 m). Elige entrada por cercanía + tiempo interior y ofrece orígenes sin GPS                             |
+| `wayfinding/resolveTarget`    | Pin → nodo: código normalizado, área, o nodo de paso más cercano en cualquier planta cubierta por `pinCoversFloor` (30 m, priorizando cercanía a planta baja). Elige entrada por cercanía + tiempo interior y ofrece orígenes sin GPS |
 | `wayfinding/IndoorRouteSheet` | Origen, sin escaleras, pasos, reproducción, cámara, voz y planta automática                                                                                                              |
 | `wayfinding/IndoorScene`      | Losas 3D (`SLAB_DEPTH = 0.35 m`, translucidez `0.78`, `slabAboveSurface: true`), muros bajos, núcleos 3D (`coreShapes`), salas y pines elevados a la cota de su planta mediante `LabelOverlay` |
 | `wayfinding/LabelOverlay`     | Etiquetas y marcadores HTML a la altura de su planta con la matriz de MapLibre                                                                                                          |
@@ -464,7 +470,8 @@ el hook actual llama a `fetchPins(null, filters)`: panear no cambia su query.
 El límite remoto es 300 pines vivos ordenados por creación, sin cursor o paginación
 real. `boundsSnapshot` conserva una instantánea síncrona para otros consumidores,
 no una suscripción que dispare el fetch en cada movimiento. `CreatePinModal` e
-`IndoorFields` preparan la publicación; `PinDetail` y `usePinActions` la ficha
+`IndoorFields` preparan la publicación (incluyendo el selector opcional
+`Hasta piso` para lugares y eventos multipiso); `PinDetail` y `usePinActions` la ficha
 y acciones. El ciclo de vida, campos protegidos y cupos están en
 [base de datos](base-de-datos.md#ciclo-de-vida-de-un-pin).
 

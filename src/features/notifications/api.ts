@@ -10,7 +10,7 @@ export function recordDemoPlaceEdit(before: Pin, pin: Pin) {
   const fields = [
     before.title !== pin.title && 'nombre',
     before.description !== pin.description && 'descripción',
-    before.floor !== pin.floor && 'piso',
+    (before.floor !== pin.floor || (before.floor_to ?? null) !== (pin.floor_to ?? null)) && 'piso',
     before.room_code !== pin.room_code && 'código',
   ].filter(Boolean)
   if (!fields.length) return

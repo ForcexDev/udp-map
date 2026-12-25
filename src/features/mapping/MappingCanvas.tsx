@@ -12,6 +12,7 @@ import {
   sanitizeBaseMapStyle,
 } from '@/features/map/mapConfig'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { pinCoversFloor } from '@/shared/utils/floorVisibility'
 import {
   clampToPolygon,
   grainAngle,
@@ -1131,7 +1132,7 @@ export function MappingCanvas({
     setData('pins', {
       type: 'FeatureCollection',
       features: allPins
-        .filter((p) => (active.level === null ? p.floor === null : p.floor === active.level))
+        .filter((p) => (active.level === null ? p.floor === null : pinCoversFloor(p, active.level)))
         .map((p) => ({
           type: 'Feature' as const,
           properties: { id: p.id, title: p.title },

@@ -455,13 +455,15 @@ export function MapPage() {
     const center = getMapCenter()
     if (!center) return
 
-    // Al mover, se compara contra la planta que el pin ya tiene; al crear,
-    // contra la planta que se está mirando en el mapa.
+    // Al mover, se compara contra la planta (y rango) que el pin ya tiene; al
+    // crear, contra la planta que se está mirando en el mapa.
+    const movingPin = movingPinId ? pins.find((p) => p.id === movingPinId) : null
     const floor = movingPinId
-      ? (pins.find((p) => p.id === movingPinId)?.floor ?? null)
+      ? (movingPin?.floor ?? null)
       : useUIStore.getState().activeFloor
+    const floorTo = movingPinId ? (movingPin?.floor_to ?? null) : null
 
-    if (isPinLocationOccupied(pins, center.lat, center.lng, floor, movingPinId)) {
+    if (isPinLocationOccupied(pins, center.lat, center.lng, floor, movingPinId, Date.now(), floorTo)) {
       showToast(t('pin.locationOccupied'))
       return
     }

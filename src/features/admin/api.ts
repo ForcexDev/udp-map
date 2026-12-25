@@ -245,20 +245,27 @@ export async function fetchAdminPins(filter?: AdminPinFilter): Promise<Pin[]> {
  * que el trigger revertiría en silencio.
  */
 export async function adminSetPinFloors(
-  updates: { pinId: string; floor: number | null }[],
+  updates: { pinId: string; floor: number | null; clearFloorTo?: boolean }[],
 ): Promise<void> {
   if (updates.length === 0) return
 
   if (!supabase) {
-    for (const { pinId, floor } of updates) {
+    for (const { pinId, floor, clearFloorTo } of updates) {
       const pin = demoDb.pins.find((p) => p.id === pinId)
-      if (pin) pin.floor = floor
+      if (pin) {
+        pin.floor = floor
+        if (clearFloorTo || floor === null) pin.floor_to = null
+      }
     }
     return
   }
 
-  for (const { pinId, floor } of updates) {
-    const { error } = await supabase.from('pins').update({ floor }).eq('id', pinId)
+  for (const { pinId, floor, clearFloorTo } of updates) {
+    // Solo incluimos `floor_to: null` si el pin ya tenía rango, evitando romper
+    // asignaciones en lote antes de aplicar la migración de `floor_to`.
+    const patch: Record<string, unknown> = { floor }
+    if (clearFloorTo) patch.floor_to = null
+    const { error } = await supabase.from('pins').update(patch).eq('id', pinId)
     if (error) throw error
   }
 }

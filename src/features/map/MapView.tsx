@@ -49,7 +49,12 @@ import {
 } from '@/features/mapping/useMapping'
 import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
-import { pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
+import {
+  pinCoversFloor,
+  pinFloorBadge,
+  pinVisibleOnFloor,
+  preferredPinFloor,
+} from '@/shared/utils/floorVisibility'
 import {
   facultyIdAt,
   facultyPerimeter,
@@ -577,7 +582,7 @@ export function MapView({
       // criterio que el efecto del reloj de más abajo, que por eso solo toca
       // clases y variables CSS.
       const isRoom = pin.category_id === 'sala' && Boolean(pin.room_code)
-      const renderKey = `${pin.category_id ?? ''}|${pin.type}|${pin.floor ?? ''}|${pin.room_code ?? ''}`
+      const renderKey = `${pin.category_id ?? ''}|${pin.type}|${pin.floor ?? ''}|${pin.floor_to ?? ''}|${pin.room_code ?? ''}`
       if (el.dataset.render !== renderKey) {
         el.dataset.render = renderKey
         // NUNCA reasignar `el.className`: MapLibre añade `maplibregl-marker` y
@@ -589,12 +594,16 @@ export function MapView({
           el.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${shortRoomCode(pin.room_code)}</span>`
         } else {
           el.innerHTML = markerSvgContent(pin)
-          // Insignia de planta: sin ella, dos pines de pisos distintos en la misma
-          // vertical son indistinguibles cuando se ven todas las plantas a la vez.
-          if (pin.floor !== null) {
+          // Insignia de planta (o rango multipiso, ej. S2-1): sin ella, pines
+          // en la misma vertical son indistinguibles al mirar todas las plantas.
+          const badgeText = pinFloorBadge(pin.floor, pin.floor_to)
+          if (badgeText) {
             const badge = document.createElement('span')
-            badge.className = 'pin-marker__floor'
-            badge.textContent = pin.floor < 0 ? `S${Math.abs(pin.floor)}` : String(pin.floor)
+            const isRange = pin.floor_to != null && pin.floor_to !== pin.floor
+            badge.className = isRange
+              ? 'pin-marker__floor pin-marker__floor--range'
+              : 'pin-marker__floor'
+            badge.textContent = badgeText
             el.appendChild(badge)
           }
         }
@@ -670,8 +679,15 @@ export function MapView({
       // y ocultara un pin ubicado en el piso 2 (p. ej. Casino FIC).
       if (pin.faculty_id && pin.floor !== null) {
         const levels = facultyLevels(mappingRef.current, pin.faculty_id)
-        if (levels.some((l) => l.level === pin.floor)) {
-          ui.setActiveMappingFaculty(pin.faculty_id, pin.floor)
+        const keepActive =
+          ui.activeFacultyId === pin.faculty_id &&
+          ui.activeFloor !== null &&
+          pinCoversFloor(pin, ui.activeFloor)
+        const targetFloor = keepActive
+          ? ui.activeFloor
+          : (preferredPinFloor(pin) ?? pin.floor)
+        if (targetFloor !== null && levels.some((l) => l.level === targetFloor)) {
+          ui.setActiveMappingFaculty(pin.faculty_id, targetFloor)
           if (ui.viewMode === '3d') {
             const bId =
               pin.building_id ?? buildingAt(mappingRef.current.buildings, pin.lng, pin.lat)?.id
@@ -1004,12 +1020,13 @@ export function MapView({
       const selectedPin = ui.selectedPinId
         ? pinsRef.current.find((p) => p.id === ui.selectedPinId)
         : null
+      const selectedTargetFloor = selectedPin ? preferredPinFloor(selectedPin) : null
       const preferred =
         selectedPin &&
         selectedPin.faculty_id === facultyId &&
-        selectedPin.floor !== null &&
-        levels.some((l) => l.level === selectedPin.floor)
-          ? selectedPin.floor
+        selectedTargetFloor !== null &&
+        levels.some((l) => l.level === selectedTargetFloor)
+          ? selectedTargetFloor
           : null
       ui.setActiveMappingFaculty(facultyId, preferred)
     }
