@@ -34,6 +34,7 @@ export const ROOM_SIZE_PRESETS: Record<string, RoomSizePreset> = {
   sala: { defaultW: 6, defaultH: 5, maxW: 9, maxH: 7, areaKind: 'other' },
   computacion: { defaultW: 8, defaultH: 6, maxW: 11, maxH: 8, areaKind: 'lab' },
   casino: { defaultW: 9, defaultH: 7, maxW: 14, maxH: 10, areaKind: 'cafeteria' },
+  biblioteca: { defaultW: 9, defaultH: 7, maxW: 14, maxH: 10, areaKind: 'other' },
   bano: { defaultW: 3.5, defaultH: 3, maxW: 5, maxH: 4, areaKind: 'service' },
 }
 

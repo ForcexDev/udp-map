@@ -13,11 +13,16 @@ import {
 } from '@/shared/data/campusData'
 import { expiryState } from '@/shared/utils/expiry'
 import { eventPhase } from '@/shared/utils/eventState'
-import { formatFloorRange, pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
+import {
+  compareHorizontalFloor,
+  formatFloorRange,
+  pinVisibleOnFloor,
+} from '@/shared/utils/floorVisibility'
+import { polygonCentroid } from '@/shared/utils/geometry'
 import { relativeTime, relativeTimeKey } from '@/shared/utils/datetime'
 import { usePins } from '@/features/pins/usePins'
 import { buildingAt, facultyLevels, floorsOf, useMapping } from '@/features/mapping/useMapping'
-import { BUILDING_COLOR, floorName } from '@/features/mapping/areaStyles'
+import { BUILDING_COLOR, floorName, isCoreKind } from '@/features/mapping/areaStyles'
 import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
 import { useSheetState } from '@/shared/ui/sheetState'
 import { PlaceGallery, PlaceGalleryEditButton } from '@/features/places/PlaceGallery'
@@ -134,21 +139,26 @@ export function FacultyDetail() {
   const faculty = FACULTIES.find((f) => f.id === selectedFacultyId)
 
   // Los lugares que se pueden elegir: los edificios de la facultad y sus áreas
-  // exteriores. Las áreas de interior no entran — serían veinte chips para
-  // acotar lo mismo que ya acota su edificio.
+  // exteriores reales (patio, cancha…). Las áreas de interior no entran —serían
+  // veinte chips para acotar lo mismo que ya acota su edificio— y los núcleos
+  // verticales (escaleras y ascensores) tampoco: son circulación, no recintos
+  // para listar publicaciones.
   const places = useMemo<PlaceOption[]>(() => {
     if (!selectedFacultyId) return []
     const buildings = mapping.buildings
       .filter((b) => b.faculty_id === selectedFacultyId)
       .map<PlaceOption>((b) => ({ kind: 'building', id: b.id, name: b.short_name || b.name }))
     const outdoor = mapping.areas
-      .filter((a) => a.faculty_id === selectedFacultyId && a.building_id === null)
+      .filter(
+        (a) =>
+          a.faculty_id === selectedFacultyId && a.building_id === null && !isCoreKind(a.kind),
+      )
       .map<PlaceOption>((a) => ({ kind: 'area', id: a.id, name: a.name }))
     return [...buildings, ...outdoor]
   }, [mapping, selectedFacultyId])
 
-  // Se entra por donde se tocó. Un área de interior no tiene chip propio, así
-  // que enfoca su edificio, que es lo que la contiene.
+  // Se entra por donde se tocó. Un área de interior (o un núcleo vertical) no
+  // tiene chip propio, así que enfoca su edificio si cae dentro de uno.
   useEffect(() => {
     if (!placeFocus) {
       setPlace(null)
@@ -159,11 +169,21 @@ export function FacultyDetail() {
       return
     }
     const area = mapping.areas.find((a) => a.id === placeFocus.id)
+    if (area && isCoreKind(area.kind)) {
+      const [lng, lat] = polygonCentroid(area.polygon)
+      const host = buildingAt(
+        mapping.buildings.filter((b) => b.faculty_id === selectedFacultyId),
+        lng,
+        lat,
+      )
+      setPlace(host ? (places.find((p) => p.kind === 'building' && p.id === host.id) ?? null) : null)
+      return
+    }
     const target = area?.building_id
       ? places.find((p) => p.kind === 'building' && p.id === area.building_id)
       : places.find((p) => p.kind === 'area' && p.id === placeFocus.id)
     setPlace(target ?? null)
-  }, [placeFocus, places, mapping.areas])
+  }, [placeFocus, places, mapping.areas, mapping.buildings, selectedFacultyId])
 
   // Ya NO se excluyen los `place`. Estaban fuera del feed con un `type !==
   // 'place'`, así que los lugares que añade la administración —y los reportes
@@ -202,7 +222,7 @@ export function FacultyDetail() {
             buildings: 1,
           }))
         : facultyLevels(mapping, selectedFacultyId)
-    return [...raw].sort((a, b) => a.level - b.level)
+    return [...raw].sort((a, b) => compareHorizontalFloor(a.level, b.level))
   }, [selectedFacultyId, place, mapping])
 
   const countAt = (option: PlaceOption) =>

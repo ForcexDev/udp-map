@@ -47,6 +47,7 @@ import {
   resolveElevatedPinBuildingId,
   useMapping,
 } from '@/features/mapping/useMapping'
+import { isCoreKind } from '@/features/mapping/areaStyles'
 import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
 import {
@@ -1102,7 +1103,9 @@ export function MapView({
             return
           }
           const areaRow = mappingRef.current.areas.find((a) => a.id === hitAreaId)
-          if (areaRow) {
+          // Escaleras y ascensores son núcleos de circulación, no áreas para
+          // abrir ficha propia: sin pin enlazado dejan pasar el clic al edificio.
+          if (areaRow && !isCoreKind(areaRow.kind)) {
             ui.setPlaceFocus({ kind: 'area', id: areaRow.id })
             ui.selectFaculty(areaRow.faculty_id)
             return
@@ -1120,11 +1123,13 @@ export function MapView({
 
       // Área y edificio: si el área tiene un pin enlazado (`pins.area_id`), abrir
       // directamente ese pin social; si no, la ficha de la facultad con filtro.
-      const area = hits.find((f) => f.layer.id === AREA_FILL_LAYER)
+      // Los núcleos verticales (`stairs`, `elevator`) sin pin enlazado no abren
+      // ficha de área propia: dejan pasar el toque al edificio o a la facultad.
+      const rawArea = hits.find((f) => f.layer.id === AREA_FILL_LAYER)
       const building = hits.find((f) => f.layer.id === BUILDING_FILL_LAYER)
 
-      if (area) {
-        const areaId = String(area.properties?.id)
+      if (rawArea) {
+        const areaId = String(rawArea.properties?.id)
         const linkedPin = pinsRef.current.find(
           (p) =>
             p.area_id === areaId &&
@@ -1135,6 +1140,11 @@ export function MapView({
           return
         }
       }
+
+      const rawAreaRow = rawArea
+        ? mappingRef.current.areas.find((a) => a.id === String(rawArea.properties?.id))
+        : undefined
+      const area = rawArea && (!rawAreaRow || !isCoreKind(rawAreaRow.kind)) ? rawArea : undefined
 
       let facultyId: string | null = null
       let focus: PlaceFocus | null = null

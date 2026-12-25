@@ -6,6 +6,7 @@ import { useFaculties } from '@/shared/data/facultyStore'
 import { localizedName } from '@/shared/utils/localized'
 import { facultyShortName } from '@/shared/utils/facultyShortName'
 import { BUILDING_COLOR, floorName } from '@/features/mapping/areaStyles'
+import { compareHorizontalFloor } from '@/shared/utils/floorVisibility'
 import { facultyLevels, floorsOf, useMapping, type FacultyLevel } from '@/features/mapping/useMapping'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -52,8 +53,8 @@ export function IndoorTopBar({ onExit }: IndoorTopBarProps) {
           buildings: 1,
         }))
       : facultyLevels(mapping, activeFacultyId)
-    // Menor a mayor (-2, -1, 1, 2, 3...) para lectura izquierda → derecha natural.
-    return [...raw].sort((a, b) => a.level - b.level)
+    // Pisos positivos primero (1, 2, 3…) y luego subterráneos bajando (S1, S2…).
+    return [...raw].sort((a, b) => compareHorizontalFloor(a.level, b.level))
   }, [activeFacultyId, focusedBuilding, mapping])
 
   useEffect(() => {

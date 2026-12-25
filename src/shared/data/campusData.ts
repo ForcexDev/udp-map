@@ -464,6 +464,17 @@ export const CATEGORIES: Category[] = [
     ttl_hours: 12,
   },
   {
+    id: 'biblioteca',
+    kind: 'report',
+    name: 'Biblioteca',
+    name_en: 'Library',
+    emoji: '📚',
+    color: '#B45309',
+    svgPath:
+      'M3 2.25 h3.8 v15.75 H3 z M8 4.5 h3.8 v13.5 H8 z M12.9 4.5 l3.6 -1 l3.9 13.7 l-3.6 1 z M2 19.5 h20 v2.25 H2 z',
+    ttl_hours: 720,
+  },
+  {
     id: 'computacion',
     kind: 'report',
     name: 'Sala de computación',
@@ -744,6 +755,7 @@ export function isFixedInfraCategory(categoryId: string | null): boolean {
  */
 export const STUDENT_PLACE_CATEGORY_IDS: ReadonlySet<string> = new Set([
   'sala',
+  'biblioteca',
   'computacion',
   'casino',
   'bano',
