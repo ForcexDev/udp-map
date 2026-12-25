@@ -49,7 +49,12 @@ import {
 import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
 import { pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
-import { facultyIdAt, facultyPerimeter, subscribeFaculties } from '@/shared/data/facultyStore'
+import {
+  facultyIdAt,
+  facultyPerimeter,
+  subscribeFaculties,
+  useFaculties,
+} from '@/shared/data/facultyStore'
 import {
   addBoundaryMask,
   BOUNDARY_MAX_BOUNDS,
@@ -153,6 +158,10 @@ export function MapView({
   const [styleEpoch, setStyleEpoch] = useState(0)
 
   const { mapping } = useMapping()
+  // Suscripción reactiva al catálogo de facultades: el efecto de exclusión OSM
+  // necesita re-ejecutarse en cuanto llegan los polígonos reales desde Supabase
+  // (en el primer render `facultyStore` aún tiene la semilla con `polygon: null`).
+  const faculties = useFaculties()
   const activeFacultyId = useUIStore((s) => s.activeFacultyId)
   const activeFloor = useUIStore((s) => s.activeFloor)
   const osmContextMode = useUIStore((s) => s.osmContextMode)
@@ -916,7 +925,7 @@ export function MapView({
       excludedFootprints: mapped3dFootprints,
       excludedFacultyPolygons: mappedFacultyPolygons,
     })
-  }, [mapping, styleEpoch, interior3dFaculty, osmContextMode])
+  }, [mapping, faculties, styleEpoch, interior3dFaculty, osmContextMode])
 
   // ── Entrar y salir de una FACULTAD según el zoom y el centro ──
   //

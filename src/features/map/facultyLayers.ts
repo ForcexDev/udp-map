@@ -404,7 +404,9 @@ function withOsmExclusion(
   }
   const exclusions = [
     ...state.excludedFootprints.map((p) => ['within', expandPolygon(p, 4)]),
-    ...(state.excludedFacultyPolygons ?? []).map((p) => ['within', expandPolygon(p, 10)]),
+    // 20 m cubre bloques OSM conectados que sobresalen levemente del perímetro
+    // (p. ej. Vergara 432 o E441) sin tocar manzanas vecinas como la iglesia.
+    ...(state.excludedFacultyPolygons ?? []).map((p) => ['within', expandPolygon(p, 20)]),
   ]
   if (exclusions.length > 0) {
     clauses.push(['!', ['any', ...exclusions]])

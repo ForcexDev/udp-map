@@ -108,10 +108,10 @@ Sala usa un birrete, Estudio un libro y Ayudantía una persona frente a una piza
 
 `MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` reduce
 las etiquetas del estilo base (`shrinkBaseMapLabels`, partiendo siempre del
-tamaño original), atenúa las extrusiones OSM de contexto (`building-3d`) y
-define la apariencia; `campusBoundary` limita el área y publica límites.
-Desbloquearla es una herramienta de administrador, no un permiso de escritura
-sobre datos.
+tamaño original), mantiene sólidas las extrusiones OSM de ciudad al mirar de
+lejos y las atenúa solo al acercarse mucho (`zoom ≥ 16.3 → 17.3`), y define la
+apariencia; `campusBoundary` limita el área y publica límites. Desbloquearla es
+una herramienta de administrador, no un permiso de escritura sobre datos.
 
 El control de plantas se adapta al modo: **2D es el modo principal**, con
 `FloorSelector.tsx` (columna vertical a la derecha con ventanilla animada
@@ -321,8 +321,9 @@ tanto las huellas mapeadas como el perímetro de las facultades ya modeladas en
 Al entrar en la facultad activa (`indoor3dFacultyId`), `IndoorScene` delega los
 nombres de edificio y pines interiores a `LabelOverlay` mediante
 `resolveElevatedPinBuildingId`, eleva subterráneos (`-1`, `-2`) hasta `z = 0`
-(`useIndoorLift`), destaca el edificio enfocado atenuando los vecinos y filtra
-áreas `Sin definir`. Mientras se navega se apaga `centerClampedToGround` para
+(`useIndoorLift`), destaca el edificio enfocado atenuando los vecinos y
+ocultando sus etiquetas y núcleos para despejar la escena, y filtra áreas
+`Sin definir`. Mientras se navega se apaga `centerClampedToGround` para
 centrar plantas altas.
 
 El enlace directo `/sala/<código>?ir=1` que proponía el plan no existe: las
