@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Polygon } from 'geojson'
 import { expression, validateStyleMin, type StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
-import { osmExclusionFilter } from './facultyLayers'
+import { osmExclusionFilter, poiPerimeterExclusionFilter } from './facultyLayers'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Exclusión de cajas 3D de OpenStreetMap (`building-3d`) sobre edificios ya
@@ -140,5 +140,72 @@ describe('osmExclusionFilter', () => {
     expect(evaluate(overlapping)).toBe(false)
     expect(evaluate(inside)).toBe(false)
     expect(evaluate(neighbor)).toBe(true)
+  })
+})
+
+describe('poiPerimeterExclusionFilter', () => {
+  it('devuelve null sin perímetros válidos', () => {
+    expect(poiPerimeterExclusionFilter([])).toBeNull()
+  })
+
+  it('oculta POIs puntuales dentro de un perímetro UDP y conserva los del barrio exterior', () => {
+    const exclusion = poiPerimeterExclusionFilter([MAPPED_BUILDING])!
+    const filter = [
+      'all',
+      ['match', ['geometry-type'], ['MultiPoint', 'Point'], true, false],
+      ['==', ['typeof', ['get', 'rank']], 'number'],
+      ['>=', ['get', 'rank'], 1],
+      exclusion,
+    ]
+    const style = {
+      version: 8,
+      sources: {
+        openmaptiles: { type: 'vector', tiles: ['https://example.com/{z}/{x}/{y}.pbf'] },
+      },
+      layers: [
+        {
+          id: 'poi_r1',
+          type: 'symbol',
+          source: 'openmaptiles',
+          'source-layer': 'poi',
+          filter,
+        },
+      ],
+    } as unknown as StyleSpecification
+    expect(validateStyleMin(style)).toEqual([])
+
+    const compiled = expression.createExpression(filter, {
+      type: 'boolean',
+      'property-type': 'data-driven',
+      transition: false,
+    })
+    expect(compiled.result).toBe('success')
+    if (compiled.result !== 'success') return
+
+    const tile = tileFor(-70.661, -33.4525, 16)
+    const n = 2 ** tile.z
+    const tilePoint = (lng: number, lat: number) => {
+      const fx = ((lng + 180) / 360) * n - tile.x
+      const rad = (lat * Math.PI) / 180
+      const fy = ((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n - tile.y
+      return {
+        type: 1 as const,
+        properties: { rank: 5 },
+        geometry: [[{ x: Math.round(fx * 8192), y: Math.round(fy * 8192) }]],
+      }
+    }
+
+    const evaluate = (pt: ReturnType<typeof tilePoint>) =>
+      compiled.value.evaluate(
+        { zoom: 16 },
+        pt as unknown as Parameters<typeof compiled.value.evaluate>[1],
+        undefined,
+        tile as unknown as Parameters<typeof compiled.value.evaluate>[3],
+      )
+
+    // POI dentro del perímetro (p. ej. Starbucks en Biblioteca o Sociedad Chilena en FIC)
+    expect(evaluate(tilePoint(-70.661, -33.4525))).toBe(false)
+    // POI en la vereda o manzana vecina (p. ej. comercio o iglesia fuera del campus)
+    expect(evaluate(tilePoint(-70.663, -33.4525))).toBe(true)
   })
 })
