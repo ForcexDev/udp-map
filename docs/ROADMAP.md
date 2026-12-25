@@ -133,6 +133,15 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       desde la ubicación real y otra sede hasta la entrada correcta, el edificio
       y la sala. Comprobar cambios de piso, rutas accesibles, desvíos y destinos
       sin trazado. Verificar en terreno que el recorrido llegue al acceso elegido.
+      *Diagnóstico (24 dic 2026):* no hace falta cambiar la API exterior ni
+      escribir un algoritmo de calles propio (`NavGraph` ya resuelve el interior
+      con costo en segundos); el cuello de botella son los **datos reales** que
+      ninguna API externa conoce (pasillos, patios, puertas y accesos UDP). El
+      plan realista es avanzar por facultad con ayuda de estudiantes/colaboradores
+      usando sugerencias de `Lugar` y priorizar primero el eje Ejército 441 ↔
+      Vergara 432; en código, apuntar la ruta de calle a la `entrance` real y
+      avisar si el respaldo cayó a `osrm` (sin garantía `wheelchair`) o línea
+      recta.
 - [ ] Completar el inventario de accesos y edificios por facultad. Revisar
       coincidencias, orden y duplicados del buscador general con Vergara 432,
       sus ascensores, rampas, Salas de Estudio y Núcleo de Astronomía. Confirmar
