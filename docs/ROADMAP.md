@@ -88,7 +88,20 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
         `computacion` — nunca para avisos efímeros), permitir que admin/mod
         **corrija el código o formato** y envíe una respuesta amable al
         estudiante confirmando que fue aceptado y sugiriendo el formato correcto
-        para la próxima.
+        para la próxima. Permitir también **devolver una sugerencia con motivo
+        amable** (p. ej. falta foto del cartel o piso/código no coincide), no
+        solo aprobar o borrar.
+      - [ ] **Salas y `computacion` pre-indexadas por facultad**: ofrecer en el
+        alta las salas y laboratorios ya indexados de la facultad como
+        «pendientes» para que quien aporte solo los ubique y confirme en terreno,
+        más una opción **«Otra / sin indexar»** (para salas ocultas u oficinas
+        con nombre propio en vez de código). Sugerir siempre de forma amable
+        sacar **foto del cartel y del horario pegado afuera**, sin bloquear la
+        publicación si no se adjunta. No mezclar aquí baños, sala libre,
+        ascensor ni escalera (no pertenecen al catálogo de salas/horarios).
+      - [ ] **Estado temporal «Fuera de servicio» en fijos**: aviso corto sobre
+        infraestructura permanente (ej. ascensor malo, impresora sin tinta,
+        dispensador vacío o lab cerrado) sin borrar el pin base.
       - Confirmación antes de publicar, pin visible/social desde ese momento y
         sin aprobación automática por reloj. Concretar caducidad/gracia y acceso
         efectivo preservando la preferencia administrativa registrada. El área no
@@ -188,6 +201,10 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 - [ ] Capa pública de horarios solo después de carga/contacto/cobertura:
       ocupada, libre y sin datos. Ausencia de clase no permite pintar verde
       indiscriminadamente. La entidad sala debe sobrevivir a caída de la fuente.
+      Alcance centrado en **`sala` y `computacion`**: usar los **papeles de
+      horario pegados afuera** de cada puerta (foto por facultad en terreno)
+      como fuente real, **docencia/EIT** como respaldo inferido donde falte
+      foto, y una actualización diaria para consultar salas vacías.
 - [ ] Interior como imagen de calco y capacidad de sala siguen como ideas
       fuera de fases: definir alcance cuando se retomen, sin afirmar que las
       columnas legadas o el catálogo ya resuelven el flujo.
