@@ -119,9 +119,10 @@ El control de plantas se adapta al modo: **2D es el modo principal**, con
 (`Todo · S1 · P1 · P2…`, sincronizado con `uiStore`, para cambiar de piso sin
 cerrar la ficha). En 2D, al elegir planta se resaltan los edificios que llegan a
 ella y se atenúan tanto los que no llegan como las áreas exteriores (`Patio`,
-que actúan como planta 1). El botón `3D` lleva etiqueta `Beta` y muestra una
-sola vez (`udpmap.beta3dNotice.v1`) un aviso amable explicando que la vista 3D
-está en pruebas. Al entrar en una facultad en 3D (`compact3dHud`),
+que actúan como planta 1). Al activar `3D` por primera vez
+(`udpmap.beta3dNotice.v2`), `Beta3dNotice.tsx` muestra una tarjeta editorial del
+mismo tamaño y estilo que `UpdatePrompt` explicando que la vista 3D está en
+pruebas (sin etiqueta `Beta` en el botón `3D`). Al entrar en una facultad en 3D (`compact3dHud`),
 `IndoorTopBar.tsx` reemplaza búsqueda, campana y menú por una sola barra
 superior con el color del edificio enfocado, se oculta el selector de sede y al
 tocar un edificio se abre `FacultyDetail` en vista baja (`peek`, arrastrable)
