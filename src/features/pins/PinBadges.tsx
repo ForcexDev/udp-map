@@ -12,7 +12,7 @@ import { relativeTime, relativeTimeKey } from '@/shared/utils/datetime'
 // (evita mostrar literales como "time.inHours" o "pin.addedBy" en pantalla)
 const UNIT_FALLBACK = { minute: 'min', hour: 'h', day: 'd' } as const
 
-export function PinBadges({ pin }: { pin: Pin }) {
+export function PinBadges({ pin, expiryGuiaAttr }: { pin: Pin; expiryGuiaAttr?: string }) {
   const { t } = useTranslation()
   const [profileId, setProfileId] = useState<string | null>(null)
   const now = useNowTick()
@@ -61,7 +61,7 @@ export function PinBadges({ pin }: { pin: Pin }) {
   // Expiración (solo si no es permanente y no es evento)
   if (!pin.is_permanent && pin.type !== 'event' && expiry.remainingMs !== null && pin.expires_at) {
     badges.push(
-      <div key="exp" className="flex items-center gap-1">
+      <div key="exp" data-guia={expiryGuiaAttr} className="flex items-center gap-1 rounded-md">
         <Clock
           size={14}
           className={expiry.status === 'fading' ? 'text-amber-500' : 'text-neutral-500'}

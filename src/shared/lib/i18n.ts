@@ -442,7 +442,8 @@ const es = {
       tapResult: 'Toca una facultad de la lista',
       tapPin: 'Abre «{{name}}»',
       waitMap: 'Volando a la facultad…',
-      closeSheet: 'Revisa la ficha y ciérrala con X',
+      closeSheet: 'Revisa el aviso y ciérralo con X',
+      temporalBadgePointer: 'Temporal',
       tapPlus: 'Toca + en la barra inferior',
       confirmLocation: 'Confirma la ubicación',
       chooseCategory: 'Elige «{{name}}» (o cualquiera)',
@@ -460,7 +461,7 @@ const es = {
       detailPin:
         'Cada ícono muestra algo del momento o un lugar del campus. Abre este reporte temporal para ver qué trae.',
       detailSheet:
-        'Los avisos del momento vencen solos para mantener el mapa limpio. Si publicas un lugar fijo, un moderador puede pasarlo a permanente.',
+        'El recuadro rojo marca «Expira en…»: los reportes vencen solos para mantener el mapa limpio. Si aportas un lugar fijo, un moderador puede pasarlo a permanente.',
       detailPlus:
         'Prueba sin miedo: todo lo que publiques aquí vive solo en esta práctica y no sale en el mapa real.',
       detailConfirm:
@@ -486,6 +487,8 @@ const es = {
         'Reporte temporal: vence solo. Si aportas un lugar fijo del campus, un moderador puede pasarlo a permanente.',
       routePreviewHint:
         'En el mapa real te guía a pie (o sin escaleras) desde tu ubicación o facultad hasta la entrada.',
+      sharePreviewHint:
+        'En el mapa real copia el enlace directo para compartir este pin con quien quieras.',
       alertsPopover:
         'Aquí ves respuestas a tus pines, recordatorios de eventos y avisos del equipo.',
       menuPopover:
@@ -1414,7 +1417,8 @@ const en = {
       tapResult: 'Pick a faculty from the list',
       tapPin: 'Open “{{name}}”',
       waitMap: 'Flying to the faculty…',
-      closeSheet: 'Check the details and close with X',
+      closeSheet: 'Check the expiry badge and close with X',
+      temporalBadgePointer: 'Temporary',
       tapPlus: 'Tap + in the bottom bar',
       confirmLocation: 'Confirm location',
       chooseCategory: 'Choose “{{name}}” (or any)',
@@ -1432,7 +1436,7 @@ const en = {
       detailPin:
         'Each icon shows a live update or campus place. Open this temporary report to see what is inside.',
       detailSheet:
-        'Live reports expire on their own to keep the map clean. When you post a permanent campus place, a moderator can verify it.',
+        'The red box marks “Expires in…”: live reports expire on their own to keep the map clean. When you post a fixed place, a moderator can make it permanent.',
       detailPlus:
         'Try freely: everything you post here lives only in this sandbox and never goes on the real map.',
       detailConfirm:
@@ -1458,6 +1462,8 @@ const en = {
         'Temporary report: expires automatically. When you post a fixed campus place, a moderator can make it permanent.',
       routePreviewHint:
         'On the real map, this guides you on foot (or step-free) from your location or faculty to the entrance.',
+      sharePreviewHint:
+        'On the real map, this copies a direct link so you can share the pin with anyone.',
       alertsPopover:
         'See replies on your pins, event reminders and official campus alerts here.',
       menuPopover:

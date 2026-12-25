@@ -27,12 +27,16 @@ export interface ObjetivoGuia {
   encabezado?: string
   /** Explicación humana y concisa del sub-paso (si se omite, usa el texto de la etapa). */
   detalle?: string
-  /** Solo señal visual sin etiqueta «Toca aquí». */
+  /** Solo señal visual sin etiqueta «Toca aquí» (salvo que se indique `etiquetaPuntero`). */
   mirar?: boolean
   /** No dibujar anillo sobre el mapa entero (p. ej. al volar o en el cierre). */
   sinAnillo?: boolean
-  /** Ubicación de la etiqueta «Toca aquí» respecto al anillo; `'oculto'` evita tapar etiquetas en formularios/listas. */
+  /** Texto breve opcional en la etiqueta direccional junto al anillo (por defecto «Toca aquí»). */
+  etiquetaPuntero?: string
+  /** Ubicación de la etiqueta direccional respecto al anillo; `'oculto'` evita tapar etiquetas en formularios/listas. */
   puntero?: 'auto' | 'arriba' | 'abajo' | 'abajo-derecha' | 'derecha' | 'oculto'
+  /** Posición preferida de la tarjeta cuando el objetivo vive en una hoja inferior (en móvil despeja la hoja). */
+  posicionPreferida?: 'arriba' | 'abajo' | 'arriba-movil'
   /**
    * `false` si no hay que hacer scroll para traerlo a la vista. Un marcador de
    * MapLibre fuera del viewport no se arregla con scrollIntoView: desplazaría
@@ -194,23 +198,30 @@ export function Guia({
           r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth
         if (fuera && lista[i].scroll === false) continue
         // Estar dentro de la ventana no basta: en una lista con scroll el
-        // objetivo puede quedar recortado. Una sola vez por elemento para no
-        // pelear el gesto si la persona hace scroll manualmente.
-        if (lista[i].scroll !== false && ultimoScroll !== el) {
-          const lienzo = ancestroConScroll(el)
-          const marco = lienzo?.getBoundingClientRect()
-          if (lienzo && marco && (r.top < marco.top || r.bottom > marco.bottom)) {
+        // objetivo puede quedar recortado o fuera del contenedor. Ajustamos una
+        // sola vez de golpe (sin smooth, para que el anillo no persiga al texto)
+        // y, si sigue fuera del área visible de la lista, no dibujamos el anillo.
+        const lienzo = lista[i].scroll !== false ? ancestroConScroll(el) : null
+        const marco = lienzo?.getBoundingClientRect() ?? null
+        let efectivo = r
+        if (lienzo && marco) {
+          if (ultimoScroll !== el && (r.top < marco.top || r.bottom > marco.bottom)) {
             ultimoScroll = el
-            // `scrollBy` y no `scrollIntoView`: este último desplazaba además
-            // el contenedor `overflow: hidden` del mapa y lo dejaba corrido.
             lienzo.scrollBy({
               top: r.top - marco.top - (marco.height - r.height) / 2,
-              behavior: reducidoRef.current ? 'auto' : 'smooth',
+              behavior: 'auto',
             })
+            efectivo = el.getBoundingClientRect()
           }
+          if (efectivo.bottom <= marco.top + 4 || efectivo.top >= marco.bottom - 4) {
+            continue
+          }
+          const top = Math.max(efectivo.top, marco.top)
+          const bottom = Math.min(efectivo.bottom, marco.bottom)
+          efectivo = new DOMRect(efectivo.left, top, efectivo.width, Math.max(0, bottom - top))
         }
         encontrado = i
-        rect = r
+        rect = efectivo
         break
       }
 
@@ -284,13 +295,19 @@ export function Guia({
   // Elegir el lado con más aire; sin objetivo visible va abajo despejando el
   // mapa, y en el cierre (sin atajo) se prefiere arriba para dejar visibles el
   // pin, sede, 2D/3D y barra inferior.
+  const vw = typeof window === 'undefined' ? 390 : window.innerWidth
   const alto = altoTarjeta || 168
   let posicion: 'arriba' | 'abajo' = 'abajo'
   const espacioArriba = caja ? caja.top - vista.top : 0
   const espacioAbajo = caja ? vista.top + vista.height - (caja.top + caja.height) : 0
+  const prefPosicion = objetivoActual?.posicionPreferida
   if (caja) {
     const necesita = alto + MARGEN * 2
-    if (esUltima && !atajo && espacioArriba >= necesita) {
+    if (prefPosicion === 'arriba' || (prefPosicion === 'arriba-movil' && vw < 640)) {
+      posicion = 'arriba'
+    } else if (prefPosicion === 'abajo') {
+      posicion = 'abajo'
+    } else if (esUltima && !atajo && espacioArriba >= necesita) {
       posicion = 'arriba'
     } else if (sinAnillo) {
       posicion = esUltima ? 'arriba' : 'abajo'
@@ -310,13 +327,13 @@ export function Guia({
     posicion === 'arriba' ? vista.top + MARGEN : vista.top + vista.height - alto - margenAbajo
   const tarjetaBottom = tarjetaTop + alto
 
-  // Etiqueta direccional «Toca aquí» con flecha hacia el objetivo, garantizando
-  // que nunca se salga del viewport ni pise la tarjeta.
-  const vw = typeof window === 'undefined' ? 390 : window.innerWidth
+  // Etiqueta direccional con flecha hacia el objetivo, garantizando que nunca
+  // se salga del viewport ni pise la tarjeta.
   const prefPuntero = objetivoActual?.puntero ?? 'auto'
+  const etiquetaPuntero = objetivoActual?.etiquetaPuntero
   const puedePuntero = Boolean(
     caja &&
-      !mirar &&
+      (!mirar || etiquetaPuntero) &&
       !sinAnillo &&
       prefPuntero !== 'oculto' &&
       caja.height < vista.height * 0.45,
@@ -407,7 +424,7 @@ export function Guia({
             transition: transicion,
           }}
         >
-          {t('guide.tapHere', 'Toca aquí')}
+          {etiquetaPuntero ?? t('guide.tapHere', 'Toca aquí')}
         </div>
       )}
 

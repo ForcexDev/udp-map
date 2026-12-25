@@ -161,4 +161,52 @@ describe('Guia', () => {
     await frames()
     expect(document.querySelector('[data-guia-puntero]')).toHaveAttribute('data-lado', 'derecha')
   })
+
+  it('permite etiquetaPuntero propia incluso en objetivos de solo lectura', async () => {
+    const { rerender } = render(
+      <>
+        <span data-guia="exp">Expira en 3 h</span>
+        <Guia
+          indice={0}
+          total={2}
+          titulo="T"
+          texto="X"
+          objetivos={[
+            {
+              selector: '[data-guia="exp"]',
+              instruccion: 'Mira',
+              mirar: true,
+              etiquetaPuntero: 'Temporal',
+              puntero: 'abajo',
+            },
+          ]}
+          onSalir={() => {}}
+        />
+      </>,
+    )
+    conCaja(screen.getByText('Expira en 3 h'), { top: 320, left: 100, w: 90, h: 22 })
+    rerender(
+      <>
+        <span data-guia="exp">Expira en 3 h</span>
+        <Guia
+          indice={0}
+          total={2}
+          titulo="T"
+          texto="X"
+          objetivos={[
+            {
+              selector: '[data-guia="exp"]',
+              instruccion: 'Mira',
+              mirar: true,
+              etiquetaPuntero: 'Temporal',
+              puntero: 'abajo',
+            },
+          ]}
+          onSalir={() => {}}
+        />
+      </>,
+    )
+    await frames()
+    expect(document.querySelector('[data-guia-puntero]')).toHaveTextContent('Temporal')
+  })
 })

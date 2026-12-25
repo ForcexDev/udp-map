@@ -41,6 +41,7 @@ export const GUIA = {
   buscador: 'buscador',
   resultadoFacultad: 'resultado-facultad',
   pinEjemplo: 'pin-ejemplo',
+  temporal: 'temporal',
   cerrarFicha: 'cerrar-ficha',
   ficha: 'ficha',
   publicar: 'publicar',
@@ -176,14 +177,27 @@ export function objetivos(
       return e.pinAbiertoId
         ? [
             {
+              selector: sel(GUIA.temporal),
+              encabezado: t('mapTutorial.headSheet', 'Temporal hoy, permanente si es fijo'),
+              detalle: t(
+                'mapTutorial.detailSheet',
+                'El recuadro rojo marca «Expira en…»: los reportes vencen solos para mantener el mapa limpio. Si aportas un lugar fijo, un moderador puede pasarlo a permanente.',
+              ),
+              instruccion: t('mapTutorial.closeSheet', 'Revisa el aviso y ciérralo con X'),
+              mirar: true,
+              puntero: 'oculto',
+              posicionPreferida: 'arriba-movil',
+            },
+            {
               selector: sel(GUIA.cerrarFicha),
               encabezado: t('mapTutorial.headSheet', 'Temporal hoy, permanente si es fijo'),
               detalle: t(
                 'mapTutorial.detailSheet',
-                'Los avisos del momento vencen solos para mantener el mapa limpio. Si publicas un lugar fijo, un moderador puede pasarlo a permanente.',
+                'El recuadro rojo marca «Expira en…»: los reportes vencen solos para mantener el mapa limpio. Si aportas un lugar fijo, un moderador puede pasarlo a permanente.',
               ),
-              instruccion: t('mapTutorial.closeSheet', 'Revisa la ficha y ciérrala con X'),
+              instruccion: t('mapTutorial.closeSheet', 'Revisa el aviso y ciérralo con X'),
               puntero: 'arriba',
+              posicionPreferida: 'arriba-movil',
             },
           ]
         : [

@@ -11,13 +11,10 @@ interface DraggableBottomSheetProps {
   onClose: () => void
   className?: string
   ariaLabel?: string
-  /**
-   * Fracción del alto disponible para un tercer punto de anclaje, más bajo que
-   * el compacto: solo la cabecera asomando. Es opcional a propósito — sin él la
-   * hoja se comporta exactamente como siempre (compacto ↔ expandido), y así
-   * añadir el asomo a la ficha de facultad no le cambia el gesto a la de pin.
-   */
+  /** Fracción opcional del alto disponible para un tercer punto de anclaje bajo. */
   peekRatio?: number
+  /** Punto inicial opcional (por defecto `expanded` en escritorio y `compact` en móvil). */
+  initialStop?: SheetStop
 }
 
 export function DraggableBottomSheet({
@@ -27,9 +24,10 @@ export function DraggableBottomSheet({
   className = '',
   ariaLabel,
   peekRatio,
+  initialStop,
 }: DraggableBottomSheetProps) {
   const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 640 : false
-  const [stop, setStop] = useState<SheetStop>(isDesktop ? 'expanded' : 'compact')
+  const [stop, setStop] = useState<SheetStop>(initialStop ?? (isDesktop ? 'expanded' : 'compact'))
   // Desplazamiento del dedo mientras arrastra; `null` cuando no hay arrastre.
   // Durante el arrastre la transición CSS se apaga para que la hoja siga al dedo.
   const [dragOffset, setDragOffset] = useState<number | null>(null)

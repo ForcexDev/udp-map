@@ -202,25 +202,29 @@ preguntar al entrar al mapa. La decisión antigua `udpmap.tutorialMapa.*` ya no
 se lee ni se escribe. La bienvenida y la práctica se pueden repetir por separado.
 
 `/mapa/tutorial` es práctica viva sin bloqueo: pines de `practiceData` (protagónico
-temporal «Sala libre · Piso 2») y estado local. No llama a Supabase ni escribe
-en `uiStore`, `filterStore` o el almacén demo; por eso buscador (fiel a `MapSearch`
-con `searchPlaces`), ficha (con voto local y vista previa de «Cómo llegar»),
-retícula en gota arrastrable, formulario (`Lugar · Evento · Reporte` y mosaico
-de categorías), filtros, selector de `Sede` y vista `2D / 3D` son versiones de
-práctica funcionales, y `PracticeMap` comparte con `MapView` estilo, capas,
-extrusiones 3D y `pinMarker` pero no su instancia. La etapa y los objetivos
-(`encabezado`, `detalle` e `instruccion`) se derivan del estado en `etapas.ts`,
-función pura con pruebas; la práctica ofrece además «Omitir paso» en cada etapa.
+temporal «Sala libre · Piso 2» con foto local, ubicados dentro del perímetro real
+de la facultad elegida mediante `pinesEnFacultad`) y estado local. No llama a
+Supabase ni escribe en `uiStore`, `filterStore` o el almacén demo; por eso
+buscador (fiel a `MapSearch` con `searchPlaces` y sin teclado móvil para no
+mover el viewport), ficha (espejo de `PinDetail` reutilizando `PinBadges` con
+anillo sobre «Expira en…» y `PhotoCarousel`, más voto/favorito/vista previa de
+«Cómo llegar»), retícula en gota arrastrable, formulario (`Lugar · Evento ·
+Reporte` y mosaico de categorías), filtros, selector de `Sede` y vista `2D / 3D`
+son versiones de práctica funcionales, y `PracticeMap` comparte con `MapView`
+estilo, capas, extrusiones 3D y `pinMarker` pero no su instancia. La etapa y los
+objetivos (`encabezado`, `detalle` e `instruccion`) se derivan del estado en
+`etapas.ts`, función pura con pruebas; la práctica ofrece además «Omitir paso»
+en cada etapa.
 
 `shared/ui/Guia` es la capa guía no bloqueante: portal a `body` con z-index
 5000, sin velo oscuro ni bloqueadores de pantalla, anillo suave sobre el control
-sugerido (`requestAnimationFrame`), etiqueta direccional `Toca aquí`
-(`data-guia-puntero`, configurable por objetivo) y tarjeta editorial (5 puntos,
-pista de acción, «Omitir paso», margen inferior configurable sobre `BottomNav` y
-atajos `Conoce:` en la última etapa). Señala el primer `[data-guia]` visible de
-la lista y se oculta mientras exista un `[data-guia-real]` (`UpdatePrompt`,
-`NotificationBanner`). Solo hace scroll si un ancestro se desplaza de verdad:
-con `overflow: hidden` el navegador corría el contenedor del mapa.
+sugerido (`requestAnimationFrame`, recortado al contenedor con scroll para no
+flotar sobre el mapa si un resultado queda oculto), etiqueta direccional
+configurable (`Toca aquí` o `etiquetaPuntero` propia) y tarjeta editorial
+(5 puntos, pista de acción, «Omitir paso», margen inferior configurable sobre
+`BottomNav` y atajos `Conoce:` en la última etapa). Señala el primer
+`[data-guia]` visible de la lista y se oculta mientras exista un
+`[data-guia-real]` (`UpdatePrompt`, `NotificationBanner`).
 
 ## Rutas y orientación
 
