@@ -7,8 +7,11 @@ import {
   Clock,
   MapPin,
   Menu,
+  MessageSquare,
+  Navigation,
   Search,
   SlidersHorizontal,
+  Sparkles,
   ThumbsUp,
   X,
 } from 'lucide-react'
@@ -63,7 +66,19 @@ export function MapTutorialPage() {
   )
   const [busqueda, setBusqueda] = useState('')
   const [titulo, setTitulo] = useState(TITULO_POR_DEFECTO)
+  const [tipoPin, setTipoPin] = useState<'place' | 'event' | 'report'>('report')
   const [pines, setPines] = useState<Pin[]>(pinesPractica)
+
+  const categoriasOrdenadas = useMemo(
+    () =>
+      [...CATEGORIAS_FORMULARIO].sort((a, b) =>
+        (localizedName(categoryById(a), i18n.language) || a).localeCompare(
+          localizedName(categoryById(b), i18n.language) || b,
+          i18n.language,
+        ),
+      ),
+    [i18n.language],
+  )
 
   // El mismo candado de scroll que `Layout`, que esta ruta no monta. Con
   // `overflow: hidden` el documento igual se desplaza por programa (foco de un
@@ -119,7 +134,10 @@ export function MapTutorialPage() {
       buscadorAbierto: false,
       filtrosAbiertos: false,
     })
-  const confirmarUbicacion = () => actualizar({ ubicando: false, formularioAbierto: true })
+  const confirmarUbicacion = () => {
+    setTipoPin('report')
+    actualizar({ ubicando: false, formularioAbierto: true })
+  }
   const cancelarFormulario = () => actualizar({ formularioAbierto: false, categoriaBorrador: null })
   const publicar = () => {
     const centro = mapaRef.current?.getCenter()
@@ -167,24 +185,32 @@ export function MapTutorialPage() {
   })
   const atajos: AtajoGuia[] = [
     {
-      etiqueta: t('mapTutorial.shortcutMenu', 'Ajustes'),
-      selector: sel(GUIA.menu),
+      etiqueta: t('mapTutorial.shortcutAlerts', 'Avisos'),
+      selector: sel(GUIA.avisos),
       texto: t(
-        'mapTutorial.shortcutMenuText',
-        'Idioma, tema, notificaciones y ayuda. Desde aquí puedes repetir este tutorial.',
+        'mapTutorial.shortcutAlertsText',
+        'Tus notificaciones de comentarios, eventos, cambios de rol y avisos del campus.',
       ),
     },
     {
-      etiqueta: t('mapTutorial.shortcutCampus', 'Sede'),
-      selector: sel(GUIA.sede),
-      texto: t('mapTutorial.shortcutCampusText', 'Cambia entre Centro, República y Huechuraba.'),
+      etiqueta: t('mapTutorial.shortcutMenu', 'Menú y ajustes'),
+      selector: sel(GUIA.menu),
+      texto: t(
+        'mapTutorial.shortcutMenuText',
+        'Lugares, idioma, tema y donde puedes repetir este tutorial cuando quieras.',
+      ),
     },
     {
-      etiqueta: t('mapTutorial.shortcutView', '2D / 3D'),
+      etiqueta: t('mapTutorial.shortcutCampus', 'Cambiar sede'),
+      selector: sel(GUIA.sede),
+      texto: t('mapTutorial.shortcutCampusText', 'Salta rápido entre Centro, República y Huechuraba.'),
+    },
+    {
+      etiqueta: t('mapTutorial.shortcutView', 'Vista 2D / 3D'),
       selector: sel(GUIA.vista),
       texto: t(
         'mapTutorial.shortcutViewText',
-        'En 3D puedes inclinar el mapa y ver los edificios.',
+        'Inclina el mapa en 3D para distinguir edificios y plantas.',
       ),
     },
   ]
@@ -211,7 +237,12 @@ export function MapTutorialPage() {
                 <div className="flex-1 max-w-xs sm:max-w-md relative z-40">
                   <div
                     data-guia={GUIA.buscador}
-                    className="glass-hud h-11 rounded-2xl premium-shadow flex items-center gap-3 px-4 w-full"
+                    onClick={() => {
+                      if (!e.buscadorAbierto) {
+                        actualizar({ buscadorAbierto: true, pinAbiertoId: null })
+                      }
+                    }}
+                    className="glass-hud h-11 rounded-2xl premium-shadow flex items-center gap-3 px-4 w-full cursor-pointer"
                   >
                     <Search
                       size={18}
@@ -234,8 +265,8 @@ export function MapTutorialPage() {
                         actualizar({ buscadorAbierto: true })
                       }}
                       onFocus={() => actualizar({ buscadorAbierto: true, pinAbiertoId: null })}
-                      placeholder={t('map.searchFaculty', 'Buscar facultad...')}
-                      aria-label={t('map.searchFaculty', 'Buscar facultad...')}
+                      placeholder={t('map.searchPlaceholder', 'Sala, facultad o dirección')}
+                      aria-label={t('map.searchPlaceholder', 'Sala, facultad o dirección')}
                       aria-expanded={e.buscadorAbierto}
                       className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 truncate"
                     />
@@ -243,7 +274,8 @@ export function MapTutorialPage() {
                       <button
                         type="button"
                         aria-label={t('common.close')}
-                        onClick={() => {
+                        onClick={(ev) => {
+                          ev.stopPropagation()
                           setBusqueda('')
                           actualizar({ buscadorAbierto: false })
                         }}
@@ -283,7 +315,9 @@ export function MapTutorialPage() {
                                     {localizedName(f, i18n.language)}
                                   </span>
                                   <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
-                                    {campus?.name ?? ''}
+                                    {f.id === FACULTAD_PRACTICA
+                                      ? `Ejército 441 · ${campus?.name ?? ''}`
+                                      : (campus?.name ?? '')}
                                   </span>
                                 </div>
                               </button>
@@ -304,6 +338,7 @@ export function MapTutorialPage() {
 
                 <div className="flex items-center gap-2.5 flex-shrink-0 z-40">
                   <span
+                    data-guia={GUIA.avisos}
                     aria-hidden
                     className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center flex-shrink-0"
                   >
@@ -381,7 +416,7 @@ export function MapTutorialPage() {
                       >
                         {t('filters.allCategories')}
                       </button>
-                      {CATEGORIAS_FORMULARIO.map((id) => {
+                      {categoriasOrdenadas.map((id) => {
                         const c = categoryById(id)
                         const activa = e.filtroCategoria === id
                         return (
@@ -420,48 +455,42 @@ export function MapTutorialPage() {
             </div>
           )}
 
-          {/* ── Modo ubicar (misma retícula que MapPage) ── */}
+          {/* ── Modo ubicar (misma retícula en gota y hoja que MapPage) ── */}
           {e.ubicando && (
             <>
               <div className="absolute inset-0 z-[500] pointer-events-none flex items-center justify-center">
-                <div className="relative flex flex-col items-center -mt-10">
-                  <div className="reticle-float flex flex-col items-center">
-                    <div
-                      className="bg-[#C22B38] border-[2.5px] border-white flex items-center justify-center shadow-[0_8px_32px_rgba(194,43,56,0.4)]"
-                      style={{
-                        width: '38px',
-                        height: '38px',
-                        borderRadius: '50% 50% 50% 0',
-                        transform: 'rotate(-45deg)',
-                      }}
-                    >
-                      <div
-                        className="w-3.5 h-3.5 bg-white rounded-full"
-                        style={{ transform: 'rotate(45deg)' }}
-                      />
-                    </div>
-                  </div>
-                  <div className="relative w-8 h-2 -mt-0.5">
-                    <div className="absolute inset-0 bg-[#C22B38] rounded-full opacity-20 blur-[3px]" />
-                    <div className="absolute inset-[-4px] bg-[#C22B38] rounded-full reticle-pulse-ring" />
+                <div className="relative flex flex-col items-center -mt-[38px]">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 28 38"
+                    width="28"
+                    height="38"
+                    className="reticle-float drop-shadow-[0_6px_12px_rgba(28,25,23,0.28)]"
+                  >
+                    <path
+                      d="M14 1.5C7.1 1.5 1.5 7.1 1.5 14c0 9 11.4 21.1 12 21.7a.7.7 0 0 0 1 0c.6-.6 12-12.7 12-21.7C26.5 7.1 20.9 1.5 14 1.5Z"
+                      fill="#d1232a"
+                      stroke="#fff"
+                      strokeWidth="2"
+                    />
+                    <circle cx="14" cy="14" r="4.2" fill="#fff" />
+                  </svg>
+                  <div className="relative -mt-0.5 h-1.5 w-4">
+                    <div className="absolute inset-0 rounded-full bg-[#d1232a] opacity-30" />
+                    <div className="absolute inset-[-3px] rounded-full bg-[#d1232a] reticle-pulse-ring" />
                   </div>
                 </div>
               </div>
 
               <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
                 <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-[#C22B38]/10 text-[#C22B38] rounded-xl flex items-center justify-center flex-shrink-0">
-                      <MapPin size={20} strokeWidth={2.2} aria-hidden="true" />
-                    </div>
-                    <div className="flex min-w-0 flex-col">
-                      <span className="text-sm font-bold text-stone-900 dark:text-stone-100 tracking-tight">
-                        {t('pin.pickLocation')}
-                      </span>
-                      <span className="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5">
-                        {t('pin.pickLocationHint', 'Mueve el mapa para ajustar la ubicación')}
-                      </span>
-                    </div>
+                  <div className="flex flex-col">
+                    <span className="text-[15px] font-bold text-stone-900 dark:text-stone-100 tracking-tight">
+                      {t('pin.pickLocationTitle', 'Ubica el pin')}
+                    </span>
+                    <span className="text-xs text-stone-500 dark:text-stone-400 font-medium mt-0.5">
+                      {t('pin.pickLocationHint', 'Mueve el mapa para ajustar la ubicación')}
+                    </span>
                   </div>
                   <div className="flex gap-2.5">
                     <button
@@ -475,7 +504,7 @@ export function MapTutorialPage() {
                       type="button"
                       data-guia={GUIA.confirmarUbicacion}
                       onClick={confirmarUbicacion}
-                      className="flex-[2] h-11 bg-[#C22B38] text-white shadow-xs rounded-2xl font-semibold text-xs ui-press flex items-center justify-center gap-2 cursor-pointer"
+                      className="flex-[2] h-11 bg-brand text-white shadow-xs rounded-2xl font-semibold text-xs ui-press flex items-center justify-center gap-2 cursor-pointer"
                     >
                       {t('pin.confirmLocation', 'Confirmar ubicación')}
                     </button>
@@ -485,13 +514,13 @@ export function MapTutorialPage() {
             </>
           )}
 
-          {/* ── Formulario de práctica ── */}
+          {/* ── Formulario de práctica (espejo limpio de CreatePinModal) ── */}
           {e.formularioAbierto && (
             <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
               <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">
-                    {t('mapTutorial.formTitle', '¿Qué hay aquí?')}
+                    {t('pin.createTitle', 'Nuevo pin')}
                   </span>
                   <IconButton
                     onClick={cancelarFormulario}
@@ -503,23 +532,65 @@ export function MapTutorialPage() {
                     <X size={16} aria-hidden="true" />
                   </IconButton>
                 </div>
+
+                {/* Pestañas reales Lugar · Evento · Reporte */}
+                <div className="space-y-1.5">
+                  <div className="flex rounded-2xl bg-subtle p-1 gap-1">
+                    {(['place', 'event', 'report'] as const).map((v) => (
+                      <button
+                        key={v}
+                        type="button"
+                        aria-pressed={tipoPin === v}
+                        onClick={() => setTipoPin(v)}
+                        className={`flex-1 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer text-center ${
+                          tipoPin === v
+                            ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
+                            : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100'
+                        }`}
+                      >
+                        {v === 'place'
+                          ? t('pin.typePlace', 'Lugar')
+                          : v === 'event'
+                            ? t('pin.typeEvent', 'Evento')
+                            : t('pin.typeReport', 'Reporte')}
+                      </button>
+                    ))}
+                  </div>
+                  <p className="ml-0.5 text-[11.5px] leading-snug text-stone-500 dark:text-stone-400">
+                    {tipoPin === 'place'
+                      ? t('pin.placePendingHint', 'Se publicará visible durante 30 días mientras un moderador lo verifica.')
+                      : tipoPin === 'event'
+                        ? t('mapTutorial.typeHintEvent', 'Aparece en la agenda de Eventos con horario y RSVP.')
+                        : t('mapTutorial.typeHintReport', 'Aviso temporal para cosas del momento; vence solo.')}
+                  </p>
+                </div>
+
+                {/* Título al estilo de CreatePinModal */}
                 <label className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                    {t('mapTutorial.formName', 'Título')}
+                  <span className="flex items-center gap-1.5 text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    <Sparkles size={14} className="text-brand" strokeWidth={2.2} aria-hidden />
+                    {t('pin.title', 'Título')}
                   </span>
                   <input
                     type="text"
                     value={titulo}
                     onChange={(ev) => setTitulo(ev.target.value)}
-                    className="w-full rounded-xl border border-warm bg-card px-3.5 py-2.5 text-sm font-medium text-stone-900 outline-none focus:ring-2 focus:ring-[#C22B38]/40 dark:text-stone-100"
+                    className="w-full bg-transparent text-base font-bold text-stone-900 outline-none tracking-tight dark:text-stone-100"
                   />
-                </label>
-                <div className="flex flex-col gap-1.5">
-                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
-                    {t('filters.category')}
+                  <span className="h-0.5 w-full rounded-full bg-warm overflow-hidden block">
+                    <span
+                      className={`block h-full bg-brand transition-all duration-300 ${titulo.trim() ? 'w-full' : 'w-0'}`}
+                    />
                   </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {CATEGORIAS_FORMULARIO.map((id) => {
+                </label>
+
+                {/* Categorías en mosaico de íconos (orden alfabético) */}
+                <div className="flex flex-col gap-2">
+                  <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    {t('pin.category', 'Categoría')}
+                  </span>
+                  <div className="grid grid-cols-3 gap-2">
+                    {categoriasOrdenadas.map((id) => {
                       const c = categoryById(id)
                       const activa = e.categoriaBorrador === id
                       return (
@@ -528,37 +599,64 @@ export function MapTutorialPage() {
                           type="button"
                           data-guia={id === CATEGORIA_PRACTICA ? GUIA.categoria : undefined}
                           aria-pressed={activa}
-                          onClick={() => actualizar({ categoriaBorrador: id })}
-                          className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
+                          onClick={() => {
+                            setTipoPin('report')
+                            actualizar({ categoriaBorrador: id })
+                          }}
+                          className={`ui-press flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 transition-all cursor-pointer ${
                             activa
-                              ? 'text-white shadow-sm'
-                              : 'bg-neutral-100 text-neutral-500 dark:bg-neutral-800 dark:text-neutral-400'
+                              ? 'shadow-xs'
+                              : 'bg-card border-[#E6E0D5] dark:border-white/[0.07] hover:border-stone-400'
                           }`}
-                          style={activa ? { background: c?.color } : {}}
+                          style={
+                            activa && c
+                              ? {
+                                  borderColor: c.color,
+                                  backgroundColor: `color-mix(in srgb, ${c.color} 8%, transparent)`,
+                                }
+                              : {}
+                          }
                         >
-                          {c?.svgPath && (
-                            <svg
-                              viewBox="0 0 24 24"
-                              width="14"
-                              height="14"
-                              fill="currentColor"
-                              aria-hidden="true"
-                            >
-                              <path d={c.svgPath} />
-                            </svg>
-                          )}
-                          {nombre(id)}
+                          <div
+                            className={`flex h-9 w-9 items-center justify-center rounded-xl transition-all ${
+                              activa
+                                ? 'text-white shadow-xs'
+                                : 'bg-subtle text-stone-500 dark:text-stone-400'
+                            }`}
+                            style={activa && c ? { backgroundColor: c.color } : {}}
+                          >
+                            {c?.svgPath && (
+                              <svg
+                                viewBox="0 0 24 24"
+                                width="18"
+                                height="18"
+                                fill="currentColor"
+                                aria-hidden="true"
+                              >
+                                <path d={c.svgPath} />
+                              </svg>
+                            )}
+                          </div>
+                          <span
+                            className={`text-[11px] font-semibold leading-tight text-center ${
+                              !activa && 'text-stone-700 dark:text-stone-300'
+                            }`}
+                            style={activa && c ? { color: c.color } : {}}
+                          >
+                            {nombre(id)}
+                          </span>
                         </button>
                       )
                     })}
                   </div>
                 </div>
+
                 <button
                   type="button"
                   data-guia={GUIA.enviarPublicacion}
                   onClick={publicar}
                   disabled={!e.categoriaBorrador}
-                  className="h-11 bg-[#C22B38] text-white shadow-xs rounded-2xl font-semibold text-sm ui-press disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                  className="h-11 bg-brand text-white shadow-xs rounded-2xl font-semibold text-sm ui-press disabled:opacity-45 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {t('pin.submit', 'Publicar')}
                 </button>
@@ -574,7 +672,7 @@ export function MapTutorialPage() {
                   data-guia={GUIA.sede}
                   className="flex h-10 items-center gap-2 glass-hud px-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200"
                 >
-                  Sede: Centro
+                  {t('mapTutorial.campusDemo', 'Sede: Centro')}
                   <ChevronDown size={14} aria-hidden="true" />
                 </span>
               </div>
@@ -594,14 +692,20 @@ export function MapTutorialPage() {
             </>
           )}
 
-          {/* ── Ficha de práctica, sobre la hoja real ── */}
+          {/* ── Ficha de práctica (espejo limpio de PinDetail) ── */}
           {pinAbierto && (
             <DraggableBottomSheet isOpen onClose={cerrarPin} ariaLabel={pinAbierto.title}>
               <div data-guia={GUIA.ficha} className="flex flex-col px-5 pb-6 pt-4">
-                <div className="mb-3 flex items-start justify-between gap-3">
-                  <h2 className="text-xl font-bold leading-snug tracking-tight text-stone-900 dark:text-stone-100">
-                    {pinAbierto.title}
-                  </h2>
+                <div className="mb-2.5 flex items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-xl font-bold leading-snug tracking-tight text-stone-900 dark:text-stone-100">
+                      {pinAbierto.title}
+                    </h2>
+                    <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-stone-500 dark:text-stone-400">
+                      <MapPin size={12} aria-hidden />
+                      Ejército 441 · {nombreFacultad}
+                    </p>
+                  </div>
                   <IconButton
                     data-guia={GUIA.cerrarFicha}
                     onClick={cerrarPin}
@@ -615,9 +719,20 @@ export function MapTutorialPage() {
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   {pinAbierto.category_id && (
                     <span
-                      className="rounded-full px-2.5 py-1 text-white"
+                      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-white"
                       style={{ background: categoryById(pinAbierto.category_id)?.color }}
                     >
+                      {categoryById(pinAbierto.category_id)?.svgPath && (
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="12"
+                          height="12"
+                          fill="currentColor"
+                          aria-hidden="true"
+                        >
+                          <path d={categoryById(pinAbierto.category_id)!.svgPath} />
+                        </svg>
+                      )}
                       {nombre(pinAbierto.category_id)}
                     </span>
                   )}
@@ -631,15 +746,26 @@ export function MapTutorialPage() {
                     {pinAbierto.description}
                   </p>
                 )}
-                <div className="mt-4 flex items-center justify-between text-xs text-stone-500 dark:text-stone-400">
-                  <span>
-                    {pinAbierto.creator_name ?? t('mapTutorial.you', 'Tú')} ·{' '}
-                    {t('mapTutorial.minutesAgo', 'hace 20 min')}
+
+                {/* Acciones de muestra (Cómo llegar, votos, comentarios) */}
+                <div className="mt-4 flex items-center justify-between gap-2 border-t border-warm pt-3.5">
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950">
+                    <Navigation size={13} aria-hidden="true" />
+                    {t('wayfinder.howToGetThere', 'Cómo llegar')}
                   </span>
-                  <span className="flex items-center gap-1 font-semibold">
-                    <ThumbsUp size={13} aria-hidden="true" />
-                    {pinAbierto.votes_up}
-                  </span>
+                  <div className="flex items-center gap-3 text-xs font-semibold text-stone-500 dark:text-stone-400">
+                    <span className="flex items-center gap-1 tabular-nums">
+                      <ThumbsUp size={13} aria-hidden="true" />
+                      {pinAbierto.votes_up}
+                    </span>
+                    <span className="flex items-center gap-1 tabular-nums">
+                      <MessageSquare size={13} aria-hidden="true" />
+                      2
+                    </span>
+                    <span className="font-normal">
+                      {pinAbierto.creator_name ?? t('mapTutorial.you', 'Tú')}
+                    </span>
+                  </div>
                 </div>
               </div>
             </DraggableBottomSheet>
@@ -656,13 +782,14 @@ export function MapTutorialPage() {
         texto={etapa.texto}
         objetivos={objetivosAhora}
         atajos={atajos}
+        margenInferior={74}
         onSalir={salir}
         final={
           <button
             type="button"
             data-guia-volver
             onClick={salir}
-            className="ui-press h-11 w-full rounded-2xl bg-brand text-sm font-semibold text-white shadow-xs cursor-pointer"
+            className="guia-cta ui-press h-11 w-full rounded-full text-sm font-semibold cursor-pointer"
           >
             {t('mapTutorial.goToMap', 'Ir al mapa')}
           </button>

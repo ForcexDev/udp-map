@@ -61,6 +61,7 @@ describe('Guia', () => {
     expect(hueco!.style.width).toBe('96px')
     expect(document.querySelector('[data-guia-instruccion]')).toHaveTextContent('Toca el botón')
     expect(document.querySelector('[data-guia-instruccion]')).toHaveAttribute('aria-live', 'polite')
+    expect(document.querySelector('[data-guia-puntero]')).toHaveTextContent('Toca aquí')
     expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 
@@ -111,5 +112,53 @@ describe('Guia', () => {
     real.remove()
     await frames()
     expect(document.querySelector('[data-guia-tarjeta]')).not.toBeNull()
+  })
+
+  it('respeta puntero oculto y dirección explícita', async () => {
+    const { rerender } = render(
+      <>
+        <button data-guia="btn">Botón</button>
+        <Guia
+          indice={0}
+          total={2}
+          titulo="T"
+          texto="X"
+          objetivos={[{ selector: '[data-guia="btn"]', instruccion: 'Toca', puntero: 'oculto' }]}
+          onSalir={() => {}}
+        />
+      </>,
+    )
+    conCaja(screen.getByText('Botón'), { top: 300, left: 40, w: 100, h: 40 })
+    rerender(
+      <>
+        <button data-guia="btn">Botón</button>
+        <Guia
+          indice={0}
+          total={2}
+          titulo="T"
+          texto="X"
+          objetivos={[{ selector: '[data-guia="btn"]', instruccion: 'Toca', puntero: 'oculto' }]}
+          onSalir={() => {}}
+        />
+      </>,
+    )
+    await frames()
+    expect(document.querySelector('[data-guia-puntero]')).toBeNull()
+
+    rerender(
+      <>
+        <button data-guia="btn">Botón</button>
+        <Guia
+          indice={0}
+          total={2}
+          titulo="T"
+          texto="X"
+          objetivos={[{ selector: '[data-guia="btn"]', instruccion: 'Toca', puntero: 'derecha' }]}
+          onSalir={() => {}}
+        />
+      </>,
+    )
+    await frames()
+    expect(document.querySelector('[data-guia-puntero]')).toHaveAttribute('data-lado', 'derecha')
   })
 })

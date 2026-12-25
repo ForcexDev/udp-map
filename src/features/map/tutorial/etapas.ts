@@ -55,6 +55,7 @@ export const GUIA = {
   cerrarFiltros: 'cerrar-filtros',
   pinNuevo: 'pin-nuevo',
   mapa: 'mapa',
+  avisos: 'avisos',
   menu: 'menu',
   sede: 'sede',
   vista: 'vista',
@@ -140,19 +141,34 @@ export function objetivos(
         ? [
             {
               selector: sel(GUIA.resultadoFacultad),
-              instruccion: t('mapTutorial.tapResult', 'Toca «{{name}}»', {
+              instruccion: t('mapTutorial.tapResult', 'Elige «{{name}}»', {
                 name: nombres.facultad,
               }),
+              detalle: t(
+                'mapTutorial.detailResult',
+                'El mapa vuela directo al edificio y muestra sus pines.',
+              ),
+              puntero: 'derecha',
             },
             {
               selector: sel(GUIA.buscador),
               instruccion: t('mapTutorial.typeSearch', 'Escribe el nombre de una facultad'),
+              detalle: t(
+                'mapTutorial.detailSearch',
+                'Busca por facultad, calle (Ejército 441) o código de sala.',
+              ),
+              puntero: 'abajo-derecha',
             },
           ]
         : [
             {
               selector: sel(GUIA.buscador),
               instruccion: t('mapTutorial.tapSearch', 'Toca el buscador'),
+              detalle: t(
+                'mapTutorial.detailSearch',
+                'Busca por facultad, calle (Ejército 441) o código de sala.',
+              ),
+              puntero: 'abajo-derecha',
             },
           ]
     case 1:
@@ -160,23 +176,34 @@ export function objetivos(
         ? [
             {
               selector: sel(GUIA.cerrarFicha),
-              instruccion: t(
-                'mapTutorial.closeSheet',
-                'Aquí ves quién lo publicó y cuándo vence. Toca la X para cerrar',
+              instruccion: t('mapTutorial.closeSheet', 'Cierra la ficha con X'),
+              detalle: t(
+                'mapTutorial.detailSheet',
+                'Aquí ves ubicación, vencimiento, votos y «Cómo llegar».',
               ),
+              puntero: 'arriba',
             },
           ]
         : [
             {
               selector: sel(GUIA.pinEjemplo),
-              instruccion: t('mapTutorial.tapPin', 'Toca el pin «{{name}}»', { name: nombres.pin }),
+              instruccion: t('mapTutorial.tapPin', 'Abre «{{name}}»', { name: nombres.pin }),
+              detalle: t(
+                'mapTutorial.detailPin',
+                'Toca cualquier pin del mapa para ver sus detalles y ruta.',
+              ),
+              puntero: 'arriba',
               // Es un marcador del mapa: si quedó fuera de la vista no se
               // hace scroll (movería el contenedor del mapa), se espera.
               scroll: false,
             },
             {
               selector: sel(GUIA.mapa),
-              instruccion: t('mapTutorial.waitMap', 'Llegando a la facultad…'),
+              instruccion: t('mapTutorial.waitMap', 'Volando a la facultad…'),
+              detalle: t(
+                'mapTutorial.detailWaitMap',
+                'En un segundo aparecerán los pines de este campus.',
+              ),
               mirar: true,
               sinOscurecer: true,
             },
@@ -190,6 +217,11 @@ export function objetivos(
                 instruccion: t('mapTutorial.tapPublish', 'Toca «{{name}}»', {
                   name: nombres.publicar,
                 }),
+                detalle: t(
+                  'mapTutorial.detailSubmit',
+                  'Tu pin aparecerá al instante en el mapa de práctica.',
+                ),
+                puntero: 'oculto',
               },
             ]
           : [
@@ -198,6 +230,11 @@ export function objetivos(
                 instruccion: t('mapTutorial.chooseCategory', 'Elige «{{name}}»', {
                   name: nombres.categoria,
                 }),
+                detalle: t(
+                  'mapTutorial.detailCategory',
+                  'Arriba cambias entre Lugar (30 días), Evento (agenda) y Reporte (temporal).',
+                ),
+                puntero: 'oculto',
               },
             ]
       }
@@ -205,18 +242,24 @@ export function objetivos(
         return [
           {
             selector: sel(GUIA.confirmarUbicacion),
-            instruccion: t(
-              'mapTutorial.confirmLocation',
-              'El pin cae donde apunta la marca. Toca «{{name}}»',
-              { name: nombres.confirmar },
+            instruccion: t('mapTutorial.confirmLocation', 'Confirma la ubicación'),
+            detalle: t(
+              'mapTutorial.detailConfirm',
+              'La gota roja fija el punto exacto; en el mapa real la ajustas arrastrando.',
             ),
+            puntero: 'oculto',
           },
         ]
       }
       return [
         {
           selector: sel(GUIA.publicar),
-          instruccion: t('mapTutorial.tapPlus', 'Toca + para publicar'),
+          instruccion: t('mapTutorial.tapPlus', 'Toca + para probar'),
+          detalle: t(
+            'mapTutorial.detailPlus',
+            'Es solo práctica: nada de esto se publica en el mapa real.',
+          ),
+          puntero: 'arriba',
         },
       ]
     case 3:
@@ -225,36 +268,59 @@ export function objetivos(
           ? [
               {
                 selector: sel(GUIA.cerrarFiltros),
-                instruccion: t('mapTutorial.closeFilters', 'Toca la X para ver el mapa filtrado'),
+                instruccion: t('mapTutorial.closeFilters', 'Cierra con X'),
+                detalle: t(
+                  'mapTutorial.detailCloseFilters',
+                  'Solo quedaron visibles los pines de esa categoría.',
+                ),
+                puntero: 'derecha',
               },
             ]
           : [
               {
                 selector: sel(GUIA.filtroCategoria),
-                instruccion: t('mapTutorial.tapFilter', 'Toca «{{name}}»', {
+                instruccion: t('mapTutorial.tapFilter', 'Elige «{{name}}»', {
                   name: nombres.categoria,
                 }),
+                detalle: t(
+                  'mapTutorial.detailFilterPick',
+                  'Oculta el resto de categorías para despejar el mapa.',
+                ),
+                puntero: 'derecha',
               },
             ]
       }
       return [
         {
           selector: sel(GUIA.filtros),
-          instruccion: t('mapTutorial.tapFilters', 'Toca «{{name}}»', { name: nombres.filtros }),
+          instruccion: t('mapTutorial.tapFilters', 'Abre «{{name}}»', { name: nombres.filtros }),
+          detalle: t(
+            'mapTutorial.detailFilters',
+            'Deja a la vista solo lo que buscas ahora en el campus.',
+          ),
+          puntero: 'abajo',
         },
       ]
     default:
       return [
         {
           selector: sel(GUIA.pinNuevo),
-          instruccion: t('mapTutorial.lookNewPin', '¡Listo! Este es tu pin filtrado'),
+          instruccion: t('mapTutorial.lookNewPin', '¡Ya dominas UDP Map!'),
+          detalle: t(
+            'mapTutorial.detailDone',
+            'Solo quedó tu filtro. Explora abajo otros controles o vuelve al mapa real.',
+          ),
           mirar: true,
           sinOscurecer: true,
           scroll: false,
         },
         {
           selector: sel(GUIA.mapa),
-          instruccion: t('mapTutorial.lookMap', '¡Listo! Solo quedó lo que filtraste'),
+          instruccion: t('mapTutorial.lookMap', '¡Ya dominas UDP Map!'),
+          detalle: t(
+            'mapTutorial.detailDone',
+            'Solo quedó tu filtro. Explora abajo otros controles o vuelve al mapa real.',
+          ),
           mirar: true,
           sinOscurecer: true,
         },

@@ -24,10 +24,14 @@ export interface ObjetivoGuia {
   selector: string
   /** Qué tocar ahora, corto: «Toca + para publicar». */
   instruccion: string
+  /** Explicación breve de 1 línea para este sub-paso (reemplaza al texto general de la etapa). */
+  detalle?: string
   /** Solo se mira: sin poder tocarlo. */
   mirar?: boolean
   /** No oscurecer el resto del mapa (útil mientras el mapa vuela o al mostrar el resultado). */
   sinOscurecer?: boolean
+  /** Ubicación de la etiqueta «Toca aquí» respecto al hueco; `'oculto'` evita tapar etiquetas en formularios densos. */
+  puntero?: 'auto' | 'arriba' | 'abajo' | 'abajo-derecha' | 'derecha' | 'oculto'
   /**
    * `false` si no hay que hacer scroll para traerlo a la vista. Un marcador de
    * MapLibre fuera del viewport no se arregla con scrollIntoView: desplazaría
@@ -60,6 +64,8 @@ interface GuiaProps {
    * actualización, banners). Mientras exista uno en el DOM la capa se oculta.
    */
   atributoReal?: string
+  /** Margen inferior preferido cuando la tarjeta cae abajo (p. ej. sobre la barra de navegación). */
+  margenInferior?: number
 }
 
 /** Aire alrededor del objetivo, para que el borde no le pise el contenido. */
@@ -136,6 +142,7 @@ export function Guia({
   final,
   atajos,
   atributoReal = 'data-guia-real',
+  margenInferior = MARGEN,
 }: GuiaProps) {
   const { t } = useTranslation()
   const reducido = useMovimientoReducido()
@@ -297,20 +304,102 @@ export function Guia({
   const sinOscurecer = objetivoActual?.sinOscurecer ?? false
   const instruccion =
     objetivoActual?.instruccion ?? efectivos[0]?.instruccion ?? t('guide.lookAround', 'Mira')
+  const detalle = objetivoActual?.detalle ?? texto
 
-  // Arriba por defecto; abajo si arriba taparía el objetivo. Si no cabe en
-  // ninguno de los dos (un objetivo alto), al lado con más espacio.
-  const alto = altoTarjeta || 180
+  const esUltima = indice === total - 1
+
+  // Elegir el lado con más aire; en la última etapa (sin atajo activo) se
+  // prefiere arriba si cabe para dejar visibles el pin, sede, 2D/3D y barra.
+  const alto = altoTarjeta || 156
   let posicion: 'arriba' | 'abajo' | 'centro' = 'centro'
   const { vista } = medida
+  const espacioArriba = caja ? caja.top - vista.top : 0
+  const espacioAbajo = caja ? vista.top + vista.height - (caja.top + caja.height) : 0
   if (caja) {
     const necesita = alto + MARGEN * 2
-    const espacioArriba = caja.top - vista.top
-    const espacioAbajo = vista.top + vista.height - (caja.top + caja.height)
-    if (espacioArriba >= necesita) posicion = 'arriba'
-    else if (espacioAbajo >= necesita) posicion = 'abajo'
-    else posicion = espacioArriba >= espacioAbajo ? 'arriba' : 'abajo'
+    if (esUltima && !atajo && espacioArriba >= necesita) {
+      posicion = 'arriba'
+    } else {
+      posicion = espacioArriba >= espacioAbajo ? 'arriba' : 'abajo'
+    }
   }
+
+  const margenAbajo =
+    posicion === 'abajo' && caja
+      ? Math.min(margenInferior, Math.max(MARGEN, espacioAbajo - alto - MARGEN))
+      : margenInferior
+
+  const tarjetaTop =
+    posicion === 'arriba'
+      ? vista.top + MARGEN
+      : posicion === 'abajo'
+        ? vista.top + vista.height - alto - margenAbajo
+        : vista.top + Math.max(MARGEN, (vista.height - alto) / 2)
+  const tarjetaBottom = tarjetaTop + alto
+
+  // Etiqueta direccional «Toca aquí» con flecha hacia el hueco, garantizando
+  // que nunca se salga del viewport ni se solape con la tarjeta.
+  const vw = typeof window === 'undefined' ? 390 : window.innerWidth
+  const prefPuntero = objetivoActual?.puntero ?? 'auto'
+  const puedePuntero = Boolean(
+    caja &&
+      !mirar &&
+      !sinOscurecer &&
+      prefPuntero !== 'oculto' &&
+      caja.height < vista.height * 0.45,
+  )
+
+  let ladoPuntero: 'arriba' | 'abajo' | 'derecha' =
+    prefPuntero === 'arriba' || prefPuntero === 'abajo' || prefPuntero === 'derecha'
+      ? prefPuntero
+      : prefPuntero === 'abajo-derecha'
+        ? 'abajo'
+        : posicion === 'arriba'
+          ? 'arriba'
+          : 'abajo'
+
+  if (puedePuntero && caja && ladoPuntero === 'derecha' && caja.left + caja.width + 92 > vw) {
+    ladoPuntero = espacioAbajo >= espacioArriba ? 'abajo' : 'arriba'
+  }
+
+  const estiloPuntero = (() => {
+    if (!puedePuntero || !caja) return null
+    const H = 26
+    const GAP = 10
+    if (ladoPuntero === 'derecha') {
+      const top = Math.max(
+        vista.top + MARGEN + H / 2,
+        Math.min(vista.top + vista.height - MARGEN - H / 2, caja.top + caja.height / 2),
+      )
+      const pTop = top - H / 2
+      if (pTop < tarjetaBottom + 4 && pTop + H > tarjetaTop - 4) return null
+      return {
+        top,
+        left: caja.left + caja.width + GAP,
+        transform: 'translateY(-50%)',
+      }
+    }
+
+    const baseX =
+      prefPuntero === 'abajo-derecha'
+        ? caja.left + caja.width - 52
+        : caja.left + caja.width / 2
+    const left = Math.max(52, Math.min(vw - 52, baseX))
+    const top =
+      ladoPuntero === 'arriba'
+        ? caja.top - H - GAP
+        : caja.top + caja.height + GAP
+
+    // No permitir que salga de la pantalla ni que pise la tarjeta.
+    if (top < vista.top + 4 || top + H > vista.top + vista.height - 4) return null
+    if (top < tarjetaBottom + 4 && top + H > tarjetaTop - 4) return null
+
+    return {
+      top,
+      left,
+      transform: 'translateX(-50%)',
+    }
+  })()
 
   const transicion =
     viajando && !reducido
@@ -334,9 +423,6 @@ export function Guia({
     />
   )
 
-  const progreso = total > 1 ? (indice + 1) / total : 1
-  const esUltima = indice === total - 1
-
   return createPortal(
     <div className="guia fixed inset-0 z-[5000]" style={{ pointerEvents: 'none' }}>
       {caja ? (
@@ -359,6 +445,23 @@ export function Guia({
               <div className="guia-latido absolute inset-0 rounded-[18px] border-2 border-[var(--guia-red)]" />
             )}
           </div>
+
+          {estiloPuntero && (
+            <div
+              key={claveObjetivo}
+              data-guia-puntero
+              data-lado={ladoPuntero}
+              aria-hidden
+              className="guia-beacon fixed flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none tracking-tight whitespace-nowrap"
+              style={{
+                ...estiloPuntero,
+                pointerEvents: 'none',
+                transition: transicion,
+              }}
+            >
+              {t('guide.tapHere', 'Toca aquí')}
+            </div>
+          )}
 
           {/* Cuatro bloqueadores alrededor: solo el hueco recibe toques. */}
           {bloqueador({ top: 0, left: 0, right: 0, height: Math.max(0, caja.top) }, 'arriba')}
@@ -405,31 +508,42 @@ export function Guia({
             posicion === 'arriba'
               ? `calc(${vista.top + MARGEN}px + env(safe-area-inset-top, 0px))`
               : posicion === 'abajo'
-                ? `calc(${vista.top + vista.height - alto - MARGEN}px - env(safe-area-inset-bottom, 0px))`
+                ? `calc(${vista.top + vista.height - alto - margenAbajo}px - env(safe-area-inset-bottom, 0px))`
                 : vista.top + Math.max(MARGEN, (vista.height - alto) / 2),
         }}
       >
-        <div className="flex items-center gap-3">
-          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[var(--guia-muted)]">
-            {t('guide.stepShort', '{{n}} / {{total}}', { n: indice + 1, total })}
-          </span>
+        <div className="flex items-center justify-between gap-3">
           <div
-            className="h-[3px] flex-1 overflow-hidden rounded-full bg-[var(--guia-shade)]"
+            className="flex items-center gap-2"
             role="progressbar"
             aria-valuemin={1}
             aria-valuemax={total}
             aria-valuenow={indice + 1}
           >
-            <div
-              className="h-full rounded-full bg-[var(--guia-red)] transition-[width] duration-500 motion-reduce:transition-none"
-              style={{ width: `${progreso * 100}%` }}
-            />
+            <div className="flex items-center gap-1.5" aria-hidden>
+              {Array.from({ length: total }, (_, i) => (
+                <span
+                  key={i}
+                  className={`h-1.5 rounded-full transition-all duration-300 motion-reduce:transition-none ${
+                    i === indice
+                      ? 'w-5 bg-[var(--guia-red)]'
+                      : i < indice
+                        ? 'w-1.5 bg-[var(--guia-ink)]'
+                        : 'w-1.5 bg-[var(--guia-shade)]'
+                  }`}
+                />
+              ))}
+            </div>
+            <span className="text-[11px] font-semibold tabular-nums text-[var(--guia-muted)]">
+              {t('guide.stepShort', '{{n}} / {{total}}', { n: indice + 1, total })}
+            </span>
           </div>
+
           <button
             type="button"
             onClick={onSalir}
             data-guia-salir
-            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-semibold text-[var(--guia-muted)] transition-colors hover:text-[var(--guia-ink)]"
+            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-full px-2 py-1 text-xs font-semibold text-[var(--guia-muted)] transition-colors hover:text-[var(--guia-ink)]"
           >
             <X size={13} aria-hidden />
             {t('guide.exit', 'Salir')}
@@ -440,12 +554,12 @@ export function Guia({
           key={atajo ? atajo.etiqueta : instruccion}
           aria-live="polite"
           data-guia-instruccion
-          className="guia-entra mt-3 text-[1.125rem] font-semibold leading-snug tracking-[-0.02em] text-[var(--guia-ink)]"
+          className="guia-entra mt-3 text-[1.125rem] font-semibold leading-snug tracking-[-0.025em] text-[var(--guia-ink)]"
         >
           {atajo ? atajo.etiqueta : instruccion}
         </h2>
-        <p className="mt-1 text-[13px] leading-relaxed text-[var(--guia-muted)]">
-          {atajo ? atajo.texto : texto}
+        <p className="mt-1 max-w-[44ch] text-[13.5px] leading-relaxed text-[var(--guia-muted)]">
+          {atajo ? atajo.texto : detalle}
         </p>
 
         {/* Los atajos «Conoce:» se muestran al final para no distraer a mitad de los pasos. */}
@@ -475,7 +589,7 @@ export function Guia({
                 onClick={() => setAtajo(null)}
                 className="ml-auto cursor-pointer text-[11.5px] font-semibold text-[var(--guia-red)]"
               >
-                {t('guide.continue', 'Seguir')}
+                {esUltima ? t('guide.back', 'Volver') : t('guide.continue', 'Seguir')}
               </button>
             )}
           </div>

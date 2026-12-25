@@ -971,6 +971,55 @@ body {
     box-shadow: 0 18px 42px rgb(0 0 0 / 0.42);
   }
 
+  .guia-cta {
+    background: var(--guia-ink);
+    color: var(--guia-paper);
+    transition: opacity 150ms ease;
+  }
+
+  .guia-cta:hover {
+    opacity: 0.9;
+  }
+
+  .guia-beacon {
+    background: var(--guia-red);
+    color: #fff;
+    box-shadow: 0 6px 18px rgb(209 35 42 / 0.34);
+    animation: guia-entra 0.22s ease-out;
+  }
+
+  .guia-beacon::after {
+    content: '';
+    position: absolute;
+    width: 0;
+    height: 0;
+    border: 5px solid transparent;
+  }
+
+  .guia-beacon[data-lado='arriba']::after {
+    top: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-top-color: var(--guia-red);
+    border-bottom-width: 0;
+  }
+
+  .guia-beacon[data-lado='abajo']::after {
+    bottom: 100%;
+    left: 50%;
+    transform: translateX(-50%);
+    border-bottom-color: var(--guia-red);
+    border-top-width: 0;
+  }
+
+  .guia-beacon[data-lado='derecha']::after {
+    right: 100%;
+    top: 50%;
+    transform: translateY(-50%);
+    border-right-color: var(--guia-red);
+    border-left-width: 0;
+  }
+
   .guia-latido {
     animation: guia-latido 2s ease-out infinite;
   }
@@ -980,6 +1029,7 @@ body {
   }
 
   @media (prefers-reduced-motion: reduce) {
+    .guia-beacon,
     .guia-latido,
     .guia-entra {
       animation: none;

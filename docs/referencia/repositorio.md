@@ -203,17 +203,22 @@ se lee ni se escribe. La bienvenida y la práctica se pueden repetir por separad
 
 `/mapa/tutorial` es práctica: pines de `practiceData` y estado local. No llama
 a Supabase ni escribe en `uiStore`, `filterStore` o el almacén demo; por eso
-buscador, ficha, formulario y filtros son versiones de práctica con las clases
-reales, y `PracticeMap` comparte con `MapView` estilo, capas y `pinMarker`
-pero no su instancia. La etapa y los objetivos se derivan del estado en
-`etapas.ts`, función pura con pruebas; no hay botón «Siguiente».
+buscador, ficha (con «Cómo llegar», votos y comentarios), retícula en gota,
+formulario (`Lugar · Evento · Reporte` y mosaico de categorías) y filtros son
+versiones de práctica con las clases reales, y `PracticeMap` comparte con
+`MapView` estilo, capas y `pinMarker` pero no su instancia. La etapa y los
+objetivos (con instrucción y `detalle` de una línea por sub-paso) se derivan
+del estado en `etapas.ts`, función pura con pruebas; no hay botón «Siguiente».
 
 `shared/ui/Guia` es la capa de foco genérica: portal a `body` con z-index 5000,
-hueco que sigue al objetivo con `requestAnimationFrame`, bloqueadores alrededor
-y tarjeta. Destaca el primer `[data-guia]` visible de la lista y se oculta
-mientras exista un `[data-guia-real]` (`UpdatePrompt`, `NotificationBanner`).
-Solo hace `scrollIntoView` si un ancestro se desplaza de verdad: con
-`overflow: hidden` el navegador corría el contenedor del mapa.
+hueco que sigue al objetivo con `requestAnimationFrame`, etiqueta direccional
+`Toca aquí` (`data-guia-puntero`, configurable por objetivo para no tapar textos
+en formularios), bloqueadores alrededor y tarjeta editorial (5 puntos, margen
+inferior configurable sobre `BottomNav` y atajos `Conoce:` en la última etapa).
+Destaca el primer `[data-guia]` visible de la lista y se oculta mientras exista
+un `[data-guia-real]` (`UpdatePrompt`, `NotificationBanner`). Solo hace scroll
+si un ancestro se desplaza de verdad: con `overflow: hidden` el navegador corría
+el contenedor del mapa.
 
 ## Rutas y orientación
 
