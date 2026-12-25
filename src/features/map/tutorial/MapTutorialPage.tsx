@@ -5,6 +5,7 @@ import {
   Bell,
   ChevronDown,
   Clock,
+  Layers,
   MapPin,
   Menu,
   MessageSquare,
@@ -15,13 +16,17 @@ import {
   ThumbsUp,
   X,
 } from 'lucide-react'
-import type { Pin } from '@/shared/types/database'
+import type { Campus, Pin } from '@/shared/types/database'
 import { CAMPUSES, CATEGORIES, categoryById } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { localizedName } from '@/shared/utils/localized'
 import { BottomNav } from '@/shared/ui/BottomNav'
 import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
 import { Guia, type AtajoGuia } from '@/shared/ui/Guia'
+import { IconButton } from '@/shared/ui/Button'
+import { SectionLabel } from '@/shared/ui/SectionLabel'
+import { searchPlaces } from '../placeSearch'
+import { DEFAULT_ZOOM } from '../mapConfig'
 import { PracticeMap, type PracticeMapHandle } from './PracticeMap'
 import {
   CATEGORIAS_FORMULARIO,
@@ -34,30 +39,32 @@ import {
 } from './practiceData'
 import { ESTADO_INICIAL, GUIA, etapaActual, etapas, objetivos, sel } from './etapas'
 import type { EstadoPractica } from './etapas'
-import { foldText } from '@/shared/utils/text'
-import { SectionLabel } from '@/shared/ui/SectionLabel'
-import { IconButton } from '@/shared/ui/Button'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// /mapa/tutorial — práctica guiada de la pantalla del mapa.
+// /mapa/tutorial — práctica viva y no bloqueante de la pantalla del mapa.
 //
-// Es un entorno de práctica: datos de mentira y estado local. No llama a
-// Supabase ni escribe en ningún store compartido (uiStore, filterStore,
-// pins/demoStore). Por eso el buscador, la ficha, el formulario y los filtros
-// son versiones de práctica con las mismas clases que los reales: los reales
-// leen y escriben esos stores, y publicar desde aquí publicaría de verdad.
+// Es un entorno de práctica aislado: pines locales, 2D/3D real, cambio de sede
+// real y buscador idéntico a `MapSearch`. No llama a Supabase ni escribe en
+// ningún store compartido (`uiStore`, `filterStore`, `pins/demoStore`).
 //
 // La ruta va fuera de `Layout` para no montar el Sidebar, los avisos ni el
 // botón + real; la barra inferior es el mismo `BottomNav` en modo práctica.
 // ─────────────────────────────────────────────────────────────────────────────
 
-const TITULO_POR_DEFECTO = 'Empanadas en el patio'
+const TITULO_POR_DEFECTO = 'Sala libre en el 3er piso'
+
+const OFFSETS_PINES: Array<[number, number]> = [
+  [0.00018, 0.00012],
+  [-0.00032, -0.00022],
+  [0.00041, -0.00042],
+]
 
 export function MapTutorialPage() {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const faculties = useFaculties()
   const mapaRef = useRef<PracticeMapHandle>(null)
+  const buscadorRef = useRef<HTMLDivElement>(null)
 
   const [e, setE] = useState<EstadoPractica>(ESTADO_INICIAL)
   const actualizar = useCallback(
@@ -67,7 +74,15 @@ export function MapTutorialPage() {
   const [busqueda, setBusqueda] = useState('')
   const [titulo, setTitulo] = useState(TITULO_POR_DEFECTO)
   const [tipoPin, setTipoPin] = useState<'place' | 'event' | 'report'>('report')
+  const [categoriaElegida, setCategoriaElegida] = useState<string>(CATEGORIA_PRACTICA)
   const [pines, setPines] = useState<Pin[]>(pinesPractica)
+  const [campusId, setCampusId] = useState<Campus['id']>('ejercito')
+  const [campusAbierto, setCampusAbierto] = useState(false)
+  const [viewMode, setViewMode] = useState<'2d' | '3d'>('2d')
+  const [facultadActivaId, setFacultadActivaId] = useState<string>(FACULTAD_PRACTICA)
+  const [previewHud, setPreviewHud] = useState<'avisos' | 'menu' | null>(null)
+  const [votoPin, setVotoPin] = useState<Record<string, boolean>>({})
+  const [avisoRuta, setAvisoRuta] = useState(false)
 
   const categoriasOrdenadas = useMemo(
     () =>
@@ -80,9 +95,7 @@ export function MapTutorialPage() {
     [i18n.language],
   )
 
-  // El mismo candado de scroll que `Layout`, que esta ruta no monta. Con
-  // `overflow: hidden` el documento igual se desplaza por programa (foco de un
-  // campo, scrollIntoView), y entonces lo fijo y lo medido dejan de coincidir.
+  // Mismo candado de scroll que `Layout` (esta ruta no lo monta).
   useEffect(() => {
     const fijar = () => {
       if (window.scrollY !== 0 || window.scrollX !== 0) window.scrollTo(0, 0)
@@ -92,8 +105,15 @@ export function MapTutorialPage() {
   }, [])
 
   const nombre = (id: string) => localizedName(categoryById(id), i18n.language) || id
-  const facultad = faculties.find((f) => f.id === FACULTAD_PRACTICA)
-  const nombreFacultad = facultad ? localizedName(facultad, i18n.language) : FACULTAD_PRACTICA
+  const facultadSugerida = faculties.find((f) => f.id === FACULTAD_PRACTICA)
+  const nombreFacultadSugerida = facultadSugerida
+    ? localizedName(facultadSugerida, i18n.language)
+    : FACULTAD_PRACTICA
+  const facultadActiva = faculties.find((f) => f.id === facultadActivaId) ?? facultadSugerida
+  const nombreFacultadActiva = facultadActiva
+    ? localizedName(facultadActiva, i18n.language)
+    : nombreFacultadSugerida
+
   const pinEjemplo = pines.find((p) => p.id === PIN_EJEMPLO_ID)
   const pinAbierto = pines.find((p) => p.id === e.pinAbiertoId) ?? null
 
@@ -102,11 +122,17 @@ export function MapTutorialPage() {
     [pines, e.filtroCategoria],
   )
 
-  const resultados = useMemo(() => {
-    const q = foldText(busqueda.trim())
-    if (!q) return faculties
-    return faculties.filter((f) => foldText(localizedName(f, i18n.language)).includes(q))
-  }, [faculties, busqueda, i18n.language])
+  // Mismo motor `searchPlaces` que `MapSearch.tsx` (direcciones reales + alias + campus).
+  const resultados = useMemo(
+    () => searchPlaces(faculties, [], busqueda, i18n.language, 'faculties'),
+    [faculties, busqueda, i18n.language],
+  )
+  const direccionActiva = useMemo(() => {
+    const match = searchPlaces(faculties, [], '', i18n.language, 'faculties').find(
+      (r) => r.faculty?.id === facultadActivaId,
+    )
+    return match?.address || 'Ejército 441'
+  }, [faculties, facultadActivaId, i18n.language])
 
   const guiaDePin = useCallback(
     (pin: Pin) =>
@@ -118,22 +144,70 @@ export function MapTutorialPage() {
     [],
   )
 
+  const nombreSede = (id: Campus['id']) =>
+    id === 'ejercito'
+      ? t('mapTutorial.campusCentro', 'Centro')
+      : id === 'republica'
+        ? t('mapTutorial.campusRepublica', 'República')
+        : t('mapTutorial.campusHuechuraba', 'Huechuraba')
+
   // ── Acciones de la práctica ──
   const elegirFacultad = (id: string) => {
     const f = faculties.find((x) => x.id === id)
     setBusqueda('')
+    setPreviewHud(null)
+    setCampusAbierto(false)
+    if (f) {
+      setCampusId(f.campus_id)
+      setFacultadActivaId(f.id)
+      // Si la persona elige otra facultad distinta de FIC, acercamos los pines
+      // de práctica a ese edificio para que nunca aterrice en un mapa vacío.
+      if (f.id !== FACULTAD_PRACTICA) {
+        setPines((prev) =>
+          prev.map((p, idx) => {
+            const offset = OFFSETS_PINES[idx % OFFSETS_PINES.length]
+            return {
+              ...p,
+              faculty_id: f.id,
+              lat: f.lat + offset[0],
+              lng: f.lng + offset[1],
+            }
+          }),
+        )
+      }
+      mapaRef.current?.flyTo(f.lat, f.lng, 17.6)
+    }
     actualizar({ buscadorAbierto: false, facultadEncontrada: true })
-    if (f) mapaRef.current?.flyTo(f.lat, f.lng, 17.6)
   }
-  const abrirPin = (id: string) => actualizar({ pinAbiertoId: id, pinVisto: true })
-  const cerrarPin = () => actualizar({ pinAbiertoId: null })
-  const empezarPublicar = () =>
+
+  const elegirSede = (id: Campus['id']) => {
+    setCampusId(id)
+    setCampusAbierto(false)
+    setPreviewHud(null)
+    const campus = CAMPUSES.find((c) => c.id === id)
+    if (campus) mapaRef.current?.flyTo(campus.lat, campus.lng, DEFAULT_ZOOM)
+  }
+
+  const abrirPin = (id: string) => {
+    setPreviewHud(null)
+    setCampusAbierto(false)
+    setAvisoRuta(false)
+    actualizar({ pinAbiertoId: id, pinVisto: true })
+  }
+  const cerrarPin = () => {
+    setAvisoRuta(false)
+    actualizar({ pinAbiertoId: null })
+  }
+  const empezarPublicar = () => {
+    setPreviewHud(null)
+    setCampusAbierto(false)
     actualizar({
       ubicando: true,
       pinAbiertoId: null,
       buscadorAbierto: false,
       filtrosAbiertos: false,
     })
+  }
   const confirmarUbicacion = () => {
     setTipoPin('report')
     actualizar({ ubicando: false, formularioAbierto: true })
@@ -147,17 +221,60 @@ export function MapTutorialPage() {
       centro.lng,
       e.categoriaBorrador,
       titulo.trim() || TITULO_POR_DEFECTO,
+      tipoPin,
     )
+    setCategoriaElegida(e.categoriaBorrador)
     setPines((prev) => [...prev.filter((p) => p.id !== PIN_NUEVO_ID), nuevo])
     actualizar({ formularioAbierto: false, publicado: true })
   }
   const salir = () => navigate('/mapa')
 
-  // Escape cierra lo de más arriba. La etapa se recalcula sola desde el
-  // estado, así que cerrar una hoja nunca deja el flujo sin salida.
+  // Omitir paso: avanza directo a la siguiente etapa dejando el estado limpio.
+  const saltarEtapa = () => {
+    setPreviewHud(null)
+    setCampusAbierto(false)
+    setAvisoRuta(false)
+    switch (etapaActual(e)) {
+      case 0:
+        elegirFacultad(FACULTAD_PRACTICA)
+        break
+      case 1:
+        actualizar({ pinAbiertoId: null, pinVisto: true })
+        break
+      case 2: {
+        const centro = mapaRef.current?.getCenter()
+        if (centro && !pines.some((p) => p.id === PIN_NUEVO_ID)) {
+          const nuevo = pinNuevo(
+            centro.lat,
+            centro.lng,
+            CATEGORIA_PRACTICA,
+            titulo.trim() || TITULO_POR_DEFECTO,
+            tipoPin,
+          )
+          setPines((prev) => [...prev, nuevo])
+        }
+        actualizar({
+          ubicando: false,
+          formularioAbierto: false,
+          categoriaBorrador: CATEGORIA_PRACTICA,
+          publicado: true,
+        })
+        break
+      }
+      case 3:
+        actualizar({ filtrosAbiertos: false, filtroCategoria: categoriaElegida })
+        break
+      default:
+        break
+    }
+  }
+
+  // Escape cierra lo de más arriba.
   useEffect(() => {
     const alTeclear = (ev: KeyboardEvent) => {
       if (ev.key !== 'Escape') return
+      setPreviewHud(null)
+      setCampusAbierto(false)
       setE((prev) => {
         if (prev.formularioAbierto) return { ...prev, formularioAbierto: false }
         if (prev.ubicando) return { ...prev, ubicando: false }
@@ -176,9 +293,9 @@ export function MapTutorialPage() {
   const indice = etapaActual(e)
   const etapa = lista[indice]
   const objetivosAhora = objetivos(e, t, {
-    facultad: nombreFacultad,
+    facultad: nombreFacultadSugerida,
     pin: pinEjemplo?.title ?? '',
-    categoria: nombre(CATEGORIA_PRACTICA),
+    categoria: nombre(categoriaElegida),
     confirmar: t('pin.confirmLocation', 'Confirmar ubicación'),
     publicar: t('pin.submit', 'Publicar'),
     filtros: t('filters.title', 'Filtros'),
@@ -189,7 +306,7 @@ export function MapTutorialPage() {
       selector: sel(GUIA.avisos),
       texto: t(
         'mapTutorial.shortcutAlertsText',
-        'Tus notificaciones de comentarios, eventos, cambios de rol y avisos del campus.',
+        'Toca la campana: allí llegan respuestas, avisos de eventos y alertas del campus.',
       ),
     },
     {
@@ -197,20 +314,23 @@ export function MapTutorialPage() {
       selector: sel(GUIA.menu),
       texto: t(
         'mapTutorial.shortcutMenuText',
-        'Lugares, idioma, tema y donde puedes repetir este tutorial cuando quieras.',
+        'Toca el menú: allí cambias idioma, tema oscuro, ves las facultades y puedes repetir este tutorial.',
       ),
     },
     {
       etiqueta: t('mapTutorial.shortcutCampus', 'Cambiar sede'),
       selector: sel(GUIA.sede),
-      texto: t('mapTutorial.shortcutCampusText', 'Salta rápido entre Centro, República y Huechuraba.'),
+      texto: t(
+        'mapTutorial.shortcutCampusText',
+        'Pruébalo ahora: salta directo entre Centro, República y Huechuraba.',
+      ),
     },
     {
       etiqueta: t('mapTutorial.shortcutView', 'Vista 2D / 3D'),
       selector: sel(GUIA.vista),
       texto: t(
         'mapTutorial.shortcutViewText',
-        'Inclina el mapa en 3D para distinguir edificios y plantas.',
+        'Pruébalo ahora: inclina el mapa en 3D para distinguir los edificios.',
       ),
     },
   ]
@@ -226,139 +346,223 @@ export function MapTutorialPage() {
             ref={mapaRef}
             pins={pinesVisibles}
             selectedId={e.pinAbiertoId}
+            viewMode={viewMode}
             onPinClick={abrirPin}
             guiaDePin={guiaDePin}
           />
 
-          {/* ── HUD superior (mismas clases que MapPage) ── */}
+          {/* ── HUD superior (espejo fiel de MapPage + MapSearch) ── */}
           {hudVisible && (
             <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none px-3 pb-3 pt-safe-hud sm:px-5 sm:pb-5 flex flex-col gap-2.5">
               <div className="flex items-start justify-between gap-2.5 w-full pointer-events-auto">
-                <div className="flex-1 max-w-xs sm:max-w-md relative z-40">
+                {/* Buscador idéntico a MapSearch.tsx */}
+                <div
+                  ref={buscadorRef}
+                  className="relative z-50 min-w-0 flex-1 sm:max-w-md"
+                  onBlur={(ev) => {
+                    if (!ev.currentTarget.contains(ev.relatedTarget)) {
+                      actualizar({ buscadorAbierto: false })
+                    }
+                  }}
+                >
                   <div
                     data-guia={GUIA.buscador}
                     onClick={() => {
+                      setPreviewHud(null)
+                      setCampusAbierto(false)
                       if (!e.buscadorAbierto) {
                         actualizar({ buscadorAbierto: true, pinAbiertoId: null })
                       }
                     }}
-                    className="glass-hud h-11 rounded-2xl premium-shadow flex items-center gap-3 px-4 w-full cursor-pointer"
+                    className="flex h-11 w-full items-center gap-2.5 rounded-2xl px-3.5 focus-within:ring-2 focus-within:ring-[#C22B38]/30 glass-hud premium-shadow cursor-pointer"
                   >
                     <Search
-                      size={18}
-                      className="text-stone-400 dark:text-stone-500 flex-shrink-0"
-                      strokeWidth={2}
-                      aria-hidden="true"
+                      size={17}
+                      aria-hidden
+                      className="shrink-0 text-stone-500 dark:text-stone-400"
                     />
-                    {/* Sin teclado en la práctica: en el teléfono el teclado
-                        encoge el viewport y el navegador desplaza la página
-                        para mostrar el campo, y el hueco y la tarjeta quedaban
-                        midiendo una pantalla que ya no era la visible. Para
-                        practicar basta con tocar el resultado. */}
                     <input
                       type="text"
-                      readOnly
-                      inputMode="none"
+                      role="combobox"
+                      autoComplete="off"
+                      enterKeyHint="search"
+                      spellCheck={false}
+                      aria-autocomplete="list"
+                      aria-expanded={e.buscadorAbierto}
                       value={busqueda}
                       onChange={(ev) => {
                         setBusqueda(ev.target.value)
                         actualizar({ buscadorAbierto: true })
                       }}
-                      onFocus={() => actualizar({ buscadorAbierto: true, pinAbiertoId: null })}
-                      placeholder={t('map.searchPlaceholder', 'Sala, facultad o dirección')}
-                      aria-label={t('map.searchPlaceholder', 'Sala, facultad o dirección')}
-                      aria-expanded={e.buscadorAbierto}
-                      className="flex-1 min-w-0 bg-transparent text-xs sm:text-sm font-semibold text-stone-900 dark:text-stone-100 placeholder:text-stone-400 dark:placeholder:text-stone-500 truncate"
+                      onFocus={() => {
+                        setPreviewHud(null)
+                        setCampusAbierto(false)
+                        actualizar({ buscadorAbierto: true, pinAbiertoId: null })
+                      }}
+                      placeholder={t('map.searchAll', 'Sala, facultad o dirección')}
+                      aria-label={t('map.searchAll', 'Sala, facultad o dirección')}
+                      className="min-w-0 flex-1 truncate bg-transparent text-[13px] sm:text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:placeholder:text-stone-400 outline-none"
                     />
                     {(busqueda || e.buscadorAbierto) && (
                       <button
                         type="button"
-                        aria-label={t('common.close')}
+                        aria-label={
+                          busqueda
+                            ? t('map.clearSearch', 'Borrar búsqueda')
+                            : t('common.close', 'Cerrar')
+                        }
+                        onMouseDown={(ev) => ev.preventDefault()}
                         onClick={(ev) => {
                           ev.stopPropagation()
-                          setBusqueda('')
-                          actualizar({ buscadorAbierto: false })
+                          if (busqueda) {
+                            setBusqueda('')
+                          } else {
+                            actualizar({ buscadorAbierto: false })
+                          }
                         }}
-                        className="ui-press -mr-2 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-xl text-stone-500 hover:text-stone-700 dark:text-stone-500 dark:hover:text-stone-300 cursor-pointer"
+                        className="-mr-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 dark:text-stone-400"
                       >
-                        <X size={16} aria-hidden="true" />
+                        <X size={16} aria-hidden />
                       </button>
                     )}
                   </div>
 
                   {e.buscadorAbierto && (
-                    <div className="absolute top-14 left-0 right-0 glass-hud rounded-2xl premium-shadow animate-scale-in overflow-hidden border border-warm">
+                    <div
+                      role="listbox"
+                      aria-label={t('map.searchAll', 'Sala, facultad o dirección')}
+                      onMouseDown={(ev) => ev.preventDefault()}
+                      className="absolute left-0 top-[52px] w-[calc(100vw-1.5rem)] sm:w-full max-h-[min(46dvh,355px)] overflow-y-auto overscroll-contain rounded-2xl border border-warm bg-white dark:bg-[#191d25] premium-shadow p-1.5 no-scrollbar"
+                    >
                       {resultados.length > 0 ? (
-                        <div className="max-h-72 overflow-y-auto p-2">
-                          {resultados.map((f) => {
-                            const campus = CAMPUSES.find((c) => c.id === f.campus_id)
-                            return (
-                              <button
-                                key={f.id}
-                                type="button"
-                                data-guia={
-                                  f.id === FACULTAD_PRACTICA ? GUIA.resultadoFacultad : undefined
-                                }
-                                onClick={() => elegirFacultad(f.id)}
-                                className="w-full flex items-center gap-3 p-2.5 rounded-xl text-left ui-press hover:bg-[#FAF8F5]/80 dark:hover:bg-white/[0.05] cursor-pointer"
-                              >
-                                <div className="w-8 h-8 rounded-xl bg-[#C22B38]/10 flex items-center justify-center flex-shrink-0">
-                                  <MapPin
-                                    size={14}
-                                    className="text-[#C22B38]"
-                                    strokeWidth={2.5}
-                                    aria-hidden="true"
-                                  />
-                                </div>
-                                <div className="flex flex-col min-w-0">
-                                  <span className="text-xs font-bold text-stone-900 dark:text-stone-100 leading-snug">
-                                    {localizedName(f, i18n.language)}
+                        resultados.map(({ faculty, title, address, campus, byAddress }) => {
+                          if (!faculty) return null
+                          const subtitle = [
+                            byAddress ? title : address,
+                            !byAddress && campus,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                          return (
+                            <button
+                              key={faculty.id}
+                              type="button"
+                              role="option"
+                              aria-selected={false}
+                              data-guia={
+                                faculty.id === FACULTAD_PRACTICA
+                                  ? GUIA.resultadoFacultad
+                                  : undefined
+                              }
+                              onClick={() => elegirFacultad(faculty.id)}
+                              className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-stone-100 dark:hover:bg-white/5"
+                            >
+                              <MapPin
+                                size={17}
+                                strokeWidth={1.7}
+                                aria-hidden
+                                className="shrink-0 text-stone-500 dark:text-stone-400"
+                              />
+                              <span className="min-w-0 flex-1">
+                                <span className="block text-[13px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
+                                  {byAddress ? address : title}
+                                </span>
+                                {subtitle && (
+                                  <span className="mt-0.5 block text-xs leading-snug text-stone-600 dark:text-stone-400">
+                                    {subtitle}
                                   </span>
-                                  <span className="text-[11px] text-stone-500 dark:text-stone-400 font-medium">
-                                    {f.id === FACULTAD_PRACTICA
-                                      ? `Ejército 441 · ${campus?.name ?? ''}`
-                                      : (campus?.name ?? '')}
-                                  </span>
-                                </div>
-                              </button>
-                            )
-                          })}
-                        </div>
+                                )}
+                              </span>
+                            </button>
+                          )
+                        })
                       ) : (
                         <p
                           role="status"
-                          className="text-sm text-stone-500 dark:text-stone-500 text-center py-6"
+                          className="px-3 py-5 text-center text-sm text-stone-600 dark:text-stone-400"
                         >
                           {t('map.noResults', 'Sin resultados')}
+                          <span className="mt-1 block text-xs">
+                            {t('map.searchHint', 'Prueba con Vergara 324 o FIC.')}
+                          </span>
                         </p>
                       )}
                     </div>
                   )}
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-shrink-0 z-40">
-                  <span
+                {/* Campana de Avisos + Menú con vista previa interactiva */}
+                <div className="relative flex items-center gap-2.5 flex-shrink-0 z-40">
+                  <button
+                    type="button"
                     data-guia={GUIA.avisos}
-                    aria-hidden
-                    className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center flex-shrink-0"
+                    aria-label={t('sidebar.notifications', 'Notificaciones')}
+                    aria-expanded={previewHud === 'avisos'}
+                    onClick={() => {
+                      setCampusAbierto(false)
+                      setPreviewHud((p) => (p === 'avisos' ? null : 'avisos'))
+                    }}
+                    className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
                   >
                     <Bell
                       size={18}
+                      aria-hidden
                       className="text-stone-700 dark:text-stone-300"
                       strokeWidth={2.2}
                     />
-                  </span>
-                  <span
+                  </button>
+                  <button
+                    type="button"
                     data-guia={GUIA.menu}
-                    aria-hidden
-                    className="w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center flex-shrink-0"
+                    aria-label={t('sidebar.open', 'Abrir menú')}
+                    aria-expanded={previewHud === 'menu'}
+                    onClick={() => {
+                      setCampusAbierto(false)
+                      setPreviewHud((p) => (p === 'menu' ? null : 'menu'))
+                    }}
+                    className="w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
                   >
                     <Menu
                       size={18}
+                      aria-hidden
                       className="text-stone-700 dark:text-stone-300"
                       strokeWidth={2.5}
                     />
-                  </span>
+                  </button>
+
+                  {previewHud && (
+                    <div
+                      role="status"
+                      className="absolute right-0 top-[52px] z-50 w-72 rounded-2xl border border-warm bg-white dark:bg-[#191d25] p-3.5 premium-shadow animate-scale-in"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                          {previewHud === 'avisos'
+                            ? t('mapTutorial.shortcutAlerts', 'Avisos')
+                            : t('mapTutorial.shortcutMenu', 'Menú y ajustes')}
+                        </p>
+                        <button
+                          type="button"
+                          aria-label={t('common.close', 'Cerrar')}
+                          onClick={() => setPreviewHud(null)}
+                          className="-mr-1 -mt-1 flex h-6 w-6 cursor-pointer items-center justify-center rounded-lg text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                        >
+                          <X size={14} aria-hidden />
+                        </button>
+                      </div>
+                      <p className="mt-1 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+                        {previewHud === 'avisos'
+                          ? t(
+                              'mapTutorial.alertsPopover',
+                              'Aquí ves respuestas a tus pines, recordatorios de eventos y avisos del equipo.',
+                            )
+                          : t(
+                              'mapTutorial.menuPopover',
+                              'Desde el menú accedes a Lugares con direcciones copiables, tema claro/oscuro, idioma y este tutorial.',
+                            )}
+                      </p>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -369,13 +573,15 @@ export function MapTutorialPage() {
                     type="button"
                     data-guia={GUIA.filtros}
                     aria-expanded={false}
-                    onClick={() =>
+                    onClick={() => {
+                      setPreviewHud(null)
+                      setCampusAbierto(false)
                       actualizar({
                         filtrosAbiertos: true,
                         pinAbiertoId: null,
                         buscadorAbierto: false,
                       })
-                    }
+                    }}
                     className="glass-hud flex h-10 items-center gap-2 rounded-2xl px-4 text-xs font-semibold premium-shadow ui-press text-stone-700 dark:text-stone-300 cursor-pointer"
                   >
                     <SlidersHorizontal size={15} aria-hidden="true" />
@@ -423,7 +629,7 @@ export function MapTutorialPage() {
                           <button
                             key={id}
                             type="button"
-                            data-guia={id === CATEGORIA_PRACTICA ? GUIA.filtroCategoria : undefined}
+                            data-guia={id === categoriaElegida ? GUIA.filtroCategoria : undefined}
                             aria-pressed={activa}
                             onClick={() => actualizar({ filtroCategoria: id })}
                             className={`rounded-full px-3 py-1.5 text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
@@ -455,7 +661,7 @@ export function MapTutorialPage() {
             </div>
           )}
 
-          {/* ── Modo ubicar (misma retícula en gota y hoja que MapPage) ── */}
+          {/* ── Modo ubicar (gota roja real y mapa 100 % arrastrable) ── */}
           {e.ubicando && (
             <>
               <div className="absolute inset-0 z-[500] pointer-events-none flex items-center justify-center">
@@ -514,7 +720,7 @@ export function MapTutorialPage() {
             </>
           )}
 
-          {/* ── Formulario de práctica (espejo limpio de CreatePinModal) ── */}
+          {/* ── Formulario de práctica (espejo vivo de CreatePinModal) ── */}
           {e.formularioAbierto && (
             <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
               <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
@@ -533,7 +739,7 @@ export function MapTutorialPage() {
                   </IconButton>
                 </div>
 
-                {/* Pestañas reales Lugar · Evento · Reporte */}
+                {/* Pestañas reales Lugar · Evento · Reporte (100 % clickeables) */}
                 <div className="space-y-1.5">
                   <div className="flex rounded-2xl bg-subtle p-1 gap-1">
                     {(['place', 'event', 'report'] as const).map((v) => (
@@ -558,10 +764,19 @@ export function MapTutorialPage() {
                   </div>
                   <p className="ml-0.5 text-[11.5px] leading-snug text-stone-500 dark:text-stone-400">
                     {tipoPin === 'place'
-                      ? t('pin.placePendingHint', 'Se publicará visible durante 30 días mientras un moderador lo verifica.')
+                      ? t(
+                          'mapTutorial.typeHintPlace',
+                          'Visible 30 días mientras un moderador lo verifica; luego pasa a permanente.',
+                        )
                       : tipoPin === 'event'
-                        ? t('mapTutorial.typeHintEvent', 'Aparece en la agenda de Eventos con horario y RSVP.')
-                        : t('mapTutorial.typeHintReport', 'Aviso temporal para cosas del momento; vence solo.')}
+                        ? t(
+                            'mapTutorial.typeHintEvent',
+                            'Aparece en la agenda de Eventos con horario y asistencia (RSVP).',
+                          )
+                        : t(
+                            'mapTutorial.typeHintReport',
+                            'Aviso temporal para cosas del momento; vence solo para mantener el mapa limpio.',
+                          )}
                   </p>
                 </div>
 
@@ -584,7 +799,7 @@ export function MapTutorialPage() {
                   </span>
                 </label>
 
-                {/* Categorías en mosaico de íconos (orden alfabético) */}
+                {/* Categorías en mosaico de íconos (cualquiera es elegible) */}
                 <div className="flex flex-col gap-2">
                   <span className="text-xs font-semibold text-stone-500 dark:text-stone-400">
                     {t('pin.category', 'Categoría')}
@@ -599,10 +814,7 @@ export function MapTutorialPage() {
                           type="button"
                           data-guia={id === CATEGORIA_PRACTICA ? GUIA.categoria : undefined}
                           aria-pressed={activa}
-                          onClick={() => {
-                            setTipoPin('report')
-                            actualizar({ categoriaBorrador: id })
-                          }}
+                          onClick={() => actualizar({ categoriaBorrador: id })}
                           className={`ui-press flex flex-col items-center gap-1.5 rounded-2xl border p-2.5 transition-all cursor-pointer ${
                             activa
                               ? 'shadow-xs'
@@ -664,35 +876,98 @@ export function MapTutorialPage() {
             </div>
           )}
 
-          {/* ── Sede y 2D/3D: se ven como en el mapa real, sin efecto ── */}
+          {/* ── Sede y 2D/3D: 100 % funcionales en la práctica (igual que MapPage) ── */}
           {controlesInferiores && (
             <>
               <div className="absolute bottom-5 left-3 sm:left-4 z-30">
-                <span
-                  data-guia={GUIA.sede}
-                  className="flex h-10 items-center gap-2 glass-hud px-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200"
-                >
-                  {t('mapTutorial.campusDemo', 'Sede: Centro')}
-                  <ChevronDown size={14} aria-hidden="true" />
-                </span>
+                <div className="relative">
+                  <button
+                    type="button"
+                    data-guia={GUIA.sede}
+                    aria-expanded={campusAbierto}
+                    onClick={() => {
+                      setPreviewHud(null)
+                      setCampusAbierto((v) => !v)
+                    }}
+                    className="ui-press flex h-10 items-center gap-2 glass-hud px-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
+                  >
+                    <span>
+                      {t('mapTutorial.campusPrefix', 'Sede:')} {nombreSede(campusId)}
+                    </span>
+                    <ChevronDown
+                      size={14}
+                      aria-hidden="true"
+                      className={`transition-transform duration-200 ${campusAbierto ? 'rotate-180' : ''}`}
+                    />
+                  </button>
+
+                  {campusAbierto && (
+                    <>
+                      <div
+                        aria-hidden
+                        className="fixed inset-0 z-40"
+                        onClick={() => setCampusAbierto(false)}
+                      />
+                      <div className="absolute bottom-full mb-2 left-0 z-50 w-44 glass-hud p-1.5 rounded-2xl premium-shadow border border-warm flex flex-col gap-1 animate-scale-in">
+                        {CAMPUSES.map((c) => {
+                          const isActive = campusId === c.id
+                          return (
+                            <button
+                              key={c.id}
+                              type="button"
+                              aria-pressed={isActive}
+                              onClick={() => elegirSede(c.id)}
+                              className={`ui-press w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                                isActive
+                                  ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
+                                  : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#FAF8F5] dark:hover:bg-white/[0.05]'
+                              }`}
+                            >
+                              {nombreSede(c.id)}
+                            </button>
+                          )
+                        })}
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
+
               <div className="absolute bottom-5 right-3 sm:right-4 z-30">
                 <div
                   data-guia={GUIA.vista}
                   className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm"
                 >
-                  <span className="px-3.5 py-1.5 rounded-xl text-xs font-semibold bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs">
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === '2d'}
+                    onClick={() => setViewMode('2d')}
+                    className={`ui-press h-8 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                      viewMode === '2d'
+                        ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
+                        : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                    }`}
+                  >
                     2D
-                  </span>
-                  <span className="px-3.5 py-1.5 rounded-xl text-xs font-semibold text-stone-500 dark:text-stone-400">
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={viewMode === '3d'}
+                    onClick={() => setViewMode('3d')}
+                    className={`ui-press h-8 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                      viewMode === '3d'
+                        ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
+                        : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                    }`}
+                  >
                     3D
-                  </span>
+                  </button>
                 </div>
               </div>
             </>
           )}
 
-          {/* ── Ficha de práctica (espejo limpio de PinDetail) ── */}
+          {/* ── Ficha de práctica (espejo interactivo de PinDetail) ── */}
           {pinAbierto && (
             <DraggableBottomSheet isOpen onClose={cerrarPin} ariaLabel={pinAbierto.title}>
               <div data-guia={GUIA.ficha} className="flex flex-col px-5 pb-6 pt-4">
@@ -703,7 +978,7 @@ export function MapTutorialPage() {
                     </h2>
                     <p className="mt-0.5 flex items-center gap-1 text-xs font-medium text-stone-500 dark:text-stone-400">
                       <MapPin size={12} aria-hidden />
-                      Ejército 441 · {nombreFacultad}
+                      {direccionActiva} · {nombreFacultadActiva}
                     </p>
                   </div>
                   <IconButton
@@ -716,6 +991,7 @@ export function MapTutorialPage() {
                     <X size={18} aria-hidden="true" />
                   </IconButton>
                 </div>
+
                 <div className="mb-3 flex flex-wrap items-center gap-2 text-[11px] font-semibold">
                   {pinAbierto.category_id && (
                     <span
@@ -736,37 +1012,70 @@ export function MapTutorialPage() {
                       {nombre(pinAbierto.category_id)}
                     </span>
                   )}
+                  {pinAbierto.floor != null && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-subtle px-2.5 py-1 text-stone-700 dark:text-stone-200">
+                      <Layers size={11} aria-hidden="true" />
+                      {t('mapTutorial.floorTag', 'Piso {{n}}', { n: pinAbierto.floor })}
+                    </span>
+                  )}
                   <span className="flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-1 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200">
                     <Clock size={12} aria-hidden="true" />
                     {t('mapTutorial.expiresIn', 'Vence en 3 h')}
                   </span>
                 </div>
+
                 {pinAbierto.description && (
                   <p className="text-sm leading-relaxed text-stone-700 dark:text-stone-300">
                     {pinAbierto.description}
                   </p>
                 )}
 
-                {/* Acciones de muestra (Cómo llegar, votos, comentarios) */}
+                {/* Acciones interactivas de práctica (Cómo llegar y voto) */}
                 <div className="mt-4 flex items-center justify-between gap-2 border-t border-warm pt-3.5">
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950">
+                  <button
+                    type="button"
+                    onClick={() => setAvisoRuta((v) => !v)}
+                    className="ui-press inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-stone-900 px-3.5 py-2 text-xs font-semibold text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950"
+                  >
                     <Navigation size={13} aria-hidden="true" />
                     {t('wayfinder.howToGetThere', 'Cómo llegar')}
-                  </span>
+                  </button>
                   <div className="flex items-center gap-3 text-xs font-semibold text-stone-500 dark:text-stone-400">
-                    <span className="flex items-center gap-1 tabular-nums">
+                    <button
+                      type="button"
+                      aria-pressed={Boolean(votoPin[pinAbierto.id])}
+                      onClick={() =>
+                        setVotoPin((prev) => ({
+                          ...prev,
+                          [pinAbierto.id]: !prev[pinAbierto.id],
+                        }))
+                      }
+                      className={`ui-press flex cursor-pointer items-center gap-1 rounded-full px-2 py-1 tabular-nums transition-colors ${
+                        votoPin[pinAbierto.id]
+                          ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400'
+                          : 'hover:bg-subtle'
+                      }`}
+                    >
                       <ThumbsUp size={13} aria-hidden="true" />
-                      {pinAbierto.votes_up}
-                    </span>
+                      {pinAbierto.votes_up + (votoPin[pinAbierto.id] ? 1 : 0)}
+                    </button>
                     <span className="flex items-center gap-1 tabular-nums">
-                      <MessageSquare size={13} aria-hidden="true" />
-                      2
+                      <MessageSquare size={13} aria-hidden="true" />2
                     </span>
                     <span className="font-normal">
                       {pinAbierto.creator_name ?? t('mapTutorial.you', 'Tú')}
                     </span>
                   </div>
                 </div>
+
+                {avisoRuta && (
+                  <p className="mt-2.5 rounded-xl bg-subtle px-3 py-2 text-xs text-stone-700 dark:text-stone-300">
+                    {t(
+                      'mapTutorial.routePreviewHint',
+                      'En el mapa real te guía a pie (o sin escaleras) desde tu ubicación o facultad hasta la entrada.',
+                    )}
+                  </p>
+                )}
               </div>
             </DraggableBottomSheet>
           )}
@@ -782,8 +1091,9 @@ export function MapTutorialPage() {
         texto={etapa.texto}
         objetivos={objetivosAhora}
         atajos={atajos}
-        margenInferior={74}
+        margenInferior={controlesInferiores ? 132 : 74}
         onSalir={salir}
+        onSaltar={indice < lista.length - 1 ? saltarEtapa : undefined}
         final={
           <button
             type="button"

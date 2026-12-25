@@ -943,19 +943,17 @@ body {
    añade un selector global de border-color. */
 @layer components {
   .guia {
-    --guia-veil: rgb(23 23 25 / 0.28);
     --guia-paper: #fafaf9;
     --guia-ink: #171719;
-    --guia-muted: #59595d;
+    --guia-muted: #525256;
     --guia-shade: #e5e5e3;
     --guia-red: #d1232a;
   }
 
   .dark .guia {
-    --guia-veil: rgb(8 10 14 / 0.44);
     --guia-paper: #151820;
     --guia-ink: #f8f7f4;
-    --guia-muted: #c0c2ca;
+    --guia-muted: #c2c5ce;
     --guia-shade: #343943;
     --guia-red: #ff5057;
   }
@@ -964,11 +962,15 @@ body {
     background: var(--guia-paper);
     color: var(--guia-ink);
     border-color: var(--guia-shade);
-    box-shadow: 0 14px 36px rgb(23 23 25 / 0.16);
+    box-shadow:
+      0 16px 40px -8px rgb(23 23 25 / 0.22),
+      0 2px 10px -2px rgb(23 23 25 / 0.08);
   }
 
   .dark .guia-card {
-    box-shadow: 0 18px 42px rgb(0 0 0 / 0.42);
+    box-shadow:
+      0 18px 44px -8px rgb(0 0 0 / 0.56),
+      0 2px 10px -2px rgb(0 0 0 / 0.36);
   }
 
   .guia-cta {

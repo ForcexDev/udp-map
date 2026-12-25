@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import '@/shared/lib/i18n'
 import { Guia } from './Guia'
@@ -26,7 +26,13 @@ async function frames(n = 3) {
   }
 }
 
-function Escena({ instruccion = 'Toca el botón' }: { instruccion?: string }) {
+function Escena({
+  instruccion = 'Toca el botón',
+  onSaltar,
+}: {
+  instruccion?: string
+  onSaltar?: () => void
+}) {
   return (
     <>
       <button data-guia="objetivo">Objetivo</button>
@@ -34,12 +40,13 @@ function Escena({ instruccion = 'Toca el botón' }: { instruccion?: string }) {
         indice={0}
         total={3}
         titulo="Etapa"
-        texto="Texto"
+        texto="Explicación de la etapa"
         objetivos={[
           { selector: '[data-guia="no-existe"]', instruccion: 'Nunca' },
           { selector: '[data-guia="objetivo"]', instruccion },
         ]}
         onSalir={() => {}}
+        onSaltar={onSaltar}
       />
     </>
   )
@@ -48,7 +55,7 @@ function Escena({ instruccion = 'Toca el botón' }: { instruccion?: string }) {
 describe('Guia', () => {
   afterEach(() => document.querySelectorAll('[data-guia-real]').forEach((n) => n.remove()))
 
-  it('destaca el primer objetivo que existe y muestra su instrucción', async () => {
+  it('señala el primer objetivo visible sin oscurecer ni bloquear el resto', async () => {
     const { rerender } = render(<Escena />)
     conCaja(screen.getByText('Objetivo'), { top: 300, left: 100, w: 80, h: 40 })
     rerender(<Escena />)
@@ -56,38 +63,32 @@ describe('Guia', () => {
 
     const hueco = document.querySelector<HTMLElement>('[data-guia-hueco]')
     expect(hueco).not.toBeNull()
-    // 8 px de aire alrededor.
-    expect(hueco!.style.top).toBe('292px')
-    expect(hueco!.style.width).toBe('96px')
+    // 6 px de aire alrededor del anillo.
+    expect(hueco!.style.top).toBe('294px')
+    expect(hueco!.style.width).toBe('92px')
+    expect(hueco!.style.pointerEvents).toBe('none')
+    expect(document.querySelector('[data-guia-bloqueo]')).toBeNull()
     expect(document.querySelector('[data-guia-instruccion]')).toHaveTextContent('Toca el botón')
-    expect(document.querySelector('[data-guia-instruccion]')).toHaveAttribute('aria-live', 'polite')
     expect(document.querySelector('[data-guia-puntero]')).toHaveTextContent('Toca aquí')
     expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 
-  // Que lo de debajo no reciba el toque lo da el hit-testing (el bloqueador
-  // está encima); aquí se comprueba que el bloqueador anula el gesto y que
-  // cubre justo el borde del hueco.
-  it('los bloqueadores rodean el hueco y anulan el toque', async () => {
-    const { rerender } = render(<Escena />)
-    conCaja(screen.getByText('Objetivo'), { top: 300, left: 100, w: 80, h: 40 })
-    rerender(<Escena />)
+  it('permite omitir el paso actual cuando se entrega onSaltar', async () => {
+    const onSaltar = vi.fn()
+    render(<Escena onSaltar={onSaltar} />)
     await frames()
 
-    const arriba = document.querySelector<HTMLElement>('[data-guia-bloqueo="arriba"]')!
-    const abajo = document.querySelector<HTMLElement>('[data-guia-bloqueo="abajo"]')!
-    expect(arriba.style.height).toBe('292px')
-    expect(abajo.style.top).toBe('348px')
-    expect(fireEvent.click(arriba)).toBe(false)
-    expect(fireEvent.pointerDown(abajo)).toBe(false)
-    expect(document.querySelector('[data-guia-bloqueo="mirar"]')).toBeNull()
+    const btn = document.querySelector<HTMLButtonElement>('[data-guia-saltar]')
+    expect(btn).not.toBeNull()
+    fireEvent.click(btn!)
+    expect(onSaltar).toHaveBeenCalledTimes(1)
   })
 
-  it('sin objetivo bloquea toda la pantalla', async () => {
+  it('sin objetivo deja la tarjeta abajo sin bloquear la pantalla', async () => {
     render(
       <Guia
         indice={0}
-        total={1}
+        total={2}
         titulo="T"
         texto="X"
         objetivos={[{ selector: '[data-guia="nada"]', instruccion: 'Espera' }]}
@@ -95,10 +96,9 @@ describe('Guia', () => {
       />,
     )
     await frames()
-    const blocker = document.querySelector<HTMLElement>('[data-guia-bloqueo="todo"]')
-    expect(blocker).not.toBeNull()
-    expect(blocker!.className).not.toContain('bg-black')
-    expect(document.querySelector('[data-guia-tarjeta]')).toHaveAttribute('data-posicion', 'centro')
+    expect(document.querySelector('[data-guia-hueco]')).toBeNull()
+    expect(document.querySelector('[data-guia-bloqueo]')).toBeNull()
+    expect(document.querySelector('[data-guia-tarjeta]')).toHaveAttribute('data-posicion', 'abajo')
   })
 
   it('se oculta mientras hay un overlay real', async () => {

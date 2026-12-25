@@ -74,7 +74,7 @@ describe('etapas del tutorial del mapa', () => {
     expect(lista[1]).toMatchObject({
       selector: sel(GUIA.mapa),
       mirar: true,
-      sinOscurecer: true,
+      sinAnillo: true,
     })
   })
 

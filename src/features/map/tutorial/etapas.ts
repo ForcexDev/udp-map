@@ -3,12 +3,9 @@ import type { ObjetivoGuia } from '@/shared/ui/Guia'
 // ─────────────────────────────────────────────────────────────────────────────
 // Etapas del tutorial del mapa, derivadas del estado de la práctica.
 //
-// No hay botón «Siguiente»: la etapa sale de lo que la persona ya hizo (buscó
-// la facultad, abrió un pin, publicó…). Así no se puede saltar un paso ni
-// quedar desfasado si cierra una hoja con Escape: al cambiar el estado, la
-// etapa y el objetivo se recalculan solos.
-//
-// Es una función pura a propósito: se prueba sin DOM ni mapa.
+// Cada etapa avanza sola al completar la acción real (buscar, abrir un pin,
+// publicar o filtrar), y además `MapTutorialPage` ofrece «Omitir paso» para
+// que nadie quede trabado. Es una función pura para probarla sin DOM ni mapa.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type T = (clave: string, respaldo: string, opciones?: Record<string, unknown>) => string
@@ -39,7 +36,7 @@ export const ESTADO_INICIAL: EstadoPractica = {
   filtroCategoria: null,
 }
 
-/** Lo que el tutorial destaca: ids estables de `data-guia`. */
+/** Lo que el tutorial señala: ids estables de `data-guia`. */
 export const GUIA = {
   buscador: 'buscador',
   resultadoFacultad: 'resultado-facultad',
@@ -71,38 +68,38 @@ export interface Etapa {
 export function etapas(t: T): Etapa[] {
   return [
     {
-      titulo: t('mapTutorial.stageSearchTitle', 'Busca un lugar'),
+      titulo: t('mapTutorial.stageSearchTitle', 'Busca una facultad o calle'),
       texto: t(
         'mapTutorial.stageSearchText',
-        'Encuentra facultades, calles (Ejército 441, Vergara 432) o salas por código (E441.1.S101).',
+        'Escribe una dirección (Ejército 441, Vergara 432) o una facultad para ir directo al edificio.',
       ),
     },
     {
-      titulo: t('mapTutorial.stagePinTitle', 'Explora un pin'),
+      titulo: t('mapTutorial.stagePinTitle', 'Explora un pin del campus'),
       texto: t(
         'mapTutorial.stagePinText',
-        'Aquí ves qué es, piso, fotos, comentarios, cuándo vence y «Cómo llegar» (a pie o sin escaleras).',
+        'Los reportes son temporales y vencen solos; cuando aportas un lugar fijo, un moderador puede pasarlo a permanente.',
       ),
     },
     {
       titulo: t('mapTutorial.stagePublishTitle', 'Publica en el mapa'),
       texto: t(
         'mapTutorial.stagePublishText',
-        'Lugar (30 días hasta verificarse), Evento (agenda y RSVP) o Reporte (vence solo). Aquí es práctica: no se publica nada real.',
+        'Prueba sin miedo: todo lo que publiques aquí vive solo en esta práctica y no sale en el mapa real.',
       ),
     },
     {
-      titulo: t('mapTutorial.stageFilterTitle', 'Filtra el mapa'),
+      titulo: t('mapTutorial.stageFilterTitle', 'Filtra y prueba el mapa en 3D'),
       texto: t(
         'mapTutorial.stageFilterText',
-        'Deja visible solo lo que necesitas ahora. Dentro de un edificio también eliges el piso.',
+        'Con Filtros dejas solo lo que necesitas ver ahora. Abajo también puedes probar 3D y cambiar de Sede de verdad.',
       ),
     },
     {
-      titulo: t('mapTutorial.stageDoneTitle', '¡Listo!'),
+      titulo: t('mapTutorial.stageDoneTitle', '¡Listo para usar UDP Map!'),
       texto: t(
         'mapTutorial.stageDoneText',
-        'Ya sabes moverte por UDP Map. Puedes probar estos controles abajo o volver al mapa real.',
+        'Prueba 2D/3D, cambia de Sede o toca los chips de abajo para ubicar Avisos y Ajustes antes de salir.',
       ),
     },
   ]
@@ -118,9 +115,9 @@ export function etapaActual(e: EstadoPractica): number {
 }
 
 /**
- * Objetivos del momento, en orden de preferencia: la capa destaca el primero
- * que encuentre en el DOM. El resto son respaldo, por ejemplo el mapa entero
- * mientras el marcador todavía va de camino.
+ * Objetivos del momento, en orden de preferencia: la capa señala el primero
+ * que encuentre en el DOM. El resto son respaldo, por ejemplo mientras el mapa
+ * todavía vuela hacia la facultad.
  */
 export function objetivos(
   e: EstadoPractica,
@@ -141,33 +138,37 @@ export function objetivos(
         ? [
             {
               selector: sel(GUIA.resultadoFacultad),
-              instruccion: t('mapTutorial.tapResult', 'Elige «{{name}}»', {
-                name: nombres.facultad,
-              }),
+              encabezado: t('mapTutorial.headResult', 'Elige un edificio para ir ahí'),
               detalle: t(
                 'mapTutorial.detailResult',
-                'El mapa vuela directo al edificio y muestra sus pines.',
+                'Toca cualquier facultad de la lista: el mapa vuela al edificio y muestra sus pines.',
               ),
-              puntero: 'derecha',
+              instruccion: t('mapTutorial.tapResult', 'Toca una facultad de la lista', {
+                name: nombres.facultad,
+              }),
+              // La lista ocupa todo el ancho en móvil: sin etiqueta flotante para no tapar filas vecinas.
+              puntero: 'oculto',
             },
             {
               selector: sel(GUIA.buscador),
-              instruccion: t('mapTutorial.typeSearch', 'Escribe el nombre de una facultad'),
+              encabezado: t('mapTutorial.stageSearchTitle', 'Busca una facultad o calle'),
               detalle: t(
                 'mapTutorial.detailSearch',
-                'Busca por facultad, calle (Ejército 441) o código de sala.',
+                'Encuentra edificios por nombre, dirección (Ejército 441, Vergara 432) o código de sala.',
               ),
+              instruccion: t('mapTutorial.typeSearch', 'Escribe el nombre de una facultad'),
               puntero: 'abajo-derecha',
             },
           ]
         : [
             {
               selector: sel(GUIA.buscador),
-              instruccion: t('mapTutorial.tapSearch', 'Toca el buscador'),
+              encabezado: t('mapTutorial.stageSearchTitle', 'Busca una facultad o calle'),
               detalle: t(
                 'mapTutorial.detailSearch',
-                'Busca por facultad, calle (Ejército 441) o código de sala.',
+                'Encuentra edificios por nombre, dirección (Ejército 441, Vergara 432) o código de sala.',
               ),
+              instruccion: t('mapTutorial.tapSearch', 'Toca el buscador'),
               puntero: 'abajo-derecha',
             },
           ]
@@ -176,22 +177,24 @@ export function objetivos(
         ? [
             {
               selector: sel(GUIA.cerrarFicha),
-              instruccion: t('mapTutorial.closeSheet', 'Cierra la ficha con X'),
+              encabezado: t('mapTutorial.headSheet', 'Temporal hoy, permanente si es fijo'),
               detalle: t(
                 'mapTutorial.detailSheet',
-                'Aquí ves ubicación, vencimiento, votos y «Cómo llegar».',
+                'Los avisos del momento vencen solos para mantener el mapa limpio. Si publicas un lugar fijo, un moderador puede pasarlo a permanente.',
               ),
+              instruccion: t('mapTutorial.closeSheet', 'Revisa la ficha y ciérrala con X'),
               puntero: 'arriba',
             },
           ]
         : [
             {
               selector: sel(GUIA.pinEjemplo),
-              instruccion: t('mapTutorial.tapPin', 'Abre «{{name}}»', { name: nombres.pin }),
+              encabezado: t('mapTutorial.stagePinTitle', 'Explora un pin del campus'),
               detalle: t(
                 'mapTutorial.detailPin',
-                'Toca cualquier pin del mapa para ver sus detalles y ruta.',
+                'Cada ícono muestra algo del momento o un lugar del campus. Abre este reporte temporal para ver qué trae.',
               ),
+              instruccion: t('mapTutorial.tapPin', 'Abre «{{name}}»', { name: nombres.pin }),
               puntero: 'arriba',
               // Es un marcador del mapa: si quedó fuera de la vista no se
               // hace scroll (movería el contenedor del mapa), se espera.
@@ -199,13 +202,14 @@ export function objetivos(
             },
             {
               selector: sel(GUIA.mapa),
-              instruccion: t('mapTutorial.waitMap', 'Volando a la facultad…'),
+              encabezado: t('mapTutorial.waitMap', 'Volando a la facultad…'),
               detalle: t(
                 'mapTutorial.detailWaitMap',
                 'En un segundo aparecerán los pines de este campus.',
               ),
+              instruccion: t('mapTutorial.waitMap', 'Volando a la facultad…'),
               mirar: true,
-              sinOscurecer: true,
+              sinAnillo: true,
             },
           ]
     case 2:
@@ -214,26 +218,28 @@ export function objetivos(
           ? [
               {
                 selector: sel(GUIA.enviarPublicacion),
+                encabezado: t('mapTutorial.headSubmit', 'Publica tu pin de práctica'),
+                detalle: t(
+                  'mapTutorial.detailSubmit',
+                  'Puedes cambiar el título si quieres. Al tocar Publicar aparecerá al instante en este mapa de práctica.',
+                ),
                 instruccion: t('mapTutorial.tapPublish', 'Toca «{{name}}»', {
                   name: nombres.publicar,
                 }),
-                detalle: t(
-                  'mapTutorial.detailSubmit',
-                  'Tu pin aparecerá al instante en el mapa de práctica.',
-                ),
                 puntero: 'oculto',
               },
             ]
           : [
               {
                 selector: sel(GUIA.categoria),
-                instruccion: t('mapTutorial.chooseCategory', 'Elige «{{name}}»', {
-                  name: nombres.categoria,
-                }),
+                encabezado: t('mapTutorial.headCategory', 'Elige tipo y categoría'),
                 detalle: t(
                   'mapTutorial.detailCategory',
-                  'Arriba cambias entre Lugar (30 días), Evento (agenda) y Reporte (temporal).',
+                  'Prueba tocar Lugar, Evento y Reporte arriba: un Lugar queda 30 días y puede pasar a permanente; un Reporte vence solo.',
                 ),
+                instruccion: t('mapTutorial.chooseCategory', 'Elige «{{name}}» (o cualquiera)', {
+                  name: nombres.categoria,
+                }),
                 puntero: 'oculto',
               },
             ]
@@ -242,11 +248,12 @@ export function objetivos(
         return [
           {
             selector: sel(GUIA.confirmarUbicacion),
-            instruccion: t('mapTutorial.confirmLocation', 'Confirma la ubicación'),
+            encabezado: t('mapTutorial.headConfirm', 'Mueve el mapa bajo la gota roja'),
             detalle: t(
               'mapTutorial.detailConfirm',
-              'La gota roja fija el punto exacto; en el mapa real la ajustas arrastrando.',
+              'Puedes arrastrar el mapa de verdad hasta dejar la gota donde corresponde y luego confirmar.',
             ),
+            instruccion: t('mapTutorial.confirmLocation', 'Confirma la ubicación'),
             puntero: 'oculto',
           },
         ]
@@ -254,11 +261,12 @@ export function objetivos(
       return [
         {
           selector: sel(GUIA.publicar),
-          instruccion: t('mapTutorial.tapPlus', 'Toca + para probar'),
+          encabezado: t('mapTutorial.headPlus', 'Aporta un dato con el botón +'),
           detalle: t(
             'mapTutorial.detailPlus',
-            'Es solo práctica: nada de esto se publica en el mapa real.',
+            'Prueba sin miedo: todo lo que publiques aquí vive solo en esta práctica y no sale en el mapa real.',
           ),
+          instruccion: t('mapTutorial.tapPlus', 'Toca + en la barra inferior'),
           puntero: 'arriba',
         },
       ]
@@ -268,24 +276,26 @@ export function objetivos(
           ? [
               {
                 selector: sel(GUIA.cerrarFiltros),
-                instruccion: t('mapTutorial.closeFilters', 'Cierra con X'),
+                encabezado: t('mapTutorial.headCloseFilters', 'Mapa despejado por categoría'),
                 detalle: t(
                   'mapTutorial.detailCloseFilters',
-                  'Solo quedaron visibles los pines de esa categoría.',
+                  'Solo quedaron visibles los pines que elegiste. Cierra el panel y prueba 3D o Sede abajo si quieres.',
                 ),
+                instruccion: t('mapTutorial.closeFilters', 'Cierra con X'),
                 puntero: 'derecha',
               },
             ]
           : [
               {
                 selector: sel(GUIA.filtroCategoria),
+                encabezado: t('mapTutorial.headFilterPick', 'Deja solo lo que buscas'),
+                detalle: t(
+                  'mapTutorial.detailFilterPick',
+                  'Útil cuando necesitas encontrar rápido una sala libre, comida o un objeto perdido sin ruido en pantalla.',
+                ),
                 instruccion: t('mapTutorial.tapFilter', 'Elige «{{name}}»', {
                   name: nombres.categoria,
                 }),
-                detalle: t(
-                  'mapTutorial.detailFilterPick',
-                  'Oculta el resto de categorías para despejar el mapa.',
-                ),
                 puntero: 'derecha',
               },
             ]
@@ -293,11 +303,12 @@ export function objetivos(
       return [
         {
           selector: sel(GUIA.filtros),
-          instruccion: t('mapTutorial.tapFilters', 'Abre «{{name}}»', { name: nombres.filtros }),
+          encabezado: t('mapTutorial.stageFilterTitle', 'Filtra y prueba el mapa en 3D'),
           detalle: t(
             'mapTutorial.detailFilters',
-            'Deja a la vista solo lo que buscas ahora en el campus.',
+            'Abre Filtros para despejar el mapa. Además puedes probar 2D/3D y Sede abajo: aquí funcionan de verdad.',
           ),
+          instruccion: t('mapTutorial.tapFilters', 'Abre «{{name}}»', { name: nombres.filtros }),
           puntero: 'abajo',
         },
       ]
@@ -305,24 +316,26 @@ export function objetivos(
       return [
         {
           selector: sel(GUIA.pinNuevo),
-          instruccion: t('mapTutorial.lookNewPin', '¡Ya dominas UDP Map!'),
+          encabezado: t('mapTutorial.stageDoneTitle', '¡Listo para usar UDP Map!'),
           detalle: t(
             'mapTutorial.detailDone',
-            'Solo quedó tu filtro. Explora abajo otros controles o vuelve al mapa real.',
+            'Prueba 2D/3D, cambia de Sede o toca los chips de abajo para ubicar Avisos y Ajustes antes de salir.',
           ),
+          instruccion: t('mapTutorial.lookNewPin', '¡Listo para usar UDP Map!'),
           mirar: true,
-          sinOscurecer: true,
+          sinAnillo: true,
           scroll: false,
         },
         {
           selector: sel(GUIA.mapa),
-          instruccion: t('mapTutorial.lookMap', '¡Ya dominas UDP Map!'),
+          encabezado: t('mapTutorial.stageDoneTitle', '¡Listo para usar UDP Map!'),
           detalle: t(
             'mapTutorial.detailDone',
-            'Solo quedó tu filtro. Explora abajo otros controles o vuelve al mapa real.',
+            'Prueba 2D/3D, cambia de Sede o toca los chips de abajo para ubicar Avisos y Ajustes antes de salir.',
           ),
+          instruccion: t('mapTutorial.lookMap', '¡Listo para usar UDP Map!'),
           mirar: true,
-          sinOscurecer: true,
+          sinAnillo: true,
         },
       ]
   }

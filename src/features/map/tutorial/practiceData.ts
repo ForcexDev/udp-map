@@ -11,13 +11,13 @@ import type { Pin } from '@/shared/types/database'
 /** Facultad que se busca en la primera etapa. */
 export const FACULTAD_PRACTICA = 'ingenieria'
 
-/** Categoría que se publica y luego se filtra: una que todos entienden. */
-export const CATEGORIA_PRACTICA = 'comida'
+/** Categoría destacada por defecto en la práctica (coincide con el pin protagónico). */
+export const CATEGORIA_PRACTICA = 'sala-libre'
 
 /** Categorías que ofrece el formulario de práctica. */
 export const CATEGORIAS_FORMULARIO = ['comida', 'sala-libre', 'objeto-perdido'] as const
 
-export const PIN_EJEMPLO_ID = 'practica-cafe'
+export const PIN_EJEMPLO_ID = 'practica-sala-libre'
 export const PIN_NUEVO_ID = 'practica-nuevo'
 
 const HORA = 60 * 60 * 1000
@@ -54,23 +54,26 @@ function pin(
 export function pinesPractica(): Pin[] {
   return [
     pin(PIN_EJEMPLO_ID, {
+      title: 'Sala libre · Piso 2',
+      description:
+        'Desocupada hasta las 16:00, con enchufes cerca de la ventana. Ideal para estudiar en grupo.',
+      category_id: 'sala-libre',
+      floor: 2,
+      lat: -33.45252,
+      lng: -70.66094,
+      votes_up: 5,
+    }),
+    pin('practica-comida', {
       title: 'Café y sándwiches',
       description: 'Carrito frente a la entrada de Ejército 441. Aceptan tarjeta.',
       category_id: 'comida',
-      lat: -33.45248,
-      lng: -70.66088,
-    }),
-    pin('practica-sala', {
-      title: 'Sala libre hasta las 16:00',
-      description: 'Sala del tercer piso vacía, con enchufes.',
-      category_id: 'sala-libre',
       lat: -33.45302,
-      lng: -70.66132,
-      votes_up: 2,
+      lng: -70.66128,
+      votes_up: 3,
     }),
     pin('practica-perdido', {
-      title: 'Botella azul perdida',
-      description: 'Se quedó en la sala de estudio del primer piso.',
+      title: 'Cargador USB-C olvidado',
+      description: 'Quedó en la mesa del fondo del primer piso.',
       category_id: 'objeto-perdido',
       lat: -33.45229,
       lng: -70.66148,
@@ -80,8 +83,15 @@ export function pinesPractica(): Pin[] {
 }
 
 /** El pin que publica la persona en la práctica, donde apuntó la marca. */
-export function pinNuevo(lat: number, lng: number, categoria: string, titulo: string): Pin {
+export function pinNuevo(
+  lat: number,
+  lng: number,
+  categoria: string,
+  titulo: string,
+  tipo: 'place' | 'event' | 'report' = 'report',
+): Pin {
   return pin(PIN_NUEVO_ID, {
+    type: tipo,
     title: titulo,
     description: null,
     category_id: categoria,

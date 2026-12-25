@@ -26,8 +26,26 @@ import { markerColor, markerSvgContent } from '../pinMarker'
 // límites que consultan pines), se publica como «el mapa» para wayfinding y
 // lee el mapeo interior con react-query. Montarlo aquí ensuciaría el estado
 // del mapa real y pediría datos a la base. Comparte con él lo que se VE:
-// estilo, paleta, perímetros, máscara del campus y el dibujo del marcador.
+// estilo, paleta, perímetros, máscara del campus, extrusiones 3D y marcadores.
 // ─────────────────────────────────────────────────────────────────────────────
+
+const PITCH_EPSILON = 0.01
+
+function setBuildingsVisible(map: maplibregl.Map, visible: boolean) {
+  const style = map.getStyle()
+  if (!style?.layers) return
+  const target = visible ? 'visible' : 'none'
+  for (const l of style.layers) {
+    if (l.type !== 'fill-extrusion') continue
+    try {
+      if (map.getLayoutProperty(l.id, 'visibility') !== target) {
+        map.setLayoutProperty(l.id, 'visibility', target)
+      }
+    } catch {
+      // Ignorar si el estilo está en transición/carga
+    }
+  }
+}
 
 export interface PracticeMapHandle {
   flyTo: (lat: number, lng: number, zoom?: number) => void
@@ -38,8 +56,9 @@ interface PracticeMapProps {
   ref?: Ref<PracticeMapHandle>
   pins: Pin[]
   selectedId: string | null
+  viewMode: '2d' | '3d'
   onPinClick: (id: string) => void
-  /** `data-guia` de cada marcador, para que el tutorial lo destaque. */
+  /** `data-guia` de cada marcador, para que el tutorial lo señale. */
   guiaDePin?: (pin: Pin) => string | undefined
 }
 
@@ -50,20 +69,30 @@ function esOscuro(): boolean {
   )
 }
 
-export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: PracticeMapProps) {
+export function PracticeMap({
+  ref,
+  pins,
+  selectedId,
+  viewMode,
+  onPinClick,
+  guiaDePin,
+}: PracticeMapProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const mapRef = useRef<maplibregl.Map | null>(null)
   const markersRef = useRef(new Map<string, maplibregl.Marker>())
+  const viewModeRef = useRef(viewMode)
+  const firstViewModeRunRef = useRef(true)
   // El clic del marcador se cablea una vez; el callback puede cambiar.
   const onPinClickRef = useRef(onPinClick)
   useEffect(() => {
     onPinClickRef.current = onPinClick
+    viewModeRef.current = viewMode
   })
 
   useImperativeHandle(ref, () => ({
     flyTo: (lat, lng, zoom = 17.5) => {
       const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-      mapRef.current?.flyTo({ center: [lng, lat], zoom, duration: reducido ? 0 : 1200 })
+      mapRef.current?.flyTo({ center: [lng, lat], zoom, duration: reducido ? 0 : 1100 })
     },
     getCenter: () => {
       const c = mapRef.current?.getCenter()
@@ -75,6 +104,7 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
     if (!containerRef.current || mapRef.current) return
     const campus = CAMPUSES[0]
     const oscuro = esOscuro()
+    const initial3D = viewModeRef.current === '3d'
     const map = new maplibregl.Map({
       container: containerRef.current,
       style: oscuro ? MAP_STYLE_DARK : MAP_STYLE_LIGHT,
@@ -83,11 +113,12 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
       maxBounds: BOUNDARY_MAX_BOUNDS,
       minZoom: BOUNDARY_MIN_ZOOM,
       attributionControl: false,
-      maxPitch: 0,
-      pitch: 0,
+      maxPitch: initial3D ? 85 : 0,
+      minPitch: 0,
+      pitch: initial3D ? 45 : 0,
     })
     map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left')
-    map.touchPitch?.disable()
+    if (!initial3D) map.touchPitch?.disable()
 
     const detachSpriteFallback = installMissingSpriteFallback(map)
 
@@ -97,7 +128,18 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
       shrinkBaseMapLabels(map)
       addFacultyLayers(map)
       addBoundaryMask(map, oscuro)
+      setBuildingsVisible(map, viewModeRef.current === '3d')
     })
+
+    // Al volver a 2D bloqueamos el pitch recién cuando termina de aplanarse.
+    const onPitch = () => {
+      if (viewModeRef.current === '2d' && map.getPitch() < PITCH_EPSILON) {
+        map.setMaxPitch(0)
+        map.setMinPitch(0)
+        setBuildingsVisible(map, false)
+      }
+    }
+    map.on('pitch', onPitch)
 
     // Mismo tamaño de marcador por zoom que el mapa real (variable CSS en el
     // contenedor, no transform: el transform es de MapLibre).
@@ -116,11 +158,47 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
     return () => {
       detachSpriteFallback()
       observer.disconnect()
+      map.off('pitch', onPitch)
       map.remove()
       mapRef.current = null
       markers.clear()
     }
   }, [])
+
+  // ── Cambio real entre 2D y 3D (mismo comportamiento que MapView) ──
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    if (firstViewModeRunRef.current) {
+      firstViewModeRunRef.current = false
+      return
+    }
+    const reducido = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    const duration = reducido ? 0 : 700
+
+    if (viewMode === '3d') {
+      map.setMaxPitch(85)
+      map.setMinPitch(0)
+      map.touchPitch?.enable()
+      const apply3D = () => setBuildingsVisible(map, true)
+      if (map.isStyleLoaded()) apply3D()
+      else map.once('style.load', apply3D)
+      if (map.getPitch() < PITCH_EPSILON) {
+        map.easeTo({ pitch: 45, duration })
+      }
+    } else {
+      map.touchPitch?.disable()
+      if (map.getPitch() < PITCH_EPSILON) {
+        map.setMaxPitch(0)
+        map.setMinPitch(0)
+        setBuildingsVisible(map, false)
+      } else {
+        map.setMaxPitch(85)
+        map.setMinPitch(0)
+        map.easeTo({ pitch: 0, duration })
+      }
+    }
+  }, [viewMode])
 
   // ── Marcadores: diff por id, sin rehacer innerHTML si no cambió lo visible ──
   useEffect(() => {
@@ -172,8 +250,7 @@ export function PracticeMap({ ref, pins, selectedId, onPinClick, guiaDePin }: Pr
 
   // El posicionado va en un envoltorio: maplibre-gl.css pone
   // `.maplibregl-map { position: relative }` sin capa, y eso le gana a la
-  // utilidad `absolute` de Tailwind 4 en el mismo elemento. El contenedor se
-  // quedaba con 0 px de alto y los marcadores, apilados arriba.
+  // utilidad `absolute` de Tailwind 4 en el mismo elemento.
   return (
     <div data-guia="mapa" className="absolute inset-0">
       <div ref={containerRef} className="h-full w-full" />

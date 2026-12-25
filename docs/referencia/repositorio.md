@@ -201,24 +201,26 @@ La práctica se abre desde la última lámina o desde Ajustes. No se vuelve a
 preguntar al entrar al mapa. La decisión antigua `udpmap.tutorialMapa.*` ya no
 se lee ni se escribe. La bienvenida y la práctica se pueden repetir por separado.
 
-`/mapa/tutorial` es práctica: pines de `practiceData` y estado local. No llama
-a Supabase ni escribe en `uiStore`, `filterStore` o el almacén demo; por eso
-buscador, ficha (con «Cómo llegar», votos y comentarios), retícula en gota,
-formulario (`Lugar · Evento · Reporte` y mosaico de categorías) y filtros son
-versiones de práctica con las clases reales, y `PracticeMap` comparte con
-`MapView` estilo, capas y `pinMarker` pero no su instancia. La etapa y los
-objetivos (con instrucción y `detalle` de una línea por sub-paso) se derivan
-del estado en `etapas.ts`, función pura con pruebas; no hay botón «Siguiente».
+`/mapa/tutorial` es práctica viva sin bloqueo: pines de `practiceData` (protagónico
+temporal «Sala libre · Piso 2») y estado local. No llama a Supabase ni escribe
+en `uiStore`, `filterStore` o el almacén demo; por eso buscador (fiel a `MapSearch`
+con `searchPlaces`), ficha (con voto local y vista previa de «Cómo llegar»),
+retícula en gota arrastrable, formulario (`Lugar · Evento · Reporte` y mosaico
+de categorías), filtros, selector de `Sede` y vista `2D / 3D` son versiones de
+práctica funcionales, y `PracticeMap` comparte con `MapView` estilo, capas,
+extrusiones 3D y `pinMarker` pero no su instancia. La etapa y los objetivos
+(`encabezado`, `detalle` e `instruccion`) se derivan del estado en `etapas.ts`,
+función pura con pruebas; la práctica ofrece además «Omitir paso» en cada etapa.
 
-`shared/ui/Guia` es la capa de foco genérica: portal a `body` con z-index 5000,
-hueco que sigue al objetivo con `requestAnimationFrame`, etiqueta direccional
-`Toca aquí` (`data-guia-puntero`, configurable por objetivo para no tapar textos
-en formularios), bloqueadores alrededor y tarjeta editorial (5 puntos, margen
-inferior configurable sobre `BottomNav` y atajos `Conoce:` en la última etapa).
-Destaca el primer `[data-guia]` visible de la lista y se oculta mientras exista
-un `[data-guia-real]` (`UpdatePrompt`, `NotificationBanner`). Solo hace scroll
-si un ancestro se desplaza de verdad: con `overflow: hidden` el navegador corría
-el contenedor del mapa.
+`shared/ui/Guia` es la capa guía no bloqueante: portal a `body` con z-index
+5000, sin velo oscuro ni bloqueadores de pantalla, anillo suave sobre el control
+sugerido (`requestAnimationFrame`), etiqueta direccional `Toca aquí`
+(`data-guia-puntero`, configurable por objetivo) y tarjeta editorial (5 puntos,
+pista de acción, «Omitir paso», margen inferior configurable sobre `BottomNav` y
+atajos `Conoce:` en la última etapa). Señala el primer `[data-guia]` visible de
+la lista y se oculta mientras exista un `[data-guia-real]` (`UpdatePrompt`,
+`NotificationBanner`). Solo hace scroll si un ancestro se desplaza de verdad:
+con `overflow: hidden` el navegador corría el contenedor del mapa.
 
 ## Rutas y orientación
 

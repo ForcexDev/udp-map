@@ -2,11 +2,11 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { X } from 'lucide-react'
+import { ArrowRight, X } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Capa de foco de un tutorial: oscurece la pantalla, deja un hueco sobre el
-// control que toca usar y bloquea todo lo demás.
+// Capa guía no bloqueante del tutorial: rodea el control sugerido con un anillo
+// suave sin oscurecer el mapa ni impedir tocar el resto de la interfaz.
 //
 // Va en un portal a `body` y no dentro de la pantalla: cualquier ancestro con
 // `transform`, `filter` o `backdrop-filter` (las hojas y el `glass-hud` los
@@ -14,23 +14,24 @@ import { X } from 'lucide-react'
 // pasa por encima de un modal hermano. Su z-index queda sobre el de los
 // diálogos (4610) y bajo el Toast (99999), que no recibe toques.
 //
-// No sabe nada del mapa. Recibe una lista de objetivos y destaca el primero
-// que exista y se vea; el resto son respaldo. Así, si el botón que se busca
-// está deshabilitado o todavía no montó, se destaca lo que lo resuelve.
+// No sabe nada del mapa. Recibe una lista de objetivos y señala el primero que
+// exista y se vea; el resto son respaldo.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface ObjetivoGuia {
   /** Selector CSS; por convención `[data-guia="…"]`. */
   selector: string
-  /** Qué tocar ahora, corto: «Toca + para publicar». */
+  /** Acción sugerida en corto, mostrada como pista junto al paso («Toca el buscador»). */
   instruccion: string
-  /** Explicación breve de 1 línea para este sub-paso (reemplaza al texto general de la etapa). */
+  /** Título claro y natural del sub-paso (si se omite, usa el título de la etapa). */
+  encabezado?: string
+  /** Explicación humana y concisa del sub-paso (si se omite, usa el texto de la etapa). */
   detalle?: string
-  /** Solo se mira: sin poder tocarlo. */
+  /** Solo señal visual sin etiqueta «Toca aquí». */
   mirar?: boolean
-  /** No oscurecer el resto del mapa (útil mientras el mapa vuela o al mostrar el resultado). */
-  sinOscurecer?: boolean
-  /** Ubicación de la etiqueta «Toca aquí» respecto al hueco; `'oculto'` evita tapar etiquetas en formularios densos. */
+  /** No dibujar anillo sobre el mapa entero (p. ej. al volar o en el cierre). */
+  sinAnillo?: boolean
+  /** Ubicación de la etiqueta «Toca aquí» respecto al anillo; `'oculto'` evita tapar etiquetas en formularios/listas. */
   puntero?: 'auto' | 'arriba' | 'abajo' | 'abajo-derecha' | 'derecha' | 'oculto'
   /**
    * `false` si no hay que hacer scroll para traerlo a la vista. Un marcador de
@@ -55,9 +56,11 @@ interface GuiaProps {
   texto: string
   objetivos: ObjetivoGuia[]
   onSalir: () => void
+  /** Permite saltar la etapa actual sin quedar trabado si no se quiere ejecutar el gesto. */
+  onSaltar?: () => void
   /** Contenido extra al pie de la tarjeta, p. ej. volver a la pantalla real. */
   final?: ReactNode
-  /** Partes de la pantalla que se pueden conocer sin salir del flujo. */
+  /** Partes de la pantalla que se pueden ubicar al cierre sin salir de la práctica. */
   atajos?: AtajoGuia[]
   /**
    * Atributo de los overlays reales que no pueden quedar tapados (avisos de
@@ -68,10 +71,10 @@ interface GuiaProps {
   margenInferior?: number
 }
 
-/** Aire alrededor del objetivo, para que el borde no le pise el contenido. */
-const AIRE = 8
+/** Aire alrededor del objetivo, para que el anillo no le pise el borde. */
+const AIRE = 6
 const MARGEN = 12
-const DURACION_VIAJE_MS = 300
+const DURACION_VIAJE_MS = 260
 
 interface Caja {
   top: number
@@ -139,6 +142,7 @@ export function Guia({
   texto,
   objetivos,
   onSalir,
+  onSaltar,
   final,
   atajos,
   atributoReal = 'data-guia-real',
@@ -148,7 +152,7 @@ export function Guia({
   const reducido = useMovimientoReducido()
   const [atajo, setAtajo] = useState<AtajoGuia | null>(null)
   const efectivos: ObjetivoGuia[] = atajo
-    ? [{ selector: atajo.selector, instruccion: atajo.texto, mirar: true }]
+    ? [{ selector: atajo.selector, instruccion: atajo.etiqueta, detalle: atajo.texto, mirar: true }]
     : objetivos
 
   const [medida, setMedida] = useState<Medida>(MEDIDA_VACIA)
@@ -189,17 +193,9 @@ export function Guia({
         const fuera =
           r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth
         if (fuera && lista[i].scroll === false) continue
-        // Estar dentro de la ventana no basta: en una lista con scroll (los
-        // resultados del buscador) el objetivo puede quedar recortado, y el
-        // hueco caería sobre el mapa sin nada que tocar.
-        //
-        // Solo si de verdad hay algo que se desplace. Un botón fuera de la
-        // vista casi siempre es una hoja que todavía está subiendo; ahí el
-        // hueco espera a que la hoja llegue.
-        //
-        // Una sola vez por elemento: si la persona hace scroll de vuelta, no
-        // se le pelea el gesto; si la lista se cierra y se reabre, es un
-        // elemento nuevo y se vuelve a traer.
+        // Estar dentro de la ventana no basta: en una lista con scroll el
+        // objetivo puede quedar recortado. Una sola vez por elemento para no
+        // pelear el gesto si la persona hace scroll manualmente.
         if (lista[i].scroll !== false && ultimoScroll !== el) {
           const lienzo = ancestroConScroll(el)
           const marco = lienzo?.getBoundingClientRect()
@@ -253,17 +249,11 @@ export function Guia({
   }, [medida.oculta])
 
   // ── Viaje entre objetivos ──
-  //
-  // La transición de top/left/width/height se activa solo al cambiar de
-  // objetivo. Activa siempre, el hueco iría 300 ms por detrás de una hoja que
-  // sube o de un scroll, que se ve como un fantasma persiguiendo al botón.
   const objetivoActual = medida.indice >= 0 ? efectivos[medida.indice] : undefined
   const claveObjetivo = objetivoActual?.selector ?? null
   const [claveAnterior, setClaveAnterior] = useState(claveObjetivo)
   const [viajando, setViajando] = useState(false)
   if (claveObjetivo !== claveAnterior) {
-    // Estado derivado durante el render: React descarta este render y repite
-    // con el valor nuevo, sin el pasada extra que haría un efecto.
     setClaveAnterior(claveObjetivo)
     setViajando(claveAnterior !== null && claveObjetivo !== null)
   }
@@ -273,78 +263,61 @@ export function Guia({
     return () => clearTimeout(timer)
   }, [viajando])
 
-  // Al avanzar de etapa se abandona el atajo: lo que se estaba conociendo ya
-  // no es lo que hay que hacer.
+  // Al avanzar de etapa se limpia el atajo elegido en la tarjeta.
   const [indiceAnterior, setIndiceAnterior] = useState(indice)
   if (indice !== indiceAnterior) {
     setIndiceAnterior(indice)
     setAtajo(null)
   }
 
-  const sacudir = () => {
-    const el = tarjetaRef.current
-    if (!el || reducido || typeof el.animate !== 'function') return
-    el.animate(
-      [
-        { transform: 'translateX(0)' },
-        { transform: 'translateX(-8px)' },
-        { transform: 'translateX(8px)' },
-        { transform: 'translateX(-5px)' },
-        { transform: 'translateX(5px)' },
-        { transform: 'translateX(0)' },
-      ],
-      { duration: 360, easing: 'ease-in-out' },
-    )
-  }
-
   if (medida.oculta) return null
 
-  const { caja } = medida
+  const { caja, vista } = medida
   const mirar = objetivoActual?.mirar ?? false
-  const sinOscurecer = objetivoActual?.sinOscurecer ?? false
+  const sinAnillo = objetivoActual?.sinAnillo ?? false
   const instruccion =
     objetivoActual?.instruccion ?? efectivos[0]?.instruccion ?? t('guide.lookAround', 'Mira')
-  const detalle = objetivoActual?.detalle ?? texto
-
+  const encabezado = atajo ? atajo.etiqueta : (objetivoActual?.encabezado ?? titulo)
+  const detalle = atajo ? atajo.texto : (objetivoActual?.detalle ?? texto)
   const esUltima = indice === total - 1
 
-  // Elegir el lado con más aire; en la última etapa (sin atajo activo) se
-  // prefiere arriba si cabe para dejar visibles el pin, sede, 2D/3D y barra.
-  const alto = altoTarjeta || 156
-  let posicion: 'arriba' | 'abajo' | 'centro' = 'centro'
-  const { vista } = medida
+  // Elegir el lado con más aire; sin objetivo visible va abajo despejando el
+  // mapa, y en el cierre (sin atajo) se prefiere arriba para dejar visibles el
+  // pin, sede, 2D/3D y barra inferior.
+  const alto = altoTarjeta || 168
+  let posicion: 'arriba' | 'abajo' = 'abajo'
   const espacioArriba = caja ? caja.top - vista.top : 0
   const espacioAbajo = caja ? vista.top + vista.height - (caja.top + caja.height) : 0
   if (caja) {
     const necesita = alto + MARGEN * 2
     if (esUltima && !atajo && espacioArriba >= necesita) {
       posicion = 'arriba'
+    } else if (sinAnillo) {
+      posicion = esUltima ? 'arriba' : 'abajo'
     } else {
       posicion = espacioArriba >= espacioAbajo ? 'arriba' : 'abajo'
     }
+  } else if (esUltima) {
+    posicion = 'arriba'
   }
 
   const margenAbajo =
-    posicion === 'abajo' && caja
+    posicion === 'abajo' && caja && !sinAnillo
       ? Math.min(margenInferior, Math.max(MARGEN, espacioAbajo - alto - MARGEN))
       : margenInferior
 
   const tarjetaTop =
-    posicion === 'arriba'
-      ? vista.top + MARGEN
-      : posicion === 'abajo'
-        ? vista.top + vista.height - alto - margenAbajo
-        : vista.top + Math.max(MARGEN, (vista.height - alto) / 2)
+    posicion === 'arriba' ? vista.top + MARGEN : vista.top + vista.height - alto - margenAbajo
   const tarjetaBottom = tarjetaTop + alto
 
-  // Etiqueta direccional «Toca aquí» con flecha hacia el hueco, garantizando
-  // que nunca se salga del viewport ni se solape con la tarjeta.
+  // Etiqueta direccional «Toca aquí» con flecha hacia el objetivo, garantizando
+  // que nunca se salga del viewport ni pise la tarjeta.
   const vw = typeof window === 'undefined' ? 390 : window.innerWidth
   const prefPuntero = objetivoActual?.puntero ?? 'auto'
   const puedePuntero = Boolean(
     caja &&
       !mirar &&
-      !sinOscurecer &&
+      !sinAnillo &&
       prefPuntero !== 'oculto' &&
       caja.height < vista.height * 0.45,
   )
@@ -381,16 +354,10 @@ export function Guia({
     }
 
     const baseX =
-      prefPuntero === 'abajo-derecha'
-        ? caja.left + caja.width - 52
-        : caja.left + caja.width / 2
+      prefPuntero === 'abajo-derecha' ? caja.left + caja.width - 52 : caja.left + caja.width / 2
     const left = Math.max(52, Math.min(vw - 52, baseX))
-    const top =
-      ladoPuntero === 'arriba'
-        ? caja.top - H - GAP
-        : caja.top + caja.height + GAP
+    const top = ladoPuntero === 'arriba' ? caja.top - H - GAP : caja.top + caja.height + GAP
 
-    // No permitir que salga de la pantalla ni que pise la tarjeta.
     if (top < vista.top + 4 || top + H > vista.top + vista.height - 4) return null
     if (top < tarjetaBottom + 4 && top + H > tarjetaTop - 4) return null
 
@@ -406,110 +373,58 @@ export function Guia({
       ? `top ${DURACION_VIAJE_MS}ms ease, left ${DURACION_VIAJE_MS}ms ease, width ${DURACION_VIAJE_MS}ms ease, height ${DURACION_VIAJE_MS}ms ease`
       : 'none'
 
-  const bloquear = (e: React.PointerEvent | React.MouseEvent) => {
-    e.preventDefault()
-    e.stopPropagation()
-    if (e.type === 'pointerdown') sacudir()
-  }
-  const bloqueador = (estilo: React.CSSProperties, nombre: string) => (
-    <div
-      key={nombre}
-      data-guia-bloqueo={nombre}
-      aria-hidden
-      className="fixed"
-      style={{ ...estilo, pointerEvents: 'auto', transition: transicion }}
-      onPointerDown={bloquear}
-      onClick={bloquear}
-    />
-  )
-
   return createPortal(
     <div className="guia fixed inset-0 z-[5000]" style={{ pointerEvents: 'none' }}>
-      {caja ? (
-        <>
-          {/* Hueco: velo suave (28 % claro / 44 % oscuro), o ninguno si sinOscurecer. */}
-          <div
-            data-guia-hueco
-            className="fixed rounded-[18px]"
-            style={{
-              top: caja.top,
-              left: caja.left,
-              width: caja.width,
-              height: caja.height,
-              boxShadow: sinOscurecer ? 'none' : '0 0 0 200vmax var(--guia-veil)',
-              pointerEvents: 'none',
-              transition: transicion,
-            }}
-          >
-            {!sinOscurecer && (
-              <div className="guia-latido absolute inset-0 rounded-[18px] border-2 border-[var(--guia-red)]" />
-            )}
-          </div>
-
-          {estiloPuntero && (
-            <div
-              key={claveObjetivo}
-              data-guia-puntero
-              data-lado={ladoPuntero}
-              aria-hidden
-              className="guia-beacon fixed flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none tracking-tight whitespace-nowrap"
-              style={{
-                ...estiloPuntero,
-                pointerEvents: 'none',
-                transition: transicion,
-              }}
-            >
-              {t('guide.tapHere', 'Toca aquí')}
-            </div>
-          )}
-
-          {/* Cuatro bloqueadores alrededor: solo el hueco recibe toques. */}
-          {bloqueador({ top: 0, left: 0, right: 0, height: Math.max(0, caja.top) }, 'arriba')}
-          {bloqueador({ top: caja.top + caja.height, left: 0, right: 0, bottom: 0 }, 'abajo')}
-          {bloqueador(
-            { top: caja.top, left: 0, width: Math.max(0, caja.left), height: caja.height },
-            'izquierda',
-          )}
-          {bloqueador(
-            { top: caja.top, left: caja.left + caja.width, right: 0, height: caja.height },
-            'derecha',
-          )}
-          {/* Lo que solo se mira tampoco se toca. */}
-          {mirar &&
-            bloqueador(
-              { top: caja.top, left: caja.left, width: caja.width, height: caja.height },
-              'mirar',
-            )}
-        </>
-      ) : (
+      {/* Anillo suave sobre el control sugerido: sin velo oscuro ni bloqueadores. */}
+      {caja && !sinAnillo && (
         <div
-          data-guia-bloqueo="todo"
+          data-guia-hueco
           aria-hidden
-          className="fixed inset-0"
-          style={{ pointerEvents: 'auto' }}
-          onPointerDown={bloquear}
-          onClick={bloquear}
-        />
+          className="fixed rounded-[18px]"
+          style={{
+            top: caja.top,
+            left: caja.left,
+            width: caja.width,
+            height: caja.height,
+            pointerEvents: 'none',
+            transition: transicion,
+          }}
+        >
+          <div className="guia-latido absolute inset-0 rounded-[18px] border-2 border-[var(--guia-red)]" />
+        </div>
       )}
 
-      {/* ── Tarjeta editorial plana (mismo lenguaje que la bienvenida) ── */}
+      {estiloPuntero && (
+        <div
+          key={claveObjetivo}
+          data-guia-puntero
+          data-lado={ladoPuntero}
+          aria-hidden
+          className="guia-beacon fixed flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold leading-none tracking-tight whitespace-nowrap"
+          style={{
+            ...estiloPuntero,
+            pointerEvents: 'none',
+            transition: transicion,
+          }}
+        >
+          {t('guide.tapHere', 'Toca aquí')}
+        </div>
+      )}
+
+      {/* ── Tarjeta guía flotante (mismo lenguaje editorial que la bienvenida) ── */}
       <div
         ref={tarjetaRef}
-        role="dialog"
-        aria-label={atajo ? atajo.etiqueta : titulo}
+        role="region"
+        aria-label={encabezado}
         data-guia-tarjeta
         data-posicion={posicion}
         className="guia-card fixed inset-x-3 mx-auto max-w-md rounded-[24px] border px-5 py-4"
         style={{
           pointerEvents: 'auto',
-          // Todo en `top` y relativo a la vista visible: con `bottom` la
-          // tarjeta quedaba anclada al borde del layout, debajo del teclado.
           top:
             posicion === 'arriba'
               ? `calc(${vista.top + MARGEN}px + env(safe-area-inset-top, 0px))`
-              : posicion === 'abajo'
-                ? `calc(${vista.top + vista.height - alto - margenAbajo}px - env(safe-area-inset-bottom, 0px))`
-                : vista.top + Math.max(MARGEN, (vista.height - alto) / 2),
+              : `calc(${vista.top + vista.height - alto - margenAbajo}px - env(safe-area-inset-bottom, 0px))`,
         }}
       >
         <div className="flex items-center justify-between gap-3">
@@ -551,18 +466,43 @@ export function Guia({
         </div>
 
         <h2
-          key={atajo ? atajo.etiqueta : instruccion}
+          key={encabezado}
           aria-live="polite"
-          data-guia-instruccion
-          className="guia-entra mt-3 text-[1.125rem] font-semibold leading-snug tracking-[-0.025em] text-[var(--guia-ink)]"
+          className="guia-entra mt-2.5 text-[1.0625rem] font-semibold leading-snug tracking-[-0.025em] text-[var(--guia-ink)]"
         >
-          {atajo ? atajo.etiqueta : instruccion}
+          {encabezado}
         </h2>
-        <p className="mt-1 max-w-[44ch] text-[13.5px] leading-relaxed text-[var(--guia-muted)]">
-          {atajo ? atajo.texto : detalle}
-        </p>
+        <p className="mt-1 text-[13.5px] leading-relaxed text-[var(--guia-muted)]">{detalle}</p>
 
-        {/* Los atajos «Conoce:» se muestran al final para no distraer a mitad de los pasos. */}
+        {/* Pista de acción sugerida + opción de omitir el paso sin trabarse. */}
+        {!esUltima && !atajo && (
+          <div className="mt-3 flex items-center justify-between gap-3 border-t border-[var(--guia-shade)] pt-2.5">
+            <span
+              data-guia-instruccion
+              className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-[var(--guia-ink)]"
+            >
+              <span
+                aria-hidden
+                className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--guia-red)]"
+              />
+              <span className="truncate">{instruccion}</span>
+            </span>
+
+            {onSaltar && (
+              <button
+                type="button"
+                data-guia-saltar
+                onClick={onSaltar}
+                className="flex shrink-0 cursor-pointer items-center gap-1 text-xs font-semibold text-[var(--guia-muted)] transition-colors hover:text-[var(--guia-ink)]"
+              >
+                {t('guide.skipStep', 'Omitir paso')}
+                <ArrowRight size={13} aria-hidden />
+              </button>
+            )}
+          </div>
+        )}
+
+        {/* Atajos interactivos al cierre: destacan cada control real sin bloquearlo. */}
         {atajos && atajos.length > 0 && esUltima && (
           <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--guia-shade)] pt-3">
             <span className="text-[11px] font-semibold text-[var(--guia-muted)]">
@@ -589,7 +529,7 @@ export function Guia({
                 onClick={() => setAtajo(null)}
                 className="ml-auto cursor-pointer text-[11.5px] font-semibold text-[var(--guia-red)]"
               >
-                {esUltima ? t('guide.back', 'Volver') : t('guide.continue', 'Seguir')}
+                {t('guide.back', 'Volver')}
               </button>
             )}
           </div>

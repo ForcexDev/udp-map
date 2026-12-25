@@ -217,7 +217,8 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 
 ## Onboarding, mensajes e interacción
 
-- [x] Rediseño y refactor del guion de `/mapa/tutorial`: velo suave (`28 %` claro / `44 %` oscuro, `0 %` al volar o ver resultado), tarjeta editorial plana igual a la bienvenida, sin manito rebotando, chips «Conoce:» al final y explicación real de búsqueda por calle/código, `Cómo llegar` y `Lugar → Evento → Reporte`.
+- [x] Rediseño completo de `/mapa/tutorial` en modo práctica viva sin velo oscuro ni bloqueos: buscador fiel a `MapSearch`, `2D/3D` y selector de `Sede` funcionales de verdad, mapa arrastrable al ubicar, pestañas `Lugar · Evento · Reporte` interactivas, pin temporal protagónico («Sala libre · Piso 2») explicando vencimiento y paso a permanente, y opción «Omitir paso».
+- [ ] **Ampliar `/mapa/tutorial` con salas reales y rutas interiores**: cuando las salas verificadas y los planos interiores estén cargados en las facultades, sumar una etapa con una sala real indexada y vista previa de «Cómo llegar» piso a piso (hoy la práctica usa un reporte temporal «Sala libre · Piso 2» para no prometer cobertura de salas todavía en carga).
 - [x] Extender la línea visual de la bienvenida a la interfaz y unificar la tipografía en DM Sans.
       - [x] **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: categorías ordenadas alfabéticamente y con iconos SVG coherentes.
       - [x] **Confirmar ubicación**: retícula en gota más fina y hoja inferior más limpia.
