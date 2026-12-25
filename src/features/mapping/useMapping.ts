@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import type { Area, Building, BuildingFloor } from '@/shared/types/database'
-import { smallestContaining } from '@/shared/utils/geometry'
+import type { Area, Building, BuildingFloor, Pin } from '@/shared/types/database'
+import { closestPointOnPolygon, smallestContaining } from '@/shared/utils/geometry'
 import { fetchAllMapping, type FacultyMapping } from './api'
 import { publishMapping } from './mappingCache'
 
@@ -123,6 +123,53 @@ export function interiorBuildingIds(mapping: FacultyMapping, facultyId: string):
   return mapping.buildings
     .filter((b) => b.faculty_id === facultyId && withInterior.has(b.id))
     .map((b) => b.id)
+}
+
+/**
+ * Edificio al que se ancla en altura un pin cuando la facultad está en 3D.
+ *
+ * Respeta primero `pin.building_id`. Si un pin antiguo no lo tiene guardado,
+ * busca la huella que contiene sus coordenadas (`buildingAt`), y si declara una
+ * planta elevada o subterránea (`floor !== 1`) dentro de la facultad aunque haya
+ * quedado a pocos metros de la fachada (p. ej. Casino en piso 2), lo adscribe
+ * al edificio más cercano con esa planta (≤ 15 m). Compartida entre `MapView` e
+ * `IndoorScene` para no duplicar ni omitir marcadores.
+ */
+export function resolveElevatedPinBuildingId(
+  pin: Pick<Pin, 'building_id' | 'faculty_id' | 'floor' | 'lat' | 'lng'>,
+  mapping: FacultyMapping,
+  facultyId: string,
+  elevatedIds: ReadonlySet<string>,
+): string | null {
+  if (elevatedIds.size === 0) return null
+  if (pin.building_id && elevatedIds.has(pin.building_id)) return pin.building_id
+
+  const candidates = mapping.buildings.filter((b) => elevatedIds.has(b.id))
+  if (candidates.length === 0) return null
+
+  const inside = buildingAt(candidates, pin.lng, pin.lat)
+  if (inside) return inside.id
+
+  if (pin.faculty_id === facultyId && pin.floor !== null && pin.floor !== 1) {
+    const withFloor = new Set(
+      mapping.floors
+        .filter((f) => elevatedIds.has(f.building_id) && f.level === pin.floor)
+        .map((f) => f.building_id),
+    )
+    const pool = withFloor.size > 0 ? candidates.filter((b) => withFloor.has(b.id)) : candidates
+    let bestId: string | null = null
+    let bestDist = 15
+    for (const b of pool) {
+      const hit = closestPointOnPolygon(b.footprint, [pin.lng, pin.lat])
+      if (hit && hit.distanceM < bestDist) {
+        bestDist = hit.distanceM
+        bestId = b.id
+      }
+    }
+    return bestId
+  }
+
+  return null
 }
 
 /**

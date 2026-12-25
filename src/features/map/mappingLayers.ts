@@ -3,6 +3,7 @@ import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { Area, Building, BuildingFloor } from '@/shared/types/database'
 import { BUILDING_COLOR, buildingHeightM, getAreaStyle } from '@/features/mapping/areaStyles'
 import { areaVisibleOnFloor } from '@/shared/utils/floorVisibility'
+import { FLOOR_HEIGHT_M } from '@/shared/utils/indoor/projection'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El mapeo interior pintado en el mapa público.
@@ -43,22 +44,48 @@ export const MAPPING_MIN_ZOOM = 16
  * plantas. Más lejos que esto la facultad entera cabe en el dedo y elegir un
  * piso no significa nada porque no se distingue nada.
  */
-export const INDOOR_MIN_ZOOM = 17.5
+export const INDOOR_MIN_ZOOM = 16.6
 
 /**
- * Y no se sale hasta bajar de aquí. El margen existe porque con un solo umbral
- * un gesto de zoom que se queda rondando 17.5 entra y sale varias veces, y en
- * cada vuelta se rehacen los marcadores y salta la opacidad de las huellas:
- * eso era el parpadeo.
+ * Y no se sale hasta bajar de aquí. El margen evita parpadeos cuando el gesto
+ * de zoom se queda rondando el umbral.
  */
-export const INDOOR_EXIT_ZOOM = 17.2
+export const INDOOR_EXIT_ZOOM = 16.3
 
 /** Cuánto se agranda el perímetro antes de dar a alguien por fuera. */
 export const INDOOR_EXIT_MARGIN_M = 5
 
 export { buildingHeightM }
 
-function buildingFeature(building: Building, height: number, dimmed: boolean): Feature<Polygon> {
+/**
+ * Altura del volumen arquitectónico 3D en vista lejana (`mapping-buildings-3d`).
+ * Si el edificio declara `height_m > 0` usa ese valor; si no pero ya tiene
+ * plantas mapeadas, estima `pisos_sobre_suelo × FLOOR_HEIGHT_M` para que al
+ * reemplazar OSM nunca desaparezca en un hueco plano.
+ */
+export function building3dMassHeight(building: Building, floors: BuildingFloor[]): number {
+  const explicit = buildingHeightM(building)
+  if (explicit > 0) return explicit
+  const own = floors.filter((f) => f.building_id === building.id)
+  if (own.length === 0) return 0
+  const above = own.filter((f) => f.level > 0).length
+  return Math.max(1, above) * FLOOR_HEIGHT_M
+}
+
+/**
+ * Tono arquitectónico sobrio para edificios mapeados en el mapa público (los
+ * colores vivos de `buildings.color` se conservan solo en `/admin/mapeo`).
+ */
+export function publicBuilding3dColor(dark: boolean): string {
+  return dark ? '#384152' : '#E8EBF0'
+}
+
+function buildingFeature(
+  building: Building,
+  height: number,
+  dimmed: boolean,
+  in3d: boolean,
+): Feature<Polygon> {
   return {
     type: 'Feature',
     id: building.id,
@@ -69,10 +96,11 @@ function buildingFeature(building: Building, height: number, dimmed: boolean): F
       shortName: building.short_name || building.name,
       color: building.color ?? BUILDING_COLOR,
       height,
-      // La huella es lo que marca la facultad en 2D, ahora que el perímetro
-      // solo se contornea: tiene que verse sin llegar a tapar la calle.
-      opacity: dimmed ? 0.07 : 0.2,
-      lineOpacity: dimmed ? 0.25 : 0.8,
+      in3d,
+      // Cuando `IndoorScene` dibuja este edificio en 3D, su huella 2D plana se
+      // oculta (opacidad 0) para que no sangren colores neón debajo de las losas.
+      opacity: in3d ? 0 : dimmed ? 0.06 : 0.14,
+      lineOpacity: in3d ? 0 : dimmed ? 0.2 : 0.65,
     },
     geometry: building.footprint,
   }
@@ -153,41 +181,38 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     })
   }
 
-  // Volumen propio SOLO para los edificios que faltan en OpenStreetMap.
-  //
-  // El filtro por altura > 0 es lo que lo mantiene así: quien mapea deja la
-  // altura en 0 y el edificio de OSM se ve tal cual, y solo escribe metros
-  // cuando OSM no lo tiene. Sin el filtro se levantaban los cuatro, encima de
-  // los de OSM, y el campus salía con los edificios duplicados.
+  // Volumen arquitectónico sobrio en zoom lejano para los edificios mapeados
+  // (misma paleta neutra que `IndoorScene` para evitar saltos de color al acercarse).
+  const volumeColor = publicBuilding3dColor(dark)
   if (!map.getLayer('mapping-buildings-3d')) {
     map.addLayer({
       id: 'mapping-buildings-3d',
       type: 'fill-extrusion',
       source: BUILDINGS_SOURCE,
-      minzoom: MAPPING_MIN_ZOOM,
+      minzoom: 14,
       filter: ['>', ['get', 'height'], 0],
       paint: {
-        'fill-extrusion-color': ['get', 'color'],
+        'fill-extrusion-color': volumeColor,
         'fill-extrusion-height': ['get', 'height'],
         'fill-extrusion-base': 0,
-        // Opacidad 1 y sin gradiente: color plano, igual que los edificios de
-        // OSM que resalta `facultyLayers`, para que si alguno coincide no se
-        // note la superposición.
-        'fill-extrusion-opacity': 1,
-        'fill-extrusion-vertical-gradient': false,
+        'fill-extrusion-opacity': 0.94,
+        'fill-extrusion-vertical-gradient': true,
       },
     })
+  } else {
+    map.setPaintProperty('mapping-buildings-3d', 'fill-extrusion-color', volumeColor)
   }
 
-  // El nombre del edificio. Sin esta capa el mapa público enseñaba las huellas
-  // pero no decía de qué eran: solo se leía "Patio", que es un área y sí tenía
-  // etiqueta. El corto entra pronto porque cabe; el completo, cuando hay sitio.
+  // El nombre del edificio en 2D/zoom medio. Cuando `IndoorScene` toma el
+  // edificio (`in3d: true`), el nombre sube a `LabelOverlay` sobre las losas
+  // para que nunca quede enterrado debajo de una extrusión.
   if (!map.getLayer('mapping-buildings-label')) {
     map.addLayer({
       id: 'mapping-buildings-label',
       type: 'symbol',
       source: BUILDINGS_SOURCE,
       minzoom: 16.5,
+      filter: ['!', ['boolean', ['get', 'in3d'], false]],
       layout: {
         'text-field': ['step', ['zoom'], ['get', 'shortName'], 18, ['get', 'name']],
         'text-size': ['step', ['zoom'], 11, 18, 12.5],
@@ -200,6 +225,7 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
       paint: { ...label, 'text-halo-width': 1.6 },
     })
   } else {
+    map.setFilter('mapping-buildings-label', ['!', ['boolean', ['get', 'in3d'], false]])
     map.setPaintProperty('mapping-buildings-label', 'text-color', label['text-color'])
     map.setPaintProperty('mapping-buildings-label', 'text-halo-color', label['text-halo-color'])
   }
@@ -288,12 +314,13 @@ export function updateMappingData(
   buildingsSource.setData({
     type: 'FeatureCollection',
     features: buildings.map((b) => {
+      const in3d = interior3d.has(b.id)
       const dimmed =
         activeFloor !== null && b.faculty_id === activeFacultyId && !hasLevel(b.id, activeFloor)
       // Si `IndoorScene` ya pinta las losas 3D de este edificio, apagamos su
-      // caja maciza `mapping-buildings-3d` (height 0) para que no tape el interior.
-      const height = interior3d.has(b.id) ? 0 : buildingHeightM(b)
-      return buildingFeature(b, height, dimmed)
+      // caja maciza `mapping-buildings-3d` (height 0) y su huella 2D plana.
+      const height = in3d ? 0 : building3dMassHeight(b, floors)
+      return buildingFeature(b, height, dimmed, in3d)
     }),
   })
 

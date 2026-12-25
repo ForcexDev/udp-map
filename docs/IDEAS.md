@@ -4,7 +4,7 @@ Notas e ideas por evaluar **fuera del [roadmap](ROADMAP.md)**. Que algo esté
 aquí no significa que esté aprobado ni planificado: se mueve a `ROADMAP.md` solo
 después de revisarlo con calma y definir su alcance real.
 
-*(Los **links compartidos con preview útil** ya pasaron a [ROADMAP.md](ROADMAP.md).)*
+*(Los **links compartidos con preview útil** ya pasaron a [ROADMAP.md](ROADMAP.md), y los **pines elevados en 3D según altura de planta** ya quedaron implementados en `IndoorScene` + `LabelOverlay`.)*
 
 ## Ideas y riesgos por revisar antes de decidir
 
@@ -35,9 +35,6 @@ después de revisarlo con calma y definir su alcance real.
   Postgrado Derecho junto a Derecho). Si en algún momento molesta, evaluar
   reducir `text-padding`/tamaño en zoom lejano, `text-variable-anchor`, siglas
   cortas por zoom (`step` en `text-field`) o `text-allow-overlap: true`.
-- **Pines en 3D según altura de planta:** anclar los marcadores de pines a la
-  cota `z` de su losa en vista 3D (aprovechando `LabelOverlay`) una vez
-  estabilizada la escena 3D de edificios, pisos y núcleos.
 - **Actualización de `maplibre-gl`:** evaluar subir desde `^5.24.1` en una rama
   separada para no mezclar cambios del motor con la iteración visual 3D,
   re-validando filtros de estilo, `fill-extrusion` y rendimiento en móvil.

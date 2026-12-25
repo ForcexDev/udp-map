@@ -76,7 +76,8 @@ export const PRISM_PAINT: NonNullable<FillExtrusionLayerSpecification['paint']> 
   'fill-extrusion-color': ['get', 'color'],
   'fill-extrusion-base': ['get', 'base'],
   'fill-extrusion-height': ['get', 'height'],
-  'fill-extrusion-vertical-gradient': false,
+  // Gradiente vertical suave: da relieve y separa claramente cada losa del suelo en modo claro.
+  'fill-extrusion-vertical-gradient': true,
 }
 
 /** Mezcla un color con otro: apaga los tonos de área para que el suelo no grite. */

@@ -2,9 +2,9 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/lib/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Menu, Loader2, ChevronDown, Bell, Building2, X } from 'lucide-react'
+import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
 import { MapSearch } from './MapSearch'
-import { useUIStore, type OsmContextMode } from '@/shared/stores/uiStore'
+import { useUIStore } from '@/shared/stores/uiStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
 import { usePins } from '@/features/pins/usePins'
@@ -20,7 +20,7 @@ import { MapView, getMapCenter } from './MapView'
 import { FacultyDetail } from './FacultyDetail'
 import { FiltersPanel } from './FiltersPanel'
 import { FloorSelector } from './FloorSelector'
-import { useMapping } from '@/features/mapping/useMapping'
+import { IndoorTopBar } from './IndoorTopBar'
 import { WayfinderSheet } from './WayfinderSheet'
 import { getWalkingRoute, type WalkingRoute } from './routing'
 import { isLocationOutOfBounds } from './campusBoundary'
@@ -215,23 +215,8 @@ export function MapPage() {
   const selectedFacultyId = useUIStore((s) => s.selectedFacultyId)
   const viewMode = useUIStore((s) => s.viewMode)
   const setViewMode = useUIStore((s) => s.setViewMode)
-  const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
-  const setFocusedBuilding = useUIStore((s) => s.setFocusedBuilding)
-  const osmContextMode = useUIStore((s) => s.osmContextMode)
-  const setOsmContextMode = useUIStore((s) => s.setOsmContextMode)
-  const { mapping } = useMapping()
-  const focusedBuilding = useMemo(
-    () =>
-      focusedBuildingId
-        ? (mapping.buildings.find((b) => b.id === focusedBuildingId) ?? null)
-        : null,
-    [focusedBuildingId, mapping.buildings],
-  )
-  const cycleOsmMode = () => {
-    const order: OsmContextMode[] = ['auto', 'show', 'hide']
-    const next = order[(order.indexOf(osmContextMode) + 1) % order.length]
-    setOsmContextMode(next)
-  }
+  const activeFacultyId = useUIStore((s) => s.activeFacultyId)
+  const setActiveMappingFaculty = useUIStore((s) => s.setActiveMappingFaculty)
   const openSidebar = useSidebarStore((s) => s.open)
   const sidebarOpen = useSidebarStore((s) => s.isOpen)
   const openNotifications = useSidebarStore((s) => s.openNotifications)
@@ -464,6 +449,26 @@ export function MapPage() {
     useUIStore.getState().setDraftLocation(center)
   }
 
+  const compact3dHud =
+    viewMode === '3d' &&
+    activeFacultyId !== null &&
+    !pickingLocation &&
+    !movingPinId &&
+    !indoorTargetId &&
+    !selectedPin &&
+    !selectedFacultyId &&
+    !routeTarget
+
+  const handleExitIndoor3d = () => {
+    setActiveMappingFaculty(null)
+    const center = getMapCenter()
+    if (center) {
+      window.dispatchEvent(
+        new CustomEvent('faculty-flyto', { detail: { lat: center.lat, lng: center.lng, zoom: 15.6 } }),
+      )
+    }
+  }
+
   return (
     <div className="relative h-full w-full overflow-hidden">
       <MapView
@@ -473,79 +478,70 @@ export function MapPage() {
         userHeading={userHeading}
         isTrackingLocation={isTracking}
         placementMode={Boolean(pickingLocation || movingPinId)}
+        compact3dHud={compact3dHud}
         onRequestLocation={requestLocation}
       />
 
       {/* ── TOP HUD ─────────────────────────────────────── */}
       {!pickingLocation && !movingPinId && !indoorTargetId && (
         <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none px-3 pb-3 pt-safe-hud sm:px-5 sm:pb-5 flex flex-col gap-2.5">
-          {/* Top Bar: Search (Left) + Bell & Sidebar (Right) */}
-          <div className="flex items-start justify-between gap-2.5 w-full pointer-events-auto">
-            <MapSearch pins={pins} />
+          {compact3dHud ? (
+            <IndoorTopBar onExit={handleExitIndoor3d} />
+          ) : (
+            /* Top Bar: Search (Left) + Bell & Sidebar (Right) */
+            <div className="flex items-start justify-between gap-2.5 w-full pointer-events-auto animate-fade-in">
+              <MapSearch pins={pins} />
 
-            {/* Top Right Actions: Bell + Menu (aligned with Sidebar right edge!) */}
-            <div className="flex items-center gap-2.5 flex-shrink-0 z-40">
-              {/* Notification Bell Button */}
-              <button
-                type="button"
-                onClick={openNotifications}
-                className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
-                aria-label={t('sidebar.notifications', 'Notificaciones')}
-              >
-                <Bell
-                  size={18}
-                  aria-hidden
-                  className="text-stone-700 dark:text-stone-300"
-                  strokeWidth={2.2}
-                />
-                {unreadNotificationsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#C22B38] border-2 border-white dark:border-stone-900 text-white text-[9px] font-bold leading-none flex items-center justify-center px-1 shadow-xs">
-                    {unreadNotificationsCount}
-                  </span>
-                )}
-              </button>
+              {/* Top Right Actions: Bell + Menu (aligned with Sidebar right edge!) */}
+              <div className="flex items-center gap-2.5 flex-shrink-0 z-40">
+                {/* Notification Bell Button */}
+                <button
+                  type="button"
+                  onClick={openNotifications}
+                  className="relative w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
+                  aria-label={t('sidebar.notifications', 'Notificaciones')}
+                >
+                  <Bell
+                    size={18}
+                    aria-hidden
+                    className="text-stone-700 dark:text-stone-300"
+                    strokeWidth={2.2}
+                  />
+                  {unreadNotificationsCount > 0 && (
+                    <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] rounded-full bg-[#C22B38] border-2 border-white dark:border-stone-900 text-white text-[9px] font-bold leading-none flex items-center justify-center px-1 shadow-xs">
+                      {unreadNotificationsCount}
+                    </span>
+                  )}
+                </button>
 
-              {/* Sidebar Button */}
-              <button
-                type="button"
-                onClick={openSidebar}
-                className="w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
-                aria-label={t('sidebar.open', 'Abrir menú')}
-                aria-expanded={sidebarOpen}
-              >
-                <Menu
-                  size={18}
-                  aria-hidden
-                  className="text-stone-700 dark:text-stone-300"
-                  strokeWidth={2.5}
-                />
-              </button>
+                {/* Sidebar Button */}
+                <button
+                  type="button"
+                  onClick={openSidebar}
+                  className="w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press flex-shrink-0 cursor-pointer"
+                  aria-label={t('sidebar.open', 'Abrir menú')}
+                  aria-expanded={sidebarOpen}
+                >
+                  <Menu
+                    size={18}
+                    aria-hidden
+                    className="text-stone-700 dark:text-stone-300"
+                    strokeWidth={2.5}
+                  />
+                </button>
+              </div>
             </div>
-          </div>
+          )}
 
           <div className="pointer-events-auto self-start">
             <FiltersPanel />
           </div>
-
-          {/* Pill mínima descartable: solo aparece cuando hay un edificio enfocado en 3D. */}
-          {focusedBuilding && !selectedPin && !selectedFacultyId && (
-            <button
-              type="button"
-              onClick={() => setFocusedBuilding(null)}
-              aria-label={t('indoor.clearFocusedBuilding', 'Volver a toda la facultad')}
-              title={t('indoor.clearFocusedBuilding', 'Volver a toda la facultad')}
-              className="pointer-events-auto self-start ui-press glass-hud premium-shadow animate-fade-in flex h-8 max-w-[70vw] cursor-pointer items-center gap-1.5 rounded-full border border-blue-200 px-3 text-xs font-semibold text-blue-700 dark:border-blue-500/40 dark:text-blue-300"
-            >
-              <Building2 size={13} aria-hidden className="shrink-0" />
-              <span className="truncate">{focusedBuilding.short_name || focusedBuilding.name}</span>
-              <X size={13} aria-hidden className="shrink-0 opacity-70" />
-            </button>
-          )}
         </div>
       )}
 
-      {/* Selector vertical de plantas a la derecha: no interfiere con filtros ni ubicación. */}
-      {!pickingLocation &&
+      {/* En modo 2D las plantas viven en el selector vertical de la derecha; en 3D suben a `IndoorTopBar`. */}
+      {viewMode === '2d' &&
+        !pickingLocation &&
         !movingPinId &&
         !indoorTargetId &&
         !selectedPin &&
@@ -659,114 +655,83 @@ export function MapPage() {
           />
         )
       )}
-      <IndoorScene />
+      <IndoorScene pins={pins} />
 
       {/* ── HUD Controls (Campus + 2D/3D Selectors) ───────────────────────────── */}
       {!pickingLocation && !movingPinId && !selectedPin && !selectedFacultyId && !routeTarget && (
         <>
-          {/* Campus Selector Dropdown (Left) */}
-          <div className="absolute bottom-5 left-3 sm:left-4 z-30 transition-all duration-300">
-            <div className="relative">
-              <button
-                type="button"
-                onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
-                aria-expanded={campusDropdownOpen}
-                className="ui-press flex h-10 items-center gap-2 glass-hud px-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
-              >
-                <span>
-                  Sede:{' '}
-                  {campusId === 'ejercito'
-                    ? 'Centro'
-                    : campusId === 'republica'
-                      ? 'República'
-                      : 'Huechuraba'}
-                </span>
-                <ChevronDown
-                  size={14}
-                  aria-hidden
-                  className={`transition-transform duration-200 ${campusDropdownOpen ? 'rotate-180' : ''}`}
-                />
-              </button>
-
-              {campusDropdownOpen && (
-                <>
-                  {/* Backdrop to close when clicking outside */}
-                  <div
+          {/* Campus Selector Dropdown (Left) — se oculta suavemente al explorar una facultad en 3D */}
+          {!compact3dHud && (
+            <div className="absolute bottom-5 left-3 sm:left-4 z-30 transition-all duration-300 animate-fade-in">
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setCampusDropdownOpen(!campusDropdownOpen)}
+                  aria-expanded={campusDropdownOpen}
+                  className="ui-press flex h-10 items-center gap-2 glass-hud px-3.5 rounded-2xl premium-shadow border border-warm text-xs font-semibold text-stone-800 dark:text-stone-200 cursor-pointer hover:bg-[#FAF8F5] dark:hover:bg-white/[0.06]"
+                >
+                  <span>
+                    Sede:{' '}
+                    {campusId === 'ejercito'
+                      ? 'Centro'
+                      : campusId === 'republica'
+                        ? 'República'
+                        : 'Huechuraba'}
+                  </span>
+                  <ChevronDown
+                    size={14}
                     aria-hidden
-                    className="fixed inset-0 z-40"
-                    onClick={() => setCampusDropdownOpen(false)}
+                    className={`transition-transform duration-200 ${campusDropdownOpen ? 'rotate-180' : ''}`}
                   />
+                </button>
 
-                  {/* Pop up menu (above the button) - Aligned to left */}
-                  <div className="absolute bottom-full mb-2 left-0 z-50 w-44 glass-hud p-1.5 rounded-2xl premium-shadow border border-warm flex flex-col gap-1 animate-in fade-in slide-in-from-bottom-2 duration-200">
-                    {CAMPUSES.map((c) => {
-                      const displayName =
-                        c.id === 'ejercito'
-                          ? 'Centro'
-                          : c.id === 'republica'
-                            ? 'República'
-                            : 'Huechuraba'
-                      const isActive = campusId === c.id
-                      return (
-                        <button
-                          key={c.id}
-                          type="button"
-                          aria-pressed={isActive}
-                          onClick={() => {
-                            handleSelectCampus(c.id)
-                            setCampusDropdownOpen(false)
-                          }}
-                          className={`ui-press w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
-                            isActive
-                              ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
-                              : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#FAF8F5] dark:hover:bg-white/[0.05]'
-                          }`}
-                        >
-                          {displayName}
-                        </button>
-                      )
-                    })}
-                  </div>
-                </>
-              )}
-            </div>
-          </div>
+                {campusDropdownOpen && (
+                  <>
+                    {/* Backdrop to close when clicking outside */}
+                    <div
+                      aria-hidden
+                      className="fixed inset-0 z-40"
+                      onClick={() => setCampusDropdownOpen(false)}
+                    />
 
-          {/* 2D / 3D + OSM Selector (Right) */}
-          <div className="absolute bottom-5 right-3 sm:right-4 z-30 flex items-center gap-2 transition-all duration-300">
-            {viewMode === '3d' && (
-              <button
-                type="button"
-                onClick={cycleOsmMode}
-                aria-label={t(
-                  'indoor.osmCycleHint',
-                  'Cambiar edificios de fondo (Auto / Ver todo / Ocultar)',
+                    {/* Pop up menu (above the button) - Aligned to left */}
+                    <div className="absolute bottom-full mb-2 left-0 z-50 w-44 glass-hud p-1.5 rounded-2xl premium-shadow border border-warm flex flex-col gap-1 animate-in fade-in slide-in-from-bottom-2 duration-200">
+                      {CAMPUSES.map((c) => {
+                        const displayName =
+                          c.id === 'ejercito'
+                            ? 'Centro'
+                            : c.id === 'republica'
+                              ? 'República'
+                              : 'Huechuraba'
+                        const isActive = campusId === c.id
+                        return (
+                          <button
+                            key={c.id}
+                            type="button"
+                            aria-pressed={isActive}
+                            onClick={() => {
+                              handleSelectCampus(c.id)
+                              setCampusDropdownOpen(false)
+                            }}
+                            className={`ui-press w-full text-left px-3.5 py-2 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                              isActive
+                                ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
+                                : 'text-stone-600 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 hover:bg-[#FAF8F5] dark:hover:bg-white/[0.05]'
+                            }`}
+                          >
+                            {displayName}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </>
                 )}
-                title={
-                  osmContextMode === 'auto'
-                    ? t('indoor.osmModeAuto', 'Auto: solo facultad')
-                    : osmContextMode === 'show'
-                      ? t('indoor.osmModeShow', 'Ver todo OSM')
-                      : t('indoor.osmModeHide', 'Ocultar OSM')
-                }
-                className={`ui-press flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold premium-shadow transition-colors ${
-                  osmContextMode === 'hide'
-                    ? 'border-[#C22B38] bg-[#C22B38] text-white'
-                    : osmContextMode === 'show'
-                      ? 'glass-hud border-blue-300 text-blue-700 dark:border-blue-500/40 dark:text-blue-300'
-                      : 'glass-hud border-warm text-stone-700 dark:text-stone-200'
-                }`}
-              >
-                <Building2 size={14} aria-hidden />
-                <span>
-                  {osmContextMode === 'auto'
-                    ? t('indoor.osmAuto', 'OSM')
-                    : osmContextMode === 'show'
-                      ? t('indoor.osmShow', 'Todo')
-                      : t('indoor.osmHide', 'Sin OSM')}
-                </span>
-              </button>
-            )}
+              </div>
+            </div>
+          )}
+
+          {/* 2D / 3D Selector (Right) */}
+          <div className="absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300">
             <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm">
               <button
                 type="button"

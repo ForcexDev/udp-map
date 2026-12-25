@@ -165,17 +165,28 @@ verificación; después ofrece trazar un área ya asociada a ese pin.
 La relación y esa acción conjunta aún deben construirse: dibujar hoy un área
 no las produce automáticamente.
 
-**Actualización (rama `feat/3d-plantas`):** por claridad visual, **el pin se
-mantiene visible encima de su área** (no se sustituye por el polígono al
-trazarlo); tocar el área o el pin abre la misma ficha social (`PinDetail` si
-existe `pins.area_id`, o `FacultyDetail` filtrado si aún no hay pin). `bano`
-se sumó a las sugerencias de lugar; `rampa` sigue solo como pin por su tamaño.
-En `/admin/mapeo`, `suggestRoomBox` genera borradores geométricos acotados
-(nunca bloques gigantes en pasillos vacíos) y las puertas se arrastran en vivo
-sobre `wallSegments`. En `/mapa` 3D, el modo `auto` oculta edificios OSM
-exteriores al perímetro de la facultad, pinta edificios mapeados en tono neutro
-con selección azul (`#2563EB`), oculta plantas superiores, difumina las
-inferiores, reutiliza `coreShapes` y eleva subterráneos a `z = 0`.
+**Actualización (ramas `feat/3d-plantas` y `feat/3d-pulido-hud`):** por claridad
+visual, **el pin se mantiene visible encima de su área** (no se sustituye por el
+polígono al trazarlo); tocar el área o el pin abre la misma ficha social
+(`PinDetail` si existe `pins.area_id`, o `FacultyDetail` filtrado si aún no hay
+pin). `bano` se sumó a las sugerencias de lugar; `rampa` sigue solo como pin por
+su tamaño. En `/admin/mapeo`, `suggestRoomBox` genera borradores geométricos
+acotados (nunca bloques gigantes en pasillos vacíos) y las puertas se arrastran
+en vivo sobre `wallSegments`. En `/mapa` 3D:
+- Los edificios mapeados usan paleta arquitectónica neutra (`#E8EBF0` / `#384152`)
+  con sombreado vertical y exclusión continua de las cajas OSM subyacentes a
+  todos los zooms; los colores fuertes de `buildings.color` se reservan al editor
+  `/admin/mapeo`.
+- Las losas interiores tienen volumen sobre el suelo (`slabAboveSurface: true`,
+  `0.45 m`) para que edificios de 1 piso se distingan en 3D, con selección azul
+  (`#2563EB` / `#3B82F6`), plantas superiores ocultas, inferiores difuminadas,
+  `coreShapes` y elevación de subterráneos a `z = 0`.
+- Los nombres de edificios y los pines interiores se proyectan a la altura real
+  de su planta mediante `LabelOverlay` (`resolveElevatedPinBuildingId`),
+  evitando que queden enterrados bajo las losas o anclados al suelo.
+- Al entrar en una facultad en 3D (`zoom ≥ 16.6`), arranca en `Todo` y
+  `IndoorTopBar` despeja la pantalla superior reemplazando búsqueda, campana y
+  menú (y ocultando el selector de sede) mientras `FloorSelector` queda para 2D.
 
 Se descartó que el estudiante dibuje el polígono: la sugerencia es un punto;
 revisar trazo por trazo convertiría el aporte en trabajo de edición.

@@ -475,9 +475,22 @@ export function FacultyDetail() {
             </h2>
           </div>
 
-          {/* Fila 2: Fila horizontal dedicada a chips de lugar y plantas con padding holgado */}
+          {/* Fila 2: Chip de piso activo primero (si aplica) + chips de edificio */}
           {(places.length > 0 || floorLabel) && (
             <div className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto px-5 pb-3">
+              {/* Chip de piso activo siempre visible al inicio para quitarlo en 1 toque */}
+              {floorLabel && (
+                <button
+                  type="button"
+                  onClick={() => setActiveFloor(null)}
+                  title={t('faculty.clearFloor', 'Ver todas las plantas')}
+                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-3.5 py-1.5 text-xs font-bold tabular-nums text-[#B02330] transition-colors dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300"
+                >
+                  <span>{floorLabel}</span>
+                  <X size={12} strokeWidth={2.5} className="shrink-0" />
+                </button>
+              )}
+
               {places.length > 0 && (
                 <>
                   <button
@@ -512,19 +525,6 @@ export function FacultyDetail() {
                     )
                   })}
                 </>
-              )}
-
-              {/* Chip de piso activo */}
-              {floorLabel && (
-                <button
-                  type="button"
-                  onClick={() => setActiveFloor(null)}
-                  title={t('faculty.clearFloor', 'Ver todas las plantas')}
-                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-3.5 py-1.5 text-xs font-bold tabular-nums text-[#B02330] transition-colors dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300"
-                >
-                  <span>{floorLabel}</span>
-                  <X size={12} strokeWidth={2.5} className="shrink-0" />
-                </button>
               )}
             </div>
           )}

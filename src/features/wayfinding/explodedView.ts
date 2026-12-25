@@ -1,7 +1,7 @@
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { create } from 'zustand'
-import { getAreaStyle } from '@/features/mapping/areaStyles'
+import { getAreaStyle, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
 import type { Area, Building, NavNodeRow } from '@/shared/types/database'
 import { closestPointOnPolygon, polygonCentroid } from '@/shared/utils/geometry'
 import type { NavGraph } from '@/shared/utils/indoor/graph'
@@ -51,7 +51,7 @@ const LAYER_PREFIX = 'indoor-floor-'
 export const CORES_LAYER_ID = 'indoor-cores-3d'
 const layerId = (level: number) => `${LAYER_PREFIX}${level}`
 
-const SLAB_DEPTH = 0.35
+const SLAB_DEPTH = 0.45
 const WALL_HEIGHT = 1.3
 const WALL_THICKNESS = 0.18
 const STEPS_PER_FLIGHT = 10
@@ -126,22 +126,22 @@ export function shaftRectResolver(graph: NavGraph | null, areas: IndoorArea[]) {
 function palette(dark: boolean) {
   return dark
     ? {
-        base: '#1E222D',
-        slab: '#2B303C',
+        base: '#1E222B',
+        slab: '#3A4354',
         slabFocused: '#2563EB',
-        slabDimmed: '#232833',
-        wall: '#3B4150',
+        slabDimmed: '#29303E',
+        wall: '#64748B',
         wallFocused: '#60A5FA',
-        step: '#4A5163',
+        step: '#5B6478',
       }
     : {
-        base: '#FAF8F5',
-        slab: '#E4DDD0',
-        slabFocused: '#2563EB',
-        slabDimmed: '#EDE8DF',
-        wall: '#D2CABB',
-        wallFocused: '#3B82F6',
-        step: '#BBB2A2',
+        base: '#F7ECE2',
+        slab: '#FFFFFF',
+        slabFocused: '#3B82F6',
+        slabDimmed: '#E2E6EC',
+        wall: '#94A3B8',
+        wallFocused: '#2563EB',
+        step: '#94A3B8',
       }
 }
 
@@ -171,15 +171,17 @@ export function buildFloorPrisms({
       fallbackStep: FLOOR_HEIGHT_M,
       liftM,
       slabThickness: SLAB_DEPTH,
-      slabAboveSurface: false,
+      // Piso 1 siempre se levanta de 0 a SLAB_DEPTH: así edificios de 1 piso
+      // (como Núcleo de Astronomía o Cofradía) tienen volumen 3D real.
+      slabAboveSurface: true,
     })
     const lowest = Math.min(...elevations.filter((e) => e.visible).map((e) => levelIndex(e.level)))
     const slabColor = isFocused
-      ? mix(colors.slabFocused, colors.base, dark ? 0.52 : 0.7)
+      ? mix(colors.slabFocused, colors.slab, dark ? 0.32 : 0.45)
       : hasOtherFocus
         ? colors.slabDimmed
         : colors.slab
-    const wallColor = isFocused ? mix(colors.wallFocused, colors.base, 0.55) : colors.wall
+    const wallColor = isFocused ? colors.wallFocused : colors.wall
 
     for (const elev of elevations) {
       if (!elev.visible) continue
@@ -212,14 +214,17 @@ export function buildFloorPrisms({
 
       for (const area of floorAreas) {
         const style = getAreaStyle(area.kind)
+        const isUndefined = area.name.trim() === '' || area.name === UNDEFINED_ROOM
         const areaProps: Record<string, string | number> = { ...props, areaId: area.id }
-        const areaFill = isFocused
-          ? mix(style.color, FOCUSED_BLUE, dark ? 0.25 : 0.12)
-          : mix(style.color, colors.base, dark ? 0.82 : 0.86)
+        const areaFill = isUndefined
+          ? mix(colors.wall, colors.slab, dark ? 0.65 : 0.78)
+          : isFocused
+            ? mix(style.color, FOCUSED_BLUE, dark ? 0.28 : 0.16)
+            : mix(style.color, colors.slab, dark ? 0.75 : 0.8)
         prisms.push({
           rings: [area.ring],
           base: z,
-          height: z + 0.05,
+          height: z + 0.06,
           color: areaFill,
           props: areaProps,
         })
@@ -230,7 +235,7 @@ export function buildFloorPrisms({
           if (ring) {
             prisms.push({
               rings: [ring],
-              base: z + 0.05,
+              base: z + 0.06,
               height: z + Math.min(WALL_HEIGHT, elev.step * 0.7),
               color: wallColor,
               props: areaProps,
@@ -314,7 +319,7 @@ export function buildCoreFeatures(params: {
           fallbackStep: FLOOR_HEIGHT_M,
           liftM,
           slabThickness: SLAB_DEPTH,
-          slabAboveSurface: false,
+          slabAboveSurface: true,
         }).filter((e) => e.visible)
       : []
 
@@ -416,7 +421,7 @@ export function buildCoreFeatures(params: {
         fallbackStep: step,
         liftM,
         slabThickness: SLAB_DEPTH,
-        slabAboveSurface: false,
+        slabAboveSurface: true,
       }).find((e) => e.level === floor && e.visible)
       return elev?.top
     },
