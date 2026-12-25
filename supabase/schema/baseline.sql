@@ -306,8 +306,15 @@ create table if not exists public.pins (
   lat                   double precision  not null,
   lng                   double precision  not null,
   -- floor NO se deduce del punto: desde arriba, el piso 1 y el 3 son el mismo
-  -- sitio. Lo elige quien publica. building_id y area_id sí se deducen.
+  -- sitio. Lo elige quien publica. floor_to permite rangos multipiso (p. ej.
+  -- Casino Biblioteca en -2 y -1, o ascensores de S1 a 5). building_id y
+  -- area_id sí se deducen.
   floor                 integer,
+  floor_to              integer,
+  constraint pins_floor_range_valid check (
+    floor_to is null
+    or (floor is not null and floor <> 0 and floor_to <> 0 and floor_to > floor)
+  ),
   building_id           text              references public.buildings(id) on delete set null,
   area_id               uuid              references public.areas(id) on delete set null,
   -- Código de sala de la universidad (E441.1.S101, SMV-03). Texto libre: no
@@ -839,7 +846,8 @@ begin
     new.reports := old.reports;
     new.building_id := old.building_id;
 
-    if new.floor is distinct from old.floor then
+    if new.floor is distinct from old.floor
+       or new.floor_to is distinct from old.floor_to then
       new.area_id := null;
     else
       new.area_id := old.area_id;
@@ -955,49 +963,62 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $fn$
+declare
+  v_tmp   integer;
+  v_level integer;
 begin
-  -- Sin planta no hay nada que validar: es un pin de exterior.
+  -- Sin planta principal, es exterior: limpia cualquier `floor_to` residual.
   if new.floor is null then
+    new.floor_to := null;
     return new;
   end if;
 
   -- El 0 no existe: la baja es el 1 y el primer subterráneo el -1.
-  if new.floor = 0 then
+  if new.floor = 0 or new.floor_to = 0 then
     raise exception 'La planta 0 no existe: usa 1 para la planta baja y -1 para el subterráneo.';
   end if;
 
-  -- Dentro de un edificio, la planta tiene que estar declarada en ESE edificio.
-  if new.building_id is not null then
-    if not exists (
-      select 1
-      from public.building_floors
-      where building_id = new.building_id
-        and level = new.floor
-    ) then
-      raise exception 'INVALID_FLOOR_FOR_BUILDING';
+  -- Normaliza el rango: mismo piso se colapsa a null y extremos invertidos se
+  -- ordenan de menor a mayor (`floor < floor_to`).
+  if new.floor_to is not null then
+    if new.floor_to = new.floor then
+      new.floor_to := null;
+    elsif new.floor_to < new.floor then
+      v_tmp := new.floor;
+      new.floor := new.floor_to;
+      new.floor_to := v_tmp;
     end if;
-
-    return new;
   end if;
 
-  -- Con planta y sin edificio —mapeo a medias, o el punto cae en el patio— se
-  -- exige que el nivel exista en ALGÚN edificio de la facultad. Es el mismo
-  -- criterio con el que el selector decide qué chips pintar.
-  if new.faculty_id is not null
-     and exists (select 1 from public.buildings where faculty_id = new.faculty_id)
-     and not exists (
-       select 1
-       from public.building_floors f
-       join public.buildings b on b.id = f.building_id
-       where b.faculty_id = new.faculty_id
-         and f.level = new.floor
-     ) then
-    raise exception 'FLOOR_NOT_IN_FACULTY';
-  end if;
+  -- Valida ambos extremos (`floor` y, si aplica, `floor_to`).
+  foreach v_level in array (
+    case
+      when new.floor_to is null then array[new.floor]
+      else array[new.floor, new.floor_to]
+    end
+  ) loop
+    if new.building_id is not null then
+      if not exists (
+        select 1
+        from public.building_floors
+        where building_id = new.building_id
+          and level = v_level
+      ) then
+        raise exception 'INVALID_FLOOR_FOR_BUILDING';
+      end if;
+    elsif new.faculty_id is not null
+       and exists (select 1 from public.buildings where faculty_id = new.faculty_id)
+       and not exists (
+         select 1
+         from public.building_floors f
+         join public.buildings b on b.id = f.building_id
+         where b.faculty_id = new.faculty_id
+           and f.level = v_level
+       ) then
+      raise exception 'FLOOR_NOT_IN_FACULTY';
+    end if;
+  end loop;
 
-  -- Facultad sin edificios mapeados, o pin sin facultad: no hay contra qué
-  -- comprobar y no se rechaza. Exigir mapeo para poder decir "piso 2" apagaría
-  -- la planta en todo el campus que aún no se ha trazado, que es casi todo.
   return new;
 end;
 $fn$;
@@ -1091,11 +1112,15 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $fn$
+declare
+  v_new_lo integer;
+  v_new_hi integer;
 begin
   if tg_op = 'UPDATE'
     and new.lat is not distinct from old.lat
     and new.lng is not distinct from old.lng
-    and new.floor is not distinct from old.floor then
+    and new.floor is not distinct from old.floor
+    and new.floor_to is not distinct from old.floor_to then
     return new;
   end if;
 
@@ -1103,11 +1128,14 @@ begin
     return new;
   end if;
 
-  -- La cerradura incluye la planta: dos pines del mismo punto en pisos
-  -- distintos no compiten y no tienen por qué serializarse entre sí.
   perform pg_advisory_xact_lock(
-    hashtext(new.lat::text || ':' || new.lng::text || ':' || coalesce(new.floor, 0)::text)
+    hashtext(new.lat::text || ':' || new.lng::text)
   );
+
+  if new.floor is not null then
+    v_new_lo := least(new.floor, coalesce(new.floor_to, new.floor));
+    v_new_hi := greatest(new.floor, coalesce(new.floor_to, new.floor));
+  end if;
 
   if exists (
     select 1
@@ -1115,9 +1143,15 @@ begin
     where existing.id is distinct from new.id
       and existing.lat = new.lat
       and existing.lng = new.lng
-      -- Una impresora en el piso 2 y otra en el 3 de la misma esquina son dos
-      -- cosas distintas, no un duplicado.
-      and existing.floor is not distinct from new.floor
+      and (
+        (existing.floor is null and new.floor is null)
+        or (
+          existing.floor is not null
+          and new.floor is not null
+          and least(existing.floor, coalesce(existing.floor_to, existing.floor)) <= v_new_hi
+          and greatest(existing.floor, coalesce(existing.floor_to, existing.floor)) >= v_new_lo
+        )
+      )
       and (
         existing.is_permanent
         or existing.expires_at is null
@@ -1166,7 +1200,8 @@ create or replace function public.create_pin_with_daily_limit(
   p_floor                integer default null,
   p_building_id          text    default null,
   p_area_id              uuid    default null,
-  p_room_code            text    default null
+  p_room_code            text    default null,
+  p_floor_to             integer default null
 )
 returns setof public.pins
 language plpgsql
@@ -1258,7 +1293,7 @@ begin
   insert into public.pins (
     type, title, description, category_id, faculty_id, lat, lng, creator_id,
     is_permanent, expires_at, starts_at, ends_at, is_official, official_entity_name,
-    floor, building_id, area_id, room_code
+    floor, floor_to, building_id, area_id, room_code
   ) values (
     p_type,
     p_title,
@@ -1275,6 +1310,7 @@ begin
     coalesce(p_is_official, false),
     case when coalesce(p_is_official, false) then p_official_entity_name else null end,
     p_floor,
+    p_floor_to,
     p_building_id,
     p_area_id,
     nullif(trim(p_room_code), '')
@@ -3659,7 +3695,7 @@ create trigger trg_prevent_occupied_pin_location_insert
 
 drop trigger if exists trg_prevent_occupied_pin_location_update on public.pins;
 create trigger trg_prevent_occupied_pin_location_update
-  before update of lat, lng, floor on public.pins
+  before update of lat, lng, floor, floor_to on public.pins
   for each row execute function public.prevent_occupied_pin_location();
 
 drop trigger if exists trg_protect_pin_sensitive_fields on public.pins;
@@ -3679,7 +3715,7 @@ create trigger trg_protect_pin_vote_counters
 -- escrito. `trg_validate_...` ordena después de `trg_protect_...` por la v.
 drop trigger if exists trg_validate_pin_floor on public.pins;
 create trigger trg_validate_pin_floor
-  before insert or update of floor, building_id, faculty_id on public.pins
+  before insert or update of floor, floor_to, building_id, faculty_id on public.pins
   for each row execute function public.validate_pin_floor();
 
 drop trigger if exists on_pin_badge on public.pins;
@@ -3814,7 +3850,8 @@ begin
   fields := array_remove(array[
     case when old.title is distinct from new.title then 'nombre' end,
     case when old.description is distinct from new.description then 'descripción' end,
-    case when old.floor is distinct from new.floor then 'piso' end,
+    case when old.floor is distinct from new.floor
+           or old.floor_to is distinct from new.floor_to then 'piso' end,
     case when old.room_code is distinct from new.room_code then 'código' end
   ], null);
   if cardinality(fields) = 0 then return new; end if;
@@ -3838,7 +3875,7 @@ $fn$;
 revoke execute on function public.notify_verified_place_edit() from public, anon, authenticated;
 drop trigger if exists on_verified_place_edit on public.pins;
 create trigger on_verified_place_edit
-  after update of title, description, floor, room_code on public.pins
+  after update of title, description, floor, floor_to, room_code on public.pins
   for each row execute function public.notify_verified_place_edit();
 
 drop trigger if exists on_pin_verified_notification on public.pins;
@@ -4439,7 +4476,7 @@ grant execute on function public.prevent_occupied_pin_location() to anon, authen
 grant execute on function public.validate_rsvp_targets_event() to anon, authenticated, service_role;
 grant execute on function public.create_pin_with_daily_limit(
   public.pin_type, text, text, text, text, double precision, double precision,
-  boolean, text, timestamptz, timestamptz, timestamptz, integer, text, uuid, text
+  boolean, text, timestamptz, timestamptz, timestamptz, integer, text, uuid, text, integer
 ) to authenticated, service_role;
 
 -- Solo con sesión iniciada.

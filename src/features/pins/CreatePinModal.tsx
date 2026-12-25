@@ -20,6 +20,7 @@ import { validatePhoto, MAX_PHOTOS_PER_PIN } from './photos'
 import { nextDailyPinReset } from '@/shared/utils/rateLimit'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { floorRejectionKey } from '@/shared/utils/floorValidation'
+import { normalizeFloorRange } from '@/shared/utils/floorVisibility'
 import { Button, IconButton } from '@/shared/ui/Button'
 
 const MAX_DESCRIPTION = 1500
@@ -38,6 +39,7 @@ interface PinFormValues {
   // La planta la elige la persona: no se puede deducir del punto, porque desde
   // arriba el piso 1 y el 3 son el mismo sitio.
   floor: number | null
+  floorTo: number | null
   roomCode: string
   isOfficial: boolean
   startsAt: string
@@ -61,6 +63,7 @@ const emptyValues = (categoryId: string | null): PinFormValues => ({
   categoryId,
   facultyId: null,
   floor: null,
+  floorTo: null,
   roomCode: '',
   isOfficial: false,
   startsAt: '',
@@ -211,6 +214,7 @@ export function CreatePinModal() {
           startsAt: editingPin.starts_at ? toLocalDatetimeString(editingPin.starts_at) : '',
           endsAt: editingPin.ends_at ? toLocalDatetimeString(editingPin.ends_at) : '',
           floor: editingPin.floor,
+          floorTo: editingPin.floor_to ?? null,
           roomCode: editingPin.room_code ?? '',
         })
       } else {
@@ -300,7 +304,14 @@ export function CreatePinModal() {
       const isEvent = values.type === 'event'
       const scheduleDrafts = isEvent ? draftsFromRows(scheduleRows) : []
 
+      const supportsRange = values.type === 'place' || values.type === 'event'
+      const normalizedRange = normalizeFloorRange(
+        values.floor ?? null,
+        supportsRange ? (values.floorTo ?? null) : null,
+      )
+
       if (editingPin) {
+        const prevFloorTo = editingPin.floor_to ?? null
         await updatePin(
           editingPin.id,
           {
@@ -313,7 +324,10 @@ export function CreatePinModal() {
             officialEntityName,
             startsAt: startsAtIso,
             endsAt: endsAtIso,
-            floor: values.floor ?? null,
+            floor: normalizedRange.floor,
+            ...(normalizedRange.floorTo !== prevFloorTo
+              ? { floorTo: normalizedRange.floorTo }
+              : {}),
             roomCode: values.roomCode?.trim() || null,
             userId: user?.id,
           },
@@ -344,7 +358,8 @@ export function CreatePinModal() {
           officialEntityName,
           startsAt: startsAtIso,
           endsAt: endsAtIso,
-          floor: values.floor ?? null,
+          floor: normalizedRange.floor,
+          floorTo: normalizedRange.floorTo,
           roomCode: values.roomCode?.trim() || null,
         },
         photos,
@@ -905,16 +920,22 @@ export function CreatePinModal() {
               />
             )}
 
-            {/* Planta y código de sala */}
+            {/* Planta (y rango multipiso) + código de sala */}
             {indoorPoint && (
               <IndoorFields
                 lat={indoorPoint.lat}
                 lng={indoorPoint.lng}
                 floor={values.floor}
+                floorTo={values.floorTo}
                 roomCode={values.roomCode}
                 isRoom={values.categoryId === 'sala'}
+                allowMultiFloor={values.type === 'place' || values.type === 'event'}
                 autoSelectFloor={!editingPin}
-                onFloorChange={(value) => setField('floor', value)}
+                onFloorChange={(value) => {
+                  setField('floor', value)
+                  if (value === null || value === values.floorTo) setField('floorTo', null)
+                }}
+                onFloorToChange={(value) => setField('floorTo', value)}
                 onRoomCodeChange={(value) => setField('roomCode', value)}
               />
             )}

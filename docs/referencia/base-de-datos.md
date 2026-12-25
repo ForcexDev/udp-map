@@ -152,9 +152,11 @@ anon y SELECT, UPDATE y DELETE para authenticated, sujetos a RLS. Un evento sin 
 conserva TTL distintos, incluidos `sala` y `computacion` (720 horas) y
 `sala-libre` (6 horas).
 
-`prevent_occupied_pin_location` serializa altas con advisory lock y compara
-`lat`, `lng` y `floor` con igualdad que trata NULL como NULL. Un pin vencido
-no reserva el lugar y distintas plantas pueden compartir el punto. El helper
+`prevent_occupied_pin_location` serializa altas con advisory lock por
+coordenada (`lat:lng`) y comprueba solape de plantas (NULL con NULL para
+exterior, o intersección del intervalo `[floor, floor_to]` en pines
+interiores; migración `20261225000200_pin_floor_range`). Un pin vencido
+no reserva el lugar y plantas sin solape pueden compartir el punto. El helper
 cliente anticipa el rechazo; no sustituye el control SQL. El trigger ejecuta
 como DEFINER para comprobar también pines que una RLS futura oculte al actor;
 su dueño debe poder leerlos pese a RLS. En producción se confirmó el 5 de
@@ -181,8 +183,8 @@ de la RPC de voto. La categoría de un permanente no puede cambiarse y, en un
 permitida (como `entrada`).
 Un autor de evento puede cambiar `ends_at` y `expires_at` juntos bajo las
 condiciones de la función; no vaciar la fecha para volverlo eterno.
-`floor` y `room_code` son editables: cambiar la planta libera `area_id`,
-no acepta una nueva asociación arbitraria del cliente.
+`floor`, `floor_to` y `room_code` son editables: cambiar la planta o su rango
+libera `area_id`, no acepta una nueva asociación arbitraria del cliente.
 
 La interfaz esconde vencidos antes de la purga. `expire-pins` borra periódicamente
 los no permanentes vencidos; la expiración no es una Edge Function.
@@ -216,14 +218,20 @@ políticas siguen impidiendo el UPDATE anónimo ordinario.
 Los BEFORE se ordenan por nombre: autorizar antes de comprobar ocupación,
 proteger campos y validar planta evita responder «ocupado» a quien ni siquiera
 puede mover. `validate_pin_floor` valida también operaciones de servicio;
-el permiso de mantenimiento no vuelve válida una planta inexistente.
+el permiso de mantenimiento no vuelve válida una planta inexistente. Desde
+`20261225000200_pin_floor_range`, `pins.floor_to` admite pines multipiso
+(p. ej. casinos de dos niveles, ascensores o escaleras) con restricción
+`pins_floor_range_valid`:
 
-- `floor IS NULL` es exterior y no necesita validación de nivel.
-- Con edificio, este debe pertenecer a la facultad indicada y tener la planta.
-- Sin edificio, si la facultad tiene edificios, la planta debe existir en
+- `floor IS NULL` es exterior, limpia `floor_to` a NULL y no necesita validación.
+- Ningún extremo puede ser `0`; si `floor_to = floor` se colapsa a NULL y si
+  llegan invertidos se normalizan (`floor < floor_to`).
+- Con edificio, este debe tener declarados ambos extremos (`floor` y `floor_to`).
+- Sin edificio, si la facultad tiene edificios, ambos extremos deben existir en
   alguno de ellos.
 - Si no hay facultad o aún no hay edificios, la regla admite el contexto sin
   exigir un trazado inexistente.
+- `create_pin_with_daily_limit` acepta `p_floor_to integer default null`.
 
 El helper cliente es un anticipo: permite casos de snapshot incompleto que SQL
 puede rechazar, como un edificio desconocido en la caché. No lo describas como
@@ -453,8 +461,9 @@ Desde `20261224030000_verified_place_review`, la política de borrado directo
 del autor exige que el pin no sea permanente. El equipo conserva su facultad
 de moderar. El autor estudiante edita nombre, descripción, piso y código sin
 perder la autoría ni la verificación. Se protege la facultad de un permanente.
-El trigger `on_verified_place_edit` compara los cuatro campos y agrupa el último
-aviso por lugar y administrador. Una edición posterior vuelve a marcarlo sin leer.
+El trigger `on_verified_place_edit` compara esos campos (`title`, `description`,
+`floor`, `floor_to` y `room_code`) y agrupa el último aviso por lugar y
+administrador. Una edición posterior vuelve a marcarlo sin leer.
 Las fotos se gestionan por separado y no disparan este aviso.
 
 La excepción `owner_removal` solo admite un lugar permanente propio, y

@@ -35,6 +35,7 @@ function seedRoomPin(overrides: Record<string, unknown> = {}) {
     lat: -33.4527,
     lng: -70.6611,
     floor: 2,
+    floor_to: null,
     building_id: 'ingenieria-v432',
     area_id: 'area-piso-2',
     room_code: 'V432.2.211',
@@ -98,5 +99,33 @@ describe('updatePin — planta y código de sala', () => {
     expect(pin().floor).toBe(2)
     expect(pin().area_id).toBe('area-piso-2')
     expect(pin().room_code).toBe('V432.2.211')
+  })
+
+  it('guarda rango multipiso normalizado y suelta el área si cambia floorTo', async () => {
+    // Extremos invertidos (3 y 2) se normalizan a floor=2, floor_to=3.
+    await updatePin(PIN_ID, { floor: 3, floorTo: 2 })
+
+    expect(pin().floor).toBe(2)
+    expect(pin().floor_to).toBe(3)
+    expect(pin().area_id).toBeNull()
+  })
+
+  it('rechaza ampliar un rango multipiso si pisa la planta de otro pin en el mismo punto', async () => {
+    demoDb.pins.push({ ...pin(), id: 'test-vecino-p4', floor: 4, floor_to: null } as never)
+
+    await expect(updatePin(PIN_ID, { floor: 2, floorTo: 5 })).rejects.toThrow(
+      'PIN_LOCATION_OCCUPIED',
+    )
+    expect(pin().floor).toBe(2)
+    expect(pin().floor_to ?? null).toBeNull()
+  })
+
+  it('colapsa floorTo igual a floor a un solo piso', async () => {
+    seedRoomPin({ floor: 2, floor_to: 4 })
+    await updatePin(PIN_ID, { floor: 2, floorTo: 2 })
+
+    expect(pin().floor).toBe(2)
+    expect(pin().floor_to).toBeNull()
+    expect(pin().area_id).toBeNull()
   })
 })

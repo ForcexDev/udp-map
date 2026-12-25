@@ -68,6 +68,8 @@ export interface Pin {
   lng: number
   /** Lo elige quien publica: desde arriba, el piso 1 y el 3 son el mismo punto. */
   floor: number | null
+  /** Extremo superior opcional para pines multipiso (p. ej. casino -2 a -1, ascensor S1 a 5). */
+  floor_to?: number | null
   /** Se deduce del punto al crear y al mover. */
   building_id: string | null
   area_id: string | null

@@ -64,4 +64,16 @@ describe('ocupación de coordenadas de pines', () => {
       true,
     )
   })
+
+  it('detecta solape con pines multipiso y permite rangos disjuntos en la misma coordenada', () => {
+    const casinoSub = [location({ floor: -2, floor_to: -1 })]
+    // Choca con cualquier planta incluida en el rango o con otro rango que se cruce
+    expect(isPinLocationOccupied(casinoSub, LAT, LNG, -2, undefined, NOW)).toBe(true)
+    expect(isPinLocationOccupied(casinoSub, LAT, LNG, -1, undefined, NOW)).toBe(true)
+    expect(isPinLocationOccupied(casinoSub, LAT, LNG, -1, undefined, NOW, 2)).toBe(true)
+    // No choca con plantas fuera del rango ni con exterior
+    expect(isPinLocationOccupied(casinoSub, LAT, LNG, 1, undefined, NOW)).toBe(false)
+    expect(isPinLocationOccupied(casinoSub, LAT, LNG, 1, undefined, NOW, 3)).toBe(false)
+    expect(isPinLocationOccupied(casinoSub, LAT, LNG, null, undefined, NOW)).toBe(false)
+  })
 })

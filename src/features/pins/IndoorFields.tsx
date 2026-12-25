@@ -1,8 +1,9 @@
 import { useTranslation } from 'react-i18next'
 import { useCallback, useEffect, useId, useRef, useState } from 'react'
-import { Building2, ChevronLeft, ChevronRight, Layers } from 'lucide-react'
+import { Building2, ChevronLeft, ChevronRight, Layers, Plus, X } from 'lucide-react'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { facultyIdAt } from '@/shared/data/facultyStore'
+import { formatFloorRange } from '@/shared/utils/floorVisibility'
 import { floorFromRoomCode } from '@/shared/utils/roomCode'
 import { floorName } from '@/features/mapping/areaStyles'
 import {
@@ -31,14 +32,19 @@ interface IndoorFieldsProps {
   lat: number
   lng: number
   floor: number | null
+  /** Extremo superior opcional para pines multipiso (ej. Casino en -2 y -1). */
+  floorTo?: number | null
   roomCode: string
   isRoom: boolean
+  /** Habilita el selector opcional de segundo piso (lugares y eventos). */
+  allowMultiFloor?: boolean
   /**
    * Preseleccionar la planta que se estaba mirando en el mapa. Solo al CREAR:
    * al editar manda lo que el pin ya tiene guardado, incluido el null.
    */
   autoSelectFloor?: boolean
   onFloorChange: (floor: number | null) => void
+  onFloorToChange?: (floorTo: number | null) => void
   onRoomCodeChange: (code: string) => void
 }
 
@@ -56,16 +62,25 @@ export function IndoorFields({
   lat,
   lng,
   floor,
+  floorTo = null,
   roomCode,
   isRoom,
+  allowMultiFloor = false,
   autoSelectFloor = false,
   onFloorChange,
+  onFloorToChange,
   onRoomCodeChange,
 }: IndoorFieldsProps) {
   const { t } = useTranslation()
   const roomId = useId()
   const { mapping } = useMapping()
   const activeFloor = useUIStore((s) => s.activeFloor)
+  const [rangeOpen, setRangeOpen] = useState(floorTo !== null)
+
+  useEffect(() => {
+    if (floorTo !== null) setRangeOpen(true)
+    else if (floor === null) setRangeOpen(false)
+  }, [floor, floorTo])
 
   const facultyId = facultyIdAt(lat, lng)
   const building = buildingAt(mapping.buildings, lng, lat)
@@ -156,6 +171,13 @@ export function IndoorFields({
   }
 
   const breadcrumb = [building?.short_name || building?.name, area?.name].filter(Boolean)
+  const floorRangeSummary = formatFloorRange(floor, floorTo, (lvl) =>
+    floorName(lvl, levels.find((l) => l.level === lvl)?.label ?? null),
+  )
+  const canPickRange = Boolean(
+    allowMultiFloor && onFloorToChange && floor !== null && levels.length >= 2,
+  )
+  const rangeCandidates = levels.filter((l) => l.level !== floor)
 
   // Sin plantas cargadas: explicar por qué no aparece el selector en lugar de desaparecer.
   if (levels.length === 0 && !isRoom) {
@@ -195,7 +217,10 @@ export function IndoorFields({
                   else chipRefs.current.delete('exterior')
                 }}
                 type="button"
-                onClick={() => onFloorChange(null)}
+                onClick={() => {
+                  onFloorChange(null)
+                  onFloorToChange?.(null)
+                }}
                 aria-pressed={floor === null}
                 className={`${CHIP_BASE} ${floor === null ? CHIP_EXTERIOR_ON : CHIP_OFF}`}
               >
@@ -212,7 +237,10 @@ export function IndoorFields({
                       else chipRefs.current.delete(key)
                     }}
                     type="button"
-                    onClick={() => onFloorChange(l.level)}
+                    onClick={() => {
+                      onFloorChange(l.level)
+                      if (floorTo === l.level) onFloorToChange?.(null)
+                    }}
                     aria-pressed={isActive}
                     className={`${CHIP_BASE} ${isActive ? CHIP_FLOOR_ON : CHIP_OFF}`}
                   >
@@ -240,6 +268,63 @@ export function IndoorFields({
               'Exterior es para lo que está al aire libre: el patio, la entrada, la calle.',
             )}
           </p>
+
+          {/* Rango multipiso opcional (casinos de 2 niveles, ascensores, escaleras, auditorios) */}
+          {canPickRange && (
+            <div className="pt-1">
+              {!rangeOpen ? (
+                <button
+                  type="button"
+                  onClick={() => setRangeOpen(true)}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-dashed border-[#D8D0C0] bg-card/70 px-3 py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:border-stone-400 hover:text-stone-900 dark:border-white/15 dark:text-stone-400 dark:hover:text-stone-100"
+                >
+                  <Plus size={13} strokeWidth={2.4} aria-hidden />
+                  {t('indoor.multiFloorAdd', 'Ocupa más de un piso')}
+                </button>
+              ) : (
+                <div className="space-y-2 rounded-2xl border border-[#E6E0D5] bg-card p-3 dark:border-white/[0.07]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-stone-700 dark:text-stone-200">
+                      {t('indoor.multiFloorUntil', 'Hasta piso')}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRangeOpen(false)
+                        onFloorToChange?.(null)
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded-lg px-2 py-0.5 text-[11px] font-semibold text-stone-500 transition-colors hover:bg-subtle hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+                    >
+                      <X size={12} aria-hidden />
+                      {t('indoor.singleFloor', 'Solo un piso')}
+                    </button>
+                  </div>
+                  <div className="no-scrollbar flex items-center gap-1.5 overflow-x-auto py-0.5">
+                    {rangeCandidates.map((l) => {
+                      const isSelected = floorTo === l.level
+                      return (
+                        <button
+                          key={l.level}
+                          type="button"
+                          onClick={() => onFloorToChange?.(isSelected ? null : l.level)}
+                          aria-pressed={isSelected}
+                          className={`${CHIP_BASE} ${isSelected ? CHIP_FLOOR_ON : CHIP_OFF}`}
+                        >
+                          {floorName(l.level, l.label)}
+                        </button>
+                      )
+                    })}
+                  </div>
+                  <p className="text-[11px] leading-snug text-stone-500 dark:text-stone-400">
+                    {t(
+                      'indoor.multiFloorHint',
+                      'Ideal para casinos de dos niveles, ascensores o escaleras: aparecerá en cada piso del rango sin duplicarse.',
+                    )}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
         </div>
       ) : (
         facultyId && (
@@ -274,10 +359,10 @@ export function IndoorFields({
           <Building2 size={16} className="shrink-0 text-stone-400 dark:text-stone-500" />
           <span className="min-w-0 flex-1 truncate text-xs font-semibold text-stone-700 dark:text-stone-300">
             {breadcrumb.join(' · ')}
-            {floor !== null && (
+            {floorRangeSummary && (
               <span className="ml-1.5 inline-flex items-center gap-1 font-bold tabular-nums text-[#B02330] dark:text-rose-300">
                 <Layers size={12} />
-                {floorName(floor, levels.find((l) => l.level === floor)?.label ?? null)}
+                {floorRangeSummary}
               </span>
             )}
           </span>

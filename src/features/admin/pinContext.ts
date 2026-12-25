@@ -1,5 +1,6 @@
 import type { Pin } from '@/shared/types/database'
 import { categoryById, FACULTIES } from '@/shared/data/campusData'
+import { formatFloorRange } from '@/shared/utils/floorVisibility'
 
 /**
  * Dónde está un pin y de qué es, en una línea.
@@ -24,7 +25,10 @@ export function pinContext(pin: Pin): string {
   if (pin.floor !== null) {
     // -1 es subterráneo, no "piso menos uno". La planta 0 no existe: la baja
     // es el 1 (ver el CHECK de `pins.floor` y `pin.floorZero` en i18n).
-    partes.push(pin.floor < 0 ? `Subterráneo ${Math.abs(pin.floor)}` : `Piso ${pin.floor}`)
+    const floorText = formatFloorRange(pin.floor, pin.floor_to, (level) =>
+      level < 0 ? `Subterráneo ${Math.abs(level)}` : `Piso ${level}`,
+    )
+    if (floorText) partes.push(floorText)
   }
 
   if (pin.room_code) partes.push(pin.room_code)

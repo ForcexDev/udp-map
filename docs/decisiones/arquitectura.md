@@ -231,19 +231,27 @@ en lugar de repartir esta lista en condicionales de UI; aún no existe.
 Las salas de computación de libre acceso pueden no tener código ni horario:
 su título conserva el nombre propio y la categoría no debe exigir inventar uno.
 
-### Un conector vertical, una conversación
+### Un espacio o conector multipiso, una conversación
 
-Está decidido pero no implementado añadir un rango con `floor` y `floor_to`
-para ascensores y escaleras. Duplicar un pin por planta sería legal por punto +
-planta, pero repartiría fotos, avisos y verificaciones de un mismo objeto.
-Un ascensor averiado es un hecho único.
+Implementado mediante el rango continuo `floor` + `floor_to` (rama
+`feat/pin-multipiso`, migración `20261225000200_pin_floor_range.sql`), tanto
+para conectores verticales (ascensores, escaleras) como para lugares o eventos
+de varios niveles (p. ej. un casino en `-2` y `-1` o un auditorio de dos
+plantas). Duplicar un pin por planta repartía fotos, avisos, votos y
+verificaciones de un mismo lugar y generaba marcadores solapados en vista
+«Todo».
 
-El diseño conserva un pin y lo representa en cada nivel del rango.
-No incluye cero; valida ambos extremos contra plantas declaradas y permite
-corregirlos al crear y editar por el camino correspondiente del autor.
-Un rango no representa paradas intermedias omitidas; el plan acepta anotarlas
-en la descripción frente a añadir una lista de paradas para ese caso.
-Hoy solo existe un `floor`: no describas ese rango como conducta actual.
+El modelo conserva un solo pin y lo representa en cada nivel del rango:
+`floor_to` es opcional (`null` para un solo piso), no admite `0`, se normaliza
+ordenando `floor < floor_to` y valida ambos extremos contra las plantas
+declaradas tanto en el cliente como en `validate_pin_floor()`. La ocupación por
+coordenada (`prevent_occupied_pin_location` e `isPinLocationOccupied`) detecta
+solape de intervalos cerrados. En el mapa 2D aparece en todos los pisos que
+cubre y una sola vez en «Todo» con insignia compacta (`S2-1`, `1-5`); en 3D se
+posiciona dinámicamente en la planta activa del rango; y `resolveTarget` enlaza
+cualquier nivel cubierto. Un rango continuo no representa paradas intermedias
+omitidas; ese caso se anota en la descripción frente a añadir una lista de
+paradas.
 
 ### Navegación interior con grafo explícito
 

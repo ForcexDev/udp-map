@@ -14,7 +14,13 @@ import { useNowTick } from '@/shared/lib/useNowTick'
 import { indoor3dFacultyId, useUIStore } from '@/shared/stores/uiStore'
 import { eventPhase } from '@/shared/utils/eventState'
 import { expiryState, FADE_WINDOW_MS } from '@/shared/utils/expiry'
-import { GROUND_LEVEL, pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
+import {
+  GROUND_LEVEL,
+  pinCoversFloor,
+  pinFloorBadge,
+  pinVisibleOnFloor,
+  preferredPinFloor,
+} from '@/shared/utils/floorVisibility'
 import { openRing } from '@/shared/utils/geometry'
 import {
   computeLevelElevations,
@@ -344,10 +350,19 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
         if (expiry.status === 'expired') continue
         if (!pinVisibleOnFloor(pin, interactiveFacultyId, activeFloor)) continue
 
-        const pinLevel = pin.floor ?? GROUND_LEVEL
-        const elev = elevationsOf(buildingId).find((e) => e.level === pinLevel)
-        if (elev && !elev.visible) continue
-        const altitude = (elev ? Math.max(SLAB_DEPTH, elev.top) : SLAB_DEPTH) + 0.35
+        // Para pines multipiso, si hay una planta activa cubierta por su rango
+        // el pin se apoya en esa losa (acompañando también la elevación de
+        // subterráneos); en «Todo» se posa en la losa visible más alta del rango.
+        const bldgElevs = elevationsOf(buildingId)
+        const targetElev =
+          activeFloor !== null && pinCoversFloor(pin, activeFloor)
+            ? bldgElevs.find((e) => e.level === activeFloor)
+            : [...bldgElevs]
+                .reverse()
+                .find((e) => e.visible && pinCoversFloor(pin, e.level)) ??
+              bldgElevs.find((e) => e.level === (preferredPinFloor(pin) ?? GROUND_LEVEL))
+        if (targetElev && !targetElev.visible) continue
+        const altitude = (targetElev ? Math.max(SLAB_DEPTH, targetElev.top) : SLAB_DEPTH) + 0.35
 
         const isRoom = pin.category_id === 'sala' && Boolean(pin.room_code)
         const isEvent = pin.type === 'event'
@@ -373,10 +388,11 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
           .join(' ')
 
         const styleAttr = `--pin-color:${markerColor(pin)};--pin-fade:${isExpiring ? expiry.opacity : 1};--pin-remaining:${remaining}`
-        const badge =
-          !isRoom && pin.floor !== null
-            ? `<span class="pin-marker__floor">${pin.floor < 0 ? `S${Math.abs(pin.floor)}` : pin.floor}</span>`
-            : ''
+        const badgeText = !isRoom ? pinFloorBadge(pin.floor, pin.floor_to) : null
+        const isRangeBadge = pin.floor_to != null && pin.floor_to !== pin.floor
+        const badge = badgeText
+          ? `<span class="pin-marker__floor${isRangeBadge ? ' pin-marker__floor--range' : ''}">${escapeHtml(badgeText)}</span>`
+          : ''
         const inner =
           isRoom && pin.room_code
             ? `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${escapeHtml(shortRoomCode(pin.room_code))}</span>`

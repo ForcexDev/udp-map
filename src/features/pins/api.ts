@@ -14,6 +14,7 @@ import { categoryById, isStudentPlaceCategory } from '@/shared/data/campusData'
 import { facultyIdAt } from '@/shared/data/facultyStore'
 import { indoorLocationAt, mappingSnapshot } from '@/features/mapping/mappingCache'
 import { validatePinFloor } from '@/shared/utils/floorValidation'
+import { normalizeFloorRange } from '@/shared/utils/floorVisibility'
 import type { PinFilters } from '@/shared/stores/filterStore'
 import { compressImage, photoStoragePath } from './photos'
 import {
@@ -52,6 +53,8 @@ interface CreatePinInput {
   endsAt?: string | null
   /** La planta la elige quien publica; edificio y área se deducen del punto. */
   floor?: number | null
+  /** Extremo superior opcional para pines multipiso (p. ej. casino -2 y -1). */
+  floorTo?: number | null
   roomCode?: string | null
 }
 
@@ -183,10 +186,9 @@ export async function createPin(
   // pin cae dentro de un perímetro trazado (hoy solo Ingeniería), se asigna solo.
   const facultyId =
     input.facultyId !== undefined ? input.facultyId : facultyIdAt(input.lat, input.lng)
-  // Edificio y área salen del punto; la planta viene del formulario. Sin la
-  // planta no se puede resolver el área: desde arriba, el piso 1 y el 3 ocupan
-  // el mismo sitio y cualquiera de los dos "contendría" el punto.
-  const floor = input.floor ?? null
+  // Edificio y área salen del punto; la planta (y opcionalmente su rango) viene
+  // del formulario. Sin la planta no se puede resolver el área.
+  const { floor, floorTo } = normalizeFloorRange(input.floor ?? null, input.floorTo ?? null)
   const indoor = indoorLocationAt(input.lat, input.lng, floor)
 
   if (!supabase) {
@@ -203,7 +205,7 @@ export async function createPin(
     if (hasDailyLimit && hasReachedDailyPinLimit(demoPinCreationEvents, input.userId)) {
       throw new Error('DAILY_PIN_LIMIT_REACHED')
     }
-    if (isPinLocationOccupied(demoDb.pins, input.lat, input.lng, floor)) {
+    if (isPinLocationOccupied(demoDb.pins, input.lat, input.lng, floor, null, Date.now(), floorTo)) {
       throw new Error('PIN_LOCATION_OCCUPIED')
     }
     // Lo que en la base hace trg_validate_pin_floor. Aquí no hay servidor que
@@ -211,6 +213,7 @@ export async function createPin(
     // rechaza.
     const rejection = validatePinFloor(mappingSnapshot(), {
       floor,
+      floorTo,
       buildingId: indoor.buildingId,
       facultyId,
     })
@@ -226,6 +229,7 @@ export async function createPin(
       lat: input.lat,
       lng: input.lng,
       floor,
+      floor_to: floorTo,
       building_id: indoor.buildingId,
       area_id: indoor.areaId,
       room_code: input.roomCode ?? null,
@@ -269,6 +273,9 @@ export async function createPin(
       p_building_id: indoor.buildingId,
       p_area_id: indoor.areaId,
       p_room_code: input.roomCode ?? null,
+      // Solo se envía `p_floor_to` cuando hay rango: así pines de una sola
+      // planta siguen funcionando incluso antes de aplicar la migración SQL.
+      ...(floorTo !== null ? { p_floor_to: floorTo } : {}),
     })
     .select()
     .single()
@@ -414,25 +421,43 @@ export async function updatePin(
       }
 
       pin.type = nextType
-      // La planta y el código los elige el autor, verificado el pin o no:
-      // corregir en qué piso está una sala es justo la edición que hace falta.
-      if (input.floor !== undefined && input.floor !== pin.floor) {
-        // Mismo criterio que el trigger de la base: la cerradura de ubicación
-        // única incluye la planta, así que cambiar de piso puede chocar.
-        if (isPinLocationOccupied(demoDb.pins, pin.lat, pin.lng, input.floor, pin.id)) {
-          throw new Error('PIN_LOCATION_OCCUPIED')
+      // La planta (y su rango multipiso) y el código los elige el autor,
+      // verificado el pin o no: corregir en qué piso(s) está un lugar es justo
+      // la edición que hace falta.
+      if (input.floor !== undefined || input.floorTo !== undefined) {
+        const rawFloor = input.floor !== undefined ? input.floor : pin.floor
+        const rawFloorTo = input.floorTo !== undefined ? input.floorTo : (pin.floor_to ?? null)
+        const nextRange = normalizeFloorRange(rawFloor, rawFloorTo)
+        const floorChanged =
+          nextRange.floor !== pin.floor || nextRange.floorTo !== (pin.floor_to ?? null)
+        if (floorChanged) {
+          // Mismo criterio que el trigger de la base: la cerradura de ubicación
+          // única incluye el rango de plantas, así que cambiarlo puede chocar.
+          if (
+            isPinLocationOccupied(
+              demoDb.pins,
+              pin.lat,
+              pin.lng,
+              nextRange.floor,
+              pin.id,
+              Date.now(),
+              nextRange.floorTo,
+            )
+          ) {
+            throw new Error('PIN_LOCATION_OCCUPIED')
+          }
+          const rejection = validatePinFloor(mappingSnapshot(), {
+            floor: nextRange.floor,
+            floorTo: nextRange.floorTo,
+            buildingId: pin.building_id,
+            facultyId: input.facultyId !== undefined ? input.facultyId : pin.faculty_id,
+          })
+          if (rejection) throw new Error(rejection)
+          // El área colgaba de la planta vieja; en la nueva ya no vale.
+          pin.area_id = null
+          pin.floor = nextRange.floor
+          pin.floor_to = nextRange.floorTo
         }
-        // El trigger de la base valida también en el UPDATE, porque `floor` es
-        // de los campos que el autor escribe directo. El demo hace lo mismo.
-        const rejection = validatePinFloor(mappingSnapshot(), {
-          floor: input.floor,
-          buildingId: pin.building_id,
-          facultyId: input.facultyId !== undefined ? input.facultyId : pin.faculty_id,
-        })
-        if (rejection) throw new Error(rejection)
-        // El área colgaba de la planta vieja; en la nueva ya no vale.
-        pin.area_id = null
-        pin.floor = input.floor
       }
       if (input.title !== undefined) pin.title = input.title
       if (input.description !== undefined) pin.description = input.description
@@ -462,6 +487,11 @@ export async function updatePin(
   // escribir directamente: protect_pin_sensitive_fields protege building_id y
   // area_id —que se deducen del punto— pero deja estos dos, que son decisiones
   // de quien publica. Del area_id al cambiar de planta se encarga el trigger.
+  const normalizedUpdateRange =
+    input.floor !== undefined || input.floorTo !== undefined
+      ? normalizeFloorRange(input.floor ?? null, input.floorTo ?? null)
+      : null
+
   const { error } = await supabase
     .from('pins')
     .update({
@@ -472,7 +502,12 @@ export async function updatePin(
       type: input.type,
       starts_at: input.startsAt,
       ends_at: input.endsAt,
-      ...(input.floor !== undefined ? { floor: input.floor } : {}),
+      ...(input.floor !== undefined
+        ? { floor: normalizedUpdateRange ? normalizedUpdateRange.floor : input.floor }
+        : {}),
+      ...(input.floorTo !== undefined
+        ? { floor_to: normalizedUpdateRange ? normalizedUpdateRange.floorTo : input.floorTo }
+        : {}),
       ...(input.roomCode !== undefined ? { room_code: input.roomCode } : {}),
       ...(input.type === 'event' && input.endsAt !== undefined ? { expires_at: input.endsAt } : {}),
       ...(input.isOfficial !== undefined ? { is_official: input.isOfficial } : {}),
@@ -636,7 +671,17 @@ export async function updatePinLocation(pinId: string, lat: number, lng: number)
       }
       const isModerator = can(useAuthStore.getState().role, 'pin.moderate')
       if (pin.is_permanent && !isModerator) return // Protected fields
-      if (isPinLocationOccupied(demoDb.pins, lat, lng, pin.floor, pinId)) {
+      if (
+        isPinLocationOccupied(
+          demoDb.pins,
+          lat,
+          lng,
+          pin.floor,
+          pinId,
+          Date.now(),
+          pin.floor_to ?? null,
+        )
+      ) {
         throw new Error('PIN_LOCATION_OCCUPIED')
       }
       const indoor = indoorLocationAt(lat, lng, pin.floor)

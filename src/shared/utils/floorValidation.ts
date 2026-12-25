@@ -12,6 +12,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 import type { Building, BuildingFloor } from '@/shared/types/database'
+import { normalizeFloorRange } from './floorVisibility'
 
 /** `null` significa que la planta vale. El resto son los mismos códigos que
  *  levanta la base, para que el toast sea uno solo en los dos caminos. */
@@ -24,51 +25,55 @@ interface FloorContext {
 
 interface PinFloorTarget {
   floor: number | null
+  floorTo?: number | null
   buildingId: string | null
   facultyId: string | null
 }
 
 export function validatePinFloor(
   { buildings, floors }: FloorContext,
-  { floor, buildingId, facultyId }: PinFloorTarget,
+  { floor, floorTo = null, buildingId, facultyId }: PinFloorTarget,
 ): FloorRejection | null {
   // Sin planta no hay nada que validar: es un pin de exterior.
   if (floor === null) return null
 
   // El 0 no existe: la baja es el 1 y el primer subterráneo el -1.
-  if (floor === 0) return 'FLOOR_ZERO'
+  if (floor === 0 || floorTo === 0) return 'FLOOR_ZERO'
 
-  // Dentro de un edificio, la planta tiene que estar declarada en ESE edificio.
-  if (buildingId !== null) {
-    // Aquí esta función SE APARTA del trigger, y tiene que hacerlo. La base
-    // siempre conoce todos los edificios; este snapshot no: empieza vacío hasta
-    // que el mapeo carga (ver mappingCache) y además viene acotado a una
-    // facultad. Un edificio que no está en el snapshot no es un edificio sin
-    // esa planta, es un edificio del que no sabemos nada — y tratar "no sé"
-    // como "no existe" rechazaría ediciones perfectamente válidas hechas antes
-    // de que cargue el mapeo. Quien manda es el servidor; esto solo evita el
-    // viaje cuando la respuesta ya se conoce.
-    const known =
-      buildings.some((b) => b.id === buildingId) || floors.some((f) => f.building_id === buildingId)
-    if (!known) return null
+  const normalized = normalizeFloorRange(floor, floorTo)
+  const levelsToCheck =
+    normalized.floorTo !== null && normalized.floor !== null
+      ? [normalized.floor, normalized.floorTo]
+      : normalized.floor !== null
+        ? [normalized.floor]
+        : []
 
-    const exists = floors.some((f) => f.building_id === buildingId && f.level === floor)
-    return exists ? null : 'INVALID_FLOOR_FOR_BUILDING'
+  for (const level of levelsToCheck) {
+    // Dentro de un edificio, cada extremo tiene que estar declarado en ESE edificio.
+    if (buildingId !== null) {
+      const known =
+        buildings.some((b) => b.id === buildingId) ||
+        floors.some((f) => f.building_id === buildingId)
+      if (!known) continue
+
+      const exists = floors.some((f) => f.building_id === buildingId && f.level === level)
+      if (!exists) return 'INVALID_FLOOR_FOR_BUILDING'
+      continue
+    }
+
+    // Con planta y sin edificio se exige que el nivel exista en ALGÚN edificio de
+    // la facultad, que es el mismo criterio con el que `facultyLevels` decide qué
+    // chips pintar. Una planta sin chip es un pin que no se puede ver nunca.
+    if (facultyId === null) continue
+
+    const ofFaculty = new Set(buildings.filter((b) => b.faculty_id === facultyId).map((b) => b.id))
+    if (ofFaculty.size === 0) continue
+
+    const exists = floors.some((f) => ofFaculty.has(f.building_id) && f.level === level)
+    if (!exists) return 'FLOOR_NOT_IN_FACULTY'
   }
 
-  // Con planta y sin edificio se exige que el nivel exista en ALGÚN edificio de
-  // la facultad, que es el mismo criterio con el que `facultyLevels` decide qué
-  // chips pintar. Una planta sin chip es un pin que no se puede ver nunca.
-  if (facultyId === null) return null
-
-  const ofFaculty = new Set(buildings.filter((b) => b.faculty_id === facultyId).map((b) => b.id))
-  // Facultad sin edificios mapeados: no hay contra qué comprobar y no se
-  // rechaza. Exigir mapeo para poder decir "piso 2" apagaría la planta en todo
-  // el campus que aún no se ha trazado, que es casi todo.
-  if (ofFaculty.size === 0) return null
-
-  const exists = floors.some((f) => ofFaculty.has(f.building_id) && f.level === floor)
-  return exists ? null : 'FLOOR_NOT_IN_FACULTY'
+  return null
 }
 
 /**

@@ -399,6 +399,11 @@ const es = {
       joinFloors: 'Juntar pisos',
       exterior: 'Exterior',
       exteriorHint: 'Exterior es para lo que está al aire libre: el patio, la entrada, la calle.',
+      multiFloorAdd: 'Ocupa más de un piso',
+      multiFloorUntil: 'Hasta piso',
+      singleFloor: 'Solo un piso',
+      multiFloorHint:
+        'Ideal para casinos de dos niveles, ascensores o escaleras: aparecerá en cada piso del rango sin duplicarse.',
       roomCodeHint: 'Opcional. Si tu sala no tiene código, déjalo vacío.',
       groundFloor: 'Planta baja',
       osmAuto: 'OSM',
@@ -1390,6 +1395,11 @@ const en = {
       joinFloors: 'Join floors',
       exterior: 'Outdoors',
       exteriorHint: 'Use Outdoors for open-air spots: courtyard, entrance, or street.',
+      multiFloorAdd: 'Spans multiple floors',
+      multiFloorUntil: 'Up to floor',
+      singleFloor: 'Single floor',
+      multiFloorHint:
+        'Great for two-level cafeterias, elevators, or stairs: appears on each covered floor without duplicating.',
       roomCodeHint: 'Optional. Leave it blank if the room has no code.',
       groundFloor: 'Ground floor',
       osmAuto: 'OSM',

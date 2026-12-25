@@ -117,9 +117,14 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       La etiqueta actual de código y el permiso servidor de mover pines **ya existen**.
 - [ ] Añadir aviso no bloqueante de código de sala duplicado en el edificio,
       conservando normalización de comparación y correcciones legítimas.
-- [ ] Implementar el rango `floor`/`floor_to` decidido para ascensor y escalera:
-      un pin social, extremos válidos, sin cero y editable al crear/corregir.
-      El límite de paradas salteadas está en la [decisión](decisiones/arquitectura.md#salas-geometria-y-horarios).
+- [x] Implementar el rango `floor`/`floor_to` para lugares y eventos multipiso
+      (casinos de dos niveles, ascensores, escaleras, auditorios): un único pin
+      social, extremos válidos sin cero, normalización automática, ocupación por
+      solape de rango, insignia compacta (`S2-1`, `1-5`), aparición en cada
+      planta cubierta en 2D/3D y resolución multi-nivel en rutas interiores.
+      Migración lista en `supabase/migrations/20261225000200_pin_floor_range.sql`
+      (aplicación manual en Supabase SQL Editor). El límite de paradas salteadas
+      sigue documentado en la [decisión](decisiones/arquitectura.md#salas-geometria-y-horarios).
 - [ ] Completar controles de solape edificio/edificio y exterior/edificio y el
       criterio de error para solapes de salas. La cobertura actual no detecta huecos
       por planta; definir y construir esa comprobación sin llamar exacta a la suma.

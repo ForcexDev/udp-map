@@ -949,7 +949,16 @@ body {
   line-height: 12px;
   text-align: center;
   letter-spacing: -0.02em;
+  white-space: nowrap;
   pointer-events: none;
+}
+
+/* Rango multipiso (ej. S2-1, 1-5): ligeramente más compacto y desplazado a la
+   derecha para que nunca tape el icono central del marcador circular. */
+.pin-marker__floor--range {
+  right: -10px;
+  padding: 0 3.5px;
+  font-size: 7.5px;
 }
 
 /* Marcador elevado dentro de LabelOverlay (sin .maplibregl-marker): necesita

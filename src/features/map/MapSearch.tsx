@@ -4,9 +4,10 @@ import { Copy, Building2, DoorOpen, MapPin, Search, X, type LucideIcon } from 'l
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { useMapping } from '@/features/mapping/useMapping'
-import { getAreaStyle } from '@/features/mapping/areaStyles'
+import { floorName, getAreaStyle } from '@/features/mapping/areaStyles'
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { formatFloorRange, preferredPinFloor } from '@/shared/utils/floorVisibility'
 import { polygonCentroid } from '@/shared/utils/geometry'
 import { searchRooms } from '@/shared/utils/roomSearch'
 import { roomSubtitle } from './roomSubtitle'
@@ -198,18 +199,27 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
           (pin) => pin.type === 'place' && !pin.room_code && normalizePlace(pin.title).includes(q),
         )
         .slice(0, 8)
-      const rooms = [...searchRooms(pins, query), ...namedPlaces].map((pin) => ({
-        title: pin.title,
-        subtitle: pin.room_code
-          ? roomSubtitle(pin, faculties, i18n.language)
-          : (faculties.find((f) => f.id === pin.faculty_id)?.name ??
-            t('sidebar.places', 'Lugares')),
-        Icon: pin.room_code ? DoorOpen : MapPin,
-        open: () => {
-          fly(pin.lat, pin.lng, pin.faculty_id, 20, pin.floor)
-          useUIStore.getState().selectPin(pin.id)
-        },
-      }))
+      const rooms = [...searchRooms(pins, query), ...namedPlaces].map((pin) => {
+        const rangeLabel =
+          pin.floor_to != null
+            ? formatFloorRange(pin.floor, pin.floor_to, (lvl) => floorName(lvl, null))
+            : null
+        const placeSubtitle = [
+          faculties.find((f) => f.id === pin.faculty_id)?.name ?? t('sidebar.places', 'Lugares'),
+          rangeLabel,
+        ]
+          .filter(Boolean)
+          .join(' · ')
+        return {
+          title: pin.title,
+          subtitle: pin.room_code ? roomSubtitle(pin, faculties, i18n.language) : placeSubtitle,
+          Icon: pin.room_code ? DoorOpen : MapPin,
+          open: () => {
+            fly(pin.lat, pin.lng, pin.faculty_id, 20, preferredPinFloor(pin))
+            useUIStore.getState().selectPin(pin.id)
+          },
+        }
+      })
       rows.splice(places.filter((p) => p.score === 0 || p.byAddress).length, 0, ...rooms)
     }
     for (const a of mapping.areas

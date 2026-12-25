@@ -13,7 +13,7 @@ import {
 } from '@/shared/data/campusData'
 import { expiryState } from '@/shared/utils/expiry'
 import { eventPhase } from '@/shared/utils/eventState'
-import { pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
+import { formatFloorRange, pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
 import { relativeTime, relativeTimeKey } from '@/shared/utils/datetime'
 import { usePins } from '@/features/pins/usePins'
 import { buildingAt, facultyLevels, floorsOf, useMapping } from '@/features/mapping/useMapping'
@@ -274,10 +274,13 @@ export function FacultyDetail() {
       : undefined
     if (building) parts.push(building.short_name || building.name)
     if (pin.floor !== null) {
-      const level = mapping.floors.find(
-        (f) => f.building_id === pin.building_id && f.level === pin.floor,
-      )
-      parts.push(floorName(pin.floor, level?.label ?? null))
+      const formatted = formatFloorRange(pin.floor, pin.floor_to, (lvl) => {
+        const level = mapping.floors.find(
+          (f) => f.building_id === pin.building_id && f.level === lvl,
+        )
+        return floorName(lvl, level?.label ?? null)
+      })
+      if (formatted) parts.push(formatted)
     }
     return parts.join(' · ')
   }

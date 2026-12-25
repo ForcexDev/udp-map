@@ -30,6 +30,11 @@ describe('pinContext', () => {
     expect(pinContext(pin({ floor: 1 }))).toBe('Piso 1')
   })
 
+  it('formatea rangos multipiso de forma compacta', () => {
+    expect(pinContext(pin({ floor: -2, floor_to: -1 }))).toBe('Subt. 1 y 2')
+    expect(pinContext(pin({ floor: 1, floor_to: 4 }))).toBe('Pisos 1 a 4')
+  })
+
   it('se salta lo que falta en vez de dejar separadores sueltos', () => {
     expect(pinContext(pin({ category_id: 'sala', floor: 3 }))).toBe('Sala · Piso 3')
   })
