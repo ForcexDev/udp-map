@@ -114,6 +114,10 @@ interface MappingPropertiesProps {
   onSaveArea: (values: AreaFormValues) => void
   onSaveBuilding: (values: BuildingFormValues) => void
   onSaveFaculty: (values: FacultyFormValues) => void
+  /** Cantidad de edificios ya trazados en la facultad activa. */
+  buildingsCount?: number
+  /** Crea un edificio base con el perímetro actual y sus plantas por defecto. */
+  onQuickFacultyFloors?: (above: number, below: number) => void
   onDeleteArea: (areaId: string) => void
   onDeleteBuilding: (buildingId: string) => void
   /** undefined ⇔ la facultad no está vacía y no se puede borrar. */
@@ -141,6 +145,8 @@ export function MappingProperties({
   onSaveArea,
   onSaveBuilding,
   onSaveFaculty,
+  buildingsCount = 0,
+  onQuickFacultyFloors,
   onDeleteArea,
   onDeleteBuilding,
   onDeleteFaculty,
@@ -189,6 +195,8 @@ export function MappingProperties({
     campus_id: CAMPUSES[0].id,
     image: '',
   })
+  const [quickAbove, setQuickAbove] = useState('3')
+  const [quickBelow, setQuickBelow] = useState('0')
 
   // El formulario sigue a la selección: al elegir otra área hay que ver SUS
   // datos, no los de la anterior a medio editar.
@@ -442,6 +450,62 @@ export function MappingProperties({
             nuevo. Reemplaza al actual al guardar.
           </p>
         )}
+
+        {/* Pisos por defecto para facultades ya delimitadas pero aún sin dividir en edificios */}
+        {facultyEdit === 'edit' &&
+          !draft &&
+          activePolygon &&
+          buildingsCount === 0 &&
+          onQuickFacultyFloors && (
+            <div className="rounded-xl border border-neutral-200 bg-neutral-50/80 p-2.5 dark:border-neutral-700 dark:bg-neutral-800/60">
+              <p className="text-[10px] font-black uppercase tracking-wider text-neutral-600 dark:text-neutral-300">
+                Pisos rápidos (sin dividir en edificios)
+              </p>
+              <p className="mt-1 text-[10px] leading-snug text-neutral-500 dark:text-neutral-400">
+                Usa el perímetro actual como edificio base para activar el selector de plantas y
+                salas en 2D mientras la mapeas en detalle más adelante.
+              </p>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                <Field label="Pisos">
+                  <input
+                    className={INPUT}
+                    type="number"
+                    min="1"
+                    max={MAX_FLOORS_ABOVE}
+                    value={quickAbove}
+                    onChange={(e) => setQuickAbove(e.target.value)}
+                  />
+                </Field>
+                <Field label="Subterráneos">
+                  <input
+                    className={INPUT}
+                    type="number"
+                    min="0"
+                    max={MAX_FLOORS_BELOW}
+                    value={quickBelow}
+                    onChange={(e) => setQuickBelow(e.target.value)}
+                  />
+                </Field>
+              </div>
+              <button
+                type="button"
+                disabled={
+                  saving ||
+                  !(Number(quickAbove) >= 1 && Number(quickAbove) <= MAX_FLOORS_ABOVE) ||
+                  !(Number(quickBelow) >= 0 && Number(quickBelow) <= MAX_FLOORS_BELOW)
+                }
+                onClick={() =>
+                  onQuickFacultyFloors(
+                    Math.trunc(Number(quickAbove)),
+                    Math.trunc(Number(quickBelow)),
+                  )
+                }
+                className="ui-press mt-2 w-full rounded-lg bg-neutral-900 px-3 py-1.5 text-[11px] font-bold text-white transition-opacity hover:opacity-90 disabled:opacity-40 dark:bg-white dark:text-neutral-900"
+              >
+                Crear plantas rápidas
+              </button>
+            </div>
+          )}
 
         <Actions
           onSave={() => onSaveFaculty(facultyForm)}

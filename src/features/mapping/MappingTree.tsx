@@ -25,6 +25,8 @@ interface MappingTreeProps {
   floors: BuildingFloor[]
   areaCounts: Map<string, number>
   outdoorCount: number
+  /** Cantidad de escaleras y ascensores de la facultad (separados de Exterior). */
+  coreCount?: number
   /** Nombre de la facultad activa, para la fila de arriba del todo. */
   facultyName: string
   /** true si ya tiene perímetro trazado; si no, es lo primero que falta. */
@@ -46,6 +48,7 @@ export function MappingTree({
   floors,
   areaCounts,
   outdoorCount,
+  coreCount = 0,
   facultyName,
   hasPerimeter,
   onAddBuilding,
@@ -221,6 +224,15 @@ export function MappingTree({
         )
       })}
 
+      {hasPerimeter && buildings.length === 0 && (
+        <button
+          type="button"
+          onClick={() => setFacultyEdit('edit')}
+          className="ui-press mt-2 flex items-center justify-center gap-1.5 rounded-lg bg-[#D41F2D]/10 px-2 py-2 text-[11px] font-bold text-[#D41F2D] transition-colors hover:bg-[#D41F2D]/15"
+        >
+          <Layers size={12} aria-hidden /> Definir pisos rápidos
+        </button>
+      )}
       <button
         type="button"
         onClick={onAddBuilding}
@@ -228,6 +240,12 @@ export function MappingTree({
       >
         <Plus size={12} aria-hidden /> Nuevo edificio
       </button>
+      {coreCount > 0 && (
+        <div className="mt-2 flex items-center justify-between px-1 text-[10px] font-semibold text-neutral-400">
+          <span>Escaleras y ascensores</span>
+          <Count value={coreCount} />
+        </div>
+      )}
       <div className="mt-1 flex gap-1">
         {(['elevator', 'stairs'] as const).map((kind) => (
           <button

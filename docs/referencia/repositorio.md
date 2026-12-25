@@ -113,18 +113,20 @@ define la apariencia; `campusBoundary` limita el área y publica límites.
 Desbloquearla es una herramienta de administrador, no un permiso de escritura
 sobre datos.
 
-El control de plantas se adapta al modo: en 2D vive en `FloorSelector.tsx`
-(columna vertical a la derecha con ventanilla animada `.floor-roll-*`) y también
-dentro de la cabecera de `FacultyDetail.tsx` (`Todo · S1 · P1 · P2…`, synced
-con `uiStore`, para cambiar de piso sin cerrar la ficha de un edificio). En 2D,
-al elegir planta se resaltan los edificios que llegan a ella y se atenúan tanto
-los que no llegan como las áreas exteriores (`Patio`, que actúan como planta 1).
-Al entrar en una facultad en 3D (`compact3dHud`), `IndoorTopBar.tsx` reemplaza
-búsqueda, campana y menú por una sola barra superior con el color del edificio
-enfocado, se oculta el selector de sede y al tocar un edificio se abre
-`FacultyDetail` en vista baja (`peek`, arrastrable) manteniendo `IndoorTopBar`
-visible arriba. `ContextLens.tsx` quedó retirado de `MapPage` y sin consumidor
-actual.
+El control de plantas se adapta al modo: **2D es el modo principal**, con
+`FloorSelector.tsx` (columna vertical a la derecha con ventanilla animada
+`.floor-roll-*`) y selector de pisos inline en la cabecera de `FacultyDetail.tsx`
+(`Todo · S1 · P1 · P2…`, sincronizado con `uiStore`, para cambiar de piso sin
+cerrar la ficha). En 2D, al elegir planta se resaltan los edificios que llegan a
+ella y se atenúan tanto los que no llegan como las áreas exteriores (`Patio`,
+que actúan como planta 1). El botón `3D` lleva etiqueta `Beta` y muestra una
+sola vez (`udpmap.beta3dNotice.v1`) un aviso amable explicando que la vista 3D
+está en pruebas. Al entrar en una facultad en 3D (`compact3dHud`),
+`IndoorTopBar.tsx` reemplaza búsqueda, campana y menú por una sola barra
+superior con el color del edificio enfocado, se oculta el selector de sede y al
+tocar un edificio se abre `FacultyDetail` en vista baja (`peek`, arrastrable)
+manteniendo `IndoorTopBar` visible arriba. `ContextLens.tsx` quedó retirado de
+`MapPage` y sin consumidor actual.
 
 La regla compartida vive en `floorVisibility.ts`:
 
@@ -170,7 +172,12 @@ los datos propios (`HIDDEN_BASE_POI_CLASSES`: `college`, `university`,
 esa capa por no verla. `faculty-perimeter-tint` aporta un tinte sutil por tema,
 `faculty-perimeter-line` dibuja el contorno afinado y `faculty-perimeter-labels`
 nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
-(`facultyLabelsGeoJSON`, sin índice paralelo). `syncBuildingLayers` retira las capas de edificios de
+(`facultyLabelsGeoJSON`, sin índice paralelo), con anclaje variable y padding
+compacto para que facultades adyacentes se lean sin exigir zoom extremo. En el
+mapeo interior, `mapping-buildings-label` entra desde zoom 16 con mayor
+prioridad de colisión que `mapping-areas-label` (y los textos de núcleos
+`Ascensor`/`Escalera` esperan hasta zoom 18 para no tapar nombres cortos de
+edificios como `E441` o `Casino y Kiosco`). `syncBuildingLayers` retira las capas de edificios de
 facultades que ya no tienen perímetro y actualiza los filtros del catálogo
 vigente; solo añadir capas dejaría trazos antiguos visibles.
 
@@ -359,7 +366,12 @@ y ofreciendo aprobar pines pendientes en el mismo paso.
 La ficha del edificio fija cuántos pisos y subterráneos tiene. `planFloors` crea
 o quita las plantas al guardar, pero nunca quita una que tenga áreas: borrarla
 se lleva sus salas en cascada, y eso se hace desde el árbol, que lo confirma.
-Un área dibujada con «Exterior» elegido sobre un edificio, o con el edificio
+En facultades con perímetro trazado pero aún sin edificios, la ficha de facultad
+(y un acceso directo en `MappingTree`) ofrece **«Pisos rápidos»**, que crea en
+un paso un edificio base con la huella del perímetro y sus plantas por defecto
+para habilitar el selector de pisos 2D sin esperar al mapeo detallado. En el
+árbol, el contador de `Exterior` excluye escaleras y ascensores (`isCoreKind`),
+que se cuentan aparte como `Escaleras y ascensores`. Un área dibujada con «Exterior» elegido sobre un edificio, o con el edificio
 elegido y sin planta, ofrece elegir uno de sus pisos antes de guardar.
 
 Crear y retrazar un edificio son modos distintos en `MappingPage`

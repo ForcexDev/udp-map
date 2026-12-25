@@ -1,7 +1,7 @@
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { Area, Building, BuildingFloor } from '@/shared/types/database'
-import { BUILDING_COLOR, buildingHeightM, getAreaStyle } from '@/features/mapping/areaStyles'
+import { BUILDING_COLOR, buildingHeightM, getAreaStyle, isCoreKind } from '@/features/mapping/areaStyles'
 import { areaVisibleOnFloor, GROUND_LEVEL } from '@/shared/utils/floorVisibility'
 import { FLOOR_HEIGHT_M } from '@/shared/utils/indoor/projection'
 
@@ -125,6 +125,7 @@ function areaFeature(area: Area, outdoorDimmed = false): Feature<Polygon> {
       // `custom_kind` guarda la configuración interna (`u:1`, `e:5:0:0`).
       kindLabel: area.kind === 'other' && area.custom_kind ? area.custom_kind : style.label,
       color: area.color ?? style.color,
+      isCore: isCoreKind(area.kind),
       opacity: outdoorDimmed ? 0.04 : style.opacity,
       lineOpacity: outdoorDimmed ? 0.15 : 0.75,
       textOpacity: outdoorDimmed ? 0.25 : 1,
@@ -240,21 +241,56 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     map.setPaintProperty('mapping-buildings-3d', 'fill-extrusion-color', ['get', 'color'])
   }
 
-  // El nombre del edificio en 2D/zoom medio. Cuando `IndoorScene` proyecta su
-  // etiqueta elevada (`in3dLabel: true`), esta capa plana se oculta.
+  // Etiquetas de áreas (Patio, salas) van ANTES que las de edificios para que
+  // en MapLibre el nombre del edificio (p. ej. E441, Casino y Kiosco) siempre
+  // tenga prioridad de colisión. Los textos "Ascensor"/"Escalera" se ocultan
+  // bajo zoom 18 porque ya tienen marcador visual y tapaban a E441.
+  if (!map.getLayer('mapping-areas-label')) {
+    map.addLayer({
+      id: 'mapping-areas-label',
+      type: 'symbol',
+      source: AREAS_SOURCE,
+      minzoom: 16.5,
+      layout: {
+        'text-field': ['get', 'name'],
+        'text-size': ['case', ['boolean', ['get', 'isCore'], false], ['step', ['zoom'], 0, 18, 10], 11],
+        'text-font': ['Noto Sans Regular'],
+        // Antes que solaparse, se esconde: dos nombres encimados no se leen.
+        'text-allow-overlap': false,
+        'text-padding': 3,
+        'symbol-sort-key': 1,
+      },
+      paint: {
+        ...label,
+        'text-halo-width': 1.4,
+        'text-opacity': ['coalesce', ['get', 'textOpacity'], 1],
+      },
+    })
+  } else {
+    map.setPaintProperty('mapping-areas-label', 'text-color', label['text-color'])
+    map.setPaintProperty('mapping-areas-label', 'text-halo-color', label['text-halo-color'])
+  }
+
+  // El nombre del edificio en 2D/zoom medio: va AL FINAL (mayor prioridad de
+  // colisión), aparece desde zoom 16 con su nombre corto (`E441`, `Casino y
+  // Kiosco`) y usa anclaje variable + padding compacto para no perderse junto a
+  // edificios vecinos. Cuando `IndoorScene` proyecta su etiqueta elevada
+  // (`in3dLabel: true`), esta capa plana se oculta.
   if (!map.getLayer('mapping-buildings-label')) {
     map.addLayer({
       id: 'mapping-buildings-label',
       type: 'symbol',
       source: BUILDINGS_SOURCE,
-      minzoom: 16.5,
+      minzoom: MAPPING_MIN_ZOOM,
       filter: ['!', ['boolean', ['get', 'in3dLabel'], false]],
       layout: {
-        'text-field': ['step', ['zoom'], ['get', 'shortName'], 18, ['get', 'name']],
-        'text-size': ['step', ['zoom'], 11, 18, 12.5],
+        'text-field': ['step', ['zoom'], ['get', 'shortName'], 18.2, ['get', 'name']],
+        'text-size': ['step', ['zoom'], 10.5, 17.5, 11.5, 18.5, 12.5],
         'text-font': ['Noto Sans Regular'],
-        'text-max-width': 8,
-        'text-padding': 6,
+        'text-max-width': 7.5,
+        'text-padding': 1,
+        'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
+        'text-radial-offset': 0.3,
         'text-allow-overlap': false,
         'symbol-sort-key': 0,
       },
@@ -268,36 +304,6 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     map.setFilter('mapping-buildings-label', ['!', ['boolean', ['get', 'in3dLabel'], false]])
     map.setPaintProperty('mapping-buildings-label', 'text-color', label['text-color'])
     map.setPaintProperty('mapping-buildings-label', 'text-halo-color', label['text-halo-color'])
-  }
-
-  // Media vista después que el relleno: el polígono ya se ve, y el nombre entra
-  // cuando hay sitio para leerlo sin pisar al del edificio.
-  if (!map.getLayer('mapping-areas-label')) {
-    map.addLayer({
-      id: 'mapping-areas-label',
-      type: 'symbol',
-      source: AREAS_SOURCE,
-      minzoom: 17,
-      layout: {
-        'text-field': ['get', 'name'],
-        'text-size': 11,
-        'text-font': ['Noto Sans Regular'],
-        // Antes que solaparse, se esconde: dos nombres encimados no se leen.
-        'text-allow-overlap': false,
-        'text-padding': 4,
-        // Por debajo del nombre del edificio: si solo cabe uno, que sea el
-        // contenedor, que es el que orienta.
-        'symbol-sort-key': 1,
-      },
-      paint: {
-        ...label,
-        'text-halo-width': 1.4,
-        'text-opacity': ['coalesce', ['get', 'textOpacity'], 1],
-      },
-    })
-  } else {
-    map.setPaintProperty('mapping-areas-label', 'text-color', label['text-color'])
-    map.setPaintProperty('mapping-areas-label', 'text-halo-color', label['text-halo-color'])
   }
 }
 
