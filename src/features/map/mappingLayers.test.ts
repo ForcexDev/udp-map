@@ -114,4 +114,28 @@ describe('updateMappingData', () => {
     expect(fc?.features[0].properties?.height).toBe(0)
     expect(typeof fc?.features[0].properties?.height).toBe('number')
   })
+
+  it('apaga la caja maciza (height 0) de los edificios pintados por IndoorScene', () => {
+    const { map, sources } = fakeMap()
+    const buildings: Building[] = [
+      {
+        id: 'ingenieria-e441',
+        faculty_id: 'ingenieria',
+        name: 'Edificio Ejército 441',
+        short_name: 'E441',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: 18,
+        color: '#D41F2D',
+        sort_order: 0,
+      },
+    ]
+
+    updateMappingData(map, buildings, [], [], 'ingenieria', 1, new Set(['ingenieria-e441']))
+    expect(sources.get('mapping-buildings')?.data?.features[0].properties?.height).toBe(0)
+
+    updateMappingData(map, buildings, [], [], 'ingenieria', 1, new Set())
+    expect(sources.get('mapping-buildings')?.data?.features[0].properties?.height).toBe(18)
+  })
 })

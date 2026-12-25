@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { Polygon, Position } from 'geojson'
+import type { AreaKind } from '@/shared/types/database'
 import { openRing, polygonFromRing, rectangleFrom } from '@/shared/utils/geometry'
 import type { CatalogRoom } from '@/shared/utils/roomCatalog'
 
@@ -117,6 +118,15 @@ const HISTORY_LIMIT = 50
  */
 export type FloorViewMode = 'building' | 'level'
 
+export interface DraftFromPin {
+  pinId: string
+  name: string
+  kind: AreaKind
+  isPending: boolean
+  suggestedDoor: Position | null
+  suggestedHeightM: number | null
+}
+
 interface MappingEditorState {
   facultyId: string
   setFacultyId: (id: string) => void
@@ -167,6 +177,10 @@ interface MappingEditorState {
   /** La sala del catálogo que espera un clic en el mapa para nacer como pin. */
   pendingRoom: CatalogRoom | null
   setPendingRoom: (room: CatalogRoom | null) => void
+
+  /** Contexto cuando el borrador actual nació desde un pin en `/admin/mapeo`. */
+  draftFromPin: DraftFromPin | null
+  setDraftFromPin: (info: DraftFromPin | null) => void
 
   draft: Draft | null
   setDraft: (draft: Draft | null) => void
@@ -223,6 +237,7 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
       newCoreKind: null,
       connectingCoreId: null,
       previewStairDesign: null,
+      draftFromPin: null,
     })
   }
 
@@ -351,6 +366,9 @@ export const useMappingEditor = create<MappingEditorState>((set, get) => {
       clearDraft()
       set({ pendingRoom: room, tool: room ? 'room' : 'select' })
     },
+
+    draftFromPin: null,
+    setDraftFromPin: (info) => set({ draftFromPin: info }),
 
     draft: null,
     setDraft: (draft) => set({ draft }),

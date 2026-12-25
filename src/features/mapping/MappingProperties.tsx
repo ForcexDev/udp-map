@@ -70,6 +70,8 @@ export interface AreaFormValues {
   color: string | null
   /** Altura del cubo; solo la usan ascensores y escaleras. */
   heightM: string
+  /** Si el borrador nació de un pin pendiente, permite aprobarlo en el mismo paso. */
+  approveSourcePin?: boolean
 }
 
 export interface BuildingFormValues {
@@ -157,6 +159,8 @@ export function MappingProperties({
   const draft = useMappingEditor((s) => s.draft)
   const setPreviewHeightM = useMappingEditor((s) => s.setPreviewHeightM)
   const newCoreKind = useMappingEditor((s) => s.newCoreKind)
+  const draftFromPin = useMappingEditor((s) => s.draftFromPin)
+  const [approveSourcePin, setApproveSourcePin] = useState(true)
 
   const outdoor = selectedBuildingId === null
 
@@ -199,20 +203,27 @@ export function MappingProperties({
         heightM: String(selectedArea.height_m ?? DEFAULT_CORE_HEIGHT_M),
       })
     } else if (hasDraft) {
+      setApproveSourcePin(Boolean(draftFromPin?.isPending))
       setAreaForm((prev) => ({
         ...prev,
-        name: newCoreKind ? getAreaStyle(newCoreKind).label : '',
+        name: draftFromPin?.name ?? (newCoreKind ? getAreaStyle(newCoreKind).label : ''),
         // Sin cubo en curso, no se arrastra el tipo del último que se dibujó.
-        kind: newCoreKind ?? (isCoreKind(prev.kind) ? 'other' : prev.kind),
+        kind:
+          draftFromPin?.kind ??
+          newCoreKind ??
+          (isCoreKind(prev.kind) ? 'other' : prev.kind),
         customKind:
           newCoreKind === 'elevator'
             ? elevatorValue(2, 0, null)
             : newCoreKind === 'stairs'
               ? 'u'
               : '',
+        ...(draftFromPin?.suggestedHeightM
+          ? { heightM: String(draftFromPin.suggestedHeightM) }
+          : {}),
       }))
     }
-  }, [selectedArea, hasDraft, newCoreKind])
+  }, [selectedArea, hasDraft, newCoreKind, draftFromPin])
 
   // Los contadores se leen de las plantas reales, no se guardan aparte: el
   // número que se ve es siempre el que el edificio tiene.
@@ -905,8 +916,33 @@ export function MappingProperties({
         </button>
       )}
 
+      {!selectedArea && draftFromPin && (
+        <div className="rounded-lg border border-blue-200 bg-blue-50/80 px-2.5 py-2 text-[10px] leading-snug text-blue-900 dark:border-blue-900/50 dark:bg-blue-950/35 dark:text-blue-200">
+          <p className="font-bold">Borrador sugerido desde el pin «{draftFromPin.name}».</p>
+          <p className="mt-0.5 opacity-80">
+            Ajusta esquinas o giro antes de guardar. El pin quedará visible encima del área.
+          </p>
+          {draftFromPin.isPending && (
+            <label className="mt-2 flex cursor-pointer items-center gap-2 font-bold">
+              <input
+                type="checkbox"
+                checked={approveSourcePin}
+                onChange={(e) => setApproveSourcePin(e.target.checked)}
+                className="h-3.5 w-3.5 rounded accent-[#D41F2D]"
+              />
+              <span>Aprobar también el pin pendiente (hacerlo permanente)</span>
+            </label>
+          )}
+        </div>
+      )}
+
       <Actions
-        onSave={() => onSaveArea(areaForm)}
+        onSave={() =>
+          onSaveArea({
+            ...areaForm,
+            approveSourcePin: Boolean(draftFromPin?.isPending && approveSourcePin),
+          })
+        }
         onCancel={onCancel}
         disabled={hasErrors(areaIssues) || saving}
         saving={saving}

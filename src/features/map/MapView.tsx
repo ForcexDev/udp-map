@@ -148,8 +148,13 @@ export function MapView({
   const { mapping } = useMapping()
   const activeFacultyId = useUIStore((s) => s.activeFacultyId)
   const activeFloor = useUIStore((s) => s.activeFloor)
+  const osmContextMode = useUIStore((s) => s.osmContextMode)
   const interior3dFaculty = useUIStore(indoor3dFacultyId)
   const indoorNavigating = useUIStore((s) => s.indoorNavFacultyId !== null)
+  const pinsRef = useRef(pins)
+  pinsRef.current = pins
+  const mappingRef = useRef(mapping)
+  mappingRef.current = mapping
 
   // Un evento que empieza a las 14:00 debe ponerse en vivo a las 14:00, no la
   // próxima vez que el usuario mueva el mapa.
@@ -625,12 +630,24 @@ export function MapView({
     }
   }, [pins, now])
 
-  // ── Centrado automático de Pin ──
+  // ── Centrado automático de Pin (fija la planta del pin antes de volar) ──
   useEffect(() => {
     const map = mapRef.current
     if (!map || !selectedPinId) return
     const pin = pins.find((p) => p.id === selectedPinId)
     if (pin) {
+      const ui = useUIStore.getState()
+      // Sin esto, volar desde vista general hacía que `moveend` forzara el piso 1
+      // y ocultara un pin ubicado en el piso 2 (p. ej. Casino FIC).
+      if (pin.faculty_id && pin.floor !== null) {
+        const levels = facultyLevels(mappingRef.current, pin.faculty_id)
+        if (levels.some((l) => l.level === pin.floor)) {
+          ui.setActiveMappingFaculty(pin.faculty_id, pin.floor)
+          if (ui.viewMode === '3d' && pin.building_id) {
+            ui.setFocusedBuilding(pin.building_id)
+          }
+        }
+      }
       map.flyTo({
         center: [pin.lng, pin.lat],
         zoom: 18,
@@ -832,18 +849,36 @@ export function MapView({
     )
   }, [mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode, interior3dFaculty])
 
-  // ── Interior en 3D: las cajas de OSM de esos edificios se apartan ──
-  //
-  // La escena interior (wayfinding) pinta losas y muros a su altura real; la
-  // caja que el estilo levanta para el mismo edificio la taparía entera. Solo
-  // esas huellas: el resto del campus conserva su 3D.
+  // ── Interior en 3D: aislamiento OSM por facultad y exclusión de mapeados ──
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
-    const ids = new Set(interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [])
-    const footprints = mapping.buildings.filter((b) => ids.has(b.id)).map((b) => b.footprint)
-    setBaseBuildingsHidden(map, footprints)
-  }, [mapping, styleEpoch, interior3dFaculty])
+    if (!interior3dFaculty) {
+      setBaseBuildingsHidden(map, { mode: 'all' })
+      return
+    }
+    if (osmContextMode === 'hide') {
+      setBaseBuildingsHidden(map, { mode: 'none' })
+      return
+    }
+    const ids = new Set(interiorBuildingIds(mapping, interior3dFaculty))
+    const excludedFootprints = mapping.buildings
+      .filter((b) => ids.has(b.id))
+      .map((b) => b.footprint)
+    if (osmContextMode === 'show') {
+      setBaseBuildingsHidden(map, {
+        mode: 'faculty',
+        facultyPolygon: null,
+        excludedFootprints,
+      })
+      return
+    }
+    setBaseBuildingsHidden(map, {
+      mode: 'faculty',
+      facultyPolygon: facultyPerimeter(interior3dFaculty),
+      excludedFootprints,
+    })
+  }, [mapping, styleEpoch, interior3dFaculty, osmContextMode])
 
   // ── Entrar y salir de una FACULTAD según el zoom y el centro ──
   //
@@ -904,10 +939,20 @@ export function MapView({
         if (inside) ui.setActiveMappingFaculty(null)
         return
       }
-      // Se entra a ras de suelo, que es donde está quien llega.
-      const preferred = levels.some((l) => l.level === GROUND_LEVEL)
-        ? GROUND_LEVEL
-        : levels[levels.length - 1].level
+      // Si hay un pin seleccionado en esta facultad con planta propia, entramos
+      // directo en esa planta en lugar de volver al piso 1.
+      const selectedPin = ui.selectedPinId
+        ? pinsRef.current.find((p) => p.id === ui.selectedPinId)
+        : null
+      const preferred =
+        selectedPin &&
+        selectedPin.faculty_id === facultyId &&
+        selectedPin.floor !== null &&
+        levels.some((l) => l.level === selectedPin.floor)
+          ? selectedPin.floor
+          : levels.some((l) => l.level === GROUND_LEVEL)
+            ? GROUND_LEVEL
+            : levels[levels.length - 1].level
       ui.setActiveMappingFaculty(facultyId, preferred)
     }
 
@@ -938,7 +983,14 @@ export function MapView({
       if (ui.pickingLocation || ui.movingPinId) return
 
       let hits: maplibregl.MapGeoJSONFeature[] = []
+      let indoorHits: maplibregl.MapGeoJSONFeature[] = []
       try {
+        const indoorLayers = (map.getStyle()?.layers ?? [])
+          .map((l) => l.id)
+          .filter((id) => id.startsWith('indoor-floor-') || id === 'indoor-cores-3d')
+        if (indoorLayers.length > 0) {
+          indoorHits = map.queryRenderedFeatures(e.point, { layers: indoorLayers })
+        }
         const layers = [AREA_FILL_LAYER, BUILDING_FILL_LAYER, PERIMETER_FILL_LAYER].filter((id) =>
           map.getLayer(id),
         )
@@ -948,14 +1000,54 @@ export function MapView({
         return
       }
 
-      // Área y edificio ya NO abren ficha propia. Cada uno tenía la suya
-      // ("Edificio Ejército 441 · Nada publicado aquí todavía") y eso repartía
-      // los posts de la facultad en cuatro tarjetas casi siempre vacías, cuando
-      // el contenido es de la facultad entera. Ahora los tres caminos —área,
-      // edificio y perímetro— abren la MISMA ficha, y lo que se tocó solo
-      // preselecciona el filtro de lugar dentro de ella.
+      // En escena 3D: tocar un área abre su pin social (`pins.area_id`) si existe,
+      // o resalta el edificio en azul (`focusedBuildingId`).
+      if (indoorHits.length > 0) {
+        const hitWithArea = indoorHits.find((f) => Boolean(f.properties?.areaId))
+        const hitAreaId = hitWithArea ? String(hitWithArea.properties?.areaId) : null
+        const hitBuilding = indoorHits.find((f) => Boolean(f.properties?.buildingId))
+        const hitBuildingId = hitBuilding ? String(hitBuilding.properties?.buildingId) : null
+
+        if (hitBuildingId) {
+          ui.setFocusedBuilding(hitBuildingId)
+        }
+        if (hitAreaId) {
+          const linkedPin = pinsRef.current.find(
+            (p) =>
+              p.area_id === hitAreaId &&
+              expiryState(p.expires_at, p.is_permanent).status !== 'expired',
+          )
+          if (linkedPin) {
+            ui.selectPin(linkedPin.id)
+            return
+          }
+          const areaRow = mappingRef.current.areas.find((a) => a.id === hitAreaId)
+          if (areaRow) {
+            ui.setPlaceFocus({ kind: 'area', id: areaRow.id })
+            ui.selectFaculty(areaRow.faculty_id)
+            return
+          }
+        }
+        if (hitBuildingId) return
+      }
+
+      // Área y edificio: si el área tiene un pin enlazado (`pins.area_id`), abrir
+      // directamente ese pin social; si no, la ficha de la facultad con filtro.
       const area = hits.find((f) => f.layer.id === AREA_FILL_LAYER)
       const building = hits.find((f) => f.layer.id === BUILDING_FILL_LAYER)
+
+      if (area) {
+        const areaId = String(area.properties?.id)
+        const linkedPin = pinsRef.current.find(
+          (p) =>
+            p.area_id === areaId &&
+            expiryState(p.expires_at, p.is_permanent).status !== 'expired',
+        )
+        if (linkedPin) {
+          ui.selectPin(linkedPin.id)
+          return
+        }
+      }
 
       let facultyId: string | null = null
       let focus: PlaceFocus | null = null
@@ -966,6 +1058,7 @@ export function MapView({
       } else if (building) {
         focus = { kind: 'building', id: String(building.properties?.id) }
         facultyId = String(building.properties?.facultyId ?? '') || null
+        if (ui.viewMode === '3d') ui.setFocusedBuilding(focus.id)
       }
 
       if (!facultyId) {
@@ -994,6 +1087,7 @@ export function MapView({
         return
       }
 
+      ui.setFocusedBuilding(null)
       ui.selectPin(null)
     }
 

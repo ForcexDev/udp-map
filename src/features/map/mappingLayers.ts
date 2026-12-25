@@ -290,7 +290,10 @@ export function updateMappingData(
     features: buildings.map((b) => {
       const dimmed =
         activeFloor !== null && b.faculty_id === activeFacultyId && !hasLevel(b.id, activeFloor)
-      return buildingFeature(b, buildingHeightM(b), dimmed)
+      // Si `IndoorScene` ya pinta las losas 3D de este edificio, apagamos su
+      // caja maciza `mapping-buildings-3d` (height 0) para que no tape el interior.
+      const height = interior3d.has(b.id) ? 0 : buildingHeightM(b)
+      return buildingFeature(b, height, dimmed)
     }),
   })
 

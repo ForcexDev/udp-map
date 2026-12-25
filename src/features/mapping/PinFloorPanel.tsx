@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
-import { Building2, Check, Save } from 'lucide-react'
-import type { Pin } from '@/shared/types/database'
+import { Building2, Check, PenLine, Save } from 'lucide-react'
+import type { Building, Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { smallestContaining } from '@/shared/utils/geometry'
@@ -26,9 +26,13 @@ interface PinFloorPanelProps {
   mapping: FacultyMapping
   pins: Pin[]
   onSaved: () => void
+  onDraftFromPin?: (pin: Pin, building: Building) => void
 }
 
-export function PinFloorPanel({ mapping, pins, onSaved }: PinFloorPanelProps) {
+const ROOM_DRAFT_CATEGORIES = new Set(['sala', 'computacion', 'casino', 'bano'])
+const CORE_DRAFT_CATEGORIES = new Set(['ascensor', 'escalera'])
+
+export function PinFloorPanel({ mapping, pins, onSaved, onDraftFromPin }: PinFloorPanelProps) {
   const showToast = useUIStore((s) => s.showToast)
   const [buildingId, setBuildingId] = useState<string | null>(mapping.buildings[0]?.id ?? null)
   const [pending, setPending] = useState<Map<string, number | null>>(new Map())
@@ -132,16 +136,27 @@ export function PinFloorPanel({ mapping, pins, onSaved }: PinFloorPanelProps) {
                 <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider text-neutral-400">
                   Pin
                 </th>
-                <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider text-neutral-400">
-                  Planta
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {pinsInBuilding.map((pin) => {
-                const current = floorOf(pin)
-                const changed = pending.has(pin.id)
-                return (
+                  <th className="px-3 py-2 text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                    Planta
+                  </th>
+                  {onDraftFromPin && (
+                    <th className="px-3 py-2 text-right text-[10px] font-black uppercase tracking-wider text-neutral-400">
+                      Área 2D/3D
+                    </th>
+                  )}
+                </tr>
+              </thead>
+              <tbody>
+                {pinsInBuilding.map((pin) => {
+                  const current = floorOf(pin)
+                  const changed = pending.has(pin.id)
+                  const isRoomDraft = pin.category_id !== null && ROOM_DRAFT_CATEGORIES.has(pin.category_id)
+                  const isCoreDraft = pin.category_id !== null && CORE_DRAFT_CATEGORIES.has(pin.category_id)
+                  const canDraft =
+                    Boolean(onDraftFromPin && building) &&
+                    !pin.area_id &&
+                    (isCoreDraft || (isRoomDraft && current !== null))
+                  return (
                   <tr
                     key={pin.id}
                     className="border-b border-neutral-100 last:border-0 dark:border-neutral-800/60"
@@ -176,6 +191,33 @@ export function PinFloorPanel({ mapping, pins, onSaved }: PinFloorPanelProps) {
                         ))}
                       </div>
                     </td>
+                    {onDraftFromPin && building && (
+                      <td className="px-3 py-2 text-right">
+                        {pin.area_id ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-1 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                            <Check size={11} aria-hidden /> Trazada
+                          </span>
+                        ) : canDraft ? (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onDraftFromPin(
+                                current !== pin.floor ? { ...pin, floor: current } : pin,
+                                building,
+                              )
+                            }
+                            className="ui-press inline-flex cursor-pointer items-center gap-1 rounded-lg border border-[#D41F2D]/40 bg-[#D41F2D]/5 px-2.5 py-1 text-[10px] font-bold text-[#D41F2D] transition-colors hover:bg-[#D41F2D] hover:text-white"
+                          >
+                            <PenLine size={11} aria-hidden />
+                            {isCoreDraft ? 'Crear núcleo 3D' : 'Sugerir trazo'}
+                          </button>
+                        ) : isRoomDraft ? (
+                          <span className="text-[10px] text-neutral-400">Elige planta</span>
+                        ) : (
+                          <span className="text-[10px] text-neutral-400">—</span>
+                        )}
+                      </td>
+                    )}
                   </tr>
                 )
               })}

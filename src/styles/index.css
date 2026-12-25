@@ -916,6 +916,21 @@ body {
   border-color: #713f12;
 }
 
+.mapping-door-handle {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #facc15;
+  border: 2.5px solid #713f12;
+  box-shadow: 0 1px 6px rgb(0 0 0 / 0.38);
+  cursor: grab;
+}
+
+.mapping-door-handle:active {
+  cursor: grabbing;
+  background: #fef08a;
+}
+
 /* Insignia de planta sobre el marcador. Sin ella, dos pines de pisos distintos
    en la misma vertical son indistinguibles cuando se ven todas las plantas. */
 .pin-marker__floor {

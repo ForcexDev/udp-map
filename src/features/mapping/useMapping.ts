@@ -109,15 +109,19 @@ export function facultyLevels(mapping: FacultyMapping, facultyId: string): Facul
 }
 
 /**
- * Los edificios de una facultad con interior dibujado: los que tienen alguna
- * área de planta. Son los únicos que se pueden ver por dentro en 3D.
+ * Los edificios de una facultad que se pueden ver por dentro en 3D: los que
+ * ya tienen plantas declaradas o áreas interiores dibujadas. Así los edificios
+ * trazados con sus pisos y núcleos ya se ven en 3D aunque todavía no tengan
+ * salas dibujadas dentro.
  */
 export function interiorBuildingIds(mapping: FacultyMapping, facultyId: string): string[] {
-  const withAreas = new Set(
-    mapping.areas.filter((a) => a.building_id !== null).map((a) => a.building_id),
-  )
+  const withInterior = new Set<string>()
+  for (const floor of mapping.floors) withInterior.add(floor.building_id)
+  for (const area of mapping.areas) {
+    if (area.building_id !== null) withInterior.add(area.building_id)
+  }
   return mapping.buildings
-    .filter((b) => b.faculty_id === facultyId && withAreas.has(b.id))
+    .filter((b) => b.faculty_id === facultyId && withInterior.has(b.id))
     .map((b) => b.id)
 }
 

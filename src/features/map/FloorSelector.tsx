@@ -1,64 +1,82 @@
-import { localizedName } from '@/shared/utils/localized'
-import { useRef, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ChevronUp, ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronUp, FoldVertical, UnfoldVertical } from 'lucide-react'
 import { useUIStore } from '@/shared/stores/uiStore'
-import { FACULTIES } from '@/shared/data/campusData'
+import { useFaculties } from '@/shared/data/facultyStore'
+import { localizedName } from '@/shared/utils/localized'
 import { facultyShortName } from '@/shared/utils/facultyShortName'
 import { floorName, floorShortName } from '@/features/mapping/areaStyles'
-import { facultyLevels, useMapping } from '@/features/mapping/useMapping'
+import {
+  facultyLevels,
+  floorsOf,
+  interiorBuildingIds,
+  useMapping,
+  type FacultyLevel,
+} from '@/features/mapping/useMapping'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// Selector de plantas de la FACULTAD.
+// Selector vertical de plantas a la derecha.
 //
-// Columna vertical a la derecha, centrada: es donde lo ponen Apple y Google
-// Maps, y donde no choca con ubicación y brújula (arriba) ni con el selector de
-// sede y el 2D/3D (abajo).
+// Por defecto lista la unión de las plantas de toda la facultad (la planta es
+// contexto de facultad). Si hay un edificio enfocado en 3D (`focusedBuildingId`),
+// se acota a los niveles de ese edificio para no ofrecer pisos que no tiene.
 //
-// Lista la unión de las plantas de todos los edificios mapeados de la facultad,
-// porque la planta es de la facultad: elegir el 2 enseña el segundo piso de los
-// cuatro edificios a la vez. Antes colgaba del edificio que quedara bajo el
-// centro del mapa, y entonces cruzar de uno a otro cambiaba de piso solo y el
-// resto de la facultad seguía enseñando todos sus pisos superpuestos.
-//
-// No se pide ni se abre: aparece al entrar en una facultad con interior
-// mapeado, y se va al salir.
-//
-// **Es una ventanilla, no una lista.** Enseñar las ocho plantas a la vez hacía
-// una columna de 250px por el centro de la pantalla, justo encima de lo que se
-// está mirando; en un teléfono se comía media vista. Ahora se ve UNA cara —la
-// planta activa— entre dos flechas, y cambiarla la desliza en la dirección en
-// la que vas, que es lo que hace que se lea como altura y no como un menú. La
-// rueda del ratón también la mueve.
+// Es una ventanilla de una cara entre flechas —no una lista larga— para que en
+// móvil conviva con el botón de ubicación/brújula (arriba) y el selector
+// 2D/3D (abajo) sin comerse el mapa.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export function FloorSelector() {
   const { t, i18n } = useTranslation()
   const { mapping } = useMapping()
+  const faculties = useFaculties()
   const activeFacultyId = useUIStore((s) => s.activeFacultyId)
+  const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
   const activeFloor = useUIStore((s) => s.activeFloor)
   const setActiveFloor = useUIStore((s) => s.setActiveFloor)
+  const explodedFloors = useUIStore((s) => s.explodedFloors)
+  const setExplodedFloors = useUIStore((s) => s.setExplodedFloors)
 
-  // Hacia dónde fue el último cambio, para saber por qué borde entra la cara
-  // nueva. Solo decide la animación, así que no hace falta que sobreviva a nada.
   const [dir, setDir] = useState<'up' | 'down'>('up')
-  // La rueda manda muchos eventos por gesto; sin freno un golpe de trackpad
-  // recorre la facultad entera de arriba abajo.
   const lastWheel = useRef(0)
 
-  if (!activeFacultyId) return null
+  const focusedBuilding = useMemo(
+    () =>
+      focusedBuildingId
+        ? (mapping.buildings.find(
+            (b) => b.id === focusedBuildingId && b.faculty_id === activeFacultyId,
+          ) ?? null)
+        : null,
+    [focusedBuildingId, mapping.buildings, activeFacultyId],
+  )
 
-  const faculty = FACULTIES.find((f) => f.id === activeFacultyId)
-  const levels = facultyLevels(mapping, activeFacultyId)
-  // Con una sola planta en toda la facultad no hay nada que elegir, y un
-  // selector de un elemento solo ocupa sitio.
-  if (levels.length < 2) return null
+  const levels = useMemo<FacultyLevel[]>(() => {
+    if (!activeFacultyId) return []
+    if (focusedBuilding) {
+      return floorsOf(mapping.floors, focusedBuilding.id).map((f) => ({
+        level: f.level,
+        label: f.label,
+        buildings: 1,
+      }))
+    }
+    return facultyLevels(mapping, activeFacultyId)
+  }, [activeFacultyId, focusedBuilding, mapping])
 
+  const canExplode = useMemo(
+    () =>
+      activeFacultyId !== null &&
+      levels.length >= 2 &&
+      interiorBuildingIds(mapping, activeFacultyId).length > 0,
+    [activeFacultyId, levels.length, mapping],
+  )
+
+  if (!activeFacultyId || levels.length < 2) return null
+
+  const faculty = faculties.find((f) => f.id === activeFacultyId)
   // `levels` viene de mayor a menor, así que subir es restar índice.
   const index = activeFloor === null ? -1 : levels.findIndex((l) => l.level === activeFloor)
   const current = index === -1 ? null : levels[index]
-  // Desde "Todo" las flechas tienen que aterrizar en algún sitio, y ese sitio es
-  // la planta de acceso: el piso 1 si la facultad lo tiene, y si no la más alta.
+  // Desde "Todo" las flechas aterrizan en la planta de acceso (piso 1 o la más alta).
   const entry = levels.find((l) => l.level === 1) ?? levels[0]
 
   const step = (delta: -1 | 1) => {
@@ -78,25 +96,30 @@ export function FloorSelector() {
     step(e.deltaY < 0 ? -1 : 1)
   }
 
+  const heading = focusedBuilding
+    ? focusedBuilding.short_name || focusedBuilding.name
+    : faculty
+      ? facultyShortName(localizedName(faculty, i18n.language))
+      : t('indoor.floorsTitle', 'Piso')
+
   const ARROW =
-    'flex h-8 items-center justify-center text-neutral-500 transition-colors hover:bg-neutral-100/70 disabled:opacity-25 disabled:hover:bg-transparent dark:text-neutral-400 dark:hover:bg-neutral-800/70'
+    'flex h-8 cursor-pointer items-center justify-center text-stone-500 transition-colors hover:bg-stone-100/70 disabled:cursor-default disabled:opacity-25 disabled:hover:bg-transparent dark:text-stone-400 dark:hover:bg-white/[0.06]'
 
   return (
     <div className="pointer-events-auto absolute right-3 top-1/2 z-20 -translate-y-1/2 sm:right-5">
-      {/* Columna estrecha y de ancho fijo: es un control de tránsito, no un
-          panel. Con el nombre completo de la facultad medía el doble y se
-          comía el mapa, que es justo lo que se está mirando. */}
       <div
         onWheel={onWheel}
-        className="glass-hud animate-fade-in flex w-11 flex-col items-stretch overflow-hidden rounded-2xl premium-shadow"
+        className="glass-hud premium-shadow animate-fade-in flex w-11 flex-col items-stretch overflow-hidden rounded-2xl border border-warm"
       >
         <p
-          title={localizedName(faculty, i18n.language)}
-          className="truncate border-b border-neutral-200/60 px-1 py-1 text-center text-[9px] font-black uppercase tracking-tight text-neutral-500 dark:border-neutral-700/60"
+          title={focusedBuilding ? focusedBuilding.name : localizedName(faculty, i18n.language)}
+          className={`truncate border-b border-warm px-1 py-1 text-center text-[9px] font-bold uppercase tracking-tight ${
+            focusedBuilding
+              ? 'text-blue-600 dark:text-blue-400'
+              : 'text-stone-500 dark:text-stone-400'
+          }`}
         >
-          {faculty
-            ? facultyShortName(localizedName(faculty, i18n.language))
-            : t('indoor.floorsTitle', 'Piso')}
+          {heading}
         </p>
 
         <button
@@ -107,12 +130,10 @@ export function FloorSelector() {
           title={t('indoor.floorUp', 'Subir un piso')}
           className={ARROW}
         >
-          <ChevronUp size={15} strokeWidth={3} aria-hidden />
+          <ChevronUp size={15} strokeWidth={2.6} aria-hidden />
         </button>
 
-        {/* La ventanilla. `key` fuerza el remontado en cada cambio, que es lo que
-            dispara la animación de entrada; sin él React reusa el nodo y el
-            número salta sin deslizarse. */}
+        {/* `key` fuerza el remontado para disparar el deslizamiento vertical. */}
         <div
           aria-live="polite"
           title={
@@ -121,12 +142,16 @@ export function FloorSelector() {
               : t('indoor.allFloorsHint', 'Ver todas las plantas')
           }
           className={`flex h-9 items-center justify-center overflow-hidden transition-colors ${
-            current ? 'bg-[#D41F2D] text-white' : 'text-neutral-400 dark:text-neutral-500'
+            current
+              ? focusedBuilding
+                ? 'bg-blue-600 text-white'
+                : 'bg-[#D41F2D] text-white'
+              : 'text-stone-400 dark:text-stone-500'
           }`}
         >
           <span
             key={activeFloor ?? 'all'}
-            className={`block truncate px-1 text-[15px] font-black leading-none tabular-nums ${
+            className={`block truncate px-1 text-[15px] font-extrabold leading-none tabular-nums ${
               dir === 'up' ? 'floor-roll-up' : 'floor-roll-down'
             }`}
           >
@@ -146,12 +171,9 @@ export function FloorSelector() {
           title={t('indoor.floorDown', 'Bajar un piso')}
           className={ARROW}
         >
-          <ChevronDown size={15} strokeWidth={3} aria-hidden />
+          <ChevronDown size={15} strokeWidth={2.6} aria-hidden />
         </button>
 
-        {/* "Todo" apaga el filtro sin salir de la facultad: cada edificio vuelve
-            a su planta por defecto, que es la vista de conjunto. Con la
-            ventanilla en "—", es también lo que explica qué significa ese guion. */}
         <button
           type="button"
           onClick={() => {
@@ -160,14 +182,47 @@ export function FloorSelector() {
           }}
           aria-pressed={activeFloor === null}
           title={t('indoor.allFloorsHint', 'Ver todas las plantas')}
-          className={`min-h-8 border-t border-neutral-200/60 px-1 py-1 text-[8.5px] font-black uppercase tracking-tight transition-colors dark:border-neutral-700/60 ${
+          className={`ui-press min-h-8 cursor-pointer border-t border-warm px-1 py-1 text-[8.5px] font-bold uppercase tracking-tight transition-colors ${
             activeFloor === null
-              ? 'bg-neutral-900 text-white dark:bg-white dark:text-neutral-900'
-              : 'text-neutral-500 hover:bg-neutral-100/70 dark:hover:bg-neutral-800/70'
+              ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
+              : 'text-stone-500 hover:bg-stone-100/70 dark:text-stone-400 dark:hover:bg-white/[0.06]'
           }`}
         >
           {t('indoor.allFloors', 'Todo')}
         </button>
+
+        {canExplode && (
+          <button
+            type="button"
+            onClick={() => {
+              const next = !explodedFloors
+              if (next) useUIStore.getState().setViewMode('3d')
+              setExplodedFloors(next)
+            }}
+            aria-pressed={explodedFloors}
+            aria-label={
+              explodedFloors
+                ? t('indoor.joinFloors', 'Juntar pisos')
+                : t('indoor.separateFloors', 'Separar pisos')
+            }
+            title={
+              explodedFloors
+                ? t('indoor.joinFloors', 'Juntar pisos')
+                : t('indoor.separateFloors', 'Separar pisos')
+            }
+            className={`ui-press flex h-8 cursor-pointer items-center justify-center border-t border-warm transition-colors ${
+              explodedFloors
+                ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
+                : 'text-stone-500 hover:bg-stone-100/70 dark:text-stone-400 dark:hover:bg-white/[0.06]'
+            }`}
+          >
+            {explodedFloors ? (
+              <FoldVertical size={14} aria-hidden />
+            ) : (
+              <UnfoldVertical size={14} aria-hidden />
+            )}
+          </button>
+        )}
       </div>
     </div>
   )

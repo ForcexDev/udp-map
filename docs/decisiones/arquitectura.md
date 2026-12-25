@@ -165,10 +165,17 @@ verificación; después ofrece trazar un área ya asociada a ese pin.
 La relación y esa acción conjunta aún deben construirse: dibujar hoy un área
 no las produce automáticamente.
 
-Cuando se trace el área, el diseño elegido **sustituye la chincheta por el
-polígono con código**, y tocarlo abre exactamente la ficha social del pin.
-Mientras no haya área, permanece el marcador de pin. No se crea otra ficha
-parecida ni se dividen fotos, votos o conversación.
+**Actualización (rama `feat/3d-plantas`):** por claridad visual, **el pin se
+mantiene visible encima de su área** (no se sustituye por el polígono al
+trazarlo); tocar el área o el pin abre la misma ficha social (`PinDetail` si
+existe `pins.area_id`, o `FacultyDetail` filtrado si aún no hay pin). `bano`
+se sumó a las sugerencias de lugar; `rampa` sigue solo como pin por su tamaño.
+En `/admin/mapeo`, `suggestRoomBox` genera borradores geométricos acotados
+(nunca bloques gigantes en pasillos vacíos) y las puertas se arrastran en vivo
+sobre `wallSegments`. En `/mapa` 3D, el modo `auto` oculta edificios OSM
+exteriores al perímetro de la facultad, pinta edificios mapeados en tono neutro
+con selección azul (`#2563EB`), oculta plantas superiores, difumina las
+inferiores, reutiliza `coreShapes` y eleva subterráneos a `z = 0`.
 
 Se descartó que el estudiante dibuje el polígono: la sugerencia es un punto;
 revisar trazo por trazo convertiría el aporte en trabajo de edición.

@@ -110,10 +110,13 @@ tamaño original) y define
 la apariencia; `campusBoundary` limita el área y publica límites. Desbloquearla
 es una herramienta de administrador, no un permiso de escritura sobre datos.
 
-El selector activo es `ContextLens`. Ofrece edificios y la unión de plantas
-de la facultad; ordena horizontalmente y añade controles al desbordarse el
-ancho. `FloorSelector.tsx` conserva una implementación anterior sin consumidor
-actual. No lo uses como evidencia de lo que muestra `MapPage`.
+El selector activo en `MapPage` es `FloorSelector.tsx`, columna vertical a la
+derecha con ventanilla animada (`.floor-roll-*`), botón para separar/juntar
+pisos y alcance acotado al edificio enfocado en 3D (`focusedBuildingId`) o a la
+unión de plantas de la facultad. En modo 3D se muestra además una pill mínima
+descartable cuando hay un edificio enfocado y un botón `OSM` de 3 estados
+(`auto` / `show` / `hide`). `ContextLens.tsx` quedó retirado de `MapPage` y sin
+consumidor actual.
 
 La regla compartida vive en `floorVisibility.ts`:
 
@@ -275,7 +278,7 @@ rotar la pantalla o desplegar detalles, sin un bucle de redibujado permanente.
 
 | Pieza                         | Responsabilidad                                                                                                                                                                          |
 | ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/utils/indoor/`        | Lógica pura en metros (x = este, y = sur): proyección, grafo con costo en segundos, instrucciones, microdirección, línea de tiempo, pasillo generado, validación y el edificio de prueba |
+| `shared/utils/indoor/`        | Lógica pura en metros y geometría 3D compartida: proyección, grafo, instrucciones, microdirección, línea de tiempo, pasillo generado, `floorLayout` (cotas y `basementLift`), `coreShapes` (escaleras/ascensores/puertas/`safeCutHoles`), `wallSegments` y `suggestRoomBox` (borradores acotados desde pines) |
 | `wayfinding/useNavGraph`      | Grafo de una facultad (`['navGraph', facultyId]`), proyectado y con nombres de sala del área o del código                                                                                |
 | `wayfinding/resolveTarget`    | Pin → nodo: código normalizado, área, o nodo de paso más cercano de su planta (30 m). Elige entrada por cercanía + tiempo interior y ofrece orígenes sin GPS                             |
 | `wayfinding/IndoorRouteSheet` | Origen, sin escaleras, pasos, reproducción, cámara, voz y planta automática                                                                                                              |
@@ -290,12 +293,15 @@ en cada frame.
 
 `uiStore.indoorNavFacultyId` marca la navegación: `MapView` deja de entrar o
 salir de facultades por zoom y no apaga las capas `indoor-*` en 2D.
-`indoor3dFacultyId` (navegación o pisos separados desde `ContextLens`) hace que
-`MapView` aparte las áreas 2D de esos edificios y filtre, solo sobre sus
-huellas, las cajas 3D de OSM y las rojas de la facultad; el resto del campus
-conserva su 3D. Mientras se navega se apaga `centerClampedToGround` para que la
-cámara pueda centrarse en una planta alta, y se fuerza el modo 3D; al cerrar se
-restauran.
+`indoor3dFacultyId` (navegación, pisos separados o modo `3d` dentro de una
+facultad con mapeo interior) hace que `MapView` aparte las áreas 2D de esos
+edificios y aplique `setBaseBuildingsHidden` con `osmContextMode`: en `auto`
+oculta los edificios OSM fuera del perímetro de la facultad y las huellas ya
+mapeadas; en `hide` oculta todo OSM; en `show` deja el resto del campus.
+`IndoorScene` eleva los subterráneos (`-1`, `-2`) hasta `z = 0` mediante
+`useIndoorLift`, resalta en azul el edificio enfocado (`focusedBuildingId`) y
+dibuja escaleras, ascensores y puentes reales (`coreShapes`). Mientras se
+navega se apaga `centerClampedToGround` para centrar plantas altas.
 
 El enlace directo `/sala/<código>?ir=1` que proponía el plan no existe: las
 salas se abren con `/mapa?pin=<id>`.
@@ -317,31 +323,23 @@ Se retiró deducir altura de las plantas para evitar superponer un volumen
 propio a edificios que el estilo OSM ya representa. La altura manual cubre
 los casos que necesitan esa representación propia, no una segunda copia general.
 
-En el editor, y solo ahí, el 3D no levanta ese volumen: `floorPlan.ts` apila una
-losa por piso sobre la huella (`floorSlabs`), repartiendo `height_m` entre los
-pisos o, sin altura, a `DEFAULT_FLOOR_HEIGHT_M`. La planta elegida va en verde,
-con sus áreas encima (`areas-3d`), y las de más arriba no se pintan para no
-taparla. Inclinado, la huella y las áreas interiores planas del suelo se
-ocultan; la huella conserva opacidad 0 para seguir respondiendo al clic.
-Ponerse vertical no sale del modo 3D (solo el botón 2D): desde arriba el piso
-se pinta plano y macizo, para que los clics calcen. Al mapear un piso, los
-puntos que caigan fuera del edificio quedan en su borde (`clampToPolygon`).
-Un área interior se puede guardar sin nombre: queda «Sin definir». Al colocar
-una sala del importador sobre ella, toma el nombre de la sala.
-Las escaleras se dibujan con peldaños y descanso (`stairShapes.ts`; diseño en
-`custom_kind`: `u` o `recta`). Poner una puerta en un núcleo crea además su
-nodo de grafo en ese piso y lo une con los pisos vecinos.
-«Conectar a edificio» ajusta la altura del núcleo al último piso y pone una
-puerta por planta; rechaza edificios a más de 15 m o sin pisos.
-Ascensores y escaleras son áreas `elevator`/`stairs` sin edificio ni planta,
-con `height_m` propio, visibles en todos los pisos. La herramienta Puerta (O)
-crea nodos `door` del grafo en el borde de una sala o de un cubo;
-`doorShapes.ts` los dibuja y, si la puerta de un cubo queda fuera de la huella,
-añade el puente hasta el piso.
-Las losas solo se ven en modo 3D. Los subterráneos no se dibujan.
-El botón «Edificios OSM» oculta las extrusiones del estilo base sin enderezar
-el mapa, y se recuerda en `localStorage`; el calco pide encenderlas.
-El mapa público mantiene el volumen de `buildingHeightM`.
+En el editor, el 3D no levanta un bloque macizo: `floorLayout.ts` (re-exportado
+en `floorPlan.ts`) apila una losa por piso sobre la huella (`floorSlabs`),
+repartiendo `height_m` o `DEFAULT_FLOOR_HEIGHT_M`, y eleva subterráneos cuando
+se seleccionan. La planta elegida va en verde con muros bajos 3D
+(`wallSegments.ts`) y puertas arrastrables que abren y cierran el vano en vivo
+(`updateNavNode`), mientras las losas superiores se ocultan para no taparla.
+Inclinado, la huella y las áreas planas del suelo se ocultan; la huella conserva
+opacidad 0 para seguir respondiendo al clic. Ponerse vertical no sale del modo
+3D (solo el botón 2D). Al mapear un piso, los puntos fuera quedan en su borde
+(`clampToPolygon`). `coreShapes.ts` (re-exportado en `stairShapes.ts` y
+`doorShapes.ts`) dibuja escaleras, ascensores, puentes y `safeCutHoles`.
+El botón `OSM` tiene 3 estados (`Auto` oculta solo edificios ya trazados,
+`Todo`, `Oculto`) y se recuerda en `localStorage`. Desde `PinFloorPanel`, los
+pines sin `area_id` permiten sugerir un borrador acotado (`suggestRoomBox.ts`)
+para `sala`, `computacion`, `casino` y `bano`, o crear un núcleo 3D para
+`ascensor` y `escalera` (`rampa` queda solo como pin), enlazando `pins.area_id`
+y ofreciendo aprobar pines pendientes en el mismo paso.
 
 La ficha del edificio fija cuántos pisos y subterráneos tiene. `planFloors` crea
 o quita las plantas al guardar, pero nunca quita una que tenga áreas: borrarla

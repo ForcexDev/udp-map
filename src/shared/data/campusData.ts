@@ -746,6 +746,7 @@ export const STUDENT_PLACE_CATEGORY_IDS: ReadonlySet<string> = new Set([
   'sala',
   'computacion',
   'casino',
+  'bano',
   'ascensor',
   'escalera',
   'rampa',
