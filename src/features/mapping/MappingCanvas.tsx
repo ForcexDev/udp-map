@@ -11,6 +11,7 @@ import {
   installMissingSpriteFallback,
   sanitizeBaseMapStyle,
 } from '@/features/map/mapConfig'
+import { osmExclusionFilter } from '@/features/map/facultyLayers'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { pinCoversFloor } from '@/shared/utils/floorVisibility'
 import {
@@ -101,27 +102,6 @@ function readInitialOsmMode(): OsmMode {
   const stored = localStorage.getItem(OSM_BUILDINGS_KEY)
   if (stored === 'off' || stored === 'on' || stored === 'auto') return stored
   return 'auto'
-}
-
-function expandPoly(polygon: Polygon, meters: number): Polygon {
-  const M_PER_DEG_LAT = 111_320
-  return {
-    type: 'Polygon',
-    coordinates: polygon.coordinates.map((ring) => {
-      const cLng = ring.reduce((s, p) => s + p[0], 0) / ring.length
-      const cLat = ring.reduce((s, p) => s + p[1], 0) / ring.length
-      const mPerDegLng = M_PER_DEG_LAT * Math.cos((cLat * Math.PI) / 180)
-      return ring.map(([lng, lat]) => {
-        const dx = (lng - cLng) * mPerDegLng
-        const dy = (lat - cLat) * M_PER_DEG_LAT
-        const dist = Math.hypot(dx, dy) || 1
-        return [
-          lng + ((dx / dist) * meters) / mPerDegLng,
-          lat + ((dy / dist) * meters) / M_PER_DEG_LAT,
-        ]
-      })
-    }),
-  }
 }
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
@@ -1665,10 +1645,8 @@ export function MappingCanvas({
         }
         continue
       }
-      const exclusion = [
-        '!',
-        ['any', ...buildings.map((b) => ['within', expandPoly(b.footprint, 4)])],
-      ]
+      const exclusion = osmExclusionFilter(buildings.map((b) => b.footprint))
+      if (!exclusion) continue
       const combined = (
         baseFilter ? ['all', baseFilter, exclusion] : exclusion
       ) as unknown as maplibregl.FilterSpecification

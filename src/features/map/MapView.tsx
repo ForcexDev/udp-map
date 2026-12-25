@@ -40,7 +40,6 @@ import {
 } from './mappingLayers'
 import {
   allInteriorBuildingIds,
-  allInteriorFacultyIds,
   buildingAt,
   facultyLevels,
   interiorBuildingIds,
@@ -935,16 +934,12 @@ export function MapView({
     const mapped3dFootprints = mapping.buildings
       .filter((b) => interiorIds.has(b.id) || building3dMassHeight(b, mapping.floors) > 0)
       .map((b) => b.footprint)
-    const mappedFacultyPolygons = allInteriorFacultyIds(mapping)
-      .map((facId) => facultyPerimeter(facId))
-      .filter((p): p is NonNullable<typeof p> => p !== null)
 
     if (!interior3dFaculty || osmContextMode === 'show') {
       setBaseBuildingsHidden(map, {
         mode: 'faculty',
         facultyPolygon: null,
         excludedFootprints: mapped3dFootprints,
-        excludedFacultyPolygons: mappedFacultyPolygons,
       })
       return
     }
@@ -952,7 +947,6 @@ export function MapView({
       mode: 'faculty',
       facultyPolygon: facultyPerimeter(interior3dFaculty),
       excludedFootprints: mapped3dFootprints,
-      excludedFacultyPolygons: mappedFacultyPolygons,
     })
   }, [mapping, faculties, styleEpoch, interior3dFaculty, osmContextMode])
 

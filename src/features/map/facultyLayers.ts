@@ -370,9 +370,26 @@ export type OsmBuildingFilter =
       mode: 'faculty'
       facultyPolygon: Polygon | null
       excludedFootprints: Polygon[]
-      /** Perímetros de facultades con 3D propio: evita solapes con bloques OSM conectados. */
-      excludedFacultyPolygons?: Polygon[]
     }
+
+/**
+ * Filtro MapLibre que excluye cualquier polígono OSM (`building-3d`) que toque
+ * o solape alguna huella ya modelada en 3D.
+ *
+ * Se usa `distance` y NO `within`: en MapLibre GL JS, `within` solo evalúa
+ * `Point` y `LineString` y devuelve siempre `false` para geometrías `Polygon`
+ * (como `building-3d`), por lo que `['!', ['within', …]]` nunca ocultaba
+ * ningún edificio OSM. `distance` sí implementa `polygonToGeometryDistance` y
+ * devuelve `0` cuando un bloque OSM intersecta cualquier huella del
+ * `MultiPolygon`, incluso si el bloque OSM sobresale del edificio trazado.
+ */
+export function osmExclusionFilter(polygons: Polygon[]): ExpressionSpecification | null {
+  const coordinates = polygons
+    .filter((p) => Array.isArray(p.coordinates) && (p.coordinates[0]?.length ?? 0) >= 4)
+    .map((p) => p.coordinates)
+  if (coordinates.length === 0) return null
+  return ['>', ['distance', { type: 'MultiPolygon', coordinates }], 0] as ExpressionSpecification
+}
 
 const osmFilterState = new WeakMap<MapLibreMap, OsmBuildingFilter>()
 const originalFilters = new WeakMap<MapLibreMap, Map<string, FilterSpecification | null>>()
@@ -394,24 +411,15 @@ function withOsmExclusion(
   if (!state || state.mode === 'all') return filter
   if (state.mode === 'none') return ['==', ['literal', 1], 0] as unknown as FilterSpecification
 
-  const clauses: unknown[] = []
+  // Al acercarse dentro de una facultad ya modelada en 3D se apagan los bloques
+  // OSM vecinos para dejar la vista interior completamente despejada.
   if (state.facultyPolygon) {
-    // `within` pide la huella OSM completa dentro del perímetro: se expande un
-    // margen corto para no recortar edificios propios que rozan la fachada.
-    clauses.push(['within', expandPolygon(state.facultyPolygon, 8)])
+    return ['==', ['literal', 1], 0] as unknown as FilterSpecification
   }
-  const exclusions = [
-    ...state.excludedFootprints.map((p) => ['within', expandPolygon(p, 4)]),
-    // 20 m cubre bloques OSM conectados que sobresalen levemente del perímetro
-    // (p. ej. Vergara 432 o E441) sin tocar manzanas vecinas como la iglesia.
-    ...(state.excludedFacultyPolygons ?? []).map((p) => ['within', expandPolygon(p, 20)]),
-  ]
-  if (exclusions.length > 0) {
-    clauses.push(['!', ['any', ...exclusions]])
-  }
-  if (clauses.length === 0) return filter
-  const combined = clauses.length === 1 ? clauses[0] : ['all', ...clauses]
-  return (filter ? ['all', filter, combined] : combined) as unknown as FilterSpecification
+
+  const exclusion = osmExclusionFilter(state.excludedFootprints)
+  if (!exclusion) return filter
+  return (filter ? ['all', filter, exclusion] : exclusion) as unknown as FilterSpecification
 }
 
 export function setMappedFacultiesStyle(
