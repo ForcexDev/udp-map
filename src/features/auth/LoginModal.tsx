@@ -23,17 +23,7 @@ export function LoginModal() {
         <RadixDialog.Overlay className="fixed inset-0 z-[4500] bg-black/50 backdrop-blur-xs" />
         <RadixDialog.Content className="about-sheet fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-[28px] border px-7 pb-7 pt-5 premium-shadow animate-scale-in focus:outline-none">
           <div className="flex items-center justify-between gap-3">
-            <span className="flex items-center gap-2 text-sm font-semibold">
-              <img
-                src="/favicon.svg"
-                alt=""
-                width={20}
-                height={20}
-                aria-hidden
-                className="h-5 w-5 shrink-0 rounded-[5px]"
-              />
-              <span>UDP Map</span>
-            </span>
+            <span className="text-sm font-semibold">UDP Map</span>
             <RadixDialog.Close asChild>
               <button
                 type="button"
