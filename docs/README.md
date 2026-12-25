@@ -13,6 +13,7 @@ lo desplegado ni el resultado en dispositivos reales.
 | Entender el proyecto y arrancarlo                   | [README raíz](../README.md)                             |
 | Reglas de un cambio                                 | [CLAUDE.md](../CLAUDE.md)                               |
 | Pendientes, prioridades y decisiones abiertas       | [ROADMAP](ROADMAP.md)                                   |
+| Ideas posibles y riesgos por evaluar (no plan)      | [IDEAS](IDEAS.md)                                       |
 | Preparar el entorno y contribuir                    | [Desarrollo](guias/desarrollo.md)                       |
 | Configurar, reconstruir, desplegar y volver atrás   | [Despliegue](guias/despliegue.md)                       |
 | Comprobaciones locales y pruebas manuales           | [Validación](guias/validacion.md)                       |

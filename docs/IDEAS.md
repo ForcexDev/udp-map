@@ -1,0 +1,35 @@
+# Ideas posibles
+
+Notas e ideas por evaluar **fuera del [roadmap](ROADMAP.md)**. Que algo esté
+aquí no significa que esté aprobado ni planificado: se mueve a `ROADMAP.md` solo
+después de revisarlo con calma y definir su alcance real.
+
+## A destacar para evaluar
+
+- **Links compartidos con preview útil (WhatsApp / redes):** al compartir una
+  sala, lugar o evento, mostrar en la vista previa y al abrir la ficha el
+  **edificio, piso y dirección real** (y si ese edificio aún no tiene plano,
+  dejar clara la calle/entrada para que nadie se confunda). *Idea anotada el 24
+  dic 2026.*
+
+## Otras ideas y riesgos por revisar antes de decidir
+
+- **Tope de 300 pines en `usePins`:** hoy el mapa trae máximo 300 pines vivos
+  sin paginación. Si se cargan todas las salas y `computacion` de varias
+  facultades, podrían quedar pines fuera; evaluar paginación, filtros por
+  edificio/facultad o carga separada de infraestructura fija.
+- **Fecha de verificación por semestre:** mostrar cuándo se confirmó una sala u
+  horario (p. ej. *«verificado en mar 2026»*) y marcar suavemente lo que lleve
+  mucho sin revisar, ya que los papeles de horario cambian cada semestre.
+- **Consulta offline en subterráneos:** en pisos `-1` / `-2` suele perderse la
+  señal. Evaluar guardar una copia local ligera de salas y direcciones para
+  consultarlas sin conexión junto con un aviso claro de modo offline.
+- **Colisión de pines en la misma vertical:** en edificios de varios pisos
+  (como Ejército 441 o Vergara 432), decenas de salas pueden apilarse; evaluar
+  cómo conviven el abanico, la vista por piso y las extrusiones 3D de OSM.
+- **Duplicados al aportar salas:** dos personas podrían subir la misma sala con
+  distintos formatos (`E441-101`, `S101`, `Sala 101`). Evaluar normalización
+  estricta junto con la idea de pre-indexar salas pendientes del roadmap.
+- **Correos `@udp.cl`:** evaluar si conviene abrir el acceso a profesores o
+  funcionarios con `@udp.cl` (hoy solo entra `@mail.udp.cl`) y su impacto en
+  roles, RLS y moderación.
