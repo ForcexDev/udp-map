@@ -5,7 +5,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { localizedName } from '@/shared/utils/localized'
 import { facultyShortName } from '@/shared/utils/facultyShortName'
-import { floorName } from '@/features/mapping/areaStyles'
+import { BUILDING_COLOR, floorName } from '@/features/mapping/areaStyles'
 import { facultyLevels, floorsOf, useMapping, type FacultyLevel } from '@/features/mapping/useMapping'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -77,10 +77,14 @@ export function IndoorTopBar({ onExit }: IndoorTopBarProps) {
   const handleBack = () => {
     if (focusedBuilding) {
       setFocusedBuilding(null)
+      const ui = useUIStore.getState()
+      if (ui.selectedFacultyId === activeFacultyId) ui.setPlaceFocus(null)
       return
     }
     onExit()
   }
+
+  const accentColor = focusedBuilding ? (focusedBuilding.color ?? BUILDING_COLOR) : '#D41F2D'
 
   return (
     <div className="glass-hud premium-shadow animate-fade-in pointer-events-auto flex h-11 w-full items-center gap-1.5 rounded-2xl border border-warm px-1.5 sm:max-w-lg">
@@ -97,9 +101,10 @@ export function IndoorTopBar({ onExit }: IndoorTopBarProps) {
             ? t('indoor.clearFocusedBuilding', 'Volver a toda la facultad')
             : t('indoor.exitIndoor3d', 'Salir de vista interior')
         }
+        style={focusedBuilding ? { backgroundColor: accentColor } : undefined}
         className={`ui-press flex h-8 max-w-[42%] shrink-0 cursor-pointer items-center gap-1.5 rounded-xl px-2.5 text-xs font-bold transition-colors ${
           focusedBuilding
-            ? 'bg-blue-50 text-blue-700 hover:bg-blue-100 dark:bg-blue-500/15 dark:text-blue-300 dark:hover:bg-blue-500/25'
+            ? 'text-white shadow-xs hover:opacity-90'
             : 'text-stone-800 hover:bg-stone-100/80 dark:text-stone-100 dark:hover:bg-white/[0.08]'
         }`}
       >
@@ -146,11 +151,10 @@ export function IndoorTopBar({ onExit }: IndoorTopBarProps) {
                   onClick={() => setActiveFloor(isActive ? null : lvl.level)}
                   aria-pressed={isActive}
                   title={floorName(lvl.level, lvl.label)}
+                  style={isActive ? { backgroundColor: accentColor } : undefined}
                   className={`ui-press flex h-8 min-w-[32px] shrink-0 cursor-pointer items-center justify-center rounded-xl px-2 text-xs font-bold tabular-nums transition-colors ${
                     isActive
-                      ? focusedBuilding
-                        ? 'bg-blue-600 text-white shadow-xs'
-                        : 'bg-[#D41F2D] text-white shadow-xs'
+                      ? 'text-white shadow-xs'
                       : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
                   }`}
                 >

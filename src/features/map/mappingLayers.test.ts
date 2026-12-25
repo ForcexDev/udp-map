@@ -174,4 +174,75 @@ describe('updateMappingData', () => {
       5 * 3.6,
     )
   })
+
+  it('contrasta edificios con planta activa y atenúa el Patio exterior fuera del piso 1', () => {
+    const { map, sources } = fakeMap()
+    const buildings: Building[] = [
+      {
+        id: 'e441',
+        faculty_id: 'ingenieria',
+        name: 'E441',
+        short_name: 'E441',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: null,
+        color: '#D41F2D',
+        sort_order: 0,
+      },
+      {
+        id: 'cofradia',
+        faculty_id: 'ingenieria',
+        name: 'Cofradía',
+        short_name: 'C-IEEE',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: null,
+        color: '#F59E0B',
+        sort_order: 1,
+      },
+    ]
+    const floors = [
+      { building_id: 'e441', level: 1, label: null },
+      { building_id: 'e441', level: 3, label: null },
+      { building_id: 'cofradia', level: 1, label: null },
+    ]
+    const patio: Area[] = [
+      {
+        id: 'patio-1',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'courtyard',
+        custom_kind: null,
+        name: 'Patio',
+        polygon: SQUARE,
+        color: null,
+        height_m: null,
+        sort_order: 0,
+      },
+    ]
+
+    updateMappingData(map, buildings, floors, patio, 'ingenieria', 3, new Set())
+    const bFeats = sources.get('mapping-buildings')?.data?.features ?? []
+    expect(bFeats[0].properties).toMatchObject({ opacity: 0.26, lineOpacity: 0.95, textOpacity: 1 })
+    expect(bFeats[1].properties).toMatchObject({
+      opacity: 0.03,
+      lineOpacity: 0.14,
+      textOpacity: 0.26,
+    })
+    expect(sources.get('mapping-areas')?.data?.features[0].properties).toMatchObject({
+      opacity: 0.04,
+      lineOpacity: 0.15,
+      textOpacity: 0.25,
+    })
+
+    // En Piso 1, el Patio vuelve a verse a contraste completo.
+    updateMappingData(map, buildings, floors, patio, 'ingenieria', 1, new Set())
+    expect(sources.get('mapping-areas')?.data?.features[0].properties).toMatchObject({
+      opacity: AREA_STYLES.courtyard.opacity,
+      textOpacity: 1,
+    })
+  })
 })

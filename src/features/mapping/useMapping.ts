@@ -125,6 +125,26 @@ export function interiorBuildingIds(mapping: FacultyMapping, facultyId: string):
     .map((b) => b.id)
 }
 
+/** Todos los edificios con interior mapeado en el campus (para 3D continuo). */
+export function allInteriorBuildingIds(mapping: FacultyMapping): string[] {
+  const withInterior = new Set<string>()
+  for (const floor of mapping.floors) withInterior.add(floor.building_id)
+  for (const area of mapping.areas) {
+    if (area.building_id !== null) withInterior.add(area.building_id)
+  }
+  return mapping.buildings.filter((b) => withInterior.has(b.id)).map((b) => b.id)
+}
+
+/** Facultades que ya tienen al menos un edificio con plantas o áreas interiores. */
+export function allInteriorFacultyIds(mapping: FacultyMapping): string[] {
+  const ids = new Set(allInteriorBuildingIds(mapping))
+  const faculties = new Set<string>()
+  for (const b of mapping.buildings) {
+    if (ids.has(b.id)) faculties.add(b.faculty_id)
+  }
+  return [...faculties]
+}
+
 /**
  * Edificio al que se ancla en altura un pin cuando la facultad está en 3D.
  *

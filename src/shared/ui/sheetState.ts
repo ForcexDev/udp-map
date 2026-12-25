@@ -10,10 +10,12 @@ import { createContext, useContext } from 'react'
 
 export const SheetStateContext = createContext<{
   isExpanded: boolean
+  isPeek: boolean
   isDesktop: boolean
   expand?: () => void
 }>({
   isExpanded: false,
+  isPeek: false,
   isDesktop: false,
 })
 

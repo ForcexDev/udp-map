@@ -1,9 +1,9 @@
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { create } from 'zustand'
-import { getAreaStyle, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
+import { BUILDING_COLOR, getAreaStyle, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
 import type { Area, Building, NavNodeRow } from '@/shared/types/database'
-import { closestPointOnPolygon, polygonCentroid } from '@/shared/utils/geometry'
+import { closestPointOnPolygon, openRing, polygonCentroid } from '@/shared/utils/geometry'
 import type { NavGraph } from '@/shared/utils/indoor/graph'
 import {
   computeLevelElevations,
@@ -85,6 +85,10 @@ export interface SceneBuilding {
   levels: number[]
   /** Altura real del edificio en metros (null/0 → respaldo estándar). */
   heightM?: number | null
+  /** Color personalizado asignado en `/admin/mapeo` (null → rojo UDP). */
+  color?: string | null
+  /** Huella GeoJSON original para recortar huecos reales de escaleras/ascensores. */
+  rawFootprint?: Polygon
 }
 
 export interface SceneInput {
@@ -95,8 +99,12 @@ export interface SceneInput {
   dark: boolean
   /** Elevación aplicada para mostrar subterráneos sobre z = 0. */
   liftM?: number
-  /** Edificio resaltado en azul (#2563EB). */
+  /** Edificio destacado (conserva su color vivo mientras los demás se atenúan). */
   focusedBuildingId?: string | null
+  /** Polígonos GeoJSON de núcleos (`stairs`/`elevator`) para perforar losas superiores. */
+  corePolygons?: Polygon[]
+  /** Proyección local de esta facultad (convierte los huecos de `safeCutHoles`). */
+  plane?: LocalPlane
 }
 
 /** El hueco de un núcleo en su planta: el área chica que contiene su nodo. */
@@ -128,19 +136,17 @@ function palette(dark: boolean) {
     ? {
         base: '#1E222B',
         slab: '#3A4354',
-        slabFocused: '#2563EB',
-        slabDimmed: '#29303E',
+        slabMuted: '#2B3240',
+        roomBase: '#252B37',
         wall: '#64748B',
-        wallFocused: '#60A5FA',
         step: '#5B6478',
       }
     : {
         base: '#F7ECE2',
         slab: '#FFFFFF',
-        slabFocused: '#3B82F6',
-        slabDimmed: '#E2E6EC',
-        wall: '#94A3B8',
-        wallFocused: '#2563EB',
+        slabMuted: '#E5E8EE',
+        roomBase: '#FAF8F5',
+        wall: '#64748B',
         step: '#94A3B8',
       }
 }
@@ -155,6 +161,8 @@ export function buildFloorPrisms({
   dark,
   liftM = 0,
   focusedBuildingId = null,
+  corePolygons = [],
+  plane,
 }: SceneInput): Prism[] {
   const colors = palette(dark)
   const prisms: Prism[] = []
@@ -176,12 +184,27 @@ export function buildFloorPrisms({
       slabAboveSurface: true,
     })
     const lowest = Math.min(...elevations.filter((e) => e.visible).map((e) => levelIndex(e.level)))
-    const slabColor = isFocused
-      ? mix(colors.slabFocused, colors.slab, dark ? 0.32 : 0.45)
-      : hasOtherFocus
-        ? colors.slabDimmed
-        : colors.slab
-    const wallColor = isFocused ? colors.wallFocused : colors.wall
+    // Respeta los colores configurados por edificio en `/admin/mapeo` tanto en
+    // modo claro como en oscuro. Si hay un edificio enfocado, ese conserva su
+    // color vivo y los demás se atenúan suavemente para dar jerarquía clara.
+    const rawColor = building.color ?? BUILDING_COLOR
+    const ownColor = dark ? mix(rawColor, colors.base, 0.14) : rawColor
+    const slabColor = hasOtherFocus
+      ? mix(ownColor, colors.slabMuted, dark ? 0.65 : 0.72)
+      : ownColor
+    const wallColor = isFocused
+      ? mix(ownColor, dark ? '#F8FAFC' : '#1E293B', dark ? 0.25 : 0.35)
+      : mix(ownColor, colors.wall, 0.5)
+
+    // Huecos reales de escaleras/ascensores trazados como áreas (`safeCutHoles`),
+    // igual que `/admin/mapeo`: evita que la escalera atraviese una losa maciza.
+    const coreHoles: Vec2[][] =
+      building.rawFootprint && plane && corePolygons.length > 0
+        ? safeCutHoles(building.rawFootprint, corePolygons)
+            .coordinates.slice(1)
+            .map((ring) => openRing(ring).map(([lng, lat]) => plane.toLocal(lng, lat)))
+            .filter((ring) => ring.length >= 3)
+        : []
 
     for (const elev of elevations) {
       if (!elev.visible) continue
@@ -196,14 +219,16 @@ export function buildFloorPrisms({
       const floorNodes = nodes.filter((n) => n.buildingId === building.id && n.floor === level)
 
       // Losa. Desde la segunda planta visible, con agujeros en los núcleos que caen dentro.
-      const holes =
+      const graphHoles =
         levelIndex(level) === lowest
           ? []
           : floorNodes
               .filter((n) => n.kind === 'stairs' || n.kind === 'elevator')
+              .filter((n) => !coreHoles.some((hole) => pointInRing(n.p, hole)))
               .map((n) => shaftRect(n.id))
               .filter((r): r is ShaftRect => r !== null)
               .map(rectRing)
+      const holes = levelIndex(level) === lowest ? [] : [...coreHoles, ...graphHoles]
       prisms.push({
         rings: [building.footprint, ...holes],
         base: elev.base,
@@ -217,10 +242,8 @@ export function buildFloorPrisms({
         const isUndefined = area.name.trim() === '' || area.name === UNDEFINED_ROOM
         const areaProps: Record<string, string | number> = { ...props, areaId: area.id }
         const areaFill = isUndefined
-          ? mix(colors.wall, colors.slab, dark ? 0.65 : 0.78)
-          : isFocused
-            ? mix(style.color, FOCUSED_BLUE, dark ? 0.28 : 0.16)
-            : mix(style.color, colors.slab, dark ? 0.75 : 0.8)
+          ? mix(slabColor, colors.roomBase, dark ? 0.35 : 0.45)
+          : mix(style.color, colors.roomBase, dark ? 0.55 : 0.65)
         prisms.push({
           rings: [area.ring],
           base: z,
@@ -348,13 +371,23 @@ export function buildCoreFeatures(params: {
 
     const pieces =
       core.kind === 'stairs'
-        ? stairPieces(
-            core.polygon,
-            Math.max(0.5, maxTop - baseZ),
-            parseStair(core.custom_kind).design,
-            parseStair(core.custom_kind).turn,
-            stopTops.length >= 2 ? stopTops : [],
-          )
+        ? stopTops.length === 1
+          ? // En piso único (ej. Piso 1 aislado), solo descanso a ras de losa
+            // sin peldaños ficticios sobresaliendo por encima del suelo.
+            [
+              {
+                polygon: core.polygon,
+                base: Math.max(0, stopTops[0] - SLAB_DEPTH),
+                top: stopTops[0] + 0.03,
+              },
+            ]
+          : stairPieces(
+              core.polygon,
+              Math.max(0.5, maxTop - baseZ),
+              parseStair(core.custom_kind).design,
+              parseStair(core.custom_kind).turn,
+              stopTops.length >= 2 ? stopTops : [],
+            )
         : core.kind === 'elevator'
           ? (() => {
               const cfg = parseElevator(core.custom_kind)
@@ -509,10 +542,9 @@ function stepPrisms(
 
 // ── Capas ───────────────────────────────────────────────────────────────────
 
-export function setFloorData(
+export function setFloorFeatureData(
   map: MapLibreMap,
-  prisms: Prism[],
-  plane: LocalPlane,
+  floorData: FeatureCollection,
   levels: number[],
   coreData?: FeatureCollection,
 ): void {
@@ -531,7 +563,7 @@ export function setFloorData(
       paint: { ...PRISM_PAINT, 'fill-extrusion-opacity': 1 },
     })
   }
-  ;(map.getSource(SOURCE) as GeoJSONSource).setData(collection(prisms, plane))
+  ;(map.getSource(SOURCE) as GeoJSONSource).setData(floorData)
 
   if (!map.getSource(CORES_SOURCE)) {
     map.addSource(CORES_SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
@@ -545,12 +577,22 @@ export function setFloorData(
         'fill-extrusion-color': ['get', 'color'],
         'fill-extrusion-base': ['get', 'base'],
         'fill-extrusion-height': ['get', 'top'],
-        'fill-extrusion-opacity': 0.95,
-        'fill-extrusion-vertical-gradient': false,
+        'fill-extrusion-opacity': 0.96,
+        'fill-extrusion-vertical-gradient': true,
       },
     })
   }
   ;(map.getSource(CORES_SOURCE) as GeoJSONSource).setData(coreData ?? EMPTY_COLLECTION)
+}
+
+export function setFloorData(
+  map: MapLibreMap,
+  prisms: Prism[],
+  plane: LocalPlane,
+  levels: number[],
+  coreData?: FeatureCollection,
+): void {
+  setFloorFeatureData(map, collection(prisms, plane), levels, coreData)
 }
 
 /**

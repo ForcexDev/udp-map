@@ -16,8 +16,8 @@ import { eventPhase } from '@/shared/utils/eventState'
 import { pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
 import { relativeTime, relativeTimeKey } from '@/shared/utils/datetime'
 import { usePins } from '@/features/pins/usePins'
-import { useMapping } from '@/features/mapping/useMapping'
-import { floorName } from '@/features/mapping/areaStyles'
+import { buildingAt, facultyLevels, floorsOf, useMapping } from '@/features/mapping/useMapping'
+import { BUILDING_COLOR, floorName } from '@/features/mapping/areaStyles'
 import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
 import { useSheetState } from '@/shared/ui/sheetState'
 import { PlaceGallery, PlaceGalleryEditButton } from '@/features/places/PlaceGallery'
@@ -94,19 +94,15 @@ function FacultyHero({
   owner: PlaceOwner
   fallbackImage: string | null
 }) {
-  const { isExpanded, isDesktop } = useSheetState()
-  // En ESCRITORIO no se pliega nunca. La hoja abre ya expandida ahí, así que
-  // plegar al expandir dejaba la portada en cero desde el primer momento: la
-  // foto no llegaba a verse jamás. Y tampoco hace falta — en escritorio sobra
-  // alto vertical, que es lo único que el plegado venía a ganar.
-  //
-  // En el TELÉFONO se conserva tal cual, que es donde la animación tiene
-  // sentido y donde el alto sí es escaso.
+  const { isExpanded, isPeek, isDesktop } = useSheetState()
+  // En ESCRITORIO no se pliega nunca. En TELÉFONO se pliega tanto al expandir
+  // (para dar sitio a las tarjetas) como en `peek` (para que asomen título y
+  // selector de pisos en vez de solo una franja de foto).
   return (
     <PlaceGallery
       owner={owner}
       fallbackImage={fallbackImage}
-      collapsed={isExpanded && !isDesktop}
+      collapsed={(isExpanded || isPeek) && !isDesktop}
     />
   )
 }
@@ -125,6 +121,9 @@ export function FacultyDetail() {
   const activeFacultyId = useUIStore((s) => s.activeFacultyId)
   const activeFloor = useUIStore((s) => s.activeFloor)
   const setActiveFloor = useUIStore((s) => s.setActiveFloor)
+  const setActiveMappingFaculty = useUIStore((s) => s.setActiveMappingFaculty)
+  const setFocusedBuilding = useUIStore((s) => s.setFocusedBuilding)
+  const viewMode = useUIStore((s) => s.viewMode)
   const { pins } = usePins()
   const { mapping } = useMapping()
 
@@ -183,14 +182,37 @@ export function FacultyDetail() {
     [pins, selectedFacultyId, activeFacultyId, activeFloor],
   )
 
+  // Edificios de esta facultad para respaldo geométrico si un pin perdió
+  // `building_id` (p. ej. al borrar y retrazar un edificio como Casino y Kiosco).
+  const facultyBuildings = useMemo(
+    () => mapping.buildings.filter((b) => b.faculty_id === selectedFacultyId),
+    [mapping.buildings, selectedFacultyId],
+  )
+
+  const buildingOfPin = (p: Pin): string | null =>
+    p.building_id ?? buildingAt(facultyBuildings, p.lng, p.lat)?.id ?? null
+
+  const availableLevels = useMemo(() => {
+    if (!selectedFacultyId) return []
+    const raw =
+      place?.kind === 'building'
+        ? floorsOf(mapping.floors, place.id).map((f) => ({
+            level: f.level,
+            label: f.label,
+            buildings: 1,
+          }))
+        : facultyLevels(mapping, selectedFacultyId)
+    return [...raw].sort((a, b) => a.level - b.level)
+  }, [selectedFacultyId, place, mapping])
+
   const countAt = (option: PlaceOption) =>
     facultyPins.filter((p) =>
-      option.kind === 'building' ? p.building_id === option.id : p.area_id === option.id,
+      option.kind === 'building' ? buildingOfPin(p) === option.id : p.area_id === option.id,
     ).length
 
   const visiblePins = place
     ? facultyPins.filter((p) =>
-        place.kind === 'building' ? p.building_id === place.id : p.area_id === place.id,
+        place.kind === 'building' ? buildingOfPin(p) === place.id : p.area_id === place.id,
       )
     : facultyPins
 
@@ -403,15 +425,43 @@ export function FacultyDetail() {
     )
   }
 
+  const selectedBuilding =
+    place?.kind === 'building' ? facultyBuildings.find((b) => b.id === place.id) ?? null : null
+  const floorAccent = selectedBuilding ? (selectedBuilding.color ?? BUILDING_COLOR) : '#D41F2D'
+  const effectiveFloor = activeFacultyId === selectedFacultyId ? activeFloor : null
+
+  const handleSelectFloor = (level: number | null) => {
+    if (level === null) {
+      if (activeFacultyId === selectedFacultyId) setActiveFloor(null)
+      return
+    }
+    if (activeFacultyId === selectedFacultyId) {
+      setActiveFloor(activeFloor === level ? null : level)
+    } else {
+      setActiveMappingFaculty(selectedFacultyId, level)
+    }
+  }
+
+  const handleSelectPlace = (next: PlaceOption | null) => {
+    setPlace(next)
+    if (viewMode === '3d') {
+      setFocusedBuilding(next?.kind === 'building' ? next.id : null)
+    }
+  }
+
+  const isMobile = typeof window !== 'undefined' && window.innerWidth < 640
+
   return (
     <DraggableBottomSheet
+      key={`${selectedFacultyId}-${viewMode}`}
       isOpen={true}
       onClose={() => selectFaculty(null)}
       ariaLabel={localizedName(faculty, i18n.language)}
       className="!p-0"
-      // Tercer punto, más bajo que el compacto: solo el título y el contador
-      // asomando, para consultar el mapa sin cerrar la ficha ni perder el sitio.
-      peekRatio={0.15}
+      // En móvil 3D abre en vista baja (`peek`) para ver el edificio arriba y
+      // arrastrar hacia arriba cuando se quieran revisar las publicaciones.
+      peekRatio={0.26}
+      initialStop={isMobile && viewMode === '3d' ? 'peek' : undefined}
     >
       {/* Sin `h-full` ni scroll propio: la hoja ya tiene el suyo, y anidar dos
           recortaba la última fila de tarjetas contra un alto que no era el que
@@ -475,57 +525,79 @@ export function FacultyDetail() {
             </h2>
           </div>
 
-          {/* Fila 2: Chip de piso activo primero (si aplica) + chips de edificio */}
-          {(places.length > 0 || floorLabel) && (
-            <div className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto px-5 pb-3">
-              {/* Chip de piso activo siempre visible al inicio para quitarlo en 1 toque */}
-              {floorLabel && (
-                <button
-                  type="button"
-                  onClick={() => setActiveFloor(null)}
-                  title={t('faculty.clearFloor', 'Ver todas las plantas')}
-                  className="flex shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border border-[#F2D0CE] bg-[#FBECEB] px-3.5 py-1.5 text-xs font-bold tabular-nums text-[#B02330] transition-colors dark:border-[#D93846]/30 dark:bg-[#D93846]/15 dark:text-rose-300"
-                >
-                  <span>{floorLabel}</span>
-                  <X size={12} strokeWidth={2.5} className="shrink-0" />
-                </button>
-              )}
-
-              {places.length > 0 && (
-                <>
+          {/* Fila 2: Selector rápido de pisos del edificio/facultad (disponible en 2D y 3D sin cerrar la ficha) */}
+          {availableLevels.length > 0 && (
+            <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 pb-2.5">
+              <button
+                type="button"
+                onClick={() => handleSelectFloor(null)}
+                aria-pressed={effectiveFloor === null}
+                className={`shrink-0 cursor-pointer rounded-xl px-3 py-1 text-xs font-bold transition-colors ${
+                  effectiveFloor === null
+                    ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
+                    : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                }`}
+              >
+                {t('indoor.allFloors', 'Todo')}
+              </button>
+              {availableLevels.map((lvl) => {
+                const isActive = effectiveFloor === lvl.level
+                const short = lvl.level < 0 ? `S${Math.abs(lvl.level)}` : `P${lvl.level}`
+                return (
                   <button
+                    key={lvl.level}
                     type="button"
-                    onClick={() => setPlace(null)}
-                    aria-pressed={place === null}
+                    onClick={() => handleSelectFloor(lvl.level)}
+                    aria-pressed={isActive}
+                    title={floorName(lvl.level, lvl.label)}
+                    style={isActive ? { backgroundColor: floorAccent } : undefined}
+                    className={`shrink-0 cursor-pointer rounded-xl px-2.5 py-1 text-xs font-bold tabular-nums transition-colors ${
+                      isActive
+                        ? 'text-white shadow-xs'
+                        : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                    }`}
+                  >
+                    {short}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* Fila 3: Chips de edificio / área exterior */}
+          {places.length > 0 && (
+            <div className="no-scrollbar flex shrink-0 items-center gap-2 overflow-x-auto px-5 pb-3">
+              <button
+                type="button"
+                onClick={() => handleSelectPlace(null)}
+                aria-pressed={place === null}
+                className={`shrink-0 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
+                  place === null
+                    ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
+                    : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
+                }`}
+              >
+                {t('faculty.allPlaces', 'Todos')} · {facultyPins.length}
+              </button>
+              {places.map((option) => {
+                const isActive = place?.kind === option.kind && place.id === option.id
+                return (
+                  <button
+                    key={`${option.kind}:${option.id}`}
+                    type="button"
+                    onClick={() => handleSelectPlace(isActive ? null : option)}
+                    aria-pressed={isActive}
+                    title={option.name}
                     className={`shrink-0 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
-                      place === null
+                      isActive
                         ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
                         : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
                     }`}
                   >
-                    {t('faculty.allPlaces', 'Todos')} · {facultyPins.length}
+                    {option.name} · {countAt(option)}
                   </button>
-                  {places.map((option) => {
-                    const isActive = place?.kind === option.kind && place.id === option.id
-                    return (
-                      <button
-                        key={`${option.kind}:${option.id}`}
-                        type="button"
-                        onClick={() => setPlace(isActive ? null : option)}
-                        aria-pressed={isActive}
-                        title={option.name}
-                        className={`shrink-0 cursor-pointer rounded-xl px-3.5 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
-                          isActive
-                            ? 'bg-stone-900 text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950'
-                            : 'bg-subtle text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-                        }`}
-                      >
-                        {option.name} · {countAt(option)}
-                      </button>
-                    )
-                  })}
-                </>
-              )}
+                )
+              })}
             </div>
           )}
         </div>
