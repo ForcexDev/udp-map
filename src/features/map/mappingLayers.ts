@@ -249,22 +249,28 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
   }
 
   // Etiquetas de áreas (Patio, salas) van ANTES que las de edificios para que
-  // en MapLibre el nombre del edificio (p. ej. E441, Casino y Kiosco) siempre
-  // tenga prioridad de colisión. Los textos "Ascensor"/"Escalera" se ocultan
-  // bajo zoom 18 porque ya tienen marcador visual y tapaban a E441.
+  // en MapLibre el nombre del edificio siempre tenga prioridad. `step` va en la
+  // raíz de `text-field` (MapLibre exige `zoom` en la raíz) y deja vacío el
+  // texto de núcleos ("Ascensor"/"Escalera") bajo zoom 18 para no tapar a E441.
   if (!map.getLayer('mapping-areas-label')) {
     map.addLayer({
       id: 'mapping-areas-label',
       type: 'symbol',
       source: AREAS_SOURCE,
-      minzoom: 16.5,
+      minzoom: MAPPING_MIN_ZOOM,
       layout: {
-        'text-field': ['get', 'name'],
-        'text-size': ['case', ['boolean', ['get', 'isCore'], false], ['step', ['zoom'], 0, 18, 10], 11],
+        'text-field': [
+          'step',
+          ['zoom'],
+          ['case', ['boolean', ['get', 'isCore'], false], '', ['get', 'name']],
+          18,
+          ['get', 'name'],
+        ],
+        'text-size': 11,
         'text-font': ['Noto Sans Regular'],
         // Antes que solaparse, se esconde: dos nombres encimados no se leen.
         'text-allow-overlap': false,
-        'text-padding': 3,
+        'text-padding': 2,
         'symbol-sort-key': 1,
       },
       paint: {
@@ -278,9 +284,10 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     map.setPaintProperty('mapping-areas-label', 'text-halo-color', label['text-halo-color'])
   }
 
-  // El nombre del edificio en 2D y 3D: mismo estilo cartográfico limpio de
-  // `/admin/mapeo` (Noto Sans Bold + halo blanco, sin píldoras blancas) y con
-  // prioridad sobre `mapping-areas-label` y sobre las losas `indoor-floor-*`.
+  // El nombre del edificio en 2D y 3D: centrado dentro de su propia huella (sin
+  // `text-variable-anchor`, que desplazaba «Edificio» sobre el borde vecino),
+  // con `text-allow-overlap: true` para que nunca desaparezcan «Casino y
+  // Kiosco» ni «E441» por chocar con POIs o edificios adyacentes.
   if (!map.getLayer('mapping-buildings-label')) {
     map.addLayer({
       id: 'mapping-buildings-label',
@@ -291,11 +298,10 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
         'text-field': ['step', ['zoom'], ['get', 'shortName'], 18.2, ['get', 'name']],
         'text-size': ['step', ['zoom'], 10.5, 17.5, 11.5, 18.5, 12.5],
         'text-font': ['Noto Sans Bold'],
-        'text-max-width': 7.5,
+        'text-max-width': 8,
+        'text-line-height': 1.1,
         'text-padding': 1,
-        'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
-        'text-radial-offset': 0.3,
-        'text-allow-overlap': false,
+        'text-allow-overlap': true,
         'symbol-sort-key': 0,
       },
       paint: {

@@ -176,12 +176,13 @@ etiqueta del perímetro en facultades que ya tienen edificios mapeados —inclui
 «Pisos rápidos»— para no duplicar el nombre ni sumar doble tinte rojo),
 `faculty-perimeter-line` dibuja el contorno afinado y `faculty-perimeter-labels`
 nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
-(`facultyLabelsGeoJSON`, sin índice paralelo), con anclaje variable y padding
-compacto para que facultades adyacentes se lean sin exigir zoom extremo. En el
-mapeo interior, `mapping-buildings-label` entra desde zoom 16 con mayor
-prioridad de colisión que `mapping-areas-label` (y los textos de núcleos
-`Ascensor`/`Escalera` esperan hasta zoom 18 para no tapar nombres cortos de
-edificios como `E441` o `Casino y Kiosco`). `syncBuildingLayers` retira las capas de edificios de
+(`facultyLabelsGeoJSON`, sin índice paralelo), centrado con padding cero y
+escala compacta para que facultades adyacentes se lean sin exigir zoom extremo.
+En el mapeo interior, `mapping-buildings-label` entra desde zoom 16 centrado en
+su huella con `text-allow-overlap: true` y mayor prioridad que
+`mapping-areas-label` (donde `step` en la raíz de `text-field` omite los textos
+de núcleos `Ascensor`/`Escalera` bajo zoom 18 para no tapar nombres cortos como
+`E441` o `Casino y Kiosco`). `syncBuildingLayers` retira las capas de edificios de
 facultades que ya no tienen perímetro y actualiza los filtros del catálogo
 vigente; solo añadir capas dejaría trazos antiguos visibles.
 

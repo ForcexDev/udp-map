@@ -311,9 +311,9 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
   }
 
   // 4) Nombre de cada facultad derivado de `FACULTIES` (sin índice paralelo).
-  // Anclaje variable + padding ajustado para que facultades adyacentes (p. ej.
-  // Ciencias Sociales junto a Biblioteca, Filosofía junto a Salud u Oficina DTI
-  // junto a Deportes) se lean ya en vista de campus sin exigir zoom extremo.
+  // Centrado dentro de su propio perímetro con padding 0 y escala compacta para
+  // que facultades adyacentes (Ciencias Sociales, Filosofía, Comercio, DTI)
+  // aparezcan sin exigir zoom extremo y sin salirse de su polígono.
   if (!map.getLayer(LABEL_LAYER)) {
     map.addLayer({
       id: LABEL_LAYER,
@@ -323,13 +323,11 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
       layout: {
         'text-field': ['get', 'label'],
         'text-font': ['Noto Sans Bold'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 14, 9.5, 15.5, 10.5, 17, 11.5],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 14, 9, 15.2, 10, 16.5, 11],
         'text-max-width': 8,
         'text-line-height': 1.1,
         'text-letter-spacing': 0.01,
-        'text-padding': 1,
-        'text-variable-anchor': ['center', 'top', 'bottom', 'left', 'right'],
-        'text-radial-offset': 0.35,
+        'text-padding': 0,
         'text-allow-overlap': false,
       },
       paint: {
