@@ -251,7 +251,7 @@ export function MapView({
       sanitizeBaseMapStyle(map)
       applyMapThemePalette(map, isDark)
       shrinkBaseMapLabels(map)
-      addFacultyLayers(map)
+      addFacultyLayers(map, isDark, i18n.language)
       addMappingLayers(map, isDark)
       addBoundaryMask(map, isDark)
 
@@ -358,14 +358,24 @@ export function MapView({
   // cómo hubieras llegado a él. Un aviso que llega pronto se encola, no se
   // tira.
   useEffect(() => {
-    return subscribeFaculties(() => {
+    const sync = () => {
       const map = mapRef.current
       if (!map) return
-      if (map.isStyleLoaded()) refreshFacultyPerimeters(map)
+      if (map.isStyleLoaded()) refreshFacultyPerimeters(map, i18n.language)
       // El guardia del encolado no es paranoia: si el mapa se destruye entre el
       // aviso y el `idle`, `getStyle()` revienta sobre una instancia muerta.
-      else map.once('idle', () => mapRef.current === map && refreshFacultyPerimeters(map))
-    })
+      else
+        map.once(
+          'idle',
+          () => mapRef.current === map && refreshFacultyPerimeters(map, i18n.language),
+        )
+    }
+    const unsubFaculties = subscribeFaculties(sync)
+    i18n.on('languageChanged', sync)
+    return () => {
+      unsubFaculties()
+      i18n.off('languageChanged', sync)
+    }
   }, [])
 
   // ── Cambio de estilo (Modo Oscuro) ──

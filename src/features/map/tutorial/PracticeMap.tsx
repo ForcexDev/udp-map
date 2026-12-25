@@ -126,7 +126,7 @@ export function PracticeMap({
       sanitizeBaseMapStyle(map)
       applyMapThemePalette(map, oscuro)
       shrinkBaseMapLabels(map)
-      addFacultyLayers(map)
+      addFacultyLayers(map, oscuro)
       addBoundaryMask(map, oscuro)
       setBuildingsVisible(map, viewModeRef.current === '3d')
     })

@@ -1,6 +1,15 @@
-import type { Map as MapLibreMap, FilterSpecification, GeoJSONSource } from 'maplibre-gl'
+import type {
+  ExpressionSpecification,
+  FilterSpecification,
+  GeoJSONSource,
+  Map as MapLibreMap,
+} from 'maplibre-gl'
 import type { Polygon } from 'geojson'
-import { facultyPerimeterEntries, facultyPerimetersGeoJSON } from '@/shared/data/facultyStore'
+import {
+  facultyLabelsGeoJSON,
+  facultyPerimeterEntries,
+  facultyPerimetersGeoJSON,
+} from '@/shared/data/facultyStore'
 
 // ─────────────────────────────────────────────────────────────────
 // Capas de facultad (hoy solo Ingeniería):
@@ -27,6 +36,26 @@ import { facultyPerimeterEntries, facultyPerimetersGeoJSON } from '@/shared/data
 
 /** Rojo UDP para los edificios de la facultad. */
 const FACULTY_RED = '#C22B38'
+
+function facultyStylePalette(dark: boolean) {
+  return dark
+    ? {
+        tint: '#D94854',
+        tintOpacity: 0.09,
+        line: '#E0525E',
+        lineOpacity: 0.72,
+        text: '#F5BFC3',
+        halo: 'rgba(24, 28, 36, 0.92)',
+      }
+    : {
+        tint: '#C22B38',
+        tintOpacity: 0.045,
+        line: '#B82936',
+        lineOpacity: 0.65,
+        text: '#8F1D27',
+        halo: 'rgba(255, 255, 255, 0.94)',
+      }
+}
 
 /**
  * `within` exige que la huella del edificio quede COMPLETA dentro del polígono
@@ -56,8 +85,11 @@ function expandPolygon(polygon: Polygon, meters: number): Polygon {
 }
 
 const PERIMETER_SOURCE = 'faculty-perimeters'
+const PERIMETER_LABELS_SOURCE = 'faculty-perimeter-labels'
 const FILL_LAYER = 'faculty-perimeter-fill'
+const TINT_LAYER = 'faculty-perimeter-tint'
 const LINE_LAYER = 'faculty-perimeter-line'
+const LABEL_LAYER = 'faculty-perimeter-labels'
 
 /**
  * El relleno del perímetro es además el blanco de clic que abre el feed de la
@@ -140,10 +172,13 @@ function syncBuildingLayers(map: MapLibreMap, source: string, sourceLayer: strin
  * ponerlas al día. Es idempotente y barato — un `setData` y, como mucho, alta y
  * baja de una capa por facultad.
  */
-export function refreshFacultyPerimeters(map: MapLibreMap) {
+export function refreshFacultyPerimeters(map: MapLibreMap, language = 'es') {
   const source = map.getSource(PERIMETER_SOURCE) as GeoJSONSource | undefined
   if (!source) return
   source.setData(facultyPerimetersGeoJSON())
+
+  const labelsSource = map.getSource(PERIMETER_LABELS_SOURCE) as GeoJSONSource | undefined
+  labelsSource?.setData(facultyLabelsGeoJSON(language))
 
   const building = buildingSourceOf(map)
   if (building) syncBuildingLayers(map, building.source, building.sourceLayer)
@@ -153,8 +188,9 @@ export function refreshFacultyPerimeters(map: MapLibreMap) {
  * Agrega las capas de facultad al estilo cargado. Idempotente: se puede
  * llamar de nuevo tras un cambio de estilo sin duplicar capas.
  */
-export function addFacultyLayers(map: MapLibreMap) {
+export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es') {
   const layers = map.getStyle().layers ?? []
+  const palette = facultyStylePalette(dark)
   // Un estilo nuevo trae sus capas con sus filtros de fábrica: los guardados
   // eran del anterior.
   originalFilters.delete(map)
@@ -195,9 +231,15 @@ export function addFacultyLayers(map: MapLibreMap) {
   if (!map.getSource(PERIMETER_SOURCE)) {
     map.addSource(PERIMETER_SOURCE, { type: 'geojson', data: facultyPerimetersGeoJSON() })
   }
+  if (!map.getSource(PERIMETER_LABELS_SOURCE)) {
+    map.addSource(PERIMETER_LABELS_SOURCE, {
+      type: 'geojson',
+      data: facultyLabelsGeoJSON(language),
+    })
+  }
 
   // 1) Blanco de clic del perímetro. Invisible a propósito: ver el comentario
-  //    de cabecera. Va debajo de los edificios 3D, donde estaba el relleno.
+  //    de cabecera. Va debajo de los edificios 3D.
   if (!map.getLayer(FILL_LAYER)) {
     map.addLayer(
       {
@@ -213,13 +255,42 @@ export function addFacultyLayers(map: MapLibreMap) {
     )
   }
 
+  // 1b) Tinte sutil de área para distinguir cada facultad del entorno urbano
+  //     sin competir con las calles ni con el mapeo interior.
+  if (!map.getLayer(TINT_LAYER)) {
+    map.addLayer(
+      {
+        id: TINT_LAYER,
+        type: 'fill',
+        source: PERIMETER_SOURCE,
+        paint: {
+          'fill-color': palette.tint,
+          'fill-opacity': palette.tintOpacity,
+        },
+      },
+      baseExtrusion?.id,
+    )
+  } else {
+    map.setPaintProperty(TINT_LAYER, 'fill-color', palette.tint)
+    map.setPaintProperty(TINT_LAYER, 'fill-opacity', palette.tintOpacity)
+  }
+
   // 2) Edificios 3D dentro del perímetro → rojo sólido uniforme.
   //    `within` selecciona solo las huellas contenidas en el polígono.
   syncBuildingLayers(map, buildingSource, buildingSourceLayer)
 
-  // 3) El contorno, sobre todo lo demás y sin `minzoom`: tiene que verse tanto
-  //    en la vista de campus, donde es lo único que sitúa la facultad, como
-  //    dentro, donde delimita lo mapeado.
+  // 3) Contorno fino y sereno, visible en vista de campus y dentro de la facultad.
+  const lineWidth: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    14,
+    1.3,
+    16.5,
+    1.6,
+    18,
+    1.8,
+  ]
   if (!map.getLayer(LINE_LAYER)) {
     map.addLayer({
       id: LINE_LAYER,
@@ -227,11 +298,57 @@ export function addFacultyLayers(map: MapLibreMap) {
       source: PERIMETER_SOURCE,
       layout: { 'line-join': 'round', 'line-cap': 'round' },
       paint: {
-        'line-color': FACULTY_RED,
-        'line-width': 2,
-        'line-opacity': 0.85,
+        'line-color': palette.line,
+        'line-width': lineWidth,
+        'line-opacity': palette.lineOpacity,
       },
     })
+  } else {
+    map.setPaintProperty(LINE_LAYER, 'line-color', palette.line)
+    map.setPaintProperty(LINE_LAYER, 'line-width', lineWidth)
+    map.setPaintProperty(LINE_LAYER, 'line-opacity', palette.lineOpacity)
+  }
+
+  // 4) Nombre de cada facultad derivado de `FACULTIES` (sin índice paralelo).
+  if (!map.getLayer(LABEL_LAYER)) {
+    map.addLayer({
+      id: LABEL_LAYER,
+      type: 'symbol',
+      source: PERIMETER_LABELS_SOURCE,
+      minzoom: 14,
+      layout: {
+        'text-field': ['get', 'label'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 14, 10.5, 16, 11.5, 17.5, 12],
+        'text-max-width': 9,
+        'text-line-height': 1.15,
+        'text-letter-spacing': 0.01,
+        'text-padding': 4,
+        'text-allow-overlap': false,
+      },
+      paint: {
+        'text-color': palette.text,
+        'text-halo-color': palette.halo,
+        'text-halo-width': 1.6,
+        'text-halo-blur': 0.4,
+        'text-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          14,
+          0.85,
+          15.5,
+          0.95,
+          17.4,
+          0.9,
+          18.4,
+          0.65,
+        ],
+      },
+    })
+  } else {
+    map.setPaintProperty(LABEL_LAYER, 'text-color', palette.text)
+    map.setPaintProperty(LABEL_LAYER, 'text-halo-color', palette.halo)
   }
 }
 

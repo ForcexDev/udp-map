@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react'
-import type { Feature, FeatureCollection, Polygon } from 'geojson'
+import type { Feature, FeatureCollection, Point, Polygon } from 'geojson'
 import type { Faculty } from '@/shared/types/database'
 import { isPointInPolygon } from '@/shared/utils/geo'
+import { polygonCentroid } from '@/shared/utils/geometry'
+import { localizedName } from '@/shared/utils/localized'
 import { FACULTIES } from './campusData'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -144,5 +146,38 @@ export function facultyPerimetersGeoJSON(): FeatureCollection<Polygon> {
     properties: { faculty_id: facultyId },
     geometry: polygon,
   }))
+  return { type: 'FeatureCollection', features }
+}
+
+/** Acorta «Facultad de …» / «Faculty of …» para que el rótulo quepa dentro de cada cuadra. */
+export function shortFacultyLabel(name: string): string {
+  return name.replace(/^(?:Facultad de |Faculty of )/i, '').trim()
+}
+
+/**
+ * Etiquetas de facultad derivadas de `FACULTIES` (sin índice paralelo) para
+ * nombrar cada perímetro trazado una vez ocultos los birretes de OpenStreetMap.
+ */
+export function facultyLabelsGeoJSON(language = 'es'): FeatureCollection<Point> {
+  const features: Feature<Point>[] = []
+  for (const [facultyId, polygon] of facultyPerimeterEntries()) {
+    const faculty = FACULTIES.find((x) => x.id === facultyId)
+    if (!faculty) continue
+    const [cLng, cLat] = polygonCentroid(polygon)
+    const fallback = { lat: faculty.lat, lng: faculty.lng }
+    const coord = isPointInPolygon({ lat: cLat, lng: cLng }, polygon)
+      ? [cLng, cLat]
+      : isPointInPolygon(fallback, polygon)
+        ? [fallback.lng, fallback.lat]
+        : [cLng, cLat]
+    features.push({
+      type: 'Feature',
+      properties: {
+        faculty_id: facultyId,
+        label: shortFacultyLabel(localizedName(faculty, language)),
+      },
+      geometry: { type: 'Point', coordinates: coord },
+    })
+  }
   return { type: 'FeatureCollection', features }
 }

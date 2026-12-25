@@ -229,6 +229,13 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 - [ ] **Vista despejada y revisión completa del modo 3D**: hoy la experiencia 3D está poco revisada. Evaluar ocultar o plegar partes de la UI (búsqueda, chips y controles secundarios) al explorar en 3D o tocar el mapa vacío —sobre todo en móvil—, siguiendo el criterio que ya usa la navegación interior para dejar la pantalla limpia.
 - [ ] **Pulido de fichas de pines, cards de facultades y hoja arrastrable (`DraggableBottomSheet`)**: revisar gestos de arrastre, transiciones entre `peek` / `compact` / `expanded` y el scroll interno, alturas en teléfonos bajos, cierre al arrastrar y consistencia visual entre `PinDetail` y `FacultyDetail`.
+- [ ] **Revisión de áreas de facultad, jerarquía de edificios y paleta de mapeo**:
+      volver a revisar todos los perímetros trazados; difuminar suavemente los
+      edificios **exteriores** a las áreas UDP (manteniendo sin difuminar los
+      edificios **interiores** mientras esa facultad no tenga mapeo interior);
+      y en facultades ya mapeadas destacar claramente la separación entre
+      edificios y áreas con una paleta más sobria (menos colores fuertes que
+      confundan la lectura).
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
       Omitir lleva directo al mapa para evitar dos decisiones seguidas. Ajustes

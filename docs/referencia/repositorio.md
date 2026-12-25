@@ -156,7 +156,10 @@ los datos propios (`HIDDEN_BASE_POI_CLASSES`: `college`, `university`,
 (`poi_transit`), comercios y demás referencias del entorno.
 
 `faculty-perimeter-fill` conserva opacidad cero como blanco de clic: no elimines
-esa capa por no verla. `syncBuildingLayers` retira las capas de edificios de
+esa capa por no verla. `faculty-perimeter-tint` aporta un tinte sutil por tema,
+`faculty-perimeter-line` dibuja el contorno afinado y `faculty-perimeter-labels`
+nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
+(`facultyLabelsGeoJSON`, sin índice paralelo). `syncBuildingLayers` retira las capas de edificios de
 facultades que ya no tienen perímetro y actualiza los filtros del catálogo
 vigente; solo añadir capas dejaría trazos antiguos visibles.
 
