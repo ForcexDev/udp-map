@@ -863,7 +863,7 @@ begin
        and (
          new.category_id is null
          or new.category_id not in (
-           'sala', 'computacion', 'casino', 'bano', 'ascensor', 'escalera', 'rampa'
+           'sala', 'biblioteca', 'computacion', 'casino', 'bano', 'ascensor', 'escalera', 'rampa'
          )
        ) then
       raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador.';
@@ -1257,7 +1257,7 @@ begin
 
   if p_type = 'place' and v_role not in ('moderator', 'admin') then
     if p_category_id is null or p_category_id not in (
-      'sala', 'computacion', 'casino', 'bano', 'ascensor', 'escalera', 'rampa'
+      'sala', 'biblioteca', 'computacion', 'casino', 'bano', 'ascensor', 'escalera', 'rampa'
     ) then
       raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador';
     end if;

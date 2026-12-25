@@ -143,7 +143,7 @@ export function CreatePinModal() {
     [i18n.language],
   )
   const reportCategories = useMemo(
-    () => mapCategories.filter((c) => c.id !== 'entrada'),
+    () => mapCategories.filter((c) => c.id !== 'entrada' && c.id !== 'biblioteca'),
     [mapCategories],
   )
   const eventCategories = useMemo(

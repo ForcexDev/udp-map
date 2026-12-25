@@ -3,7 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { Building2, ChevronLeft, ChevronRight, Layers, Plus, X } from 'lucide-react'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { facultyIdAt } from '@/shared/data/facultyStore'
-import { formatFloorRange } from '@/shared/utils/floorVisibility'
+import { compareHorizontalFloor, formatFloorRange } from '@/shared/utils/floorVisibility'
 import { floorFromRoomCode } from '@/shared/utils/roomCode'
 import { floorName } from '@/features/mapping/areaStyles'
 import {
@@ -92,11 +92,13 @@ export function IndoorFields({
   // en su centroide, que casi siempre es patio, y hasta ahora eso dejaba el
   // formulario sin ningún selector de planta. El chip Exterior sigue siendo la
   // opción por defecto ahí, así que para el patio de verdad nada cambia.
-  const levels: { level: number; label: string | null }[] = building
-    ? floorsOf(mapping.floors, building.id).map((f) => ({ level: f.level, label: f.label }))
-    : facultyId
-      ? facultyLevels(mapping, facultyId).map((l) => ({ level: l.level, label: l.label }))
-      : []
+  const levels: { level: number; label: string | null }[] = (
+    building
+      ? floorsOf(mapping.floors, building.id).map((f) => ({ level: f.level, label: f.label }))
+      : facultyId
+        ? facultyLevels(mapping, facultyId).map((l) => ({ level: l.level, label: l.label }))
+        : []
+  ).sort((a, b) => compareHorizontalFloor(a.level, b.level))
 
   // Se entra con la planta que se estaba mirando en el mapa: si alguien navegó
   // hasta el piso 3 y pulsa "+", lo que quiere publicar está en el 3. Si el

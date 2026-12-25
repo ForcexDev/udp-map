@@ -6,7 +6,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { smallestContaining } from '@/shared/utils/geometry'
 import { categoryById } from '@/shared/data/campusData'
-import { formatFloorRange } from '@/shared/utils/floorVisibility'
+import { compareHorizontalFloor, formatFloorRange } from '@/shared/utils/floorVisibility'
 import { adminSetPinFloors } from '@/features/admin/api'
 import { floorName } from './areaStyles'
 import type { FacultyMapping } from './api'
@@ -30,7 +30,7 @@ interface PinFloorPanelProps {
   onDraftFromPin?: (pin: Pin, building: Building) => void
 }
 
-const ROOM_DRAFT_CATEGORIES = new Set(['sala', 'computacion', 'casino', 'bano'])
+const ROOM_DRAFT_CATEGORIES = new Set(['sala', 'computacion', 'casino', 'bano', 'biblioteca'])
 const CORE_DRAFT_CATEGORIES = new Set(['ascensor', 'escalera'])
 
 export function PinFloorPanel({ mapping, pins, onSaved, onDraftFromPin }: PinFloorPanelProps) {
@@ -41,7 +41,7 @@ export function PinFloorPanel({ mapping, pins, onSaved, onDraftFromPin }: PinFlo
   const building = mapping.buildings.find((b) => b.id === buildingId) ?? null
   const floors = mapping.floors
     .filter((f) => f.building_id === buildingId)
-    .sort((a, b) => b.level - a.level)
+    .sort((a, b) => compareHorizontalFloor(a.level, b.level))
 
   // Un pin pertenece al edificio si cae dentro de su huella. Se reutiliza
   // smallestContaining para que la regla sea la misma que usará el mapa.

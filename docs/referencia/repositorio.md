@@ -103,7 +103,7 @@ marcador sin acoplar `wayfinding` con `map`. `styles/index.css` deja los pines
 circulares uniformes en 24 px
 (símbolo par de 16 px, para evitar el desvío de subpíxel al alejar el zoom)
 antes de aplicar la escala del zoom (`pinScaleForZoom`, hasta 28 px desde zoom 19).
-Sala usa un birrete, Estudio un libro y Ayudantía una persona frente a una pizarra.
+Sala usa un birrete, Biblioteca una estantería con libros (solo como Lugar), Estudio un libro y Ayudantía una persona frente a una pizarra.
 `map/pinMarker.test.ts` comprueba las siluetas y su centrado.
 
 `MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` reduce
@@ -114,10 +114,16 @@ apariencia; `campusBoundary` limita el área y publica límites. Desbloquearla e
 una herramienta de administrador, no un permiso de escritura sobre datos.
 
 El control de plantas se adapta al modo: **2D es el modo principal**, con
-`FloorSelector.tsx` (columna vertical a la derecha con ventanilla animada
-`.floor-roll-*`) y selector de pisos inline en la cabecera de `FacultyDetail.tsx`
-(`Todo · S1 · P1 · P2…`, sincronizado con `uiStore`, para cambiar de piso sin
-cerrar la ficha). En 2D, al elegir planta se resaltan los edificios que llegan a
+`FloorSelector.tsx` (columna vertical a la derecha en orden físico de ascensor
+con ventanilla animada `.floor-roll-*`) y selector de pisos inline en la
+cabecera de `FacultyDetail.tsx` (`Todo · P1 · P2… · S1 · S2…`, sincronizado con
+`uiStore` y ordenado con `compareHorizontalFloor` —pisos positivos primero y
+luego subterráneos bajando—, igual que `IndoorTopBar` e `IndoorFields`, para
+cambiar de piso sin cerrar la ficha). En `FacultyDetail` y en clics sin pin
+enlazado sobre el mapa se excluyen los núcleos verticales (`isCoreKind`:
+`stairs` y `elevator`) de la fila de sub-lugares y del foco de área —manteniendo
+áreas exteriores reales como `Patio`— para no tratar escaleras o ascensores como
+recintos donde listar publicaciones. En 2D, al elegir planta se resaltan los edificios que llegan a
 ella y se atenúan tanto los que no llegan como las áreas exteriores (`Patio`,
 que actúan como planta 1). Al activar `3D` por primera vez
 (`udpmap.beta3dNotice.v2`), `Beta3dNotice.tsx` muestra una tarjeta editorial del

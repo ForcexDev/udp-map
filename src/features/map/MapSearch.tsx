@@ -4,7 +4,7 @@ import { Copy, Building2, DoorOpen, MapPin, Search, X, type LucideIcon } from 'l
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { useMapping } from '@/features/mapping/useMapping'
-import { floorName, getAreaStyle } from '@/features/mapping/areaStyles'
+import { floorName, getAreaStyle, isCoreKind } from '@/features/mapping/areaStyles'
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { formatFloorRange, preferredPinFloor } from '@/shared/utils/floorVisibility'
@@ -225,7 +225,8 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
     for (const a of mapping.areas
       .filter(
         (a) =>
-          normalizePlace(a.name).includes(q) || normalizePlace(a.custom_kind ?? '').includes(q),
+          !isCoreKind(a.kind) &&
+          (normalizePlace(a.name).includes(q) || normalizePlace(a.custom_kind ?? '').includes(q)),
       )
       .slice(0, 8)) {
       rows.push({

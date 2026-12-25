@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   areaVisibleOnFloor,
+  compareHorizontalFloor,
   floorRangesOverlap,
   formatFloorRange,
   normalizeFloorRange,
@@ -14,6 +15,16 @@ import {
 // todos sus edificios a la vez, y deja fuera lo que no esté en él.
 
 const FIC = 'ingenieria'
+
+describe('compareHorizontalFloor', () => {
+  it('ordena pisos positivos primero (P1, P2…) y luego subterráneos bajando (S1, S2…)', () => {
+    expect([-3, -2, -1, 1, 2, 3, 4].sort(compareHorizontalFloor)).toEqual([
+      1, 2, 3, 4, -1, -2, -3,
+    ])
+    expect([5, 1, -2, 3, -1].sort(compareHorizontalFloor)).toEqual([1, 3, 5, -1, -2])
+    expect([-3, -1, -2].sort(compareHorizontalFloor)).toEqual([-1, -2, -3])
+  })
+})
 
 describe('normalizeFloorRange', () => {
   it('limpia floorTo cuando el pin es exterior o repite el mismo piso', () => {

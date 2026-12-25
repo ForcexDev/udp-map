@@ -14,6 +14,22 @@
 /** La planta baja. El 0 no existe: la baja es el 1 y el primer subterráneo, -1. */
 export const GROUND_LEVEL = 1
 
+/**
+ * Orden horizontal de pisos para barras de pastillas (izquierda → derecha):
+ * primero los pisos sobre nivel del suelo en orden ascendente (`1, 2, 3…`) y
+ * luego los subterráneos bajando desde la calle (`-1, -2, -3…`, es decir
+ * `S1, S2, S3`).
+ *
+ * Así la barra arranca en `P1` en lugar de llenar el inicio con `S3, S2, S1`.
+ * El selector vertical `FloorSelector` conserva su orden físico de ascensor.
+ */
+export function compareHorizontalFloor(a: number, b: number): number {
+  const aPositive = a > 0
+  const bPositive = b > 0
+  if (aPositive !== bPositive) return aPositive ? -1 : 1
+  return aPositive ? a - b : b - a
+}
+
 export interface FloorScoped {
   faculty_id: string | null
   floor: number | null
