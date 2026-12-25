@@ -171,7 +171,7 @@ export function IndoorFields({
     <div className="space-y-5">
       {levels.length > 0 ? (
         <div className="space-y-2.5">
-          <label className={LABEL}>Piso</label>
+          <label className={LABEL}>{t('indoor.floorsTitle', 'Piso')}</label>
           <div className="flex items-center gap-1">
             {isOverflowing && (
               <button
@@ -199,7 +199,7 @@ export function IndoorFields({
                 aria-pressed={floor === null}
                 className={`${CHIP_BASE} ${floor === null ? CHIP_EXTERIOR_ON : CHIP_OFF}`}
               >
-                Exterior
+                {t('indoor.exterior', 'Exterior')}
               </button>
               {levels.map((l) => {
                 const isActive = floor === l.level
@@ -235,7 +235,10 @@ export function IndoorFields({
             )}
           </div>
           <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-500">
-            Exterior es para lo que está al aire libre: el patio, la entrada, la calle.
+            {t(
+              'indoor.exteriorHint',
+              'Exterior es para lo que está al aire libre: el patio, la entrada, la calle.',
+            )}
           </p>
         </div>
       ) : (
@@ -260,7 +263,7 @@ export function IndoorFields({
             className="ui-input rounded-2xl px-4 py-3 font-bold tabular-nums text-stone-800 shadow-xs dark:text-stone-200"
           />
           <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-500">
-            Opcional. Si tu sala no tiene código, déjalo vacío.
+            {t('indoor.roomCodeHint', 'Opcional. Si tu sala no tiene código, déjalo vacío.')}
           </p>
         </div>
       )}

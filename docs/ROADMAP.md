@@ -240,8 +240,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       aviso de permanencia/+25; no significa que todo cambio de karma esté explicado.
 - [ ] Estado sin conexión con explicación y política de escritura/solo lectura.
       La caché de teselas no implementa por sí sola este comportamiento.
-- [ ] Cerrar literales ES/EN restantes en mapping, IndoorFields, Wayfinder,
-      UpdatePrompt y formularios. `check:i18n` comprueba catálogos, no cobertura JSX.
+- [ ] Cerrar literales ES/EN restantes en `mapping` y formularios secundarios (`UpdatePrompt`, `IndoorFields` y `WayfinderSheet` ya quedaron cubiertos). `check:i18n` comprueba catálogos, no cobertura JSX.
 - [ ] Búsqueda de texto completo y tags en foro.
 - [ ] **Archivo e historial de eventos pasados (idea futura, evaluar costo de almacenamiento)**:
       conservar eventos terminados junto con sus comentarios y métricas para que

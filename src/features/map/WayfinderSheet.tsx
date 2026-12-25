@@ -94,10 +94,10 @@ export function WayfinderSheet({
       num: 1 as const,
       title: accessibleRoute
         ? t('wayfinder.step1Accessible', 'Entra por acceso con rampa de {{bldg}}', {
-            bldg: building?.name ?? 'la facultad',
+            bldg: building?.name ?? t('wayfinder.defaultFaculty', 'la facultad'),
           })
         : t('wayfinder.step1Standard', 'Entra por acceso principal de {{bldg}}', {
-            bldg: building?.name ?? 'la facultad',
+            bldg: building?.name ?? t('wayfinder.defaultFaculty', 'la facultad'),
           }),
       subtitle:
         entrancePin?.title ??
@@ -115,7 +115,7 @@ export function WayfinderSheet({
       title:
         !targetPin.floor || targetPin.floor === 1
           ? t('wayfinder.step2Ground', 'Avanza por {{area}}', {
-              area: area?.name ?? 'el hall de acceso',
+              area: area?.name ?? t('wayfinder.defaultLobby', 'el hall de acceso'),
             })
           : accessibleRoute
             ? verticalConnector
@@ -129,7 +129,7 @@ export function WayfinderSheet({
       subtitle:
         verticalConnector?.title ??
         t('wayfinder.step2SubDefault', 'Conector vertical dentro de {{bldg}}', {
-          bldg: building?.short_name ?? building?.name ?? 'el edificio',
+          bldg: building?.short_name ?? building?.name ?? t('wayfinder.defaultBuilding', 'el edificio'),
         }),
       badge: t('wayfinder.indoorBadge', 'Interior'),
       onSelect: () => {
@@ -141,13 +141,20 @@ export function WayfinderSheet({
       num: 3 as const,
       title: targetPin.title,
       subtitle: [
-        targetPin.room_code ? `Código ${targetPin.room_code}` : null,
+        targetPin.room_code
+          ? t('wayfinder.roomCodeLabel', {
+              code: targetPin.room_code,
+              defaultValue: 'Código {{code}}',
+            })
+          : null,
         area?.name,
         floorLabel,
       ]
         .filter(Boolean)
         .join(' · '),
-      badge: targetPin.floor ? `Piso ${targetPin.floor}` : 'Destino',
+      badge: targetPin.floor
+        ? t('indoor.floorN', { n: targetPin.floor, defaultValue: 'Piso {{n}}' })
+        : t('wayfinder.destBadge', 'Destino'),
       onSelect: () => {
         setActiveStep(3)
         if (targetPin.floor) setActiveFloor(targetPin.floor)
@@ -205,7 +212,11 @@ export function WayfinderSheet({
           }`}
         >
           <Accessibility size={15} />
-          <span>{accessibleRoute ? 'Sin escaleras ✓' : 'Sin escaleras'}</span>
+          <span>
+            {accessibleRoute
+              ? t('wayfinder.stepFreeActive', 'Sin escaleras ✓')
+              : t('wayfinder.stepFree', 'Sin escaleras')}
+          </span>
         </button>
       </div>
 
