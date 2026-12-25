@@ -190,7 +190,7 @@ export function buildFloorPrisms({
     const rawColor = building.color ?? BUILDING_COLOR
     const ownColor = dark ? mix(rawColor, colors.base, 0.14) : rawColor
     const slabColor = hasOtherFocus
-      ? mix(ownColor, colors.slabMuted, dark ? 0.65 : 0.72)
+      ? mix(ownColor, colors.slabMuted, dark ? 0.78 : 0.82)
       : ownColor
     const wallColor = isFocused
       ? mix(ownColor, dark ? '#F8FAFC' : '#1E293B', dark ? 0.25 : 0.35)
@@ -332,6 +332,9 @@ export function buildCoreFeatures(params: {
   for (const core of cores) {
     const host = buildingForCore(core)
     const dimmed = focusedBuildingId !== null && host !== null && host.id !== focusedBuildingId
+    // Al enfocar un edificio concreto, se ocultan escaleras/ascensores de los
+    // vecinos para dejar el edificio elegido protagonista y limpio.
+    if (dimmed) continue
     const hostLevels = host
       ? floors.filter((f) => f.building_id === host.id).map((f) => f.level)
       : []

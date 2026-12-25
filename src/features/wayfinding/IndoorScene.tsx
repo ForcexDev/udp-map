@@ -293,15 +293,18 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
     }
 
     // 1) Nombres de cada edificio elevados sobre su losa visible más alta.
+    // Si hay un edificio enfocado, se ocultan las etiquetas de los vecinos para
+    // despejar la escena (siguen siendo clicables en sus losas atenuadas).
     if (!navigating) {
       for (const raw of activeScene.rawBuildings) {
+        const isFocused = focusedBuildingId === raw.id
+        if (focusedBuildingId !== null && !isFocused) continue
         const elevs = elevationsOf(raw.id).filter(
           (e) => e.visible && (active === null || levelIndex(e.level) <= levelIndex(active)),
         )
         const topElev = elevs[elevs.length - 1]
         if (!topElev) continue
         const [lng, lat] = polygonCentroid(raw.footprint)
-        const isFocused = focusedBuildingId === raw.id
         const label = raw.short_name || raw.name
         const accent = raw.color ?? BUILDING_COLOR
         const id = `${FLOOR_LABELS}bldg:${raw.id}`

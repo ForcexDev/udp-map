@@ -525,8 +525,9 @@ export function FacultyDetail() {
             </h2>
           </div>
 
-          {/* Fila 2: Selector rápido de pisos del edificio/facultad (disponible en 2D y 3D sin cerrar la ficha) */}
-          {availableLevels.length > 0 && (
+          {/* Fila 2: Selector rápido de pisos en 2D (o cuando IndoorTopBar no está arriba) */}
+          {availableLevels.length > 0 &&
+            (viewMode === '2d' || activeFacultyId !== selectedFacultyId) && (
             <div className="no-scrollbar flex shrink-0 items-center gap-1.5 overflow-x-auto px-5 pb-2.5">
               <button
                 type="button"
