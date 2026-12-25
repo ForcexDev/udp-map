@@ -2,7 +2,7 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/lib/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
+import { Menu, Loader2, ChevronDown, Bell, Sparkles, X } from 'lucide-react'
 import { MapSearch } from './MapSearch'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
@@ -243,6 +243,30 @@ export function MapPage() {
   const routeOriginRef = useRef<LatLng | null>(null)
 
   const [campusDropdownOpen, setCampusDropdownOpen] = useState(false)
+  const [show3dBetaNotice, setShow3dBetaNotice] = useState(false)
+
+  useEffect(() => {
+    if (viewMode !== '3d') {
+      setShow3dBetaNotice(false)
+      return
+    }
+    try {
+      if (localStorage.getItem('udpmap.beta3dNotice.v1') !== '1') {
+        setShow3dBetaNotice(true)
+      }
+    } catch {
+      // Sin almacenamiento disponible (p. ej. navegación privada estricta).
+    }
+  }, [viewMode])
+
+  const dismiss3dBetaNotice = () => {
+    setShow3dBetaNotice(false)
+    try {
+      localStorage.setItem('udpmap.beta3dNotice.v1', '1')
+    } catch {
+      // Ignorar si el navegador bloquea localStorage.
+    }
+  }
 
   const selectedPin = pins.find((p) => p.id === selectedPinId) ?? null
   // La ficha sigue montada lo que dura su animación de salida (0,4 s en la hoja).
@@ -730,6 +754,48 @@ export function MapPage() {
             </div>
           )}
 
+          {/* Aviso amable la primera vez que se activa el modo 3D en pruebas */}
+          {viewMode === '3d' && show3dBetaNotice && (
+            <div
+              role="status"
+              className="glass-hud premium-shadow animate-fade-up absolute bottom-[68px] right-3 z-30 w-[min(20.5rem,calc(100vw-1.5rem))] rounded-2xl border border-warm p-3.5 sm:right-4"
+            >
+              <div className="flex items-start gap-2.5">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-[#D41F2D]/10 text-[#D41F2D] dark:bg-[#D41F2D]/20 dark:text-rose-300">
+                  <Sparkles size={14} aria-hidden />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
+                      {t('indoor.beta3dTitle', 'Vista 3D en pruebas')}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={dismiss3dBetaNotice}
+                      aria-label={t('common.close', 'Cerrar')}
+                      className="flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-lg text-stone-400 transition-colors hover:bg-stone-200/70 hover:text-stone-700 dark:hover:bg-white/10 dark:hover:text-stone-200"
+                    >
+                      <X size={13} aria-hidden />
+                    </button>
+                  </div>
+                  <p className="mt-1 text-[11px] leading-relaxed text-stone-600 dark:text-stone-300">
+                    {t(
+                      'indoor.beta3dBody',
+                      'Estamos modelando los edificios y plantas poco a poco. El modo 2D sigue siendo el principal y muy pronto el 3D tendrá más detalles y facultades completas. ¡Gracias por probarlo!',
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={dismiss3dBetaNotice}
+                    className="ui-press mt-2.5 cursor-pointer rounded-xl bg-stone-900 px-3 py-1.5 text-[11px] font-semibold text-[#FAF8F5] shadow-xs dark:bg-stone-100 dark:text-stone-950"
+                  >
+                    {t('indoor.beta3dDismiss', '¡Genial, explorar!')}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* 2D / 3D Selector (Right) */}
           <div className="absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300">
             <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm">
@@ -749,13 +815,22 @@ export function MapPage() {
                 type="button"
                 onClick={() => setViewMode('3d')}
                 aria-pressed={viewMode === '3d'}
-                className={`ui-press h-8 px-3.5 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
+                className={`ui-press flex h-8 items-center gap-1 px-3 rounded-xl text-xs font-semibold transition-all duration-200 cursor-pointer ${
                   viewMode === '3d'
                     ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950 shadow-xs'
                     : 'text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
                 }`}
               >
-                3D
+                <span>3D</span>
+                <span
+                  className={`rounded-md px-1 py-0.5 text-[8.5px] font-bold uppercase leading-none tracking-wide ${
+                    viewMode === '3d'
+                      ? 'bg-white/18 text-[#FAF8F5] dark:bg-stone-900/15 dark:text-stone-900'
+                      : 'bg-[#D41F2D]/12 text-[#D41F2D] dark:bg-rose-400/15 dark:text-rose-300'
+                  }`}
+                >
+                  {t('indoor.beta3dBadge', 'Beta')}
+                </span>
               </button>
             </div>
           </div>

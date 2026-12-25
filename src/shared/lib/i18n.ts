@@ -410,6 +410,11 @@ const es = {
       osmModeHide: 'Ocultar OSM',
       clearFocusedBuilding: 'Volver a toda la facultad',
       exitIndoor3d: 'Salir de vista interior',
+      beta3dBadge: 'Beta',
+      beta3dTitle: 'Vista 3D en pruebas',
+      beta3dBody:
+        'Estamos modelando los edificios y plantas poco a poco. El modo 2D sigue siendo el principal y muy pronto el 3D tendrá más detalles y facultades completas. ¡Gracias por probarlo!',
+      beta3dDismiss: '¡Genial, explorar!',
     },
     guide: {
       stepShort: '{{n}} / {{total}}',
@@ -1394,6 +1399,11 @@ const en = {
       osmModeHide: 'Hide OSM',
       clearFocusedBuilding: 'Back to whole faculty',
       exitIndoor3d: 'Exit indoor view',
+      beta3dBadge: 'Beta',
+      beta3dTitle: '3D view in beta',
+      beta3dBody:
+        "We're modeling buildings and floors step by step. 2D remains the main view, and more details and faculties are coming to 3D very soon. Thanks for trying it out!",
+      beta3dDismiss: 'Sounds good!',
     },
     guide: {
       stepShort: '{{n}} / {{total}}',

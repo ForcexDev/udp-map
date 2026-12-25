@@ -3,7 +3,7 @@ import type { FeatureCollection, Polygon } from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import type { Area, AreaKind, Building } from '@/shared/types/database'
 import { AREA_STYLES } from '@/features/mapping/areaStyles'
-import { updateMappingData } from './mappingLayers'
+import { addMappingLayers, updateMappingData } from './mappingLayers'
 
 const SQUARE: Polygon = {
   type: 'Polygon',
@@ -244,5 +244,53 @@ describe('updateMappingData', () => {
       opacity: AREA_STYLES.courtyard.opacity,
       textOpacity: 1,
     })
+  })
+
+  it('marca núcleos como isCore y coloca mapping-buildings-label con prioridad sobre mapping-areas-label', () => {
+    const addedLayers: string[] = []
+    const layers = new Set<string>()
+    const sources = new Map<string, { data: FeatureCollection | null; setData: ReturnType<typeof vi.fn> }>()
+    const map = {
+      getSource: vi.fn((id: string) => sources.get(id)),
+      addSource: vi.fn((id: string) => {
+        const entry = {
+          data: null as FeatureCollection | null,
+          setData: vi.fn((fc: FeatureCollection) => {
+            entry.data = fc
+          }),
+        }
+        sources.set(id, entry)
+      }),
+      getLayer: vi.fn((id: string) => (layers.has(id) ? { id } : undefined)),
+      addLayer: vi.fn((spec: { id: string }) => {
+        layers.add(spec.id)
+        addedLayers.push(spec.id)
+      }),
+      setFilter: vi.fn(),
+      setPaintProperty: vi.fn(),
+    } as unknown as MapLibreMap
+
+    addMappingLayers(map, false)
+    expect(addedLayers.indexOf('mapping-buildings-label')).toBeGreaterThan(
+      addedLayers.indexOf('mapping-areas-label'),
+    )
+
+    const areas: Area[] = [
+      {
+        id: 'stair-1',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'stairs',
+        custom_kind: 'u:0',
+        name: 'Escalera',
+        polygon: SQUARE,
+        color: null,
+        height_m: 14,
+        sort_order: 0,
+      },
+    ]
+    updateMappingData(map, [], [], areas, null, null)
+    expect(sources.get('mapping-areas')?.data?.features[0].properties?.isCore).toBe(true)
   })
 })

@@ -18,7 +18,11 @@ import {
   Undo2,
 } from 'lucide-react'
 import type { Polygon } from 'geojson'
-import { facultyPerimeter, useFaculties } from '@/shared/data/facultyStore'
+import {
+  facultyPerimeter,
+  shortFacultyLabel,
+  useFaculties,
+} from '@/shared/data/facultyStore'
 import { deleteFaculty, upsertFaculty } from '@/shared/data/facultiesApi'
 import { FACULTIES_QUERY_KEY } from '@/shared/data/useFaculties'
 import { useUIStore } from '@/shared/stores/uiStore'
@@ -426,11 +430,19 @@ export function MappingPage() {
   const areaCounts = useMemo(() => {
     const counts = new Map<string, number>()
     for (const area of mapping.areas) {
+      // Escaleras y ascensores se guardan sin edificio/planta, pero son núcleos
+      // verticales y no áreas exteriores: excluirlos evita inflar «Exterior».
+      if (isCoreKind(area.kind)) continue
       const key = floorKey(area.building_id, area.floor)
       counts.set(key, (counts.get(key) ?? 0) + 1)
     }
     return counts
   }, [mapping.areas])
+
+  const coreCount = useMemo(
+    () => mapping.areas.filter((a) => isCoreKind(a.kind)).length,
+    [mapping.areas],
+  )
 
   const invalidate = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ['mapping', facultyId] })
@@ -1167,6 +1179,52 @@ export function MappingPage() {
     onError: (error) => reportError(error, 'No se pudo guardar el área.'),
   })
 
+  // ── Pisos rápidos para una facultad sin edificios trazados todavía ──
+  // Reutiliza su perímetro como edificio base para activar el selector de
+  // plantas y la carga de salas en 2D sin esperar a dividir alas o recintos.
+  const quickFacultyFloors = useMutation({
+    mutationFn: async ({ above, below }: { above: number; below: number }) => {
+      if (!faculty || !perimeter) throw new Error('SIN_PERIMETRO')
+      const baseName = shortFacultyLabel(faculty.name)
+      const building = await createBuilding({
+        id: uniqueBuildingId(facultyId, baseName, mapping.buildings),
+        faculty_id: facultyId,
+        name: baseName,
+        short_name: null,
+        aliases: [],
+        footprint: perimeter,
+        default_floor: 1,
+        height_m: null,
+        color: null,
+      })
+      const levels: number[] = []
+      for (let l = 1; l <= above; l++) levels.push(l)
+      for (let b = 1; b <= below; b++) levels.push(-b)
+      for (const level of levels) {
+        await addFloor(building.id, level, null)
+      }
+      return { building, count: levels.length }
+    },
+    onSuccess: ({ building, count }) => {
+      pushUndo({
+        label: `crear pisos rápidos en ${building.name}`,
+        undo: async () => {
+          useMappingEditor.getState().selectOutdoor()
+          await deleteBuilding(building.id)
+        },
+      })
+      const editor = useMappingEditor.getState()
+      editor.setFacultyEdit(null)
+      editor.selectBuilding(building.id)
+      invalidate()
+      void queryClient.invalidateQueries({ queryKey: ['mapping', 'all'] })
+      showUndoable(
+        `Listo: ${count} ${count === 1 ? 'planta creada' : 'plantas creadas'} usando el perímetro de la facultad.`,
+      )
+    },
+    onError: (error) => reportError(error, 'No se pudieron crear las plantas rápidas.'),
+  })
+
   const saveBuilding = useMutation({
     mutationFn: async (values: BuildingFormValues) => {
       const polygon = activePolygon
@@ -1745,6 +1803,7 @@ export function MappingPage() {
                     floors={mapping.floors}
                     areaCounts={areaCounts}
                     outdoorCount={areaCounts.get(floorKey(null, null)) ?? 0}
+                    coreCount={coreCount}
                     facultyName={faculty?.name ?? 'Facultad'}
                     hasPerimeter={perimeter !== null}
                     onAddBuilding={startNewBuilding}
@@ -1827,6 +1886,10 @@ export function MappingPage() {
                     onSaveArea={(values) => saveArea.mutate(values)}
                     onSaveBuilding={(values) => saveBuilding.mutate(values)}
                     onSaveFaculty={(values) => saveFaculty.mutate(values)}
+                    buildingsCount={mapping.buildings.length}
+                    onQuickFacultyFloors={(above, below) =>
+                      quickFacultyFloors.mutate({ above, below })
+                    }
                     onDeleteFaculty={
                       canDeleteFaculty && faculty
                         ? () =>
@@ -1866,7 +1929,8 @@ export function MappingPage() {
                       saveArea.isPending ||
                       saveBuilding.isPending ||
                       splitArea.isPending ||
-                      saveFaculty.isPending
+                      saveFaculty.isPending ||
+                      quickFacultyFloors.isPending
                     }
                   />
                   </div>
