@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } fr
 import type { ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useTranslation } from 'react-i18next'
-import { Eye, Pointer, X } from 'lucide-react'
+import { X } from 'lucide-react'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Capa de foco de un tutorial: oscurece la pantalla, deja un hueco sobre el
@@ -24,8 +24,10 @@ export interface ObjetivoGuia {
   selector: string
   /** Qué tocar ahora, corto: «Toca + para publicar». */
   instruccion: string
-  /** Solo se mira: sin manito y sin poder tocarlo. */
+  /** Solo se mira: sin poder tocarlo. */
   mirar?: boolean
+  /** No oscurecer el resto del mapa (útil mientras el mapa vuela o al mostrar el resultado). */
+  sinOscurecer?: boolean
   /**
    * `false` si no hay que hacer scroll para traerlo a la vista. Un marcador de
    * MapLibre fuera del viewport no se arregla con scrollIntoView: desplazaría
@@ -292,6 +294,7 @@ export function Guia({
 
   const { caja } = medida
   const mirar = objetivoActual?.mirar ?? false
+  const sinOscurecer = objetivoActual?.sinOscurecer ?? false
   const instruccion =
     objetivoActual?.instruccion ?? efectivos[0]?.instruccion ?? t('guide.lookAround', 'Mira')
 
@@ -338,7 +341,7 @@ export function Guia({
     <div className="guia fixed inset-0 z-[5000]" style={{ pointerEvents: 'none' }}>
       {caja ? (
         <>
-          {/* Hueco: la sombra gigante oscurece todo menos su interior. */}
+          {/* Hueco: velo suave (28 % claro / 44 % oscuro), o ninguno si sinOscurecer. */}
           <div
             data-guia-hueco
             className="fixed rounded-[18px]"
@@ -347,12 +350,14 @@ export function Guia({
               left: caja.left,
               width: caja.width,
               height: caja.height,
-              boxShadow: '0 0 0 200vmax rgb(0 0 0 / 0.6)',
+              boxShadow: sinOscurecer ? 'none' : '0 0 0 200vmax var(--guia-veil)',
               pointerEvents: 'none',
               transition: transicion,
             }}
           >
-            <div className="guia-latido absolute inset-0 rounded-[18px] border-[3px] border-brand" />
+            {!sinOscurecer && (
+              <div className="guia-latido absolute inset-0 rounded-[18px] border-2 border-[var(--guia-red)]" />
+            )}
           </div>
 
           {/* Cuatro bloqueadores alrededor: solo el hueco recibe toques. */}
@@ -372,44 +377,26 @@ export function Guia({
               { top: caja.top, left: caja.left, width: caja.width, height: caja.height },
               'mirar',
             )}
-
-          {!mirar && (
-            <div
-              aria-hidden
-              className="fixed text-white drop-shadow-[0_2px_6px_rgba(0,0,0,0.5)]"
-              style={{
-                top: caja.top + caja.height - 16,
-                left: caja.left + caja.width - 16,
-                transition: transicion,
-              }}
-            >
-              <Pointer
-                size={30}
-                strokeWidth={2}
-                className="animate-bounce fill-[#C22B38] motion-reduce:animate-none dark:fill-[#D93846]"
-              />
-            </div>
-          )}
         </>
       ) : (
         <div
           data-guia-bloqueo="todo"
           aria-hidden
-          className="fixed inset-0 bg-black/60"
+          className="fixed inset-0"
           style={{ pointerEvents: 'auto' }}
           onPointerDown={bloquear}
           onClick={bloquear}
         />
       )}
 
-      {/* ── Tarjeta ── */}
+      {/* ── Tarjeta editorial plana (mismo lenguaje que la bienvenida) ── */}
       <div
         ref={tarjetaRef}
         role="dialog"
-        aria-label={titulo}
+        aria-label={atajo ? atajo.etiqueta : titulo}
         data-guia-tarjeta
         data-posicion={posicion}
-        className="fixed inset-x-3 mx-auto max-w-md rounded-[24px] border border-warm bg-sheet p-4 shadow-2xl"
+        className="guia-card fixed inset-x-3 mx-auto max-w-md rounded-[24px] border px-5 py-4"
         style={{
           pointerEvents: 'auto',
           // Todo en `top` y relativo a la vista visible: con `bottom` la
@@ -423,18 +410,18 @@ export function Guia({
         }}
       >
         <div className="flex items-center gap-3">
-          <span className="shrink-0 rounded-full bg-[#C22B38]/10 px-2.5 py-1 text-[11px] font-bold text-[#C22B38] dark:bg-[#D93846]/20 dark:text-[#F08A93]">
-            {t('guide.practiceStep', 'Práctica · {{n}} de {{total}}', { n: indice + 1, total })}
+          <span className="shrink-0 text-[11px] font-semibold tabular-nums text-[var(--guia-muted)]">
+            {t('guide.stepShort', '{{n}} / {{total}}', { n: indice + 1, total })}
           </span>
           <div
-            className="h-1.5 flex-1 overflow-hidden rounded-full bg-stone-200 dark:bg-white/10"
+            className="h-[3px] flex-1 overflow-hidden rounded-full bg-[var(--guia-shade)]"
             role="progressbar"
             aria-valuemin={1}
             aria-valuemax={total}
             aria-valuenow={indice + 1}
           >
             <div
-              className="h-full rounded-full bg-brand transition-[width] duration-500 motion-reduce:transition-none"
+              className="h-full rounded-full bg-[var(--guia-red)] transition-[width] duration-500 motion-reduce:transition-none"
               style={{ width: `${progreso * 100}%` }}
             />
           </div>
@@ -442,43 +429,29 @@ export function Guia({
             type="button"
             onClick={onSalir}
             data-guia-salir
-            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-xl px-2 py-1 text-xs font-semibold text-stone-500 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
+            className="flex shrink-0 cursor-pointer items-center gap-1 rounded-lg px-1.5 py-1 text-xs font-semibold text-[var(--guia-muted)] transition-colors hover:text-[var(--guia-ink)]"
           >
-            <X size={14} />
+            <X size={13} aria-hidden />
             {t('guide.exit', 'Salir')}
           </button>
         </div>
 
-        <h2 className="mt-3 text-base font-bold leading-snug text-stone-900 dark:text-stone-100">
-          {titulo}
-        </h2>
-        <p className="mt-1 text-xs leading-snug text-stone-600 dark:text-stone-300">{texto}</p>
-
-        <p
+        <h2
+          key={atajo ? atajo.etiqueta : instruccion}
           aria-live="polite"
           data-guia-instruccion
-          className="mt-3 flex items-start gap-2 rounded-2xl bg-card px-3 py-2.5 text-sm font-semibold leading-snug text-stone-900 dark:text-stone-100"
+          className="guia-entra mt-3 text-[1.125rem] font-semibold leading-snug tracking-[-0.02em] text-[var(--guia-ink)]"
         >
-          {/* La key reinicia la animación de entrada en cada instrucción nueva. */}
-          <span key={instruccion} className="guia-entra flex items-start gap-2">
-            {(() => {
-              // Lo que solo se mira lleva un ojo: la manito diría «toca».
-              const Icono = mirar ? Eye : Pointer
-              return (
-                <Icono
-                  size={16}
-                  className="mt-0.5 shrink-0 text-brand"
-                  aria-hidden
-                />
-              )
-            })()}
-            {instruccion}
-          </span>
+          {atajo ? atajo.etiqueta : instruccion}
+        </h2>
+        <p className="mt-1 text-[13px] leading-relaxed text-[var(--guia-muted)]">
+          {atajo ? atajo.texto : texto}
         </p>
 
-        {atajos && atajos.length > 0 && !esUltima && (
-          <div className="mt-3 flex flex-wrap items-center gap-1.5">
-            <span className="text-[11px] font-semibold text-stone-500 dark:text-stone-400">
+        {/* Los atajos «Conoce:» se muestran al final para no distraer a mitad de los pasos. */}
+        {atajos && atajos.length > 0 && esUltima && (
+          <div className="mt-3.5 flex flex-wrap items-center gap-1.5 border-t border-[var(--guia-shade)] pt-3">
+            <span className="text-[11px] font-semibold text-[var(--guia-muted)]">
               {t('guide.discover', 'Conoce:')}
             </span>
             {atajos.map((a) => (
@@ -486,11 +459,11 @@ export function Guia({
                 key={a.selector}
                 type="button"
                 aria-pressed={atajo?.selector === a.selector}
-                onClick={() => setAtajo(a)}
-                className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold transition-colors ${
+                onClick={() => setAtajo(atajo?.selector === a.selector ? null : a)}
+                className={`ui-press cursor-pointer rounded-full px-3 py-1 text-[11.5px] font-semibold transition-colors ${
                   atajo?.selector === a.selector
-                    ? 'bg-stone-900 text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
-                    : 'bg-subtle text-stone-600 dark:text-stone-300'
+                    ? 'bg-[var(--guia-ink)] text-[var(--guia-paper)]'
+                    : 'bg-[var(--guia-shade)]/70 text-[var(--guia-ink)]'
                 }`}
               >
                 {a.etiqueta}
@@ -500,7 +473,7 @@ export function Guia({
               <button
                 type="button"
                 onClick={() => setAtajo(null)}
-                className="ml-auto cursor-pointer rounded-full bg-brand px-3 py-1 text-[11px] font-bold text-white"
+                className="ml-auto cursor-pointer text-[11.5px] font-semibold text-[var(--guia-red)]"
               >
                 {t('guide.continue', 'Seguir')}
               </button>
@@ -508,7 +481,7 @@ export function Guia({
           </div>
         )}
 
-        {esUltima && final && <div className="mt-3">{final}</div>}
+        {esUltima && final && <div className="mt-3.5">{final}</div>}
       </div>
     </div>,
     document.body,

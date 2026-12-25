@@ -61,7 +61,7 @@ describe('Guia', () => {
     expect(hueco!.style.width).toBe('96px')
     expect(document.querySelector('[data-guia-instruccion]')).toHaveTextContent('Toca el botón')
     expect(document.querySelector('[data-guia-instruccion]')).toHaveAttribute('aria-live', 'polite')
-    expect(screen.getByText('Práctica · 1 de 3')).toBeInTheDocument()
+    expect(screen.getByText('1 / 3')).toBeInTheDocument()
   })
 
   // Que lo de debajo no reciba el toque lo da el hit-testing (el bloqueador
@@ -94,7 +94,9 @@ describe('Guia', () => {
       />,
     )
     await frames()
-    expect(document.querySelector('[data-guia-bloqueo="todo"]')).not.toBeNull()
+    const blocker = document.querySelector<HTMLElement>('[data-guia-bloqueo="todo"]')
+    expect(blocker).not.toBeNull()
+    expect(blocker!.className).not.toContain('bg-black')
     expect(document.querySelector('[data-guia-tarjeta]')).toHaveAttribute('data-posicion', 'centro')
   })
 

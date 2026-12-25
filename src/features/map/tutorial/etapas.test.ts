@@ -71,7 +71,11 @@ describe('etapas del tutorial del mapa', () => {
     const estado = { ...ESTADO_INICIAL, facultadEncontrada: true }
     const lista = objetivos(estado, t, nombres)
     expect(lista[0]).toMatchObject({ selector: sel(GUIA.pinEjemplo), scroll: false })
-    expect(lista[1]).toMatchObject({ selector: sel(GUIA.mapa), mirar: true })
+    expect(lista[1]).toMatchObject({
+      selector: sel(GUIA.mapa),
+      mirar: true,
+      sinOscurecer: true,
+    })
   })
 
   it('la última etapa solo se mira', () => {

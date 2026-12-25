@@ -73,35 +73,35 @@ export function etapas(t: T): Etapa[] {
       titulo: t('mapTutorial.stageSearchTitle', 'Busca un lugar'),
       texto: t(
         'mapTutorial.stageSearchText',
-        'El buscador encuentra facultades, edificios y salas, y te lleva hasta ellos.',
+        'Encuentra facultades, calles (Ejército 441, Vergara 432) o salas por código (E441.1.S101).',
       ),
     },
     {
-      titulo: t('mapTutorial.stagePinTitle', 'Abre un pin'),
+      titulo: t('mapTutorial.stagePinTitle', 'Explora un pin'),
       texto: t(
         'mapTutorial.stagePinText',
-        'Cada pin es algo publicado por la comunidad: comida, salas libres, eventos…',
+        'Aquí ves qué es, piso, fotos, comentarios, cuándo vence y «Cómo llegar» (a pie o sin escaleras).',
       ),
     },
     {
-      titulo: t('mapTutorial.stagePublishTitle', 'Publica algo'),
+      titulo: t('mapTutorial.stagePublishTitle', 'Publica en el mapa'),
       texto: t(
         'mapTutorial.stagePublishText',
-        'Con + eliges el punto exacto y cuentas qué hay ahí. Aquí es de práctica: no se publica de verdad.',
+        'Lugar (30 días hasta verificarse), Evento (agenda y RSVP) o Reporte (vence solo). Aquí es práctica: no se publica nada real.',
       ),
     },
     {
       titulo: t('mapTutorial.stageFilterTitle', 'Filtra el mapa'),
       texto: t(
         'mapTutorial.stageFilterText',
-        'Los filtros dejan a la vista solo lo que te interesa ahora.',
+        'Deja visible solo lo que necesitas ahora. Dentro de un edificio también eliges el piso.',
       ),
     },
     {
       titulo: t('mapTutorial.stageDoneTitle', '¡Listo!'),
       texto: t(
         'mapTutorial.stageDoneText',
-        'Ya sabes moverte por UDP Map. Lo que publiques en el mapa real lo verá toda la comunidad.',
+        'Ya sabes moverte por UDP Map. Puedes probar estos controles abajo o volver al mapa real.',
       ),
     },
   ]
@@ -176,8 +176,9 @@ export function objetivos(
             },
             {
               selector: sel(GUIA.mapa),
-              instruccion: t('mapTutorial.waitMap', 'El mapa está llegando a la facultad…'),
+              instruccion: t('mapTutorial.waitMap', 'Llegando a la facultad…'),
               mirar: true,
+              sinOscurecer: true,
             },
           ]
     case 2:
@@ -246,14 +247,16 @@ export function objetivos(
       return [
         {
           selector: sel(GUIA.pinNuevo),
-          instruccion: t('mapTutorial.lookNewPin', 'Este es tu pin. Solo quedó lo que filtraste'),
+          instruccion: t('mapTutorial.lookNewPin', '¡Listo! Este es tu pin filtrado'),
           mirar: true,
+          sinOscurecer: true,
           scroll: false,
         },
         {
           selector: sel(GUIA.mapa),
-          instruccion: t('mapTutorial.lookMap', 'Solo quedó a la vista lo que filtraste'),
+          instruccion: t('mapTutorial.lookMap', '¡Listo! Solo quedó lo que filtraste'),
           mirar: true,
+          sinOscurecer: true,
         },
       ]
   }

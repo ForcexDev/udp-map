@@ -217,7 +217,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
 
 ## Onboarding, mensajes e interacción
 
-- [ ] Rediseñar la práctica guiada de `/mapa/tutorial` en una entrega posterior. Revisar los pasos sobre el mapa y mantener la continuidad visual con la nueva bienvenida.
+- [x] Rediseño y refactor del guion de `/mapa/tutorial`: velo suave (`28 %` claro / `44 %` oscuro, `0 %` al volar o ver resultado), tarjeta editorial plana igual a la bienvenida, sin manito rebotando, chips «Conoce:» al final y explicación real de búsqueda por calle/código, `Cómo llegar` y `Lugar → Evento → Reporte`.
 - [x] Extender la línea visual de la bienvenida a la interfaz y unificar la tipografía en DM Sans.
       - [x] **Nuevo Pin (`CreatePinModal`) y Filtros (`FiltersPanel`)**: categorías ordenadas alfabéticamente y con iconos SVG coherentes.
       - [x] **Confirmar ubicación**: retícula en gota más fina y hoja inferior más limpia.

@@ -20,6 +20,7 @@
 - Edición de facultad, carrera y año de ingreso desde Administración > Usuarios
 - Al fijar un pin, ubicación más accesible y marcador más preciso
 - Nuevo icono de UDP Map y silueta mejorada para notificaciones en Android
+- Práctica guiada del mapa renovada: más clara, sin oscurecer el mapa al volar y explicando `Lugar → Evento → Reporte`
 - El tutorial del mapa ya no se traba al elegir la facultad
 
 ## 1.0.0-alpha.1 — 2026-11-18
