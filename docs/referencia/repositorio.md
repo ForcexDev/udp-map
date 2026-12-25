@@ -97,8 +97,10 @@ La pertenencia de las salas sigue dependiendo del mapeo interior.
 
 `MapPage` orquesta búsqueda, ubicación, orientación, colocación y ficha.
 Las categorías de `shared/data/campusData.ts` comparten un trazado SVG de
-24 × 24 entre Nuevo pin, Filtros y el mapa. `map/pinMarker.ts` genera el SVG
-del marcador. `styles/index.css` deja los pines circulares uniformes en 24 px
+24 × 24 entre Nuevo pin, Filtros y el mapa. `shared/utils/pinMarker.ts`
+(re-exportado en `map/pinMarker.ts`) genera el SVG y los códigos cortos del
+marcador sin acoplar `wayfinding` con `map`. `styles/index.css` deja los pines
+circulares uniformes en 24 px
 (símbolo par de 16 px, para evitar el desvío de subpíxel al alejar el zoom)
 antes de aplicar la escala del zoom (`pinScaleForZoom`, hasta 28 px desde zoom 19).
 Sala usa un birrete, Estudio un libro y Ayudantía una persona frente a una pizarra.
@@ -106,17 +108,20 @@ Sala usa un birrete, Estudio un libro y Ayudantía una persona frente a una piza
 
 `MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` reduce
 las etiquetas del estilo base (`shrinkBaseMapLabels`, partiendo siempre del
-tamaño original) y define
-la apariencia; `campusBoundary` limita el área y publica límites. Desbloquearla
-es una herramienta de administrador, no un permiso de escritura sobre datos.
+tamaño original), atenúa las extrusiones OSM de contexto (`building-3d`) y
+define la apariencia; `campusBoundary` limita el área y publica límites.
+Desbloquearla es una herramienta de administrador, no un permiso de escritura
+sobre datos.
 
-El selector activo en `MapPage` es `FloorSelector.tsx`, columna vertical a la
-derecha con ventanilla animada (`.floor-roll-*`), botón para separar/juntar
-pisos y alcance acotado al edificio enfocado en 3D (`focusedBuildingId`) o a la
-unión de plantas de la facultad. En modo 3D se muestra además una pill mínima
-descartable cuando hay un edificio enfocado y un botón `OSM` de 3 estados
-(`auto` / `show` / `hide`). `ContextLens.tsx` quedó retirado de `MapPage` y sin
-consumidor actual.
+El control de plantas se adapta al modo: en 2D vive en `FloorSelector.tsx`,
+columna vertical a la derecha con ventanilla animada (`.floor-roll-*`) y sin
+botón de separar pisos; al entrar en una facultad en 3D (`compact3dHud`),
+`IndoorTopBar.tsx` reemplaza suavemente búsqueda, campana y menú por una sola
+barra superior (`[ ← FIC / edificio ] | Todo · S1 · 1 · 2…`), se oculta el
+selector de sede y permanecen visibles `Filtros`, `Mi ubicación`, `Brújula` y
+`2D / 3D` (sin botón público `OSM`; el conmutador `OSM` de 3 estados sigue
+exclusivo de `/admin/mapeo`). `ContextLens.tsx` quedó retirado de `MapPage` y
+sin consumidor actual.
 
 La regla compartida vive en `floorVisibility.ts`:
 
@@ -166,9 +171,11 @@ nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
 facultades que ya no tienen perímetro y actualiza los filtros del catálogo
 vigente; solo añadir capas dejaría trazos antiguos visibles.
 
-El contexto interior usa histéresis: entra desde zoom 17.5, sale por debajo
-de 17.2 y tolera hasta 5 m fuera del perímetro antes de abandonar la facultad.
-Así evita cambiar de planta repetidamente al rozar el borde o el umbral.
+El contexto interior usa histéresis: entra desde zoom 16.6, sale por debajo
+de 16.3 y tolera hasta 5 m fuera del perímetro antes de abandonar la facultad.
+Al entrar arranca en `Todo` (`activeFloor: null`) para mostrar los edificios
+completos en 3D, salvo si hay un pin seleccionado con planta propia en esa
+facultad. Así evita cambiar de planta repetidamente al rozar el borde o el umbral.
 No cambia contexto durante colocación o traslado de pin y no activa una facultad
 sin plantas disponibles.
 
@@ -282,8 +289,8 @@ rotar la pantalla o desplegar detalles, sin un bucle de redibujado permanente.
 | `wayfinding/useNavGraph`      | Grafo de una facultad (`['navGraph', facultyId]`), proyectado y con nombres de sala del área o del código                                                                                |
 | `wayfinding/resolveTarget`    | Pin → nodo: código normalizado, área, o nodo de paso más cercano de su planta (30 m). Elige entrada por cercanía + tiempo interior y ofrece orígenes sin GPS                             |
 | `wayfinding/IndoorRouteSheet` | Origen, sin escaleras, pasos, reproducción, cámara, voz y planta automática                                                                                                              |
-| `wayfinding/IndoorScene`      | Losas, suelos, muros y peldaños por planta; vista separada animada                                                                                                                       |
-| `wayfinding/LabelOverlay`     | Etiquetas HTML a la altura de su planta con la matriz de MapLibre                                                                                                                        |
+| `wayfinding/IndoorScene`      | Losas 3D (`SLAB_DEPTH = 0.45 m`, `slabAboveSurface: true`), muros bajos, núcleos 3D (`coreShapes`), nombres de edificio y pines elevados a la cota de su planta mediante `LabelOverlay` |
+| `wayfinding/LabelOverlay`     | Etiquetas y marcadores HTML a la altura de su planta con la matriz de MapLibre                                                                                                          |
 | `shared/lib/mapInstance`      | Instancia del mapa y época de estilo publicadas por `MapView`                                                                                                                            |
 
 `wayfinding` lee de `mapping` y `shared`; no importa de `map`. La ruta de calle
@@ -294,13 +301,18 @@ en cada frame.
 `uiStore.indoorNavFacultyId` marca la navegación: `MapView` deja de entrar o
 salir de facultades por zoom y no apaga las capas `indoor-*` en 2D.
 `indoor3dFacultyId` (navegación, pisos separados o modo `3d` dentro de una
-facultad con mapeo interior) hace que `MapView` aparte las áreas 2D de esos
-edificios y aplique `setBaseBuildingsHidden` con `osmContextMode`: en `auto`
-oculta los edificios OSM fuera del perímetro de la facultad y las huellas ya
-mapeadas; en `hide` oculta todo OSM; en `show` deja el resto del campus.
+facultad con mapeo interior) hace que `MapView` oculte las huellas 2D y la caja
+maciza de los edificios pintados por `IndoorScene` (`in3d: true`) y delegue sus
+pines a `LabelOverlay` mediante `resolveElevatedPinBuildingId` (sin duplicados).
+En `/mapa`, `mapping-buildings-3d` pinta volúmenes arquitectónicos neutros
+(`publicBuilding3dColor`, desde zoom 14, estimando altura por plantas declaradas
+cuando `height_m` es 0/null) y `setBaseBuildingsHidden` excluye siempre las
+cajas OSM debajo de los edificios mapeados en 3D a todos los zooms; al entrar en
+una facultad en 3D oculta además el resto de OSM fuera de su perímetro.
 `IndoorScene` eleva los subterráneos (`-1`, `-2`) hasta `z = 0` mediante
-`useIndoorLift`, resalta en azul el edificio enfocado (`focusedBuildingId`) y
-dibuja escaleras, ascensores y puentes reales (`coreShapes`). Mientras se
+`useIndoorLift`, resalta en azul el edificio enfocado (`focusedBuildingId`),
+filtra áreas `Sin definir`, proyecta nombres de edificio sobre su losa superior
+y dibuja escaleras, ascensores y puentes reales (`coreShapes`). Mientras se
 navega se apaga `centerClampedToGround` para centrar plantas altas.
 
 El enlace directo `/sala/<código>?ir=1` que proponía el plan no existe: las

@@ -462,6 +462,9 @@ export function applyMapThemePalette(map: MapLibreMap, dark = false): void {
   safeSetPaint(map, 'building', 'fill-color', p.buildingFill)
   safeSetPaint(map, 'building', 'fill-outline-color', p.buildingOutline)
   safeSetPaint(map, 'building-3d', 'fill-extrusion-color', p.building3d)
+  // Difumina suavemente los edificios OSM exteriores a las facultades UDP en 3D
+  // para que el campus destaque sin competir con toda la ciudad alrededor.
+  safeSetPaint(map, 'building-3d', 'fill-extrusion-opacity', dark ? 0.42 : 0.36)
 
   for (const id of MINOR_ROADS) {
     safeSetPaint(map, id, 'line-color', p.roadMinor)

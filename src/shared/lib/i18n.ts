@@ -409,6 +409,7 @@ const es = {
       osmModeShow: 'Ver todo OSM',
       osmModeHide: 'Ocultar OSM',
       clearFocusedBuilding: 'Volver a toda la facultad',
+      exitIndoor3d: 'Salir de vista interior',
     },
     guide: {
       stepShort: '{{n}} / {{total}}',
@@ -1392,6 +1393,7 @@ const en = {
       osmModeShow: 'Show all OSM',
       osmModeHide: 'Hide OSM',
       clearFocusedBuilding: 'Back to whole faculty',
+      exitIndoor3d: 'Exit indoor view',
     },
     guide: {
       stepShort: '{{n}} / {{total}}',

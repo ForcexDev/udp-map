@@ -226,16 +226,14 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       - [x] **Ajustes (idioma)**: banderas SVG de Chile y Reino Unido.
       - [x] **Avisos (`NotificationCenter`)**: actividad por fecha, filtro sin leer, acciones por aviso, preferencias y separación de la lectura administrativa.
 - [x] Revisar los 29 SVG en Nuevo pin, Filtros y los marcadores a tamaño real en ambos temas. Probar el centrado de las siluetas y distinguir las categorías sin depender del color.
-- [x] Mejorar el cambio entre salas y pisos en el mapa: restaurado el selector vertical `FloorSelector` a la derecha (retirando `ContextLens`), con pill mínima descartable al enfocar un edificio en 3D, corrección del salto al piso 1 al abrir un pin de otro piso y botón `OSM` de 3 estados en 3D. Comprobar en dispositivo móvil real que no solape con controles.
-- [ ] **Vista despejada y revisión completa del modo 3D**: hoy la experiencia 3D está poco revisada. Evaluar ocultar o plegar partes de la UI (búsqueda, chips y controles secundarios) al explorar en 3D o tocar el mapa vacío —sobre todo en móvil—, siguiendo el criterio que ya usa la navegación interior para dejar la pantalla limpia.
+- [x] Mejorar el cambio entre salas y pisos en el mapa: selector vertical `FloorSelector` a la derecha en 2D (retirando `ContextLens` y el botón de separar pisos), barra compacta `IndoorTopBar` arriba en 3D con contexto de facultad/edificio y selector `Todo · S1 · 1 · 2…`, corrección del salto al piso 1 al abrir un pin de otro piso y chip de piso visible al inicio en `FacultyDetail`. Comprobar en dispositivo móvil real que no solape con controles.
+- [x] **Vista despejada y revisión completa del modo 3D**: barra interior `IndoorTopBar` que reemplaza búsqueda/campana/menú y oculta el selector de sede al explorar en 3D, entrada automática en `Todo` desde zoom 16.6, losas 3D con volumen real desde piso 1 (`slabAboveSurface: true`), paleta arquitectónica neutra de alto contraste en modo claro/oscuro, ocultamiento de huellas 2D neón y cajas `"Sin definir"`, exclusión continua de OSM bajo edificios mapeados + atenuación de OSM vecinos, etiquetas de edificio sobre la losa superior y pines elevados en altura (`LabelOverlay`). Falta validar en móvil real la fluidez y los gestos de inclinación.
 - [ ] **Pulido de fichas de pines, cards de facultades y hoja arrastrable (`DraggableBottomSheet`)**: revisar gestos de arrastre, transiciones entre `peek` / `compact` / `expanded` y el scroll interno, alturas en teléfonos bajos, cierre al arrastrar y consistencia visual entre `PinDetail` y `FacultyDetail`.
 - [ ] **Revisión de áreas de facultad, jerarquía de edificios y paleta de mapeo**:
-      volver a revisar todos los perímetros trazados; difuminar suavemente los
-      edificios **exteriores** a las áreas UDP (manteniendo sin difuminar los
-      edificios **interiores** mientras esa facultad no tenga mapeo interior);
-      y en facultades ya mapeadas destacar claramente la separación entre
-      edificios y áreas con una paleta más sobria (menos colores fuertes que
-      confundan la lectura).
+      volver a revisar todos los perímetros trazados en todas las facultades;
+      la atenuación de edificios OSM exteriores y la paleta sobria de los
+      edificios mapeados en `/mapa` ya quedaron aplicadas, pero falta recorrer y
+      completar el trazado de las demás facultades del campus.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
       Omitir lleva directo al mapa para evitar dos decisiones seguidas. Ajustes

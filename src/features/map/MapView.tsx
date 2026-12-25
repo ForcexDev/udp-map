@@ -30,16 +30,23 @@ import {
 import {
   addMappingLayers,
   updateMappingData,
+  building3dMassHeight,
   AREA_FILL_LAYER,
   BUILDING_FILL_LAYER,
   INDOOR_MIN_ZOOM,
   INDOOR_EXIT_ZOOM,
   INDOOR_EXIT_MARGIN_M,
 } from './mappingLayers'
-import { facultyLevels, interiorBuildingIds, useMapping } from '@/features/mapping/useMapping'
+import {
+  buildingAt,
+  facultyLevels,
+  interiorBuildingIds,
+  resolveElevatedPinBuildingId,
+  useMapping,
+} from '@/features/mapping/useMapping'
 import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
-import { GROUND_LEVEL, pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
+import { pinVisibleOnFloor } from '@/shared/utils/floorVisibility'
 import { facultyIdAt, facultyPerimeter, subscribeFaculties } from '@/shared/data/facultyStore'
 import {
   addBoundaryMask,
@@ -48,7 +55,7 @@ import {
   isLocationOutOfBounds,
 } from './campusBoundary'
 import type { WalkingRoute } from './routing'
-import { markerColor, markerSvgContent } from './pinMarker'
+import { markerColor, markerSvgContent, shortRoomCode } from './pinMarker'
 
 interface MapViewProps {
   pins: Pin[]
@@ -58,12 +65,9 @@ interface MapViewProps {
   isTrackingLocation?: boolean
   /** Al fijar o mover un pin, el botón de ubicación sube a la esquina superior. */
   placementMode?: boolean
+  /** En vista despejada 3D, ubicación y brújula suben bajo la barra interior compacta. */
+  compact3dHud?: boolean
   onRequestLocation?: () => Promise<{ lat: number; lng: number } | null>
-}
-
-function shortRoomCode(code: string): string {
-  const lastDot = code.lastIndexOf('.')
-  return lastDot === -1 ? code : code.slice(lastDot + 1)
 }
 
 // Module-level map reference for external access
@@ -106,6 +110,7 @@ export function MapView({
   userHeading,
   isTrackingLocation,
   placementMode = false,
+  compact3dHud = false,
   onRequestLocation,
 }: MapViewProps) {
   const containerRef = useRef<HTMLDivElement>(null)
@@ -492,7 +497,18 @@ export function MapView({
     const map = mapRef.current
     if (!map) return
     const markers = markersRef.current
-    const visiblePins = indoorNavigating ? [] : pins
+    const elevatedBuildings = new Set(
+      interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
+    )
+    const visiblePins = indoorNavigating
+      ? []
+      : interior3dFaculty
+        ? pins.filter(
+            (p) =>
+              resolveElevatedPinBuildingId(p, mapping, interior3dFaculty, elevatedBuildings) ===
+              null,
+          )
+        : pins
     const nextIds = new Set(visiblePins.map((p) => p.id))
 
     for (const [id, marker] of markers) {
@@ -584,7 +600,7 @@ export function MapView({
       el.classList.toggle('pin-marker--fixed', !isRoom && isFixedInfraCategory(pin.category_id))
       marker.setLngLat([pin.lng, pin.lat])
     }
-  }, [pins, selectedPinId, activeFacultyId, activeFloor, indoorNavigating])
+  }, [pins, selectedPinId, activeFacultyId, activeFloor, indoorNavigating, interior3dFaculty, mapping])
 
   // ── Estado temporal del marcador (en vivo / por vencer) ──
   //
@@ -643,8 +659,10 @@ export function MapView({
         const levels = facultyLevels(mappingRef.current, pin.faculty_id)
         if (levels.some((l) => l.level === pin.floor)) {
           ui.setActiveMappingFaculty(pin.faculty_id, pin.floor)
-          if (ui.viewMode === '3d' && pin.building_id) {
-            ui.setFocusedBuilding(pin.building_id)
+          if (ui.viewMode === '3d') {
+            const bId =
+              pin.building_id ?? buildingAt(mappingRef.current.buildings, pin.lng, pin.lat)?.id
+            if (bId) ui.setFocusedBuilding(bId)
           }
         }
       }
@@ -849,34 +867,36 @@ export function MapView({
     )
   }, [mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode, interior3dFaculty])
 
-  // ── Interior en 3D: aislamiento OSM por facultad y exclusión de mapeados ──
+  // ── Interior en 3D: exclusión continua de OSM para edificios mapeados ──
+  //
+  // A TODOS los zooms en 3D se excluyen las cajas OSM debajo de los edificios
+  // que ya mapeamos (`allMappedFootprints`), evitando el doble edificio solapado.
+  // Si el usuario ocultó OSM (`hide`), se obedece también al alejar el zoom.
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
-    if (!interior3dFaculty) {
-      setBaseBuildingsHidden(map, { mode: 'all' })
-      return
-    }
     if (osmContextMode === 'hide') {
       setBaseBuildingsHidden(map, { mode: 'none' })
       return
     }
-    const ids = new Set(interiorBuildingIds(mapping, interior3dFaculty))
-    const excludedFootprints = mapping.buildings
-      .filter((b) => ids.has(b.id))
+    const interiorIds = new Set(
+      interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
+    )
+    const mapped3dFootprints = mapping.buildings
+      .filter((b) => interiorIds.has(b.id) || building3dMassHeight(b, mapping.floors) > 0)
       .map((b) => b.footprint)
-    if (osmContextMode === 'show') {
+    if (!interior3dFaculty || osmContextMode === 'show') {
       setBaseBuildingsHidden(map, {
         mode: 'faculty',
         facultyPolygon: null,
-        excludedFootprints,
+        excludedFootprints: mapped3dFootprints,
       })
       return
     }
     setBaseBuildingsHidden(map, {
       mode: 'faculty',
       facultyPolygon: facultyPerimeter(interior3dFaculty),
-      excludedFootprints,
+      excludedFootprints: mapped3dFootprints,
     })
   }, [mapping, styleEpoch, interior3dFaculty, osmContextMode])
 
@@ -940,7 +960,8 @@ export function MapView({
         return
       }
       // Si hay un pin seleccionado en esta facultad con planta propia, entramos
-      // directo en esa planta en lugar de volver al piso 1.
+      // directo en esa planta; si no, arrancamos en `null` («Todo») para ver
+      // los edificios completos en 3D antes de cortar por piso.
       const selectedPin = ui.selectedPinId
         ? pinsRef.current.find((p) => p.id === ui.selectedPinId)
         : null
@@ -950,9 +971,7 @@ export function MapView({
         selectedPin.floor !== null &&
         levels.some((l) => l.level === selectedPin.floor)
           ? selectedPin.floor
-          : levels.some((l) => l.level === GROUND_LEVEL)
-            ? GROUND_LEVEL
-            : levels[levels.length - 1].level
+          : null
       ui.setActiveMappingFaculty(facultyId, preferred)
     }
 
@@ -1161,7 +1180,9 @@ export function MapView({
         className={`absolute right-3 sm:right-5 z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press pointer-events-auto cursor-pointer transition-[top,box-shadow,color] duration-200 ${
           placementMode
             ? 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
-            : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
+            : compact3dHud
+              ? 'top-[calc(68px+env(safe-area-inset-top,0px))] sm:top-[calc(76px+env(safe-area-inset-top,0px))]'
+              : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
         } ${isTrackingLocation ? 'ring-1 ring-brand/30 text-brand' : 'text-stone-700 dark:text-stone-200'}`}
       >
         {isTrackingLocation ? (
@@ -1181,7 +1202,9 @@ export function MapView({
         className={`absolute right-[14px] sm:right-[22px] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-[top,opacity,transform] duration-200 pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 ${
           placementMode
             ? 'top-[calc(64px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
-            : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'
+            : compact3dHud
+              ? 'top-[calc(120px+env(safe-area-inset-top,0px))] sm:top-[calc(128px+env(safe-area-inset-top,0px))]'
+              : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'
         } ${isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
       >
         <svg

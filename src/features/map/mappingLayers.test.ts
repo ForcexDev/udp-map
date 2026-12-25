@@ -115,7 +115,7 @@ describe('updateMappingData', () => {
     expect(typeof fc?.features[0].properties?.height).toBe('number')
   })
 
-  it('apaga la caja maciza (height 0) de los edificios pintados por IndoorScene', () => {
+  it('apaga la caja maciza y la huella 2D de los edificios pintados por IndoorScene', () => {
     const { map, sources } = fakeMap()
     const buildings: Building[] = [
       {
@@ -133,9 +133,45 @@ describe('updateMappingData', () => {
     ]
 
     updateMappingData(map, buildings, [], [], 'ingenieria', 1, new Set(['ingenieria-e441']))
-    expect(sources.get('mapping-buildings')?.data?.features[0].properties?.height).toBe(0)
+    expect(sources.get('mapping-buildings')?.data?.features[0].properties).toMatchObject({
+      height: 0,
+      in3d: true,
+      opacity: 0,
+      lineOpacity: 0,
+    })
 
     updateMappingData(map, buildings, [], [], 'ingenieria', 1, new Set())
-    expect(sources.get('mapping-buildings')?.data?.features[0].properties?.height).toBe(18)
+    expect(sources.get('mapping-buildings')?.data?.features[0].properties).toMatchObject({
+      height: 18,
+      in3d: false,
+    })
+  })
+
+  it('estima altura 3D por plantas declaradas cuando height_m es null/0', () => {
+    const { map, sources } = fakeMap()
+    const buildings: Building[] = [
+      {
+        id: 'ingenieria-e441',
+        faculty_id: 'ingenieria',
+        name: 'Edificio Ejército 441',
+        short_name: 'E441',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: 0,
+        color: null,
+        sort_order: 0,
+      },
+    ]
+    const floors = [1, 2, 3, 4, 5].map((level) => ({
+      building_id: 'ingenieria-e441',
+      level,
+      label: null,
+    }))
+
+    updateMappingData(map, buildings, floors, [], null, null, new Set())
+    expect(sources.get('mapping-buildings')?.data?.features[0].properties?.height).toBeCloseTo(
+      5 * 3.6,
+    )
   })
 })

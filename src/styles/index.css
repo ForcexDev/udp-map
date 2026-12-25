@@ -952,6 +952,12 @@ body {
   pointer-events: none;
 }
 
+/* Marcador elevado dentro de LabelOverlay (sin .maplibregl-marker): necesita
+   ser bloque contenedor para .pin-marker__floor y el sonar de eventos. */
+.pin-marker--elevated {
+  position: relative;
+}
+
 /* ── Tutorial: capa de foco (shared/ui/Guia.tsx) ─────────────
    En @layer components y no sueltas: una regla sin capa le gana a cualquier
    utilidad de Tailwind 4, y el borde del destaque dejaría de verse si alguien

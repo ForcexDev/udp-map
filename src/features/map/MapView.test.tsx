@@ -50,6 +50,10 @@ const mockMapInstance = {
   })),
   getLayoutProperty: vi.fn(() => 'none'),
   setLayoutProperty: vi.fn(),
+  getPaintProperty: vi.fn(),
+  setPaintProperty: vi.fn(),
+  getFilter: vi.fn(() => null),
+  setFilter: vi.fn(),
   addSource: vi.fn(),
   removeSource: vi.fn(),
   getSource: vi.fn(),
@@ -138,6 +142,7 @@ describe('MapView', () => {
       placeFocus: null,
       pickingLocation: false,
       movingPinId: null,
+      osmContextMode: 'auto',
     })
   })
 
@@ -343,5 +348,17 @@ describe('MapView', () => {
     unmount()
 
     expect(mockMapEvents.get('styleimagemissing')?.length).toBe(0)
+  })
+
+  it('mantiene OSM oculto al alejar el zoom cuando osmContextMode es hide', () => {
+    useUIStore.setState({ osmContextMode: 'hide' })
+    renderMap()
+
+    const styleHandlers = mockMapEvents.get('style.load') ?? []
+    act(() => {
+      styleHandlers.forEach((cb) => cb())
+    })
+
+    expect(mockMapInstance.setFilter).toHaveBeenCalledWith('building-3d', ['==', ['literal', 1], 0])
   })
 })
