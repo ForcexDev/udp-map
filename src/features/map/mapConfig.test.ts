@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import {
+  HIDDEN_BASE_POI_NAMES,
+  excludeHiddenBasePois,
   guardNumericFilter,
   installMissingSpriteFallback,
   sanitizeBaseMapStyle,
@@ -231,5 +233,21 @@ describe('installMissingSpriteFallback', () => {
     detach()
     emit('gate')
     expect(addImage).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('excludeHiddenBasePois', () => {
+  it('excluye los POI UDP poco fiables solo en poi_r1/poi_r7/poi_r20 y es idempotente', () => {
+    const base = ['all', ['==', ['typeof', ['get', 'rank']], 'number'], ['>=', ['get', 'rank'], 7]]
+    const filtered = excludeHiddenBasePois(base, 'poi_r7')
+    const names = [...HIDDEN_BASE_POI_NAMES]
+
+    expect(filtered).toEqual([
+      ...base,
+      ['!', ['match', ['coalesce', ['get', 'name'], ''], names, true, false]],
+      ['!', ['match', ['coalesce', ['get', 'name_en'], ''], names, true, false]],
+    ])
+    expect(excludeHiddenBasePois(filtered, 'poi_r7')).toBe(filtered)
+    expect(excludeHiddenBasePois(base, 'poi_transit')).toBe(base)
   })
 })

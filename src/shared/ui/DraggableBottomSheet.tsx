@@ -15,6 +15,8 @@ interface DraggableBottomSheetProps {
   peekRatio?: number
   /** Punto inicial opcional (por defecto `expanded` en escritorio y `compact` en móvil). */
   initialStop?: SheetStop
+  /** Espacio mínimo libre arriba de la hoja (por defecto 72 px). */
+  topOffset?: number
 }
 
 export function DraggableBottomSheet({
@@ -25,6 +27,7 @@ export function DraggableBottomSheet({
   ariaLabel,
   peekRatio,
   initialStop,
+  topOffset = 72,
 }: DraggableBottomSheetProps) {
   const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 640 : false
   const [stop, setStop] = useState<SheetStop>(initialStop ?? (isDesktop ? 'expanded' : 'compact'))
@@ -39,7 +42,7 @@ export function DraggableBottomSheet({
   // Get the parent container's height instead of window to avoid bottom nav bar overlap,
   // but use window.innerHeight as an initial fallback to prevent full-screen flash on first render.
   const [maxSheetHeight, setMaxSheetHeight] = useState(() =>
-    typeof window !== 'undefined' ? window.innerHeight - 72 : 0,
+    typeof window !== 'undefined' ? window.innerHeight - topOffset : 0,
   )
   const [compactSheetHeight, setCompactSheetHeight] = useState(() =>
     typeof window !== 'undefined' ? window.innerHeight * 0.35 : 0,
@@ -56,8 +59,7 @@ export function DraggableBottomSheet({
     const updateDimensions = () => {
       const parent = containerRef.current?.parentElement
       const h = parent ? parent.clientHeight : window.innerHeight
-      const topOffset = 72
-      setMaxSheetHeight(h - topOffset)
+      setMaxSheetHeight(Math.max(120, h - topOffset))
       setCompactSheetHeight(h * 0.35)
       if (peekRatio) setPeekSheetHeight(h * peekRatio)
     }
@@ -74,7 +76,7 @@ export function DraggableBottomSheet({
       parentObserver.disconnect()
       window.removeEventListener('resize', updateDimensions)
     }
-  }, [peekRatio])
+  }, [peekRatio, topOffset])
 
   // Measure the actual height of the sheet to avoid empty space
   useEffect(() => {

@@ -94,6 +94,7 @@ export function MapTutorialPage() {
   const [votoPin, setVotoPin] = useState<Record<string, -1 | 0 | 1>>({})
   const [favoritos, setFavoritos] = useState<Record<string, boolean>>({})
   const [avisoAccion, setAvisoAccion] = useState<'ruta' | 'compartir' | null>(null)
+  const [reservaSuperior, setReservaSuperior] = useState(0)
 
   const blurSearch = useCallback(() => {
     searchInputRef.current?.blur()
@@ -364,6 +365,9 @@ export function MapTutorialPage() {
   const votoActual = pinAbierto ? (votoPin[pinAbierto.id] ?? 0) : 0
   const esFavorito = pinAbierto ? Boolean(favoritos[pinAbierto.id]) : false
   const fotosPin = pinAbierto?.pin_photos ?? []
+  const isCompactWidth = typeof window !== 'undefined' ? window.innerWidth < 640 : true
+  // Piso de seguridad inicial en el primer frame mientras ResizeObserver mide la tarjeta.
+  const topOffsetHoja = isCompactWidth ? Math.max(212, reservaSuperior) : 72
 
   return (
     <div className="app-shell w-full flex flex-col overflow-hidden">
@@ -725,8 +729,15 @@ export function MapTutorialPage() {
 
           {/* ── Formulario de práctica (espejo vivo de CreatePinModal) ── */}
           {e.formularioAbierto && (
-            <div className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96">
-              <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4">
+            <div
+              className="absolute bottom-4 left-3 right-3 z-30 animate-fade-up sm:left-auto sm:right-4 sm:w-96"
+              style={
+                isCompactWidth && reservaSuperior > 0
+                  ? { maxHeight: `calc(100% - ${reservaSuperior + 16}px)` }
+                  : undefined
+              }
+            >
+              <div className="glass-hud p-5 rounded-[28px] premium-shadow border border-warm flex flex-col gap-4 max-h-full overflow-y-auto overscroll-contain no-scrollbar">
                 <div className="flex items-center justify-between gap-3">
                   <span className="text-base font-bold text-stone-900 dark:text-stone-100 tracking-tight">
                     {t('pin.createTitle', 'Nuevo pin')}
@@ -984,6 +995,7 @@ export function MapTutorialPage() {
               onClose={cerrarPin}
               ariaLabel={pinAbierto.title}
               initialStop="expanded"
+              topOffset={topOffsetHoja}
             >
               <div data-guia={GUIA.ficha} className="flex flex-col px-5 pb-6 pt-4">
                 <div className="mb-3 flex items-start justify-between gap-3">
@@ -1029,7 +1041,7 @@ export function MapTutorialPage() {
 
                 {fotosPin.length > 0 && (
                   <div className="mt-3.5">
-                    <PhotoCarousel photos={fotosPin} className="h-[168px] sm:h-[210px]" />
+                    <PhotoCarousel photos={fotosPin} className="h-[144px] sm:h-[210px]" />
                   </div>
                 )}
 
@@ -1148,6 +1160,7 @@ export function MapTutorialPage() {
         objetivos={objetivosAhora}
         atajos={atajos}
         margenInferior={74}
+        onReservaSuperior={setReservaSuperior}
         onSalir={salir}
         onSaltar={indice < lista.length - 1 ? saltarEtapa : undefined}
         final={

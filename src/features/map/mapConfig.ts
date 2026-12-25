@@ -65,6 +65,41 @@ const HIGHWAY_LABELS = ['highway-name-minor', 'highway-name-major', 'highway-nam
 
 const POI_LABELS = ['poi_r20', 'poi_r7', 'poi_r1', 'poi_transit', 'airport'] as const
 
+const BASE_POI_LAYERS = new Set(['poi_r20', 'poi_r7', 'poi_r1'])
+
+/**
+ * Iconos de POI duplicados o poco fiables de OpenStreetMap (galería genérica
+ * «Diego Portales», «Universidad Diego Portales» repetido, «Sala Museo Centro
+ * Nacional de la Fotografía» y «Biblioteca Nicanor Parra»). Se ocultan solo en
+ * las capas `poi_r1`/`poi_r7`/`poi_r20` para conservar paraderos (`poi_transit`),
+ * comercios y demás referencias útiles del entorno.
+ */
+export const HIDDEN_BASE_POI_NAMES = [
+  'Diego Portales',
+  'Universidad Diego Portales',
+  'Sala Museo Centro Nacional de la Fotografía',
+  'Biblioteca Nicanor Parra',
+] as const
+
+/**
+ * Añade exclusión exacta por `name` y `name_en` en las capas POI del estilo
+ * base sin afectar el resto de etiquetas. Es idempotente.
+ */
+export function excludeHiddenBasePois(expr: unknown, layerId: string): unknown {
+  if (!BASE_POI_LAYERS.has(layerId)) return expr
+  const names = [...HIDDEN_BASE_POI_NAMES]
+  const serialized = JSON.stringify(expr ?? null)
+  if (names.every((n) => serialized.includes(n))) return expr
+  const clauses = [
+    ['!', ['match', ['coalesce', ['get', 'name'], ''], names, true, false]],
+    ['!', ['match', ['coalesce', ['get', 'name_en'], ''], names, true, false]],
+  ]
+  if (!expr) return ['all', ...clauses]
+  return Array.isArray(expr) && expr[0] === 'all'
+    ? [...expr, ...clauses]
+    : ['all', expr, ...clauses]
+}
+
 const PLACE_LABELS = [
   'label_other',
   'label_village',
@@ -235,11 +270,12 @@ export function sanitizeBaseMapStyle(map: MapLibreMap): void {
   for (const layer of layers) {
     if (!('source' in layer) || layer.source !== 'openmaptiles') continue
 
-    if ('filter' in layer && layer.filter && typeof map.setFilter === 'function') {
+    if ('filter' in layer && typeof map.setFilter === 'function') {
       const guarded = guardNumericFilter(layer.filter)
-      if (guarded !== layer.filter) {
+      const nextFilter = excludeHiddenBasePois(guarded, layer.id)
+      if (nextFilter !== layer.filter) {
         try {
-          map.setFilter(layer.id, guarded as FilterSpecification)
+          map.setFilter(layer.id, nextFilter as FilterSpecification)
         } catch {
           // Un filtro heredado no convertible conserva su definición original.
         }

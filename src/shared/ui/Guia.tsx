@@ -73,6 +73,8 @@ interface GuiaProps {
   atributoReal?: string
   /** Margen inferior preferido cuando la tarjeta cae abajo (p. ej. sobre la barra de navegación). */
   margenInferior?: number
+  /** Informa el espacio superior ocupado por la tarjeta (px) cuando se posiciona arriba. */
+  onReservaSuperior?: (px: number) => void
 }
 
 /** Aire alrededor del objetivo, para que el anillo no le pise el borde. */
@@ -151,6 +153,7 @@ export function Guia({
   atajos,
   atributoReal = 'data-guia-real',
   margenInferior = MARGEN,
+  onReservaSuperior,
 }: GuiaProps) {
   const { t } = useTranslation()
   const reducido = useMovimientoReducido()
@@ -281,15 +284,14 @@ export function Guia({
     setAtajo(null)
   }
 
-  if (medida.oculta) return null
-
   const { caja, vista } = medida
-  const mirar = objetivoActual?.mirar ?? false
-  const sinAnillo = objetivoActual?.sinAnillo ?? false
+  const objetivoActualVisible = !medida.oculta ? objetivoActual : undefined
+  const mirar = objetivoActualVisible?.mirar ?? false
+  const sinAnillo = objetivoActualVisible?.sinAnillo ?? false
   const instruccion =
-    objetivoActual?.instruccion ?? efectivos[0]?.instruccion ?? t('guide.lookAround', 'Mira')
-  const encabezado = atajo ? atajo.etiqueta : (objetivoActual?.encabezado ?? titulo)
-  const detalle = atajo ? atajo.texto : (objetivoActual?.detalle ?? texto)
+    objetivoActualVisible?.instruccion ?? efectivos[0]?.instruccion ?? t('guide.lookAround', 'Mira')
+  const encabezado = atajo ? atajo.etiqueta : (objetivoActualVisible?.encabezado ?? titulo)
+  const detalle = atajo ? atajo.texto : (objetivoActualVisible?.detalle ?? texto)
   const esUltima = indice === total - 1
 
   // Elegir el lado con más aire; sin objetivo visible va abajo despejando el
@@ -300,7 +302,7 @@ export function Guia({
   let posicion: 'arriba' | 'abajo' = 'abajo'
   const espacioArriba = caja ? caja.top - vista.top : 0
   const espacioAbajo = caja ? vista.top + vista.height - (caja.top + caja.height) : 0
-  const prefPosicion = objetivoActual?.posicionPreferida
+  const prefPosicion = objetivoActualVisible?.posicionPreferida
   if (caja) {
     const necesita = alto + MARGEN * 2
     if (prefPosicion === 'arriba' || (prefPosicion === 'arriba-movil' && vw < 640)) {
@@ -317,6 +319,19 @@ export function Guia({
   } else if (esUltima) {
     posicion = 'arriba'
   }
+
+  // Notificamos la reserva real cuando la tarjeta va arriba para que hojas o
+  // formularios móviles nunca suban por debajo de ella en pantallas bajas.
+  useEffect(() => {
+    if (!onReservaSuperior) return
+    onReservaSuperior(
+      !medida.oculta && posicion === 'arriba' && altoTarjeta > 0
+        ? MARGEN + altoTarjeta + MARGEN
+        : 0,
+    )
+  }, [onReservaSuperior, medida.oculta, posicion, altoTarjeta])
+
+  if (medida.oculta) return null
 
   const margenAbajo =
     posicion === 'abajo' && caja && !sinAnillo
@@ -435,7 +450,7 @@ export function Guia({
         aria-label={encabezado}
         data-guia-tarjeta
         data-posicion={posicion}
-        className="guia-card fixed inset-x-3 mx-auto max-w-md rounded-[24px] border px-5 py-4"
+        className="guia-card fixed inset-x-3 mx-auto max-w-md rounded-[24px] border px-4 py-3.5 sm:px-5 sm:py-4"
         style={{
           pointerEvents: 'auto',
           top:

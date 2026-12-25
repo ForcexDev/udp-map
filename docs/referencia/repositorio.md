@@ -149,6 +149,11 @@ El catálogo puede llegar antes de que el estilo esté listo.
 y comprueba que la instancia siga viva. Descartar aquel aviso dejaba el mapa
 con perímetros diferentes según cómo se había abierto.
 
+`sanitizeBaseMapStyle` protege además los filtros numéricos nulos del estilo
+base y excluye en `poi_r1`/`poi_r7`/`poi_r20` los cuatro POI poco fiables o
+duplicados de OpenStreetMap (`HIDDEN_BASE_POI_NAMES`), manteniendo intactos
+paraderos (`poi_transit`), comercios y demás referencias del entorno.
+
 `faculty-perimeter-fill` conserva opacidad cero como blanco de clic: no elimines
 esa capa por no verla. `syncBuildingLayers` retira las capas de edificios de
 facultades que ya no tienen perímetro y actualiza los filtros del catálogo
