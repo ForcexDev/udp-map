@@ -68,31 +68,33 @@ const POI_LABELS = ['poi_r20', 'poi_r7', 'poi_r1', 'poi_transit', 'airport'] as 
 const BASE_POI_LAYERS = new Set(['poi_r20', 'poi_r7', 'poi_r1'])
 
 /**
- * Iconos de POI duplicados o poco fiables de OpenStreetMap (galería genérica
- * «Diego Portales», «Universidad Diego Portales» repetido, «Sala Museo Centro
- * Nacional de la Fotografía» y «Biblioteca Nicanor Parra»). Se ocultan solo en
- * las capas `poi_r1`/`poi_r7`/`poi_r20` para conservar paraderos (`poi_transit`),
- * comercios y demás referencias útiles del entorno.
+ * Clases/subclases de POI del estilo base de OpenStreetMap que chocan con la
+ * información propia de UDP Map (birrete `college`/`university`, marco
+ * `art_gallery`/`museum` y libro `library`). Se filtran en
+ * `poi_r1`/`poi_r7`/`poi_r20` desde el worker antes del layout para evitar
+ * parpadeos y conservar paraderos (`poi_transit`), comercios, salud y demás
+ * referencias útiles del barrio.
  */
-export const HIDDEN_BASE_POI_NAMES = [
-  'Diego Portales',
-  'Universidad Diego Portales',
-  'Sala Museo Centro Nacional de la Fotografía',
-  'Biblioteca Nicanor Parra',
+export const HIDDEN_BASE_POI_CLASSES = [
+  'college',
+  'university',
+  'art_gallery',
+  'museum',
+  'library',
 ] as const
 
 /**
- * Añade exclusión exacta por `name` y `name_en` en las capas POI del estilo
- * base sin afectar el resto de etiquetas. Es idempotente.
+ * Añade exclusión por `class` y `subclass` en las capas POI del estilo base
+ * sin afectar el resto de etiquetas. Es idempotente.
  */
 export function excludeHiddenBasePois(expr: unknown, layerId: string): unknown {
   if (!BASE_POI_LAYERS.has(layerId)) return expr
-  const names = [...HIDDEN_BASE_POI_NAMES]
+  const classes = [...HIDDEN_BASE_POI_CLASSES]
   const serialized = JSON.stringify(expr ?? null)
-  if (names.every((n) => serialized.includes(n))) return expr
+  if (classes.every((c) => serialized.includes(`"${c}"`))) return expr
   const clauses = [
-    ['!', ['match', ['coalesce', ['get', 'name'], ''], names, true, false]],
-    ['!', ['match', ['coalesce', ['get', 'name_en'], ''], names, true, false]],
+    ['!', ['match', ['coalesce', ['get', 'class'], ''], classes, true, false]],
+    ['!', ['match', ['coalesce', ['get', 'subclass'], ''], classes, true, false]],
   ]
   if (!expr) return ['all', ...clauses]
   return Array.isArray(expr) && expr[0] === 'all'

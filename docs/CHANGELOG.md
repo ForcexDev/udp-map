@@ -21,7 +21,7 @@
 - Al fijar un pin, ubicación más accesible y marcador más preciso
 - Nuevo icono de UDP Map y silueta mejorada para notificaciones en Android
 - Práctica guiada del mapa renovada sin pantalla oscura ni bloqueos: buscador actual, 2D/3D y cambio de sede reales, explicación de temporales y permanentes, y «Omitir paso»
-- Se ocultan del mapa base 4 iconos duplicados o poco fiables de OpenStreetMap (conservando comercios y paraderos)
+- Se ocultan del mapa base los iconos de universidades, bibliotecas, galerías y museos de OpenStreetMap (conservando comercios, salud y paraderos)
 - El tutorial del mapa ya no se traba al elegir la facultad
 
 ## 1.0.0-alpha.1 — 2026-11-18
