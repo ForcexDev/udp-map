@@ -335,10 +335,12 @@ el piso 1) de todas las facultades con interior mapeado (`allInteriorFacultyIds`
 Las capas `indoor-floor-*` y `indoor-cores-3d` se insertan debajo de
 `mapping-areas-label` y `mapping-buildings-label`, así los nombres de edificios
 conservan la tipografía cartográfica limpia con halo blanco (sin cajas blancas,
-idéntico a `/admin/mapeo`). `MapView` oculta las huellas 2D y la caja maciza de
-esos edificios (`in3d: true`) y excluye en OSM (`setBaseBuildingsHidden`) tanto
-las huellas mapeadas como el perímetro de las facultades ya modeladas en 3D
-(`excludedFacultyPolygons`). Al entrar en la facultad activa (`indoor3dFacultyId`),
+idéntico a `/admin/mapeo`). `MapView` oculta las huellas 2D y la caja maciza de esos edificios (`in3d: true`)
+y excluye en OSM (`setBaseBuildingsHidden` + `osmExclusionFilter`, compartido
+también con `OSM: Auto` en `MappingCanvas`) todo bloque `building-3d` que toque
+o solape una huella modelada mediante `['>', ['distance', MultiPolygon], 0]`
+(no `within`, porque en MapLibre GL JS `within` solo evalúa puntos/líneas y
+devuelve `false` sobre polígonos). Al entrar en la facultad activa (`indoor3dFacultyId`),
 `IndoorScene` delega nombres de sala (con halo limpio) y pines interiores a
 `LabelOverlay` mediante `resolveElevatedPinBuildingId`, eleva subterráneos
 (`-1`, `-2`) hasta `z = 0` (`useIndoorLift`), destaca el edificio enfocado
