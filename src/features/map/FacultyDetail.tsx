@@ -327,7 +327,7 @@ export function FacultyDetail() {
                 style={{ backgroundColor: color }}
               >
                 {category?.svgPath ? (
-                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden>
                     <path d={category.svgPath} />
                   </svg>
                 ) : (

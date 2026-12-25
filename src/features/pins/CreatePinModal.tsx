@@ -822,7 +822,13 @@ export function CreatePinModal() {
                               style={isSelected ? { backgroundColor: c.color } : {}}
                             >
                               {c.svgPath ? (
-                                <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
+                                <svg
+                                  viewBox="0 0 24 24"
+                                  width="18"
+                                  height="18"
+                                  fill="currentColor"
+                                  aria-hidden
+                                >
                                   <path d={c.svgPath} />
                                 </svg>
                               ) : (

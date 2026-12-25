@@ -192,7 +192,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       - [x] **Selector de sede** en el mapa y la práctica con texto y flecha, sin logo.
       - [x] **Ajustes (idioma)**: banderas SVG de Chile y Reino Unido.
       - [x] **Avisos (`NotificationCenter`)**: actividad por fecha, filtro sin leer, acciones por aviso, preferencias y separación de la lectura administrativa.
-- [ ] Comparar los SVG de cada categoría en Nuevo pin, Filtros y los marcadores del mapa a tamaño real en ambos temas.
+- [x] Revisar los 29 SVG en Nuevo pin, Filtros y los marcadores a tamaño real en ambos temas. Probar el centrado de las siluetas y distinguir las categorías sin depender del color.
 - [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.

@@ -401,8 +401,8 @@ export function MapTutorialPage() {
                             {c?.svgPath && (
                               <svg
                                 viewBox="0 0 24 24"
-                                width="12"
-                                height="12"
+                                width="14"
+                                height="14"
                                 fill="currentColor"
                                 aria-hidden="true"
                               >
@@ -539,8 +539,8 @@ export function MapTutorialPage() {
                           {c?.svgPath && (
                             <svg
                               viewBox="0 0 24 24"
-                              width="12"
-                              height="12"
+                              width="14"
+                              height="14"
                               fill="currentColor"
                               aria-hidden="true"
                             >

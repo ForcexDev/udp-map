@@ -96,6 +96,14 @@ La pertenencia de las salas sigue dependiendo del mapeo interior.
 ## Mapa, selección y plantas
 
 `MapPage` orquesta búsqueda, ubicación, orientación, colocación y ficha.
+Las categorías de `shared/data/campusData.ts` comparten un trazado SVG de
+24 × 24 entre Nuevo pin, Filtros y el mapa. `map/pinMarker.ts` genera el SVG
+del marcador. `styles/index.css` deja los pines circulares uniformes en 24 px
+(símbolo de 15 px) antes de aplicar la escala del zoom (`pinScaleForZoom`,
+hasta 28 px desde zoom 19).
+Sala usa un birrete, Estudio un libro y Ayudantía una persona frente a una pizarra.
+`map/pinMarker.test.ts` comprueba las siluetas y su centrado.
+
 `MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` reduce
 las etiquetas del estilo base (`shrinkBaseMapLabels`, partiendo siempre del
 tamaño original) y define

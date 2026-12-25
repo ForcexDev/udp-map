@@ -137,7 +137,7 @@ export function FiltersPanel() {
                 style={categoryId === c.id ? { background: c.color } : {}}
               >
                 {c.svgPath && (
-                  <svg viewBox="0 0 24 24" width="12" height="12" fill="currentColor" aria-hidden>
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor" aria-hidden>
                     <path d={c.svgPath} />
                   </svg>
                 )}
