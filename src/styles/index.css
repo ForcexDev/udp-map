@@ -427,8 +427,10 @@ body {
    "salta" lejos del cursor. Efectos de hover solo con filter/shadow. */
 .pin-marker {
   /* Tamaño del marcador = base × escala.
-     - Base uniforme de 24 px (símbolo de 15 px) en todas las categorías para
-       que ninguna quede diminuta junto al resto.
+     - Base uniforme de 24 px (interior 20 px tras el borde de 2 px) y símbolo
+       par de 16 px en todas las categorías: con un SVG impar (15 px) quedaban
+       2,5 px por lado y el navegador redondeaba a 3 px izq/arriba y 2 px
+       der/abajo, desplazando el icono 1 px abajo-derecha al alejar el mapa.
      - La escala la escribe MapView en el contenedor del mapa según el zoom
        (pinScaleForZoom), y NUNCA baja de 1: 24 px hasta zoom 18 y hasta 28 px
        de 19 en adelante.
@@ -440,6 +442,7 @@ body {
   justify-content: center;
   width: calc(var(--pin-base) * var(--pin-scale, 1));
   height: calc(var(--pin-base) * var(--pin-scale, 1));
+  padding: 0;
   border-radius: 50%;
   background: var(--pin-color, #9d2235);
   border: 2px solid white;
@@ -562,15 +565,15 @@ body {
    vencer" y un permanente es justo lo que nunca vence.
 
    Mantiene la clase para distinguir infraestructura permanente si hace falta,
-   pero con el mismo tamaño base de 24 px y símbolo de 15 px que el resto de
+   pero con el mismo tamaño base de 24 px y símbolo de 16 px que el resto de
    los marcadores para no encoger íconos como Ascensor o Escalera. */
 .pin-marker--fixed {
   --pin-base: 24px;
 }
 
 .pin-marker svg {
-  width: calc(var(--symbol-size, 15px) * var(--pin-scale, 1));
-  height: calc(var(--symbol-size, 15px) * var(--pin-scale, 1));
+  width: calc(var(--symbol-size, 16px) * var(--pin-scale, 1));
+  height: calc(var(--symbol-size, 16px) * var(--pin-scale, 1));
   fill: white;
   pointer-events: none;
   display: block;
@@ -932,10 +935,6 @@ body {
   text-align: center;
   letter-spacing: -0.02em;
   pointer-events: none;
-}
-
-.pin-marker {
-  position: relative;
 }
 
 /* ── Tutorial: capa de foco (shared/ui/Guia.tsx) ─────────────
