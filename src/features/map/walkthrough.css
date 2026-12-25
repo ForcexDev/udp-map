@@ -346,3 +346,57 @@
     color: var(--red);
   }
 }
+
+/* @react-oauth/google llama renderButton() sin limpiar el contenedor:
+   en StrictMode de React 19 puede apilar dos botones dentro de los 40 px. */
+.google-signin-slot {
+  display: flex;
+  justify-content: center;
+  min-height: 44px;
+  overflow: hidden;
+}
+.google-signin-slot > div {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px !important;
+  overflow: hidden;
+}
+.google-signin-slot > div > :nth-child(n + 2) {
+  display: none !important;
+}
+
+.login-btn-primary,
+.login-btn-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    background-color 150ms ease,
+    opacity 150ms ease;
+}
+.login-btn-primary {
+  background: var(--ink);
+  color: var(--paper);
+}
+.login-btn-secondary {
+  background: transparent;
+  color: var(--ink);
+  border: 1.5px solid var(--shade);
+}
+@media (hover: hover) {
+  .login-btn-primary:hover {
+    opacity: 0.88;
+  }
+  .login-btn-secondary:hover {
+    background: var(--shade);
+  }
+}

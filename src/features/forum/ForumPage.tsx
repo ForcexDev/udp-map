@@ -53,6 +53,7 @@ function ThreadRow({
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.role)
   const showToast = useUIStore((s) => s.showToast)
+  const openLoginModal = useUIStore((s) => s.openLoginModal)
 
   const voteMutation = useVoteThread()
   const { data: userVote = null } = useUserVoteOnThread(thread.id)
@@ -62,6 +63,7 @@ function ThreadRow({
     if (voteMutation.isPending) return
     if (!user || role === 'guest') {
       showToast(t('auth.loginRequired', 'Debes iniciar sesión con tu correo UDP'))
+      openLoginModal()
       return
     }
     voteMutation.mutate({ threadId: thread.id, value: val })

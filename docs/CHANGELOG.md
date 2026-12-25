@@ -1,7 +1,8 @@
 ## 1.0.0-alpha.2 — 2026-12-10
 
 - Sala usa un birrete, Estudio un libro abierto y Ayudantía una persona frente a una pizarra.
-- Las 29 categorías usan iconos normalizados y pines uniformes de 24 px en el mapa; Comida y Casino se distinguen por su dibujo.
+- Las 29 categorías usan iconos normalizados y pines uniformes de 24 px centrados con precisión al alejar el zoom; Comida y Casino se distinguen por su dibujo.
+- Diálogo de inicio de sesión renovado (sin botón duplicado de Google) y apertura automática al votar, comentar o responder en el foro sin sesión.
 - Nuevo diseño más limpio en Foro, Perfil, Eventos, Administración, Avisos y «Sobre nosotros»
 - Eventos con fotos de portada, filtro por facultad y pestañas de fecha más claras
 - Nuevo icono de Feria en el mapa, filtros y eventos

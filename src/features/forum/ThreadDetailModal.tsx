@@ -43,6 +43,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.role)
   const showToast = useUIStore((s) => s.showToast)
+  const openLoginModal = useUIStore((s) => s.openLoginModal)
 
   const { data: thread, isLoading: isLoadingThread } = useThread(threadId || '')
   const { data: comments = [], isLoading: isLoadingComments } = useComments(threadId || '')
@@ -70,6 +71,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
   const handleVote = (val: 1 | -1) => {
     if (!user || role === 'guest') {
       showToast(t('auth.loginRequired', 'Debes iniciar sesión con tu correo UDP'))
+      openLoginModal()
       return
     }
     if (voteMutation.isPending) return
@@ -112,6 +114,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
     e.preventDefault()
     if (!user || role === 'guest') {
       showToast(t('auth.loginToComment', 'Debes iniciar sesión para comentar'))
+      openLoginModal()
       return
     }
     if (!newCommentText.trim() || createCommentMutation.isPending) return
@@ -136,6 +139,7 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
   const handleAddReply = (parentId: string, authorName?: string | null) => {
     if (!user || role === 'guest') {
       showToast(t('auth.loginToReply', 'Debes iniciar sesión para responder'))
+      openLoginModal()
       return
     }
     if (!replyText.trim() || createCommentMutation.isPending) return
