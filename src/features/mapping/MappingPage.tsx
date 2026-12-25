@@ -25,7 +25,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
 import { Spinner } from '@/shared/ui/Spinner'
-import { createPin, deletePin, fetchPins } from '@/features/pins/api'
+import { createPin, deletePin, fetchPins, linkPinToArea, verifyPin } from '@/features/pins/api'
 import { useMapping } from './useMapping'
 import { indoorLocationAt, mappingSnapshot } from './mappingCache'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -36,6 +36,7 @@ import {
   closestPointOnPolygon,
   formatArea,
   grainAngle,
+  localProjection,
   metersBetween,
   openRing,
   polygonAreaM2,
@@ -61,6 +62,7 @@ import {
   createNavNodes,
   deleteNavNodes,
   fetchNavGraph,
+  updateNavNode,
 } from './api'
 import { MappingCanvas } from './MappingCanvas'
 import {
@@ -82,10 +84,11 @@ import {
   stairPieces,
   stairValue,
 } from './stairShapes'
-import { floorSlabs, planFloors } from './floorPlan'
+import { floorSlabs, floorStepM, planFloors } from './floorPlan'
+import { ROOM_SIZE_PRESETS, suggestRoomBox } from '@/shared/utils/indoor/suggestRoomBox'
 import { useUndoStack } from './undoStack'
 import { uniqueBuildingId } from './buildingId'
-import type { Area, Building, NavNodeRow } from '@/shared/types/database'
+import type { Area, Building, NavNodeRow, Pin } from '@/shared/types/database'
 import { foldText } from '@/shared/utils/text'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -923,6 +926,119 @@ export function MappingPage() {
     onError: (error) => reportError(error, (error as Error).message || 'No se pudo conectar.'),
   })
 
+  const moveDoor = useMutation({
+    mutationFn: async ({
+      door,
+      position,
+    }: {
+      door: NavNodeRow
+      position: [number, number]
+    }) => {
+      await updateNavNode(door.id, { lng: position[0], lat: position[1] })
+      return { door, position }
+    },
+    onSuccess: ({ door }) => {
+      pushUndo({
+        label: 'mover una puerta',
+        undo: async () => {
+          await updateNavNode(door.id, { lng: door.lng, lat: door.lat })
+        },
+      })
+      showUndoable('Puerta movida.')
+      void refreshDoors()
+    },
+    onError: (error) => {
+      reportError(error, 'No se pudo mover la puerta.')
+      void refreshDoors()
+    },
+  })
+
+  const handleDraftFromPin = (pin: Pin, building: Building) => {
+    const editor = useMappingEditor.getState()
+    const isPending = !pin.is_permanent
+    const name = pin.room_code?.trim() || pin.title
+
+    if (pin.category_id === 'elevator' || pin.category_id === 'ascensor' || pin.category_id === 'escalera') {
+      const coreKind = pin.category_id === 'escalera' ? 'stairs' : 'elevator'
+      const widthM = coreKind === 'elevator' ? 2.5 : 4
+      const heightM = 2.5
+      const levels = mapping.floors.filter((f) => f.building_id === building.id).map((f) => f.level)
+      const aboveCount = Math.max(1, levels.filter((l) => l > 0).length)
+      const suggestedHeight =
+        building.height_m && building.height_m > 0
+          ? building.height_m
+          : Math.round(floorStepM(levels, building.height_m) * aboveCount * 10) / 10
+      const ring = openRing(building.footprint.coordinates[0] ?? [])
+      const rot = ring.length >= 2 ? grainAngle(ring) : 0
+      const anchor = clampToPolygon(building.footprint, [pin.lng, pin.lat])
+      const proj = localProjection(anchor[1], anchor[0])
+      const halfAnchor = proj.toPosition({
+        x: -(widthM / 2) * Math.cos(rot) + (heightM / 2) * Math.sin(rot),
+        y: -(widthM / 2) * Math.sin(rot) - (heightM / 2) * Math.cos(rot),
+      })
+      setMode('draw')
+      setBuildingMode(null)
+      editor.startCore(coreKind)
+      editor.commitDraft({
+        kind: 'rect',
+        anchor: halfAnchor,
+        widthM,
+        heightM,
+        rotationRad: rot,
+        square: coreKind === 'elevator',
+        phase: 'ready',
+      })
+      editor.setDraftFromPin({
+        pinId: pin.id,
+        name,
+        kind: coreKind,
+        isPending,
+        suggestedDoor: null,
+        suggestedHeightM: suggestedHeight,
+      })
+      showToast('Núcleo 3D sugerido. Ajusta tamaño, giro y altura, y luego guarda.')
+      return
+    }
+
+    const level = pin.floor ?? building.default_floor
+    const suggestion = suggestRoomBox({
+      pin: [pin.lng, pin.lat],
+      categoryId: pin.category_id,
+      buildingFootprint: building.footprint,
+      buildingId: building.id,
+      floor: level,
+      areas: mapping.areas,
+    })
+    const preset = ROOM_SIZE_PRESETS[pin.category_id ?? ''] ?? ROOM_SIZE_PRESETS.sala
+
+    setMode('draw')
+    setBuildingMode(null)
+    editor.selectFloor(building.id, level)
+    editor.commitDraft({
+      kind: 'rect',
+      anchor: suggestion.anchor,
+      widthM: suggestion.widthM,
+      heightM: suggestion.heightM,
+      rotationRad: suggestion.rotationRad,
+      phase: 'ready',
+    })
+    editor.setDraftFromPin({
+      pinId: pin.id,
+      name,
+      kind: preset.areaKind,
+      isPending,
+      suggestedDoor: suggestion.doorAt,
+      suggestedHeightM: null,
+    })
+    const fitLabel =
+      suggestion.fit === 'between'
+        ? 'encajado entre áreas vecinas'
+        : suggestion.fit === 'anchored'
+          ? 'pegado al borde cercano con tamaño base'
+          : 'tamaño base centrado en el pin'
+    showToast(`Borrador sugerido (${fitLabel}). Ajusta antes de guardar.`)
+  }
+
   const saveArea = useMutation({
     mutationFn: async (values: AreaFormValues) => {
       const polygon = activePolygon
@@ -952,7 +1068,7 @@ export function MappingPage() {
           color: values.color,
           polygon,
         })
-        return { area, previous }
+        return { area, previous, sourcePin: null }
       }
 
       // En la vista por planta no hay edificio fijado, así que se deduce del
@@ -962,6 +1078,7 @@ export function MappingPage() {
         ? { buildingId: null, floor: null }
         : resolveTargetFloor(polygon)
 
+      const sourcePin = useMappingEditor.getState().draftFromPin
       const area = await createArea({
         ...coreHeight(values),
         faculty_id: facultyId,
@@ -973,9 +1090,45 @@ export function MappingPage() {
         polygon,
         color: values.color,
       })
-      return { area, previous: null }
+      if (sourcePin) {
+        await linkPinToArea(sourcePin.pinId, area.id, {
+          buildingId: target.buildingId,
+          floor: target.floor,
+        })
+        if (sourcePin.suggestedDoor && !isCoreKind(area.kind) && target.buildingId && target.floor !== null) {
+          // Proyectar sobre el polígono FINAL guardado: si el moderador movió o
+          // redimensionó el borrador sugerido, la puerta sigue cayendo en su muro.
+          const doorOnWall =
+            closestPointOnPolygon(polygon, sourcePin.suggestedDoor)?.position ??
+            sourcePin.suggestedDoor
+          try {
+            await createNavNodes([
+              {
+                faculty_id: facultyId,
+                building_id: target.buildingId,
+                floor: target.floor,
+                kind: 'door',
+                lng: doorOnWall[0],
+                lat: doorOnWall[1],
+                landmark: null,
+                via: null,
+                area_id: area.id,
+                room_code: null,
+                shaft: null,
+                width_m: 0.9,
+              },
+            ])
+          } catch {
+            // Si la migración de navegación no está aplicada en el entorno, el área igual se guarda.
+          }
+        }
+        if (values.approveSourcePin && sourcePin.isPending) {
+          await verifyPin(sourcePin.pinId)
+        }
+      }
+      return { area, previous: null, sourcePin }
     },
-    onSuccess: ({ area, previous }) => {
+    onSuccess: ({ area, previous, sourcePin }) => {
       pushUndo(
         previous
           ? {
@@ -994,12 +1147,22 @@ export function MappingPage() {
             }
           : { label: `crear «${area.name}»`, undo: () => deleteArea(area.id) },
       )
-      showUndoable('Área guardada.')
+      showUndoable(
+        sourcePin
+          ? isCoreKind(area.kind)
+            ? 'Núcleo guardado y enlazado al pin. Si queda fuera del edificio, pulsa «Conectar a edificio».'
+            : 'Área guardada y enlazada al pin (el pin sigue visible encima).'
+          : 'Área guardada.',
+      )
       useMappingEditor.getState().resetHistory()
       // Un ascensor o escalera se queda seleccionado: al soltarlo, el panel
       // pasaba al edificio y parecía que se hubiera guardado como edificio.
       useMappingEditor.getState().selectArea(isCoreKind(area.kind) ? area.id : null)
       invalidate()
+      if (sourcePin) {
+        void queryClient.invalidateQueries({ queryKey: ['pins'] })
+        void refreshDoors()
+      }
     },
     onError: (error) => reportError(error, 'No se pudo guardar el área.'),
   })
@@ -1563,7 +1726,12 @@ export function MappingPage() {
         {/* ── Tres paneles ── */}
         <div className="flex min-h-0 flex-1">
           {mode === 'pins' ? (
-            <PinFloorPanel mapping={mapping} pins={pins} onSaved={() => void pinsQuery.refetch()} />
+            <PinFloorPanel
+              mapping={mapping}
+              pins={pins}
+              onSaved={() => void pinsQuery.refetch()}
+              onDraftFromPin={handleDraftFromPin}
+            />
           ) : (
             <>
               <aside className="w-56 shrink-0 border-r border-neutral-200 bg-white dark:border-neutral-800 dark:bg-neutral-900">
@@ -1613,6 +1781,7 @@ export function MappingPage() {
                     mapping={mapping}
                     doors={doors}
                     onDoorClick={(point) => toggleDoor.mutate(point)}
+                    onDoorMove={(door, position) => moveDoor.mutate({ door, position })}
                     onConnectClick={(buildingId) => connectCore.mutate(buildingId)}
                     pins={pins}
                     onDraftReady={() => {}}

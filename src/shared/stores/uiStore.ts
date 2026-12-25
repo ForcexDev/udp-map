@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 
 export type Theme = 'light' | 'dark' | 'system'
+export type OsmContextMode = 'auto' | 'show' | 'hide'
 
 interface DraftLocation {
   lat: number
@@ -112,6 +113,18 @@ interface UIState {
   /** Pisos del edificio separados en 3D ("vista explotada"). */
   explodedFloors: boolean
   setExplodedFloors: (v: boolean) => void
+
+  /**
+   * Edificio resaltado en azul en la vista 3D del mapa público.
+   * Va separado de `placeFocus` porque enfocar un bloque en 3D no tiene que
+   * abrir la hoja de posts encima del modelo.
+   */
+  focusedBuildingId: string | null
+  setFocusedBuilding: (id: string | null) => void
+
+  /** Edificios OSM de fondo en 3D: 'auto' deja solo la facultad; 'show' todo; 'hide' ninguno. */
+  osmContextMode: OsmContextMode
+  setOsmContextMode: (mode: OsmContextMode) => void
 
   /**
    * Edificio o área por el que se entró al feed de la facultad, para
@@ -264,6 +277,7 @@ export const useUIStore = create<UIState>((set) => {
         activeFacultyId: facultyId,
         activeFloor: facultyId === null ? null : floor,
         explodedFloors: facultyId === s.activeFacultyId ? s.explodedFloors : false,
+        focusedBuildingId: facultyId === s.activeFacultyId ? s.focusedBuildingId : null,
       })),
     setActiveFloor: (floor) => set({ activeFloor: floor }),
 
@@ -272,6 +286,12 @@ export const useUIStore = create<UIState>((set) => {
 
     explodedFloors: false,
     setExplodedFloors: (v) => set({ explodedFloors: v }),
+
+    focusedBuildingId: null,
+    setFocusedBuilding: (id) => set({ focusedBuildingId: id }),
+
+    osmContextMode: 'auto',
+    setOsmContextMode: (mode) => set({ osmContextMode: mode }),
 
     placeFocus: null,
     setPlaceFocus: (place) => set({ placeFocus: place }),
@@ -316,7 +336,13 @@ if (typeof window !== 'undefined' && window.matchMedia) {
  * cajas de OSM) y la escena interior (para dibujarlo).
  */
 export function indoor3dFacultyId(
-  state: Pick<UIState, 'indoorNavFacultyId' | 'explodedFloors' | 'activeFacultyId'>,
+  state: Pick<
+    UIState,
+    'indoorNavFacultyId' | 'explodedFloors' | 'activeFacultyId' | 'viewMode'
+  >,
 ) {
-  return state.indoorNavFacultyId ?? (state.explodedFloors ? state.activeFacultyId : null)
+  return (
+    state.indoorNavFacultyId ??
+    (state.explodedFloors || state.viewMode === '3d' ? state.activeFacultyId : null)
+  )
 }

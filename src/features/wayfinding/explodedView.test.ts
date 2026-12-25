@@ -29,12 +29,16 @@ describe('vista por plantas', () => {
     expect(wallSegments(square, [door(5, 5)])).toHaveLength(4)
   })
 
-  it('apaga más las plantas de arriba cuando se navega', () => {
+  it('apaga más las plantas de arriba cuando se navega y difumina las inferiores', () => {
     expect(floorOpacity(4, 4, true, false)).toBe(1)
     expect(floorOpacity(5, 4, true, true)).toBe(0)
     expect(floorOpacity(5, 4, false, true)).toBe(0.28)
+    expect(floorOpacity(5, 4, false, false)).toBe(0)
     expect(floorOpacity(1, 4, true, false)).toBe(0.22)
-    expect(floorOpacity(1, 4, false, true)).toBe(0.4)
+    expect(floorOpacity(1, 4, false, true)).toBe(0.22)
+    // En vista «Todo» (active = null), todas las plantas permanecen visibles apiladas.
+    expect(floorOpacity(5, null, false, false)).toBeGreaterThan(0.8)
+    expect(floorOpacity(1, null, false, false)).toBeGreaterThan(0.8)
   })
 
   it('separa las plantas sumando el gap a cada altura', () => {

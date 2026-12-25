@@ -226,7 +226,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       - [x] **Ajustes (idioma)**: banderas SVG de Chile y Reino Unido.
       - [x] **Avisos (`NotificationCenter`)**: actividad por fecha, filtro sin leer, acciones por aviso, preferencias y separación de la lectura administrativa.
 - [x] Revisar los 29 SVG en Nuevo pin, Filtros y los marcadores a tamaño real en ambos temas. Probar el centrado de las siluetas y distinguir las categorías sin depender del color.
-- [ ] Mejorar el cambio entre salas y pisos en el mapa (evaluando con el usuario un selector vertical de pisos a la derecha). Comprobar solapamientos con búsqueda, filtros, ubicación y fichas antes de sustituir el selector actual.
+- [x] Mejorar el cambio entre salas y pisos en el mapa: restaurado el selector vertical `FloorSelector` a la derecha (retirando `ContextLens`), con pill mínima descartable al enfocar un edificio en 3D, corrección del salto al piso 1 al abrir un pin de otro piso y botón `OSM` de 3 estados en 3D. Comprobar en dispositivo móvil real que no solape con controles.
 - [ ] **Vista despejada y revisión completa del modo 3D**: hoy la experiencia 3D está poco revisada. Evaluar ocultar o plegar partes de la UI (búsqueda, chips y controles secundarios) al explorar en 3D o tocar el mapa vacío —sobre todo en móvil—, siguiendo el criterio que ya usa la navegación interior para dejar la pantalla limpia.
 - [ ] **Pulido de fichas de pines, cards de facultades y hoja arrastrable (`DraggableBottomSheet`)**: revisar gestos de arrastre, transiciones entre `peek` / `compact` / `expanded` y el scroll interno, alturas en teléfonos bajos, cierre al arrastrar y consistencia visual entre `PinDetail` y `FacultyDetail`.
 - [ ] **Revisión de áreas de facultad, jerarquía de edificios y paleta de mapeo**:
@@ -298,6 +298,7 @@ diagnósticos anteriores permanecen accesibles desde [decisiones push](decisione
 ## Administración
 
 - [x] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación agrupada de 7 secciones, barra inferior móvil, hoja «Más», pestañas con subrayado rojo UDP, tablas/rejillas equilibradas y legibilidad), siguiendo la línea editorial limpia de la bienvenida.
+- [ ] Rediseño visual del editor `/admin/mapeo` acorde a la nueva línea estética del mapa (ahora se priorizó la funcionalidad 2D/3D, borradores automáticos y puerta arrastrable).
 
 ## Deuda local sin corrección incidental
 

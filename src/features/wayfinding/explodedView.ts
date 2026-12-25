@@ -1,65 +1,90 @@
+import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import { create } from 'zustand'
 import { getAreaStyle } from '@/features/mapping/areaStyles'
+import type { Area, Building, NavNodeRow } from '@/shared/types/database'
+import { closestPointOnPolygon, polygonCentroid } from '@/shared/utils/geometry'
 import type { NavGraph } from '@/shared/utils/indoor/graph'
 import {
-  closestOnSegment,
-  dist,
+  computeLevelElevations,
+  DEFAULT_FLOOR_HEIGHT_M,
+  floorStepM,
+} from '@/shared/utils/indoor/floorLayout'
+import {
+  doorFeatures,
+  elevatorPieces,
+  parseElevator,
+  parseStair,
+  safeCutHoles,
+  stairPieces,
+} from '@/shared/utils/indoor/coreShapes'
+import {
+  FLOOR_HEIGHT_M,
   levelIndex,
   pointInRing,
   ringArea,
-  sub,
-  zMeters,
-  FLOOR_HEIGHT_M,
   type LocalPlane,
 } from '@/shared/utils/indoor/projection'
 import { rectFromRing, stairsU, type ShaftRect } from '@/shared/utils/indoor/track'
+import { wallSegments } from '@/shared/utils/indoor/wallSegments'
 import type { IndoorArea, NavNode, Vec2 } from '@/shared/utils/indoor/types'
 import { band, collection, EMPTY_COLLECTION, mix, PRISM_PAINT, type Prism } from './shapes'
 
 // ─────────────────────────────────────────────────────────────────────────────
-// El edificio por dentro, planta a planta, en 3D.
+// El edificio por dentro, planta a planta, en 3D (mapa público `/mapa`).
 //
-// Vista explotada = sumar un `gap` a la altura de cada planta: la del piso L
-// está a (L − 1) · (3,6 m + gap). Con gap 0 el edificio se ve como es, que es
-// lo que usa la navegación; separar los pisos solo anima ese número.
-//
-// Una capa por planta y no una para todo: `fill-extrusion-opacity` es de la
-// capa, no admite expresiones por objeto, y cada planta necesita la suya.
+// - Edificios mapeados en tono neutro uniforme; el seleccionado (`focusedBuildingId`)
+//   en azul (#2563EB) y los demás más suaves.
+// - Superiores ocultos (`visibility: none`); inferiores difuminados suaves (~0.20).
+// - Muros bajos (~1.3 m) con vano de puerta (`wallSegments`) para no tapar el interior.
+// - Escaleras y ascensores 3D reales (`coreShapes`) escalados al área 2D y
+//   recortados al piso activo, incluyendo puentes para núcleos externos.
+// - Subterráneos elevados suavemente a z = 0 mediante `liftM`.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export const EXPLODED_GAP_M = 7
 export const GAP_ANIMATION_MS = 650
 
 const SOURCE = 'indoor-floors'
+const CORES_SOURCE = 'indoor-cores'
 const LAYER_PREFIX = 'indoor-floor-'
+export const CORES_LAYER_ID = 'indoor-cores-3d'
 const layerId = (level: number) => `${LAYER_PREFIX}${level}`
 
 const SLAB_DEPTH = 0.35
 const WALL_HEIGHT = 1.3
 const WALL_THICKNESS = 0.18
 const STEPS_PER_FLIGHT = 10
-/** Una puerta a esta distancia de un borde corta ese muro. */
-const DOOR_ON_WALL_M = 0.3
 /** Un hueco de escalera o ascensor es un recinto chico; un hall no lo es. */
 const SHAFT_MAX_M2 = 80
 
 /** Áreas abiertas: sin muros, para que el pasillo se lea como pasillo. */
 const OPEN_KINDS = new Set<string>(['corridor', 'hall', 'courtyard', 'sports', 'parking', 'green'])
 
+export const FOCUSED_BLUE = '#2563EB'
+
 /**
- * La separación que se está viendo ahora mismo, animada. La leen la escena y la
- * cinta de la ruta: las dos tienen que subir a la vez o la ruta flotaría.
+ * Separación animada entre plantas (la leen la escena y la cinta de la ruta).
  */
 export const useIndoorGap = create<{ gap: number; setGap: (gap: number) => void }>((set) => ({
   gap: 0,
   setGap: (gap) => set({ gap }),
 }))
 
+/**
+ * Elevación vertical animada para subir subterráneos (-1, -2…) hasta z = 0.
+ */
+export const useIndoorLift = create<{ lift: number; setLift: (lift: number) => void }>((set) => ({
+  lift: 0,
+  setLift: (lift) => set({ lift }),
+}))
+
 export interface SceneBuilding {
   id: string
   footprint: Vec2[]
   levels: number[]
+  /** Altura real del edificio en metros (null/0 → respaldo estándar). */
+  heightM?: number | null
 }
 
 export interface SceneInput {
@@ -68,6 +93,10 @@ export interface SceneInput {
   graph: NavGraph | null
   gap: number
   dark: boolean
+  /** Elevación aplicada para mostrar subterráneos sobre z = 0. */
+  liftM?: number
+  /** Edificio resaltado en azul (#2563EB). */
+  focusedBuildingId?: string | null
 }
 
 /** El hueco de un núcleo en su planta: el área chica que contiene su nodo. */
@@ -96,28 +125,77 @@ export function shaftRectResolver(graph: NavGraph | null, areas: IndoorArea[]) {
 
 function palette(dark: boolean) {
   return dark
-    ? { base: '#1E222D', slab: '#2B303C', wall: '#3B4150', step: '#4A5163' }
-    : { base: '#FAF8F5', slab: '#E4DDD0', wall: '#D2CABB', step: '#BBB2A2' }
+    ? {
+        base: '#1E222D',
+        slab: '#2B303C',
+        slabFocused: '#2563EB',
+        slabDimmed: '#232833',
+        wall: '#3B4150',
+        wallFocused: '#60A5FA',
+        step: '#4A5163',
+      }
+    : {
+        base: '#FAF8F5',
+        slab: '#E4DDD0',
+        slabFocused: '#2563EB',
+        slabDimmed: '#EDE8DF',
+        wall: '#D2CABB',
+        wallFocused: '#3B82F6',
+        step: '#BBB2A2',
+      }
 }
 
-export function buildFloorPrisms({ buildings, areas, graph, gap, dark }: SceneInput): Prism[] {
+export { wallSegments }
+
+export function buildFloorPrisms({
+  buildings,
+  areas,
+  graph,
+  gap,
+  dark,
+  liftM = 0,
+  focusedBuildingId = null,
+}: SceneInput): Prism[] {
   const colors = palette(dark)
   const prisms: Prism[] = []
   const shaftRect = shaftRectResolver(graph, areas)
   const nodes = graph ? [...graph.nodes.values()] : []
 
   for (const building of buildings) {
-    const lowest = Math.min(...building.levels)
-    for (const level of building.levels) {
-      const z = zMeters(level, gap)
-      const props = { level }
+    if (building.levels.length === 0) continue
+    const isFocused = focusedBuildingId !== null && building.id === focusedBuildingId
+    const hasOtherFocus = focusedBuildingId !== null && !isFocused
+    const elevations = computeLevelElevations(building.levels, {
+      buildingHeightM: building.heightM ?? null,
+      gap,
+      fallbackStep: FLOOR_HEIGHT_M,
+      liftM,
+      slabThickness: SLAB_DEPTH,
+      slabAboveSurface: false,
+    })
+    const lowest = Math.min(...elevations.filter((e) => e.visible).map((e) => levelIndex(e.level)))
+    const slabColor = isFocused
+      ? mix(colors.slabFocused, colors.base, dark ? 0.52 : 0.7)
+      : hasOtherFocus
+        ? colors.slabDimmed
+        : colors.slab
+    const wallColor = isFocused ? mix(colors.wallFocused, colors.base, 0.55) : colors.wall
+
+    for (const elev of elevations) {
+      if (!elev.visible) continue
+      const level = elev.level
+      const z = elev.top
+      const props: Record<string, string | number> = {
+        level,
+        buildingId: building.id,
+        focused: isFocused ? 1 : 0,
+      }
       const floorAreas = areas.filter((a) => a.buildingId === building.id && a.floor === level)
       const floorNodes = nodes.filter((n) => n.buildingId === building.id && n.floor === level)
 
-      // Losa. Desde la segunda planta, con agujeros en los núcleos: si no, la
-      // losa de arriba tapa los peldaños y no se ve a la figura subir.
+      // Losa. Desde la segunda planta visible, con agujeros en los núcleos que caen dentro.
       const holes =
-        level === lowest
+        levelIndex(level) === lowest
           ? []
           : floorNodes
               .filter((n) => n.kind === 'stairs' || n.kind === 'elevator')
@@ -126,47 +204,241 @@ export function buildFloorPrisms({ buildings, areas, graph, gap, dark }: SceneIn
               .map(rectRing)
       prisms.push({
         rings: [building.footprint, ...holes],
-        base: z - SLAB_DEPTH,
-        height: z,
-        color: colors.slab,
+        base: elev.base,
+        height: elev.top,
+        color: slabColor,
         props,
       })
 
       for (const area of floorAreas) {
         const style = getAreaStyle(area.kind)
+        const areaProps: Record<string, string | number> = { ...props, areaId: area.id }
+        const areaFill = isFocused
+          ? mix(style.color, FOCUSED_BLUE, dark ? 0.25 : 0.12)
+          : mix(style.color, colors.base, dark ? 0.82 : 0.86)
         prisms.push({
           rings: [area.ring],
           base: z,
           height: z + 0.05,
-          color: mix(style.color, colors.base, dark ? 0.82 : 0.86),
-          props,
+          color: areaFill,
+          props: areaProps,
         })
         if (OPEN_KINDS.has(area.kind)) continue
         const doors = floorNodes.filter((n) => n.kind === 'door' || n.kind === 'entrance')
         for (const wall of wallSegments(area.ring, doors)) {
           const ring = band(wall[0], wall[1], WALL_THICKNESS)
-          if (ring)
+          if (ring) {
             prisms.push({
               rings: [ring],
               base: z + 0.05,
-              height: z + WALL_HEIGHT,
-              color: colors.wall,
-              props,
+              height: z + Math.min(WALL_HEIGHT, elev.step * 0.7),
+              color: wallColor,
+              props: areaProps,
             })
+          }
         }
       }
 
-      // Peldaños hasta la planta siguiente: llegan a (3,6 + gap) para cubrir
-      // el hueco también cuando los pisos están separados.
+      // Peldaños del grafo (solo si no existe ya un área `stairs` dedicada).
+      const stepHeight = elev.step + gap
       for (const stairs of floorNodes.filter((n) => n.kind === 'stairs')) {
         if (!graph || !leadsUp(graph, stairs)) continue
         const rect = shaftRect(stairs.id)
-        if (rect)
-          prisms.push(...stepPrisms(stairs.p, rect, z, FLOOR_HEIGHT_M + gap, colors.step, props))
+        if (rect) {
+          prisms.push(...stepPrisms(stairs.p, rect, z, stepHeight, colors.step, props))
+        }
       }
     }
   }
   return prisms
+}
+
+/**
+ * Construye escaleras (`stairPieces`), ascensores (`elevatorPieces`) y
+ * puentes/puertas (`doorFeatures`) para el mapa público, recortados a la
+ * planta activa y elevados junto con `gap` y `liftM`.
+ */
+export function buildCoreFeatures(params: {
+  cores: Area[]
+  buildings: Building[]
+  floors: { building_id: string; level: number }[]
+  doors: NavNodeRow[]
+  /** null ⇔ vista «Todo»: los núcleos recorren todas las plantas visibles. */
+  activeLevel: number | null
+  gap: number
+  liftM: number
+  focusedBuildingId: string | null
+  dark: boolean
+}): FeatureCollection {
+  const { cores, buildings, floors, doors, activeLevel, gap, liftM, focusedBuildingId } = params
+  const features: Feature<Polygon>[] = []
+  if (cores.length === 0) return { type: 'FeatureCollection', features }
+
+  const activeIdx = activeLevel !== null ? levelIndex(activeLevel) : null
+
+  const buildingForCore = (core: Area): Building | null => {
+    const door = doors.find((d) => d.area_id === core.id && d.building_id !== null)
+    if (door?.building_id) {
+      return buildings.find((b) => b.id === door.building_id) ?? null
+    }
+    // Respaldo 1: edificio cuya huella intersecta el núcleo.
+    for (const b of buildings) {
+      const cut = safeCutHoles(b.footprint, [core.polygon])
+      if (cut.coordinates.length > 1) return b
+    }
+    // Respaldo 2: edificio más cercano a ≤ 15 m (núcleos externos como E441
+    // cuando todavía no hay puertas en `nav_nodes`).
+    const centroid = polygonCentroid(core.polygon)
+    let closest: Building | null = null
+    let bestDist = 15
+    for (const b of buildings) {
+      const hit = closestPointOnPolygon(b.footprint, centroid)
+      if (hit && hit.distanceM <= bestDist) {
+        bestDist = hit.distanceM
+        closest = b
+      }
+    }
+    return closest
+  }
+
+  for (const core of cores) {
+    const host = buildingForCore(core)
+    const dimmed = focusedBuildingId !== null && host !== null && host.id !== focusedBuildingId
+    const hostLevels = host
+      ? floors.filter((f) => f.building_id === host.id).map((f) => f.level)
+      : []
+    const elevations = host
+      ? computeLevelElevations(hostLevels, {
+          buildingHeightM: host.height_m,
+          gap,
+          fallbackStep: FLOOR_HEIGHT_M,
+          liftM,
+          slabThickness: SLAB_DEPTH,
+          slabAboveSurface: false,
+        }).filter((e) => e.visible)
+      : []
+
+    const capped =
+      activeIdx !== null
+        ? elevations.filter((e) => levelIndex(e.level) <= activeIdx)
+        : elevations
+
+    const activeTop =
+      activeLevel !== null
+        ? (elevations.find((e) => e.level === activeLevel)?.top ??
+          capped.map((e) => e.top).sort((a, b) => b - a)[0])
+        : capped.map((e) => e.top).sort((a, b) => b - a)[0]
+
+    const stopTops = capped.map((e) => e.top).sort((a, b) => a - b)
+
+    const fallbackHeight =
+      core.height_m ??
+      DEFAULT_FLOOR_HEIGHT_M * Math.max(2, activeIdx !== null ? activeIdx + 1 : 3)
+    const maxTop = activeTop !== undefined ? activeTop : fallbackHeight
+    const baseZ = stopTops.length > 0 ? Math.max(0, stopTops[0]) : 0
+    const style = getAreaStyle(core.kind)
+    const coreColor = dimmed
+      ? mix(core.color ?? style.color, '#71717A', 0.55)
+      : (core.color ?? style.color)
+
+    const pieces =
+      core.kind === 'stairs'
+        ? stairPieces(
+            core.polygon,
+            Math.max(0.5, maxTop - baseZ),
+            parseStair(core.custom_kind).design,
+            parseStair(core.custom_kind).turn,
+            stopTops.length >= 2 ? stopTops : [],
+          )
+        : core.kind === 'elevator'
+          ? (() => {
+              const cfg = parseElevator(core.custom_kind)
+              return elevatorPieces(
+                core.polygon,
+                Math.max(0.5, maxTop - baseZ),
+                cfg.floorsAbove,
+                stopTops,
+                cfg.doorSide,
+                { baseZ, maxTop: Math.max(baseZ + 0.35, maxTop) },
+              )
+            })()
+          : null
+
+    if (pieces) {
+      for (const piece of pieces) {
+        if (piece.top <= piece.base) continue
+        features.push({
+          type: 'Feature',
+          properties: {
+            areaId: core.id,
+            buildingId: host?.id ?? '',
+            base: Math.max(0, piece.base),
+            top: Math.max(0.2, piece.top),
+            color: piece.keepColor
+              ? (piece.color ?? coreColor)
+              : piece.color
+                ? dimmed
+                  ? mix(piece.color, '#71717A', 0.55)
+                  : piece.color
+                : coreColor,
+          },
+          geometry: piece.polygon,
+        })
+      }
+    } else {
+      features.push({
+        type: 'Feature',
+        properties: {
+          areaId: core.id,
+          buildingId: host?.id ?? '',
+          base: baseZ,
+          top: Math.max(baseZ + 0.35, maxTop),
+          color: coreColor,
+        },
+        geometry: core.polygon,
+      })
+    }
+  }
+
+  // Puentes y puertas amarillas para núcleos externos conectados vía `nav_nodes`.
+  const links = doorFeatures(
+    doors,
+    cores,
+    buildings,
+    (buildingId, floor) => {
+      const host = buildings.find((b) => b.id === buildingId)
+      if (!host) return undefined
+      const hostLevels = floors.filter((f) => f.building_id === buildingId).map((f) => f.level)
+      const step = floorStepM(hostLevels, host.height_m, FLOOR_HEIGHT_M)
+      const elev = computeLevelElevations(hostLevels, {
+        buildingHeightM: host.height_m,
+        gap,
+        fallbackStep: step,
+        liftM,
+        slabThickness: SLAB_DEPTH,
+        slabAboveSurface: false,
+      }).find((e) => e.level === floor && e.visible)
+      return elev?.top
+    },
+    (d) => activeLevel === null || d.floor === activeLevel,
+    (d) =>
+      d.floor === null ||
+      (activeIdx !== null ? levelIndex(d.floor) > activeIdx : d.floor < 0 && liftM < 0.05),
+  )
+  for (const f of links.features) {
+    if (f.geometry.type !== 'Polygon') continue
+    features.push({
+      type: 'Feature',
+      properties: {
+        base: Math.max(0, Number(f.properties?.base ?? 0)),
+        top: Math.max(0.2, Number(f.properties?.top ?? 0.35)),
+        color: String(f.properties?.color ?? '#78716C'),
+      },
+      geometry: f.geometry,
+    })
+  }
+
+  return { type: 'FeatureCollection', features }
 }
 
 function rectRing(rect: ShaftRect): Vec2[] {
@@ -185,43 +457,15 @@ function leadsUp(graph: NavGraph, stairs: NavNode): boolean {
     )
 }
 
-/** Los bordes de un recinto, con un corte en cada puerta que cae sobre ellos. */
-export function wallSegments(ring: Vec2[], doors: NavNode[]): [Vec2, Vec2][] {
-  const walls: [Vec2, Vec2][] = []
-  for (let i = 0; i < ring.length; i++) {
-    const a = ring[i]
-    const b = ring[(i + 1) % ring.length]
-    const length = dist(a, b)
-    if (length < 1e-6) continue
-    const cuts: [number, number][] = []
-    for (const door of doors) {
-      const { point, f } = closestOnSegment(door.p, a, b)
-      if (dist(point, door.p) > DOOR_ON_WALL_M) continue
-      const half = (door.widthM ?? 0.9) / 2 / length
-      cuts.push([Math.max(0, f - half), Math.min(1, f + half)])
-    }
-    cuts.sort((x, y) => x[0] - y[0])
-    let from = 0
-    const at = (f: number) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f })
-    for (const [start, end] of cuts) {
-      if (start > from) walls.push([at(from), at(start)])
-      from = Math.max(from, end)
-    }
-    if (from < 1) walls.push([at(from), at(1)])
-  }
-  return walls
-}
-
 function stepPrisms(
   landing: Vec2,
   rect: ShaftRect,
   z: number,
   storey: number,
   color: string,
-  props: Record<string, number>,
+  props: Record<string, string | number>,
 ): Prism[] {
   const u = stairsU(landing, landing, rect)
-  // [descanso, pie 1, tope 1, descanso medio, pie 2, tope 2, descanso]
   const flights: [Vec2, Vec2, number][] = [
     [u[1].p, u[2].p, 0],
     [u[4].p, u[5].p, 0.5],
@@ -229,7 +473,7 @@ function stepPrisms(
   const width = rect.halfWidth - 0.1
   const prisms: Prism[] = []
   for (const [from, to, rise] of flights) {
-    const run = sub(to, from)
+    const run = { x: to.x - from.x, y: to.y - from.y }
     for (let k = 0; k < STEPS_PER_FLIGHT; k++) {
       const f0 = k / STEPS_PER_FLIGHT
       const f1 = (k + 1) / STEPS_PER_FLIGHT
@@ -240,14 +484,13 @@ function stepPrisms(
       if (ring) prisms.push({ rings: [ring], base: top - 0.22, height: top, color, props })
     }
   }
-  // Descanso intermedio, a media altura.
   const mid = u[3].p
   const ring = band(
     { x: mid.x - rect.v.x * rect.halfWidth, y: mid.y - rect.v.y * rect.halfWidth },
     { x: mid.x + rect.v.x * rect.halfWidth, y: mid.y + rect.v.y * rect.halfWidth },
     Math.min(1.5, rect.halfLength * 0.5),
   )
-  if (ring)
+  if (ring) {
     prisms.push({
       rings: [ring],
       base: z + storey * 0.5 - 0.22,
@@ -255,6 +498,7 @@ function stepPrisms(
       color,
       props,
     })
+  }
   return prisms
 }
 
@@ -265,10 +509,9 @@ export function setFloorData(
   prisms: Prism[],
   plane: LocalPlane,
   levels: number[],
+  coreData?: FeatureCollection,
 ): void {
   if (!map.getSource(SOURCE)) map.addSource(SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
-  // Se dibujan de abajo arriba: con opacidades parciales el orden de capa
-  // decide qué se ve a través de qué.
   const wanted = new Set(levels.map(layerId))
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.id.startsWith(LAYER_PREFIX) && !wanted.has(layer.id)) map.removeLayer(layer.id)
@@ -284,40 +527,63 @@ export function setFloorData(
     })
   }
   ;(map.getSource(SOURCE) as GeoJSONSource).setData(collection(prisms, plane))
+
+  if (!map.getSource(CORES_SOURCE)) {
+    map.addSource(CORES_SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
+  }
+  if (!map.getLayer(CORES_LAYER_ID)) {
+    map.addLayer({
+      id: CORES_LAYER_ID,
+      type: 'fill-extrusion',
+      source: CORES_SOURCE,
+      paint: {
+        'fill-extrusion-color': ['get', 'color'],
+        'fill-extrusion-base': ['get', 'base'],
+        'fill-extrusion-height': ['get', 'top'],
+        'fill-extrusion-opacity': 0.95,
+        'fill-extrusion-vertical-gradient': false,
+      },
+    })
+  }
+  ;(map.getSource(CORES_SOURCE) as GeoJSONSource).setData(coreData ?? EMPTY_COLLECTION)
 }
 
 /**
- * La planta activa entera; las de abajo, a media luz; las de arriba casi
- * transparentes para no tapar. Navegando se apagan más: lo que importa es la
- * planta por la que va la figura.
+ * Con `active === null` («Todo» sin navegar): todas las plantas visibles apiladas.
+ * Con una planta activa: la planta entera (1), las de abajo difuminadas (0.22)
+ * y las de arriba ocultas (0, salvo en vista separada).
  */
 export function floorOpacity(
   level: number,
-  active: number,
+  active: number | null,
   navigating: boolean,
   separated: boolean,
 ): number {
-  if (level === active) return 1
-  if (levelIndex(level) < levelIndex(active)) return navigating ? 0.22 : 0.4
+  if (active === null && !navigating) return 0.92
+  const ref = active ?? 1
+  if (level === ref) return 1
+  if (levelIndex(level) < levelIndex(ref)) return 0.22
   if (navigating) return 0
-  return separated ? 0.28 : 0.12
+  return separated ? 0.28 : 0
 }
 
 export function setFloorOpacities(
   map: MapLibreMap,
   levels: number[],
-  active: number,
+  active: number | null,
   navigating: boolean,
   separated: boolean,
 ) {
   for (const level of levels) {
     if (!map.getLayer(layerId(level))) continue
-    // Los pisos superiores transparentes aún pueden escribir profundidad y
-    // tapar la cinta. Retirarlos del render deja libre la planta recorrida.
+    const hideUpper =
+      active !== null && !separated && levelIndex(level) > levelIndex(active)
+    const hideUpperNav =
+      navigating && active !== null && levelIndex(level) > levelIndex(active)
     map.setLayoutProperty(
       layerId(level),
       'visibility',
-      navigating && levelIndex(level) > levelIndex(active) ? 'none' : 'visible',
+      hideUpper || hideUpperNav ? 'none' : 'visible',
     )
     map.setPaintProperty(
       layerId(level),
@@ -329,7 +595,12 @@ export function setFloorOpacities(
 
 export function removeFloorLayers(map: MapLibreMap): void {
   for (const layer of map.getStyle().layers ?? []) {
-    if (layer.id.startsWith(LAYER_PREFIX)) map.removeLayer(layer.id)
+    if (layer.id.startsWith(LAYER_PREFIX) || layer.id === CORES_LAYER_ID) {
+      map.removeLayer(layer.id)
+    }
   }
   if (map.getSource(SOURCE)) map.removeSource(SOURCE)
+  if (map.getSource(CORES_SOURCE)) map.removeSource(CORES_SOURCE)
 }
+
+export { LAYER_PREFIX as INDOOR_FLOOR_LAYER_PREFIX }

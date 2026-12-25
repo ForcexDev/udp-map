@@ -96,13 +96,15 @@ vi.mock('maplibre-gl', () => {
  * del anterior; `retry: false` evita que un fallo simulado reintente y deje la
  * prueba colgada.
  */
-function renderMap() {
+import type { Pin } from '@/shared/types/database'
+
+function renderMap(pins: Pin[] = []) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   })
   return render(
     <QueryClientProvider client={client}>
-      <MapView pins={[]} route={null} userLocation={null} />
+      <MapView pins={pins} route={null} userLocation={null} />
     </QueryClientProvider>,
   )
 }
@@ -291,6 +293,46 @@ describe('MapView', () => {
     const ui = useUIStore.getState()
     expect(ui.selectedFacultyId).toBeNull()
     expect(ui.placeFocus).toBeNull()
+  })
+
+  it('tocar un área enlazada a un pin abre directamente la ficha social de ese pin', () => {
+    const linkedPin: Pin = {
+      id: 'pin-sala-201',
+      type: 'place',
+      title: 'Sala 201',
+      description: null,
+      category_id: 'sala',
+      faculty_id: 'ingenieria',
+      lat: -33.4527,
+      lng: -70.661,
+      floor: 2,
+      building_id: 'ingenieria-e441',
+      area_id: 'area-201',
+      room_code: 'E441.2.S201',
+      building: null,
+      creator_id: 'u1',
+      votes_up: 0,
+      votes_down: 0,
+      reports: 0,
+      is_permanent: true,
+      expires_at: null,
+      starts_at: null,
+      ends_at: null,
+      is_official: false,
+      created_at: new Date().toISOString(),
+    }
+    renderMap([linkedPin])
+
+    clickMapOver([
+      {
+        layer: 'mapping-areas-fill',
+        properties: { id: 'area-201', facultyId: 'ingenieria', name: 'Sala 201' },
+      },
+    ])
+
+    const ui = useUIStore.getState()
+    expect(ui.selectedPinId).toBe('pin-sala-201')
+    expect(ui.selectedFacultyId).toBeNull()
   })
 
   it('registra y limpia el respaldo de sprites faltantes al montar y desmontar', () => {

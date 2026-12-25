@@ -51,6 +51,17 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
     expect(remainingHours).toBeLessThan(721)
   })
 
+  it('estudiante también puede sugerir un baño como lugar con 30 días pendiente', async () => {
+    const pin = await createPin(
+      { ...BASE_INPUT, title: 'Baño Piso 2', categoryId: 'bano', lat: -33.4419, lng: -70.6619 },
+      [],
+    )
+    expect(pin.type).toBe('place')
+    expect(pin.category_id).toBe('bano')
+    expect(pin.is_permanent).toBe(false)
+    expect(pin.expires_at).not.toBeNull()
+  })
+
   it('estudiante no puede publicar entrada ni categorías fuera de la lista permitida', async () => {
     await expect(
       createPin({ ...BASE_INPUT, categoryId: 'entrada', lat: -33.4412, lng: -70.6612 }, []),

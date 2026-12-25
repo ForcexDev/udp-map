@@ -141,8 +141,9 @@ El servidor calcula caducidad e ignora el plazo propuesto por el navegador:
 categoría/TTL para reportes, fin del evento para eventos y permanencia cuando
 corresponde. Desde `20261224020000_student_place_suggestions`, estudiantes
 pueden crear `type = 'place'` únicamente en `sala`, `computacion`, `casino`,
-`ascensor`, `escalera` o `rampa` (con `is_permanent = false` y plazo fijo de
-720 h pendiente de verificación); `entrada` y la permanencia directa quedan
+`bano`, `ascensor`, `escalera` o `rampa` (con `is_permanent = false` y plazo fijo de
+720 h pendiente de verificación; `bano` se añadió en
+`20261225000100_allow_student_bano_place`); `entrada` y la permanencia directa quedan
 para moderadores y administradores. `entrada` solo se admite como lugar
 permanente, nunca como reporte o evento nuevo. No se reclasifican filas históricas.
 La creación requiere la RPC. Los permisos directos de `pins` son SELECT para

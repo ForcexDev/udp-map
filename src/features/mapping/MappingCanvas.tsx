@@ -14,7 +14,6 @@ import {
 import { useUIStore } from '@/shared/stores/uiStore'
 import {
   clampToPolygon,
-  cutHoles,
   grainAngle,
   localProjection,
   openRing,
@@ -27,6 +26,7 @@ import {
   rotationFromHandle,
   snapToPolygons,
   orthogonalSnap,
+  closestPointOnPolygon,
 } from '@/shared/utils/geometry'
 import {
   BUILDING_COLOR,
@@ -41,8 +41,10 @@ import {
   elevatorValue,
   parseElevator,
   parseStair,
+  safeCutHoles,
   stairPieces,
-} from './stairShapes'
+} from '@/shared/utils/indoor/coreShapes'
+import { areaWallPolygons } from '@/shared/utils/indoor/wallSegments'
 import {
   activeFloorOf,
   draftPolygon,
@@ -79,16 +81,47 @@ interface MappingCanvasProps {
   onRoomPlaced: (lngLat: { lng: number; lat: number }) => void
   doors: NavNodeRow[]
   onDoorClick: (point: [number, number]) => void
+  onDoorMove?: (door: NavNodeRow, position: [number, number]) => void
   onConnectClick: (buildingId: string | null) => void
 }
 
 const OSM_BUILDINGS_KEY = 'udpmap.mapping.osmBuildings'
 const OSM_BUILDING_COLOR = '#4B5563'
+type OsmMode = 'on' | 'auto' | 'off'
+const OPEN_WALL_KINDS = new Set<string>(['corridor', 'hall', 'courtyard', 'sports', 'parking', 'green'])
+const WALL_HEIGHT_M = 1.3
 // Verde: no se confunde con el color de ningún edificio ni con la selección azul.
 const ACTIVE_FLOOR_COLOR = '#22C55E'
 // Grosor de un área elevada sobre su losa: lo justo para que se lea como suelo.
 const AREA_SLAB_M = 0.15
 const CORE_SIDE_M = 2.5
+
+function readInitialOsmMode(): OsmMode {
+  const stored = localStorage.getItem(OSM_BUILDINGS_KEY)
+  if (stored === 'off' || stored === 'on' || stored === 'auto') return stored
+  return 'auto'
+}
+
+function expandPoly(polygon: Polygon, meters: number): Polygon {
+  const M_PER_DEG_LAT = 111_320
+  return {
+    type: 'Polygon',
+    coordinates: polygon.coordinates.map((ring) => {
+      const cLng = ring.reduce((s, p) => s + p[0], 0) / ring.length
+      const cLat = ring.reduce((s, p) => s + p[1], 0) / ring.length
+      const mPerDegLng = M_PER_DEG_LAT * Math.cos((cLat * Math.PI) / 180)
+      return ring.map(([lng, lat]) => {
+        const dx = (lng - cLng) * mPerDegLng
+        const dy = (lat - cLat) * M_PER_DEG_LAT
+        const dist = Math.hypot(dx, dy) || 1
+        return [
+          lng + ((dx / dist) * meters) / mPerDegLng,
+          lat + ((dy / dist) * meters) / M_PER_DEG_LAT,
+        ]
+      })
+    }),
+  }
+}
 
 const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
 const NAV_NODES_LAYER = 'nav-nodes'
@@ -129,12 +162,15 @@ export function MappingCanvas({
   onDraftReady,
   onRoomPlaced,
   onDoorClick,
+  onDoorMove,
   onConnectClick,
 }: MappingCanvasProps) {
   const onConnectClickRef = useRef(onConnectClick)
   onConnectClickRef.current = onConnectClick
   const onDoorClickRef = useRef(onDoorClick)
   onDoorClickRef.current = onDoorClick
+  const onDoorMoveRef = useRef(onDoorMove)
+  onDoorMoveRef.current = onDoorMove
   const doorsRef = useRef(doors)
   doorsRef.current = doors
   const containerRef = useRef<HTMLDivElement>(null)
@@ -143,6 +179,8 @@ export function MappingCanvas({
   const rotationMarkerRef = useRef<maplibregl.Marker | null>(null)
   const moveMarkerRef = useRef<maplibregl.Marker | null>(null)
   const doorSideMarkersRef = useRef<maplibregl.Marker[]>([])
+  const doorMarkersRef = useRef<maplibregl.Marker[]>([])
+  const osmOriginalFiltersRef = useRef<Map<string, maplibregl.FilterSpecification | null>>(new Map())
   const readyRef = useRef(false)
   // Modo 3D. Inclinar con la brújula también lo enciende, pero ponerse
   // vertical NO lo apaga: solo el botón 2D sale de él.
@@ -151,12 +189,9 @@ export function MappingCanvas({
   // el suelo. Se ven igual, pero sin que la perspectiva los agrande y los clics
   // dejen de calzar.
   const [overhead, setOverhead] = useState(true)
-  // Edificios 3D de OpenStreetMap, aparte de la inclinación: con ellos
-  // encendidos, sus volúmenes tapan las losas de los pisos que se mapean.
-  // Se recuerda entre visitas porque quien mapea interiores los quiere apagados.
-  const [osmBuildings, setOsmBuildings] = useState(
-    () => localStorage.getItem(OSM_BUILDINGS_KEY) !== 'off',
-  )
+  // Edificios 3D de OpenStreetMap: 'auto' oculta solo los que ya trazaste
+  // (evita z-fighting en E441 dejando vecinos como referencia).
+  const [osmMode, setOsmMode] = useState<OsmMode>(readInitialOsmMode)
   const osmExtrusionIdsRef = useRef<string[]>([])
 
   const faculties = useFaculties()
@@ -297,8 +332,9 @@ export function MappingCanvas({
       // Solo aquí; el mapa público conserva su paleta.
       for (const id of osmExtrusionIdsRef.current) {
         map.setPaintProperty(id, 'fill-extrusion-color', OSM_BUILDING_COLOR)
+        osmOriginalFiltersRef.current.set(id, map.getFilter(id) ?? null)
       }
-      applyOsmVisibility(map, localStorage.getItem(OSM_BUILDINGS_KEY) !== 'off')
+      applyOsmVisibility(map, readInitialOsmMode(), dataRef.current.mapping.buildings)
       map.addSource('pins', { type: 'geojson', data: EMPTY })
       map.addSource('draft-vertices', { type: 'geojson', data: EMPTY })
 
@@ -807,6 +843,8 @@ export function MappingCanvas({
     mapRef.current = map
     return () => {
       readyRef.current = false
+      for (const m of doorMarkersRef.current) m.remove()
+      doorMarkersRef.current = []
       detachSpriteFallback()
       map.remove()
       mapRef.current = null
@@ -898,7 +936,9 @@ export function MappingCanvas({
         const selected = b.id === state.selectedBuildingId
         const height = selected ? (state.previewHeightM ?? b.height_m) : b.height_m
         const levels = data.floors.filter((f) => f.building_id === b.id).map((f) => f.level)
-        const stacked = floorSlabs(levels, height)
+        const stacked = floorSlabs(levels, height, {
+          viewFloor: selected ? state.selectedFloor : null,
+        })
         const slabs =
           selected && drawingOnFloor
             ? stacked
@@ -915,6 +955,7 @@ export function MappingCanvas({
           selected && state.selectedFloor !== null
             ? slabs.filter((slab) => slab.level <= (state.selectedFloor as number))
             : slabs
+        const corePolys = data.areas.filter((a) => isCoreKind(a.kind)).map((a) => a.polygon)
         return visible.map((slab) => ({
           type: 'Feature' as const,
           properties: {
@@ -925,15 +966,11 @@ export function MappingCanvas({
             color: b.color ?? '#EBA5AA',
             active: selected && state.selectedFloor === slab.level,
           },
-          // Hueco para escaleras y ascensores, salvo en la losa de más abajo,
-          // que es donde arrancan.
+          // Hueco para escaleras y ascensores solo si caen dentro de la huella.
           geometry:
             slab.level === stacked[0]?.level
               ? b.footprint
-              : cutHoles(
-                  b.footprint,
-                  data.areas.filter((a) => isCoreKind(a.kind)).map((a) => a.polygon),
-                ),
+              : safeCutHoles(b.footprint, corePolys),
         }))
       }),
     })
@@ -1027,6 +1064,22 @@ export function MappingCanvas({
             },
             geometry: piece.polygon,
           }))
+        }
+        // En recintos interiores cerrados, muros bajos con corte en cada puerta
+        // para que al arrastrarla se abra y cierre la pared en vivo.
+        if (!core && a.building_id !== null && !OPEN_WALL_KINDS.has(a.kind)) {
+          const areaDoors = doorsRef.current.filter((d) => d.area_id === a.id)
+          const walls = areaWallPolygons(a.polygon, areaDoors).map((wallPoly) => ({
+            ...feature,
+            properties: {
+              ...feature.properties,
+              base: base + AREA_SLAB_M,
+              top: base + AREA_SLAB_M + WALL_HEIGHT_M,
+              color: a.id === state.selectedAreaId ? '#2563eb' : (a.color ?? getAreaStyle(a.kind).color),
+            },
+            geometry: wallPoly,
+          }))
+          return [feature, ...walls]
         }
         return [feature]
       }),
@@ -1475,16 +1528,119 @@ export function MappingCanvas({
     }
   }, [pitched, overhead])
 
+  // ── Puertas arrastrables: al moverlas, la pared 3D se abre en vivo ──
   useEffect(() => {
-    localStorage.setItem(OSM_BUILDINGS_KEY, osmBuildings ? 'on' : 'off')
     const map = mapRef.current
     if (!map || !readyRef.current) return
-    applyOsmVisibility(map, osmBuildings)
-  }, [osmBuildings])
+    for (const m of doorMarkersRef.current) m.remove()
+    doorMarkersRef.current = []
 
-  function applyOsmVisibility(map: maplibregl.Map, visible: boolean) {
+    const groundAligned =
+      tool === 'door' ||
+      !pitched ||
+      overhead ||
+      selectedFloor === 1 ||
+      (selectedFloor !== null && selectedFloor < 0)
+    const showHandles = groundAligned && (tool === 'door' || (selectedAreaId !== null && !draft))
+    if (!showHandles) return
+
+    const active = activeFloorOf(useMappingEditor.getState())
+    const editableDoors = doors.filter((door) => {
+      const area = mapping.areas.find((a) => a.id === door.area_id)
+      if (!area || isCoreKind(area.kind)) return false
+      if (selectedAreaId && door.area_id === selectedAreaId) return true
+      if (tool !== 'door') return false
+      return active.crossBuilding
+        ? door.floor === active.level
+        : door.building_id === active.buildingId && door.floor === active.level
+    })
+
+    for (const door of editableDoors) {
+      const area = mapping.areas.find((a) => a.id === door.area_id)
+      if (!area) continue
+      const el = document.createElement('div')
+      el.className = 'mapping-door-handle'
+      el.title = 'Arrastra para mover la puerta por la pared'
+      el.addEventListener('click', (ev) => ev.stopPropagation())
+      const marker = new maplibregl.Marker({ element: el, draggable: true })
+        .setLngLat([door.lng, door.lat])
+        .addTo(map)
+
+      let lastPos: [number, number] = [door.lng, door.lat]
+      const projectToWall = (lng: number, lat: number): [number, number] => {
+        const hit = closestPointOnPolygon(area.polygon, [lng, lat])
+        return hit ? [hit.position[0], hit.position[1]] : [lng, lat]
+      }
+
+      marker.on('drag', () => {
+        const { lng, lat } = marker.getLngLat()
+        const snapped = projectToWall(lng, lat)
+        lastPos = snapped
+        marker.setLngLat(snapped)
+        doorsRef.current = doorsRef.current.map((d) =>
+          d.id === door.id ? { ...d, lng: snapped[0], lat: snapped[1] } : d,
+        )
+        redrawAll()
+      })
+      marker.on('dragend', () => {
+        onDoorMoveRef.current?.(door, lastPos)
+      })
+      doorMarkersRef.current.push(marker)
+    }
+
+    return () => {
+      for (const m of doorMarkersRef.current) m.remove()
+      doorMarkersRef.current = []
+    }
+  }, [
+    doors,
+    mapping.areas,
+    tool,
+    selectedAreaId,
+    selectedBuildingId,
+    selectedFloor,
+    activeLevel,
+    draft,
+    pitched,
+    overhead,
+  ])
+
+  useEffect(() => {
+    localStorage.setItem(OSM_BUILDINGS_KEY, osmMode)
+    const map = mapRef.current
+    if (!map || !readyRef.current) return
+    applyOsmVisibility(map, osmMode, mapping.buildings)
+  }, [osmMode, mapping.buildings])
+
+  function applyOsmVisibility(map: maplibregl.Map, mode: OsmMode, buildings: Building[]) {
     for (const id of osmExtrusionIdsRef.current) {
-      if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', visible ? 'visible' : 'none')
+      if (!map.getLayer(id)) continue
+      const baseFilter = osmOriginalFiltersRef.current.get(id) ?? null
+      if (mode === 'off') {
+        map.setLayoutProperty(id, 'visibility', 'none')
+        continue
+      }
+      map.setLayoutProperty(id, 'visibility', 'visible')
+      if (mode === 'on' || buildings.length === 0) {
+        try {
+          map.setFilter(id, baseFilter)
+        } catch {
+          // Filtro heredado no restaurable.
+        }
+        continue
+      }
+      const exclusion = [
+        '!',
+        ['any', ...buildings.map((b) => ['within', expandPoly(b.footprint, 4)])],
+      ]
+      const combined = (
+        baseFilter ? ['all', baseFilter, exclusion] : exclusion
+      ) as unknown as maplibregl.FilterSpecification
+      try {
+        map.setFilter(id, combined)
+      } catch {
+        // Un filtro heredado incompatible conserva la visibilidad estándar.
+      }
     }
   }
 
@@ -1604,25 +1760,29 @@ export function MappingCanvas({
         {pitched ? '2D' : '3D'}
       </button>
 
-      {/* Apagar los edificios de OSM no endereza el mapa: la inclinación es
-          para ver los pisos apilados, y los volúmenes de OSM los tapaban. */}
+      {/* Tres estados OSM: 'auto' oculta solo los edificios ya trazados (sin z-fighting). */}
       <button
         type="button"
-        aria-pressed={osmBuildings}
-        onClick={() => setOsmBuildings((v) => !v)}
+        onClick={() =>
+          setOsmMode((cur) => (cur === 'auto' ? 'on' : cur === 'on' ? 'off' : 'auto'))
+        }
         title={
-          osmBuildings
-            ? 'Ocultar los edificios 3D de OpenStreetMap'
-            : 'Mostrar los edificios 3D de OpenStreetMap'
+          osmMode === 'auto'
+            ? 'OSM Auto: oculta edificios ya mapeados y deja los vecinos de referencia'
+            : osmMode === 'on'
+              ? 'Mostrando todos los edificios 3D de OpenStreetMap'
+              : 'Edificios 3D de OpenStreetMap ocultos'
         }
         className={`ui-press absolute bottom-[4.25rem] left-4 z-10 flex items-center gap-1.5 rounded-xl border px-3 py-2 text-[11px] font-black uppercase tracking-wider shadow-lg backdrop-blur transition-colors ${
-          osmBuildings
-            ? 'border-neutral-200 bg-white/95 text-neutral-600 hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300'
-            : 'border-[#D41F2D] bg-[#D41F2D] text-white'
+          osmMode === 'off'
+            ? 'border-[#D41F2D] bg-[#D41F2D] text-white'
+            : osmMode === 'auto'
+              ? 'border-blue-300 bg-blue-50/95 text-blue-700 dark:border-blue-700/60 dark:bg-blue-950/80 dark:text-blue-300'
+              : 'border-neutral-200 bg-white/95 text-neutral-600 hover:text-[#D41F2D] dark:border-neutral-700 dark:bg-neutral-900/95 dark:text-neutral-300'
         }`}
       >
         <Building2 size={13} aria-hidden />
-        {osmBuildings ? 'Edificios OSM' : 'OSM oculto'}
+        {osmMode === 'auto' ? 'OSM: Auto' : osmMode === 'on' ? 'OSM: Todo' : 'OSM oculto'}
       </button>
 
       {(drawingPolygon || sizingRect) && (

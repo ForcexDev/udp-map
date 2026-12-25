@@ -668,6 +668,39 @@ export async function updatePinLocation(pinId: string, lat: number, lng: number)
   if (error) throw new Error(error.message)
 }
 
+/**
+ * Enlaza un pin existente a un área trazada en `/admin/mapeo`.
+ * Mantiene el pin visible encima del área para que ambos abran la misma ficha
+ * y sincroniza `building_id`/`floor` si la planta se asignó justo antes de trazar.
+ */
+export async function linkPinToArea(
+  pinId: string,
+  areaId: string,
+  location?: { buildingId?: string | null; floor?: number | null },
+): Promise<void> {
+  const patch: { area_id: string; building_id?: string | null; floor?: number | null } = {
+    area_id: areaId,
+  }
+  if (location?.buildingId !== undefined && location.buildingId !== null) {
+    patch.building_id = location.buildingId
+  }
+  if (location?.floor !== undefined && location.floor !== null) {
+    patch.floor = location.floor
+  }
+
+  if (!supabase) {
+    const pin = demoDb.pins.find((p) => p.id === pinId)
+    if (pin) {
+      pin.area_id = patch.area_id
+      if (patch.building_id !== undefined) pin.building_id = patch.building_id
+      if (patch.floor !== undefined) pin.floor = patch.floor
+    }
+    return
+  }
+  const { error } = await supabase.from('pins').update(patch).eq('id', pinId)
+  if (error) throw new Error(error.message)
+}
+
 // ── Favoritos ──
 
 export async function fetchFavoriteIds(userId: string): Promise<string[]> {

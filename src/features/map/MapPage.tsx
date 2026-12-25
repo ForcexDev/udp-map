@@ -2,9 +2,9 @@ import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/lib/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
+import { Menu, Loader2, ChevronDown, Bell, Building2, X } from 'lucide-react'
 import { MapSearch } from './MapSearch'
-import { useUIStore } from '@/shared/stores/uiStore'
+import { useUIStore, type OsmContextMode } from '@/shared/stores/uiStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
 import { usePins } from '@/features/pins/usePins'
@@ -19,7 +19,8 @@ import { type LatLng } from '@/shared/utils/geo'
 import { MapView, getMapCenter } from './MapView'
 import { FacultyDetail } from './FacultyDetail'
 import { FiltersPanel } from './FiltersPanel'
-import { ContextLens } from './ContextLens'
+import { FloorSelector } from './FloorSelector'
+import { useMapping } from '@/features/mapping/useMapping'
 import { WayfinderSheet } from './WayfinderSheet'
 import { getWalkingRoute, type WalkingRoute } from './routing'
 import { isLocationOutOfBounds } from './campusBoundary'
@@ -214,6 +215,23 @@ export function MapPage() {
   const selectedFacultyId = useUIStore((s) => s.selectedFacultyId)
   const viewMode = useUIStore((s) => s.viewMode)
   const setViewMode = useUIStore((s) => s.setViewMode)
+  const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
+  const setFocusedBuilding = useUIStore((s) => s.setFocusedBuilding)
+  const osmContextMode = useUIStore((s) => s.osmContextMode)
+  const setOsmContextMode = useUIStore((s) => s.setOsmContextMode)
+  const { mapping } = useMapping()
+  const focusedBuilding = useMemo(
+    () =>
+      focusedBuildingId
+        ? (mapping.buildings.find((b) => b.id === focusedBuildingId) ?? null)
+        : null,
+    [focusedBuildingId, mapping.buildings],
+  )
+  const cycleOsmMode = () => {
+    const order: OsmContextMode[] = ['auto', 'show', 'hide']
+    const next = order[(order.indexOf(osmContextMode) + 1) % order.length]
+    setOsmContextMode(next)
+  }
   const openSidebar = useSidebarStore((s) => s.open)
   const sidebarOpen = useSidebarStore((s) => s.isOpen)
   const openNotifications = useSidebarStore((s) => s.openNotifications)
@@ -508,11 +526,30 @@ export function MapPage() {
           <div className="pointer-events-auto self-start">
             <FiltersPanel />
           </div>
-          <div className="pointer-events-auto w-full max-w-lg">
-            <ContextLens />
-          </div>
+
+          {/* Pill mínima descartable: solo aparece cuando hay un edificio enfocado en 3D. */}
+          {focusedBuilding && !selectedPin && !selectedFacultyId && (
+            <button
+              type="button"
+              onClick={() => setFocusedBuilding(null)}
+              aria-label={t('indoor.clearFocusedBuilding', 'Volver a toda la facultad')}
+              title={t('indoor.clearFocusedBuilding', 'Volver a toda la facultad')}
+              className="pointer-events-auto self-start ui-press glass-hud premium-shadow animate-fade-in flex h-8 max-w-[70vw] cursor-pointer items-center gap-1.5 rounded-full border border-blue-200 px-3 text-xs font-semibold text-blue-700 dark:border-blue-500/40 dark:text-blue-300"
+            >
+              <Building2 size={13} aria-hidden className="shrink-0" />
+              <span className="truncate">{focusedBuilding.short_name || focusedBuilding.name}</span>
+              <X size={13} aria-hidden className="shrink-0 opacity-70" />
+            </button>
+          )}
         </div>
       )}
+
+      {/* Selector vertical de plantas a la derecha: no interfiere con filtros ni ubicación. */}
+      {!pickingLocation &&
+        !movingPinId &&
+        !indoorTargetId &&
+        !selectedPin &&
+        !selectedFacultyId && <FloorSelector />}
 
       {/* ── PLACEMENT MODE ──────────────────────────────── */}
       {(pickingLocation || movingPinId) && (
@@ -695,8 +732,41 @@ export function MapPage() {
             </div>
           </div>
 
-          {/* 2D / 3D Selector (Right) */}
-          <div className="absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300">
+          {/* 2D / 3D + OSM Selector (Right) */}
+          <div className="absolute bottom-5 right-3 sm:right-4 z-30 flex items-center gap-2 transition-all duration-300">
+            {viewMode === '3d' && (
+              <button
+                type="button"
+                onClick={cycleOsmMode}
+                aria-label={t(
+                  'indoor.osmCycleHint',
+                  'Cambiar edificios de fondo (Auto / Ver todo / Ocultar)',
+                )}
+                title={
+                  osmContextMode === 'auto'
+                    ? t('indoor.osmModeAuto', 'Auto: solo facultad')
+                    : osmContextMode === 'show'
+                      ? t('indoor.osmModeShow', 'Ver todo OSM')
+                      : t('indoor.osmModeHide', 'Ocultar OSM')
+                }
+                className={`ui-press flex h-10 cursor-pointer items-center gap-1.5 rounded-2xl border px-3 text-xs font-semibold premium-shadow transition-colors ${
+                  osmContextMode === 'hide'
+                    ? 'border-[#C22B38] bg-[#C22B38] text-white'
+                    : osmContextMode === 'show'
+                      ? 'glass-hud border-blue-300 text-blue-700 dark:border-blue-500/40 dark:text-blue-300'
+                      : 'glass-hud border-warm text-stone-700 dark:text-stone-200'
+                }`}
+              >
+                <Building2 size={14} aria-hidden />
+                <span>
+                  {osmContextMode === 'auto'
+                    ? t('indoor.osmAuto', 'OSM')
+                    : osmContextMode === 'show'
+                      ? t('indoor.osmShow', 'Todo')
+                      : t('indoor.osmHide', 'Sin OSM')}
+                </span>
+              </button>
+            )}
             <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm">
               <button
                 type="button"
