@@ -1,5 +1,8 @@
 import { supabase } from '@/shared/lib/supabase'
-import type { NotificationCategory, NotificationPreference } from '@/shared/types/database'
+import type {
+  NotificationPreference,
+  NotificationPreferenceCategory,
+} from '@/shared/types/database'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Qué avisos quiere cada quien.
@@ -9,18 +12,19 @@ import type { NotificationCategory, NotificationPreference } from '@/shared/type
 // hilo. Con ocho tipos de aviso, eso termina en gente apagándolo entero por una
 // categoría que no le interesa, que es la peor forma de perder a alguien.
 //
-// LA AUSENCIA DE FILA ES "SÍ". No se siembra nada: solo existe fila cuando
-// alguien cambia algo. Por eso `preferenceFor` devuelve todo en `true` cuando
-// no encuentra nada, y no es un caso de error.
+// LA AUSENCIA DE FILA USA EL DEFECTO: todo en `true`, salvo `events_verified`
+// que nace con `in_app: true` y `push: false` (aparece en la campana de Avisos,
+// y solo suena en el teléfono si la persona activa el switch de push).
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Las categorías que se pueden ajustar. `moderation` NO está: los avisos del
  *  equipo no son silenciables, y ofrecer un interruptor que la base ignora
  *  sería mentir en la interfaz. */
-export const TUNABLE_CATEGORIES: NotificationCategory[] = [
+export const TUNABLE_CATEGORIES: NotificationPreferenceCategory[] = [
   'pins',
   'forum',
   'events',
+  'events_verified',
   'profile',
   'system',
 ]
@@ -29,9 +33,15 @@ const demoPreferences = new Map<string, NotificationPreference>()
 
 export function preferenceFor(
   preferences: NotificationPreference[],
-  category: NotificationCategory,
+  category: NotificationPreferenceCategory,
 ): NotificationPreference {
-  return preferences.find((p) => p.category === category) ?? { category, in_app: true, push: true }
+  return (
+    preferences.find((p) => p.category === category) ?? {
+      category,
+      in_app: true,
+      push: category !== 'events_verified',
+    }
+  )
 }
 
 export async function fetchNotificationPreferences(

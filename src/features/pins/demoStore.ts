@@ -1044,6 +1044,21 @@ export function demoUnverifyPin(pinId: string, hours: number = 24): void {
   pin.expires_at = new Date(Date.now() + hours * 3600 * 1000).toISOString()
 }
 
+export function demoVerifyEvent(pinId: string, verifierName: string = 'Equipo UDP'): void {
+  const pin = demoDb.pins.find((p) => p.id === pinId)
+  if (!pin) throw new Error('Evento no encontrado.')
+  if (pin.type !== 'event') throw new Error('INVALID_PIN_TYPE')
+  if (pin.is_official || pin.verifier_entity_name) throw new Error('ALREADY_VERIFIED')
+  if (pin.ends_at && Date.parse(pin.ends_at) <= Date.now()) throw new Error('PIN_EXPIRED')
+  pin.verifier_entity_name = verifierName
+}
+
+export function demoUnverifyEvent(pinId: string): void {
+  const pin = demoDb.pins.find((p) => p.id === pinId)
+  if (!pin || pin.type !== 'event' || !pin.verifier_entity_name || pin.is_official) return
+  pin.verifier_entity_name = null
+}
+
 export function demoExtendPinTTL(pinId: string, hours: number = 24): void {
   const pin = demoDb.pins.find((p) => p.id === pinId)
   if (!pin) return

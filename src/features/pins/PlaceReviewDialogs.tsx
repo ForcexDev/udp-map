@@ -82,6 +82,7 @@ export interface VerifiedNoticeData {
   note: string | null
   url: string
   ephemeralPromoted?: boolean
+  isEvent?: boolean
 }
 
 interface PlaceVerifiedNoticeProps {
@@ -93,6 +94,7 @@ interface PlaceVerifiedNoticeProps {
 export function PlaceVerifiedNotice({ data, onClose, onViewOnMap }: PlaceVerifiedNoticeProps) {
   const { t } = useTranslation()
   const ephemeralPromoted = Boolean(data?.ephemeralPromoted)
+  const isEvent = Boolean(data?.isEvent)
 
   return (
     <RadixDialog.Root open={Boolean(data)} onOpenChange={(open) => !open && onClose()}>
@@ -136,7 +138,9 @@ export function PlaceVerifiedNotice({ data, onClose, onViewOnMap }: PlaceVerifie
             <RadixDialog.Title className="about-title text-balance">
               {ephemeralPromoted
                 ? t('pin.ephemeralPromotedTitle', '¡Ascenso inesperado a permanente!')
-                : t('pin.verifiedNoticeTitle', '¡Tu lugar fue verificado!')}
+                : isEvent
+                  ? t('pin.eventVerifiedNoticeTitle', '¡Tu evento fue verificado!')
+                  : t('pin.verifiedNoticeTitle', '¡Tu lugar fue verificado!')}
             </RadixDialog.Title>
             <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[33ch] text-[14.5px] leading-relaxed text-balance">
               {ephemeralPromoted
@@ -145,11 +149,17 @@ export function PlaceVerifiedNotice({ data, onClose, onViewOnMap }: PlaceVerifie
                     defaultValue:
                       '“{{title}}” era temporal, pero al equipo le gustó tanto que lo dejó permanente en el mapa (ojo: se puede revocar si desaparece).',
                   })
-                : t('pin.verifiedNoticeBody', {
-                    title: data?.title ?? '',
-                    defaultValue:
-                      '“{{title}}” ya es permanente en el mapa con tu nombre como autor. ¡Gracias por ayudar a construir UDP Map!',
-                  })}
+                : isEvent
+                  ? t('pin.eventVerifiedNoticeBody', {
+                      title: data?.title ?? '',
+                      defaultValue:
+                        '“{{title}}” ahora aparece verificado en la agenda y el mapa con tu nombre como organizador. ¡Gracias por compartirlo!',
+                    })
+                  : t('pin.verifiedNoticeBody', {
+                      title: data?.title ?? '',
+                      defaultValue:
+                        '“{{title}}” ya es permanente en el mapa con tu nombre como autor. ¡Gracias por ayudar a construir UDP Map!',
+                    })}
             </RadixDialog.Description>
           </div>
 
@@ -191,6 +201,7 @@ interface VerifyPlaceDialogProps {
   authorName: string
   verifierEntity: string
   isEphemeralCategory?: boolean
+  isEvent?: boolean
   pending?: boolean
   onCancel: () => void
   onConfirm: (note: string) => void
@@ -202,6 +213,7 @@ export function VerifyPlaceDialog({
   authorName,
   verifierEntity,
   isEphemeralCategory = false,
+  isEvent = false,
   pending = false,
   onCancel,
   onConfirm,
@@ -236,16 +248,26 @@ export function VerifyPlaceDialog({
           </div>
 
           <RadixDialog.Title className="mt-3 text-lg font-bold tracking-tight text-stone-900 dark:text-stone-100">
-            {t('pin.verifyDialogTitle', 'Verificar y hacer permanente')}
+            {isEvent
+              ? t('pin.verifyEventDialogTitle', 'Verificar evento')
+              : t('pin.verifyDialogTitle', 'Verificar y hacer permanente')}
           </RadixDialog.Title>
           <RadixDialog.Description className="about-muted mt-1.5 text-[13.5px] leading-relaxed">
-            {t('pin.verifyDialogBody', {
-              title: pinTitle,
-              author: authorName,
-              verifier: verifierEntity,
-              defaultValue:
-                '“{{title}}” pasará a ser permanente. Se conservará el crédito de {{author}} y aparecerá verificado por {{verifier}}.',
-            })}
+            {isEvent
+              ? t('pin.verifyEventDialogBody', {
+                  title: pinTitle,
+                  author: authorName,
+                  verifier: verifierEntity,
+                  defaultValue:
+                    '“{{title}}” aparecerá verificado por {{verifier}} con el crédito de {{author}}, mantendrá su fecha de término y avisará a su facultad.',
+                })
+              : t('pin.verifyDialogBody', {
+                  title: pinTitle,
+                  author: authorName,
+                  verifier: verifierEntity,
+                  defaultValue:
+                    '“{{title}}” pasará a ser permanente. Se conservará el crédito de {{author}} y aparecerá verificado por {{verifier}}.',
+                })}
           </RadixDialog.Description>
 
           {isEphemeralCategory && (
@@ -298,7 +320,9 @@ export function VerifyPlaceDialog({
               <BadgeCheck size={17} strokeWidth={2.1} aria-hidden />
               {pending
                 ? t('common.saving', 'Guardando…')
-                : t('pin.verifyAndFix', 'Verificar y Fijar')}
+                : isEvent
+                  ? t('pin.verifyEvent', 'Verificar evento')
+                  : t('pin.verifyAndFix', 'Verificar y Fijar')}
             </button>
             <button type="button" onClick={handleClose} className="login-btn-secondary ui-press">
               {t('common.cancel', 'Cancelar')}
@@ -410,6 +434,7 @@ export interface ModerationNoticeData {
   title: string
   reason: string | null
   url: string | null
+  isEvent?: boolean
 }
 
 interface PlaceModerationNoticeProps {
@@ -446,11 +471,17 @@ export function PlaceModerationNotice({
 
   const body =
     data?.kind === 'pin_unverified'
-      ? t('pin.unverifiedNoticeBody', {
-          title: data.title,
-          defaultValue:
-            '“{{title}}” dejó de ser permanente y volvió a tener plazo temporal en el mapa.',
-        })
+      ? data.isEvent
+        ? t('pin.eventUnverifiedNoticeBody', {
+            title: data.title,
+            defaultValue:
+              '“{{title}}” dejó de aparecer verificado, pero sigue publicado en la agenda.',
+          })
+        : t('pin.unverifiedNoticeBody', {
+            title: data.title,
+            defaultValue:
+              '“{{title}}” dejó de ser permanente y volvió a tener plazo temporal en el mapa.',
+          })
       : data?.kind === 'pin_deleted'
         ? t('pin.deletedNoticeBody', {
             title: data.title,

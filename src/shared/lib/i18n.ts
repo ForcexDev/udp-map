@@ -176,6 +176,7 @@ const es = {
       teamInbox_one: '1 aviso nuevo del equipo',
       teamInbox_other: '{{count}} avisos nuevos del equipo',
       pendingPlacesTitle: 'Sugerencias de lugares',
+      pendingEventsTitle: 'Eventos por verificar',
       verifyPlace: 'Verificar',
       rejectPlace: 'Rechazar',
       markRead: 'Marcar leídos',
@@ -320,6 +321,19 @@ const es = {
       eventTooLongOfficial: 'Los eventos oficiales pueden durar como máximo {{days}} días.',
       verifierNoteLabel: 'Nota del equipo',
       verifyDialogTitle: 'Verificar y hacer permanente',
+      verifyEvent: 'Verificar evento',
+      eventVerifiedSuccess: '¡Evento verificado!',
+      eventUnverified: 'Verificación retirada del evento.',
+      eventVerifiedNoticeTitle: '¡Tu evento fue verificado!',
+      eventVerifiedNoticeBody:
+        '“{{title}}” ahora aparece verificado en la agenda y el mapa con tu nombre como organizador. ¡Gracias por compartirlo!',
+      verifyEventDialogTitle: 'Verificar evento',
+      verifyEventDialogBody:
+        '“{{title}}” aparecerá verificado por {{verifier}} con el crédito de {{author}}, mantendrá su fecha de término y avisará a su facultad.',
+      unverifyEventDialogDesc:
+        'El evento dejará de aparecer verificado, pero seguirá publicado en la agenda.',
+      eventUnverifiedNoticeBody:
+        '“{{title}}” dejó de aparecer verificado, pero sigue publicado en la agenda.',
       verifyDialogBody:
         '“{{title}}” pasará a ser permanente. Se conservará el crédito de {{author}} y aparecerá verificado por {{verifier}}.',
       verifyNoteInputLabel: 'Mensaje opcional para el autor',
@@ -673,6 +687,9 @@ const es = {
       filterAll: 'Todas',
       filterForum: 'Foro',
       filterEvents: 'Eventos',
+      prefEventsHint: 'Recordatorios si te apuntaste',
+      prefEventsVerified: 'Eventos verificados',
+      prefEventsVerifiedHint: 'Nuevos verificados u oficiales de tu facultad',
       filterPins: 'Mis pines',
       preferences: 'Qué avisos quiero',
       preferencesHint: 'Los avisos del equipo se gestionan en Revisión.',
@@ -1252,6 +1269,7 @@ const en = {
       teamInbox_one: '1 new team notice',
       teamInbox_other: '{{count}} new team notices',
       pendingPlacesTitle: 'Place suggestions',
+      pendingEventsTitle: 'Events pending verification',
       verifyPlace: 'Verify',
       rejectPlace: 'Reject',
       markRead: 'Mark as read',
@@ -1396,6 +1414,19 @@ const en = {
       eventTooLongOfficial: 'Official events can last at most {{days}} days.',
       verifierNoteLabel: 'Note from the team',
       verifyDialogTitle: 'Verify and make permanent',
+      verifyEvent: 'Verify event',
+      eventVerifiedSuccess: 'Event verified!',
+      eventUnverified: 'Event verification removed.',
+      eventVerifiedNoticeTitle: 'Your event was verified!',
+      eventVerifiedNoticeBody:
+        '“{{title}}” now appears verified on the schedule and map under your name as organizer. Thank you for sharing it!',
+      verifyEventDialogTitle: 'Verify event',
+      verifyEventDialogBody:
+        '“{{title}}” will appear verified by {{verifier}} with credit to {{author}}, keep its end date, and notify its faculty.',
+      unverifyEventDialogDesc:
+        'The event will no longer appear verified, though it will stay published on the schedule.',
+      eventUnverifiedNoticeBody:
+        '“{{title}}” is no longer verified, though it remains published on the schedule.',
       verifyDialogBody:
         '“{{title}}” will become permanent. {{author}} will keep author credit and it will show as verified by {{verifier}}.',
       verifyNoteInputLabel: 'Optional message for the author',
@@ -1739,6 +1770,9 @@ const en = {
       filterAll: 'All',
       filterForum: 'Forum',
       filterEvents: 'Events',
+      prefEventsHint: 'Reminders for events you joined',
+      prefEventsVerified: 'Verified events',
+      prefEventsVerifiedHint: 'New verified or official events in your faculty',
       filterPins: 'My pins',
       preferences: 'Which notifications I want',
       preferencesHint: 'Team notifications are managed in Review.',

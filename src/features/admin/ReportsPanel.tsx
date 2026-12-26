@@ -5,6 +5,7 @@ import {
   AlertTriangle,
   BadgeCheck,
   BellRing,
+  Calendar,
   CheckCheck,
   CheckCircle2,
   ExternalLink,
@@ -207,6 +208,85 @@ function PendingPlaceSuggestions() {
   )
 }
 
+function PendingEvents() {
+  const { t } = useTranslation()
+  const role = useAuthStore((state) => state.role)
+  const { pins } = usePins()
+  const { verifyEvent } = usePinActions()
+  const [verifying, setVerifying] = useState<Pin | null>(null)
+
+  const pending = pins.filter(
+    (p) => p.type === 'event' && !p.is_official && !p.verifier_entity_name && isLivePin(p),
+  )
+  if (pending.length === 0) return null
+
+  const verifierEntity = role === 'admin' ? 'Administración UDP' : 'Equipo UDP'
+
+  return (
+    <section className="mb-7 overflow-hidden rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-card)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--admin-line)] px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Calendar size={15} className="text-[var(--admin-red)]" aria-hidden />
+          <h2 className="text-[13.5px] font-semibold">
+            {t('admin.pendingEventsTitle', 'Eventos por verificar')}
+          </h2>
+        </div>
+        <span className="admin-muted text-xs font-semibold tabular-nums">{pending.length}</span>
+      </div>
+
+      <ul className="m-0 list-none divide-y divide-[var(--admin-line)] p-0">
+        {pending.map((pin) => (
+          <li
+            key={pin.id}
+            className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-semibold">{pin.title}</p>
+              <p className="admin-muted mt-0.5 truncate text-xs">
+                {pinContext(pin)} · {pin.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to={`/mapa?pin=${pin.id}`}
+                className="admin-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ui-press"
+              >
+                <ExternalLink size={12} aria-hidden />
+                {t('pin.viewOnMap', 'Ver en el mapa')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setVerifying(pin)}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--admin-red)] px-3 text-xs font-semibold text-white ui-press"
+              >
+                <BadgeCheck size={13} aria-hidden />
+                {t('pin.verifyEvent', 'Verificar evento')}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <VerifyPlaceDialog
+        open={Boolean(verifying)}
+        pinTitle={verifying?.title ?? ''}
+        authorName={verifying?.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
+        verifierEntity={verifierEntity}
+        isEvent
+        pending={verifyEvent.isPending}
+        onCancel={() => setVerifying(null)}
+        onConfirm={(note) => {
+          if (!verifying) return
+          verifyEvent.mutate(
+            { pinId: verifying.id, note },
+            { onSuccess: () => setVerifying(null) },
+          )
+        }}
+      />
+    </section>
+  )
+}
+
 function snapshotText(report: ContentReport): string {
   const title = typeof report.snapshot.title === 'string' ? report.snapshot.title : ''
   const content = typeof report.snapshot.content === 'string' ? report.snapshot.content : ''
@@ -261,6 +341,7 @@ export function ReportsPanel() {
     >
       <TeamInbox />
       <PendingPlaceSuggestions />
+      <PendingEvents />
 
       <div
         role="group"

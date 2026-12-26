@@ -1,5 +1,6 @@
 import { useTranslation } from 'react-i18next'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BadgeCheck } from 'lucide-react'
 
 import type { NotificationPreference } from '@/shared/types/database'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -67,8 +68,17 @@ export function NotificationPreferences() {
     pins: t('notifications.filterPins', 'Mis pines'),
     forum: t('notifications.filterForum', 'Foro'),
     events: t('notifications.filterEvents', 'Eventos'),
+    events_verified: t('notifications.prefEventsVerified', 'Eventos verificados'),
     profile: t('notifications.filterProfile', 'Perfil'),
     system: t('notifications.filterSystem', 'Avisos'),
+  }
+
+  const HINTS: Partial<Record<string, string>> = {
+    events: t('notifications.prefEventsHint', 'Recordatorios si te apuntaste'),
+    events_verified: t(
+      'notifications.prefEventsVerifiedHint',
+      'Nuevos verificados u oficiales de tu facultad',
+    ),
   }
 
   if (!userId) return null
@@ -108,14 +118,22 @@ export function NotificationPreferences() {
           {TUNABLE_CATEGORIES.map((category) => {
             const preference = preferenceFor(preferences, category)
             const look = notificationLook(category)
-            const Icon = look.icon
+            const Icon = category === 'events_verified' ? BadgeCheck : look.icon
+            const hint = HINTS[category]
             return (
               <li key={category} className="flex items-center gap-2 py-2">
-                <span className="text-stone-500 dark:text-stone-400">
+                <span className="shrink-0 text-stone-500 dark:text-stone-400">
                   <Icon size={15} />
                 </span>
-                <span className="min-w-0 flex-1 truncate text-sm font-semibold text-stone-800 dark:text-stone-200">
-                  {LABELS[category] ?? category}
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate text-sm font-semibold text-stone-800 dark:text-stone-200">
+                    {LABELS[category] ?? category}
+                  </span>
+                  {hint && (
+                    <span className="block truncate text-[11.5px] font-normal text-stone-500 dark:text-stone-400">
+                      {hint}
+                    </span>
+                  )}
                 </span>
 
                 <Switch

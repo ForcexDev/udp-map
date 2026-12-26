@@ -15,9 +15,12 @@ const {
   deletePin,
   deletePinWithReason,
   unverifyPin,
+  verifyEvent,
+  unverifyEvent,
   rejectPlaceSuggestion,
 } = await import('./api')
 const { fetchNotifications } = await import('@/features/notifications/api')
+const { preferenceFor } = await import('@/features/notifications/preferencesApi')
 const { demoDb, demoPinCreationEvents } = await import('./demoStore')
 const { useAuthStore } = await import('@/features/auth/authStore')
 
@@ -421,5 +424,59 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
     )
     expect(deletedNotice).toBeTruthy()
     expect(deletedNotice?.payload?.reason).toBe('Se resolvió la incidencia.')
+  })
+
+  it('verificar y desverificar un evento conserva su fecha sin hacerlo permanente, y events_verified nace con App ON / Push OFF', async () => {
+    expect(preferenceFor([], 'events')).toEqual({ category: 'events', in_app: true, push: true })
+    expect(preferenceFor([], 'events_verified')).toEqual({
+      category: 'events_verified',
+      in_app: true,
+      push: false,
+    })
+
+    const start = new Date(Date.now() + 3600_000).toISOString()
+    const end = new Date(Date.now() + 5 * 3600_000).toISOString()
+    const ev = await createPin(
+      {
+        ...BASE_INPUT,
+        type: 'event',
+        title: 'Taller comunitario de prueba',
+        categoryId: 'taller',
+        startsAt: start,
+        endsAt: end,
+        lat: -33.4455,
+        lng: -70.6655,
+      },
+      [],
+    )
+
+    useAuthStore.setState({ role: 'admin', user: { id: 'test-mod', name: 'Admin' } as never })
+    await verifyEvent(ev.id, '¡Excelente iniciativa!')
+
+    const verified = demoDb.pins.find((p) => p.id === ev.id)!
+    expect(verified.type).toBe('event')
+    expect(verified.is_permanent).toBe(false)
+    expect(verified.expires_at).toBe(end)
+    expect(verified.verifier_entity_name).toBe('Administración UDP')
+
+    const authorAlerts = await fetchNotifications('test-student', 'student')
+    const verifiedAlert = authorAlerts.find(
+      (n) => n.type === 'pin_verified' && n.payload?.pinId === ev.id,
+    )
+    expect(verifiedAlert?.payload?.isEvent).toBe(true)
+    expect(verifiedAlert?.payload?.note).toBe('¡Excelente iniciativa!')
+
+    await unverifyEvent(ev.id, 'Cambió el horario.')
+    expect(demoDb.pins.find((p) => p.id === ev.id)?.verifier_entity_name).toBeNull()
+
+    const afterUnverify = await fetchNotifications('test-student', 'student')
+    expect(
+      afterUnverify.some(
+        (n) =>
+          n.payload?.kind === 'pin_unverified' &&
+          n.payload?.isEvent === true &&
+          n.payload?.reason === 'Cambió el horario.',
+      ),
+    ).toBe(true)
   })
 })

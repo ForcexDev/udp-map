@@ -181,14 +181,21 @@ migración `20261105000100_pin_location_definer` fijan esa misma propiedad;
 esta última debe aplicarse y comprobarse en otros entornos. El control de quién
 puede mover sigue en `authorize_pin_move`, que se ejecuta antes.
 
-`extend_pin_ttl`, `unverify_pin`, `moderator_delete_pin` y
-`reject_place_suggestion` comprueban rol y
+`extend_pin_ttl`, `unverify_pin`, `moderator_delete_pin`, `verify_event`,
+`unverify_event` y `reject_place_suggestion` comprueban rol y
 estado y explican los rechazos. `verify_and_make_permanent` acepta reportes y
 lugares sugeridos pendientes (`is_permanent = false`), conserva la autoría
 original, los hace permanentes, registra verificador, admite nota amable
 opcional (`p_note`), marca leída la alerta `place_suggestion:<id>` y premia con
 25 de karma cuando verifica a otra persona (auto-verificarse al probar el flujo
-envía igual el aviso `pin_verified` sin sumar karma ni insignia). La insignia de
+envía igual el aviso `pin_verified` sin sumar karma ni insignia). Desde
+`20261225000700_verify_events_and_event_push_prefs`, `verify_event` y
+`unverify_event` cumplen el mismo flujo para eventos comunitarios sin volverlos
+permanentes (conservan `ends_at`/`expires_at` y autoría, disparan
+`notify_faculty_official_event` a los estudiantes de la facultad y agregan la
+preferencia `events_verified` en `notification_preferences` con defecto
+`in_app = true`, `push = false`, mientras `queue_notification_push` deja los
+avisos admin `unofficial_event` solo en bandeja interna sin push). La insignia de
 creador verificado requiere al menos dos pines verificados; no se concede por
 cada primera verificación. Desde `20261225000600_moderator_delete_pin_and_unverify_notice`,
 desverificar resta el premio (si no fue auto-verificación), devuelve un plazo y
