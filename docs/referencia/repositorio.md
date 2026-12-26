@@ -484,11 +484,22 @@ El límite remoto es 300 pines vivos ordenados por creación, sin cursor o pagin
 real. `boundsSnapshot` conserva una instantánea síncrona para otros consumidores,
 no una suscripción que dispare el fetch en cada movimiento. `CreatePinModal` e
 `IndoorFields` preparan la publicación (incluyendo el selector opcional
-`Hasta piso` para lugares y eventos multipiso); `PinDetail`,
+`Hasta piso` para lugares y eventos multipiso) separando la taxonomía en tres
+pestañas sin duplicar infraestructura fija en reportes: **Lugar** (17
+categorías de infraestructura fija sugeribles por estudiantes a 30 días, más
+`entrada` y `easter-egg` solo para staff), **Reporte** (8 categorías efímeras:
+`sala-libre` 4 h, `ayudantia` 4 h, `estudio` 6 h, `food-truck` 8 h,
+`incidencia` 12 h, `objeto-perdido` 72 h, `objeto-encontrado` 72 h y `otro`
+24 h; `silencio` queda oculta en alta y filtros pero conservada en la tabla
+para pines históricos) y **Evento** (8 categorías: `charla`, `feria`, `taller`,
+`deporte-evento`, `exposicion`, `cine`, `cultura` y `fiesta`, con tope de
+duración de 7 días para comunidad y 60 días para oficiales, más aviso
+automático al buzón de administración por eventos no oficiales). `PinDetail`,
 `PlaceReviewDialogs` y `usePinActions` gestionan la ficha, la revisión amable
-(verificar con nota opcional conservando autoría, quitar verificación o
-rechazar sugerencia con motivo) y las tarjetas editoriales tras sugerir o
-verificarse un lugar. El ciclo de vida, campos protegidos y cupos están en
+(verificar con nota opcional conservando autoría —con advertencia suave y
+aviso irónico `ephemeralPromoted` si el equipo fija un reporte efímero—, quitar
+verificación o rechazar sugerencia con motivo) y las tarjetas editoriales tras
+sugerir o verificarse un lugar. El ciclo de vida, campos protegidos y cupos están en
 [base de datos](base-de-datos.md#ciclo-de-vida-de-un-pin).
 
 Para un lugar verificado, `PinDetail` ofrece «Solicitar eliminación» al autor

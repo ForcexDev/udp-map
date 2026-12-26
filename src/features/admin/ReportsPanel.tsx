@@ -17,6 +17,7 @@ import { useAuthStore } from '@/features/auth/authStore'
 import { useMarkCategoryRead, useNotifications } from '@/features/notifications/useNotifications'
 import { relativeTime } from '@/shared/utils/datetime'
 import { isLivePin } from '@/shared/utils/expiry'
+import { isEphemeralReportCategory } from '@/shared/data/campusData'
 import type { ContentReport, ModerationStatus, Pin } from '@/shared/types/database'
 import { usePins } from '@/features/pins/usePins'
 import { usePinActions } from '@/features/pins/usePinActions'
@@ -76,7 +77,8 @@ function TeamInbox() {
             <li key={notification.id} className="flex items-baseline gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
                 {notification.payload?.kind === 'verified_place_edit' ||
-                notification.payload?.kind === 'place_suggestion' ? (
+                notification.payload?.kind === 'place_suggestion' ||
+                notification.payload?.kind === 'unofficial_event' ? (
                   <Link to={notification.url} className="hover:underline">
                     {notification.title} · {notification.body}
                   </Link>
@@ -167,6 +169,7 @@ function PendingPlaceSuggestions() {
         pinTitle={verifying?.title ?? ''}
         authorName={verifying?.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
         verifierEntity={verifierEntity}
+        isEphemeralCategory={Boolean(verifying && isEphemeralReportCategory(verifying.category_id))}
         pending={promote.isPending}
         onCancel={() => setVerifying(null)}
         onConfirm={(note) => {

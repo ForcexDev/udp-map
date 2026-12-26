@@ -5,14 +5,18 @@ import {
   CalendarClock,
   Check,
   Clock,
+  Film,
+  Frame,
   GraduationCap,
   Images,
   Mic,
   MapPin,
+  Music,
   Sparkles,
   Store,
   Trophy,
   Users,
+  Wrench,
 } from 'lucide-react'
 import type { Pin } from '@/shared/types/database'
 import { categoryById, FACULTIES } from '@/shared/data/campusData'
@@ -21,10 +25,15 @@ import { RSVP_PUBLIC_THRESHOLD, type EventRsvpCount } from './api'
 
 const EVENT_ICONS: Record<string, ElementType> = {
   charla: Mic,
-  fiesta: Sparkles,
-  'deporte-evento': Trophy,
-  ayudantia: GraduationCap,
   feria: Store,
+  taller: Wrench,
+  'deporte-evento': Trophy,
+  exposicion: Frame,
+  cine: Film,
+  cultura: Music,
+  fiesta: Sparkles,
+  // Conservado para eventos históricos creados antes de pasar ayudantía a reporte.
+  ayudantia: GraduationCap,
 }
 
 interface EventCardProps {

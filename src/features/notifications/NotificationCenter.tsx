@@ -202,6 +202,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
         karma: typeof payload.karma === 'number' ? payload.karma : 25,
         note: typeof payload.note === 'string' && payload.note ? payload.note : null,
         url: item.url && item.url !== '/' ? item.url : '/mapa',
+        ephemeralPromoted: Boolean(payload.ephemeralPromoted),
       })
       return
     }

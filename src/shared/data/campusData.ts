@@ -451,7 +451,18 @@ export const CATEGORIES: Category[] = [
     emoji: '🟩',
     color: '#10B981',
     svgPath: 'M3.8 22.25 V3.8 q0 -2.05 2.05 -2.05 h12.3 q2.05 0 2.05 2.05 v18.45 z M5.85 12 l5.13 5.13 l7.17 -8.2 l-2.05 -2.05 l-5.12 6.15 l-3.07 -3.07 z',
-    ttl_hours: 6,
+    ttl_hours: 4,
+  },
+  {
+    id: 'ayudantia',
+    kind: 'report',
+    name: 'Ayudantía',
+    name_en: 'Tutoring',
+    emoji: '🧑‍🏫',
+    color: '#0ea5e9',
+    svgPath:
+      'M9.56 2.73 h12.69 v13.67 h-6.83 v-2.93 h3.9 V5.65 H9.56 z M2.73 8.58 a3.42 3.42 0 1 0 6.83 0 a3.42 3.42 0 1 0 -6.83 0 M1.75 21.27 v-4.88 q0 -2.93 3.9 -2.93 h2.93 l5.86 -4.88 l1.95 1.95 l-5.86 5.86 v4.88 z',
+    ttl_hours: 4,
   },
   {
     id: 'estudio',
@@ -461,7 +472,7 @@ export const CATEGORIES: Category[] = [
     emoji: '📖',
     color: '#3B82F6',
     svgPath: 'M1.75 3.44 q5.13 -1.02 9.23 2.05 v15.37 q-4.1 -3.07 -9.22 -2.05 z M13.03 5.49 q4.1 -3.07 9.23 -2.05 v15.37 q-5.12 -1.02 -9.22 2.05 z',
-    ttl_hours: 12,
+    ttl_hours: 6,
   },
   {
     id: 'biblioteca',
@@ -622,7 +633,17 @@ export const CATEGORIES: Category[] = [
     ttl_hours: 12,
   },
 
-  // Otros / Objetos
+  // Otros / Objetos e Incidencias
+  {
+    id: 'incidencia',
+    kind: 'report',
+    name: 'Incidencia',
+    name_en: 'Issue',
+    emoji: '⚠️',
+    color: '#EA580C',
+    svgPath: 'M1.75 21 h20.5 L12 3 L1.75 21 z M11 16.5 h2 v2 h-2 z M11 9.5 h2 v5 h-2 z',
+    ttl_hours: 12,
+  },
   {
     id: 'objeto-perdido',
     kind: 'report',
@@ -666,7 +687,7 @@ export const CATEGORIES: Category[] = [
       'M12 1.75 C8.03 1.75 4.83 4.96 4.83 8.93 c0 5.38 7.17 13.33 7.17 13.33 s7.17 -7.94 7.17 -13.32 c0 -3.97 -3.21 -7.17 -7.17 -7.17 z m0 9.74 c-1.41 0 -2.56 -1.15 -2.56 -2.56 s1.15 -2.56 2.56 -2.56 s2.56 1.15 2.56 2.56 s-1.15 2.56 -2.56 2.56 z',
     ttl_hours: 24,
   },
-  // Categorías de eventos (Sprint 3, ya en la taxonomía)
+  // Categorías de eventos (8 exactas — cuadrícula simétrica 2×4)
   {
     id: 'charla',
     kind: 'event',
@@ -679,13 +700,24 @@ export const CATEGORIES: Category[] = [
     ttl_hours: null,
   },
   {
-    id: 'fiesta',
+    id: 'feria',
     kind: 'event',
-    name: 'Fiesta',
-    name_en: 'Party',
-    emoji: '🎉',
-    color: '#d946ef',
-    svgPath: 'M1.75 21.27 L6.63 6.63 l10.74 10.74 z M9.56 2.73 h2.93 v3.9 h-2.93 z M14.44 7.61 l4.88 -4.88 l1.95 1.95 l-4.88 4.88 z M18.35 11.51 h3.9 v2.93 h-3.9 z M5.17 17.37 l3.9 1.95 l2.93 -.98 l-5.86 -3.9 z',
+    name: 'Feria',
+    name_en: 'Fair',
+    emoji: '🎪',
+    color: '#eab308',
+    svgPath: 'M21.11 2.89 H2.89 v2.28 h18.22 V2.89 z m1.14 11.39 v-2.28 l-1.14 -5.69 H2.89 l-1.14 5.69 v2.28 h1.14 v6.83 h11.39 v-6.83 h4.56 v6.83 h2.28 v-6.83 h1.14 z m-10.25 4.56 H5.17 v-4.56 h6.83 v4.56 z',
+    ttl_hours: null,
+  },
+  {
+    id: 'taller',
+    kind: 'event',
+    name: 'Taller',
+    name_en: 'Workshop',
+    emoji: '🛠️',
+    color: '#0284C7',
+    svgPath:
+      'M21.7 18.9 l-8.2 -8.2 c.8 -2.1 .4 -4.6 -1.3 -6.3 c-1.8 -1.8 -4.5 -2.2 -6.7 -1.1 l3.8 3.8 l-2.2 2.2 l-3.8 -3.8 c-1.1 2.2 -.7 4.9 1.1 6.7 c1.7 1.7 4.2 2.1 6.3 1.3 l8.2 8.2 c.4 .4 1 .4 1.4 0 l1.4 -1.4 c.4 -.4 .4 -1 0 -1.4 z',
     ttl_hours: null,
   },
   {
@@ -700,24 +732,46 @@ export const CATEGORIES: Category[] = [
     ttl_hours: null,
   },
   {
-    id: 'ayudantia',
+    id: 'exposicion',
     kind: 'event',
-    name: 'Ayudantía',
-    name_en: 'Tutoring',
-    emoji: '🧑‍🏫',
-    color: '#0ea5e9',
+    name: 'Exposición',
+    name_en: 'Exhibition',
+    emoji: '🖼️',
+    color: '#7C3AED',
     svgPath:
-      'M9.56 2.73 h12.69 v13.67 h-6.83 v-2.93 h3.9 V5.65 H9.56 z M2.73 8.58 a3.42 3.42 0 1 0 6.83 0 a3.42 3.42 0 1 0 -6.83 0 M1.75 21.27 v-4.88 q0 -2.93 3.9 -2.93 h2.93 l5.86 -4.88 l1.95 1.95 l-5.86 5.86 v4.88 z',
+      'M2 3 h20 v18 H2 z M4.5 5.5 v13 h15 v-13 z M5.8 17.2 l3.6 -4.6 l2.8 3.4 l2.4 -3 l3.6 4.2 z M8.5 7.5 a1.6 1.6 0 1 1 0 3.2 a1.6 1.6 0 1 1 0 -3.2 z',
     ttl_hours: null,
   },
   {
-    id: 'feria',
+    id: 'cine',
     kind: 'event',
-    name: 'Feria',
-    name_en: 'Fair',
-    emoji: '🎪',
-    color: '#eab308',
-    svgPath: 'M21.11 2.89 H2.89 v2.28 h18.22 V2.89 z m1.14 11.39 v-2.28 l-1.14 -5.69 H2.89 l-1.14 5.69 v2.28 h1.14 v6.83 h11.39 v-6.83 h4.56 v6.83 h2.28 v-6.83 h1.14 z m-10.25 4.56 H5.17 v-4.56 h6.83 v4.56 z',
+    name: 'Cine',
+    name_en: 'Cinema',
+    emoji: '🎬',
+    color: '#E11D48',
+    svgPath:
+      'M2 10.5 h20 v9.5 a1.5 1.5 0 0 1 -1.5 1.5 H3.5 A1.5 1.5 0 0 1 2 20 z M2.2 6.8 l3.8 -1 l1.3 3.2 l-4.5 1.1 z M8.1 5.3 l4.2 -1.1 l1.3 3.2 l-4.2 1.1 z M14.4 3.7 l4.4 -1.1 l1.1 3.2 l-4.2 1.1 z',
+    ttl_hours: null,
+  },
+  {
+    id: 'cultura',
+    kind: 'event',
+    name: 'Cultura',
+    name_en: 'Culture',
+    emoji: '🎭',
+    color: '#0D9488',
+    svgPath:
+      'M8.5 2.5 v12.2 A3.3 3.3 0 1 0 10.8 17.8 V7.8 h7.7 v4.9 A3.3 3.3 0 1 0 20.8 15.8 V2.5 H8.5 z',
+    ttl_hours: null,
+  },
+  {
+    id: 'fiesta',
+    kind: 'event',
+    name: 'Fiesta',
+    name_en: 'Party',
+    emoji: '🎉',
+    color: '#d946ef',
+    svgPath: 'M1.75 21.27 L6.63 6.63 l10.74 10.74 z M9.56 2.73 h2.93 v3.9 h-2.93 z M14.44 7.61 l4.88 -4.88 l1.95 1.95 l-4.88 4.88 z M18.35 11.51 h3.9 v2.93 h-3.9 z M5.17 17.37 l3.9 1.95 l2.93 -.98 l-5.86 -3.9 z',
     ttl_hours: null,
   },
 ]
@@ -751,21 +805,79 @@ export function isFixedInfraCategory(categoryId: string | null): boolean {
 
 /**
  * Categorías que un estudiante puede publicar como `place` (visible 30 días
- * pendiente de verificación). `entrada` queda reservada a moderadores/admins.
+ * pendiente de verificación). `entrada` y `easter-egg` quedan reservadas a
+ * moderadores/admins; las categorías efímeras viven solo en la pestaña Reporte.
  */
 export const STUDENT_PLACE_CATEGORY_IDS: ReadonlySet<string> = new Set([
   'sala',
   'biblioteca',
   'computacion',
   'casino',
+  'comida',
   'bano',
+  'agua',
+  'microondas',
+  'impresora',
+  'enchufe',
+  'bicicletero',
   'ascensor',
   'escalera',
   'rampa',
+  'ping-pong',
+  'deporte',
+  'otro',
 ])
+
+export const PLACE_CATEGORY_IDS: ReadonlySet<string> = new Set([
+  ...STUDENT_PLACE_CATEGORY_IDS,
+  'entrada',
+  'easter-egg',
+])
+
+/** 8 categorías exactas de la pestaña Reporte (efímeras; sin infraestructura fija ni `silencio`). */
+export const REPORT_CATEGORY_IDS: ReadonlySet<string> = new Set([
+  'sala-libre',
+  'ayudantia',
+  'estudio',
+  'food-truck',
+  'incidencia',
+  'objeto-perdido',
+  'objeto-encontrado',
+  'otro',
+])
+
+/** Categorías normalmente temporales: admin puede fijarlas si decide hacerlo, con aviso previo. */
+export const EPHEMERAL_REPORT_CATEGORY_IDS: ReadonlySet<string> = new Set([
+  'sala-libre',
+  'ayudantia',
+  'estudio',
+  'food-truck',
+  'incidencia',
+  'objeto-perdido',
+  'objeto-encontrado',
+  'silencio',
+])
+
+/** Categorías retiradas del alta pero conservadas en el catálogo para pines históricos. */
+export const DEPRECATED_CATEGORY_IDS: ReadonlySet<string> = new Set(['silencio'])
+
+export const MAX_UNOFFICIAL_EVENT_DAYS = 7
+export const MAX_OFFICIAL_EVENT_DAYS = 60
 
 export function isStudentPlaceCategory(categoryId: string | null): boolean {
   return categoryId !== null && STUDENT_PLACE_CATEGORY_IDS.has(categoryId)
+}
+
+export function isPlaceCategory(categoryId: string | null): boolean {
+  return categoryId !== null && PLACE_CATEGORY_IDS.has(categoryId)
+}
+
+export function isReportCategory(categoryId: string | null): boolean {
+  return categoryId !== null && REPORT_CATEGORY_IDS.has(categoryId)
+}
+
+export function isEphemeralReportCategory(categoryId: string | null): boolean {
+  return categoryId !== null && EPHEMERAL_REPORT_CATEGORY_IDS.has(categoryId)
 }
 
 // El mapeo interior (edificios, plantas y áreas) vive en las tablas `buildings`,

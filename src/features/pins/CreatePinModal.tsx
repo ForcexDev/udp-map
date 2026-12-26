@@ -7,7 +7,15 @@ import { Camera, MapPin, Sparkles, X, Trash2, ArrowRight, Loader2, BadgeCheck } 
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { can } from '@/features/auth/permissions'
-import { CATEGORIES, FACULTIES, isStudentPlaceCategory } from '@/shared/data/campusData'
+import {
+  CATEGORIES,
+  FACULTIES,
+  isPlaceCategory,
+  isReportCategory,
+  isStudentPlaceCategory,
+  MAX_OFFICIAL_EVENT_DAYS,
+  MAX_UNOFFICIAL_EVENT_DAYS,
+} from '@/shared/data/campusData'
 import { facultyIdAt } from '@/shared/data/facultyStore'
 import type { Pin, PinType } from '@/shared/types/database'
 import { createPin, updatePin, fetchPinSchedule } from './api'
@@ -51,11 +59,16 @@ interface PinFormErrors {
   title?: 'too_small' | 'too_big'
   description?: true
   startsAt?: 'STARTS_AT_REQUIRED'
-  endsAt?: 'ENDS_AT_REQUIRED' | 'ENDS_BEFORE_STARTS'
+  endsAt?:
+    | 'ENDS_AT_REQUIRED'
+    | 'ENDS_BEFORE_STARTS'
+    | 'EVENT_TOO_LONG_UNOFFICIAL'
+    | 'EVENT_TOO_LONG_OFFICIAL'
 }
 
 const MAX_TITLE = 80
 const MAX_ROOM_CODE = 40
+const DAY_MS = 24 * 60 * 60 * 1000
 
 const emptyValues = (categoryId: string | null): PinFormValues => ({
   type: 'report',
@@ -71,7 +84,7 @@ const emptyValues = (categoryId: string | null): PinFormValues => ({
   endsAt: '',
 })
 
-function validatePinForm(values: PinFormValues): PinFormErrors {
+function validatePinForm(values: PinFormValues, effectiveIsOfficial: boolean): PinFormErrors {
   const errors: PinFormErrors = {}
   const title = values.title.trim()
   if (title.length < 3) errors.title = 'too_small'
@@ -80,11 +93,15 @@ function validatePinForm(values: PinFormValues): PinFormErrors {
   if (values.type === 'event') {
     if (!values.startsAt) errors.startsAt = 'STARTS_AT_REQUIRED'
     if (!values.endsAt) errors.endsAt = 'ENDS_AT_REQUIRED'
-    else if (
-      values.startsAt &&
-      new Date(values.endsAt).getTime() <= new Date(values.startsAt).getTime()
-    ) {
-      errors.endsAt = 'ENDS_BEFORE_STARTS'
+    else if (values.startsAt) {
+      const diff = new Date(values.endsAt).getTime() - new Date(values.startsAt).getTime()
+      if (diff <= 0) {
+        errors.endsAt = 'ENDS_BEFORE_STARTS'
+      } else if (!effectiveIsOfficial && diff > MAX_UNOFFICIAL_EVENT_DAYS * DAY_MS) {
+        errors.endsAt = 'EVENT_TOO_LONG_UNOFFICIAL'
+      } else if (effectiveIsOfficial && diff > MAX_OFFICIAL_EVENT_DAYS * DAY_MS) {
+        errors.endsAt = 'EVENT_TOO_LONG_OFFICIAL'
+      }
     }
   }
   return errors
@@ -145,33 +162,43 @@ export function CreatePinModal() {
       ),
     [i18n.language],
   )
+  // 8 categorías efímeras exactas para Reporte (sin infraestructura fija ni
+  // `silencio`). Al editar un reporte antiguo, conserva su categoría original.
   const reportCategories = useMemo(
-    () => mapCategories.filter((c) => c.id !== 'entrada' && c.id !== 'biblioteca'),
-    [mapCategories],
+    () =>
+      mapCategories.filter(
+        (c) =>
+          isReportCategory(c.id) ||
+          (editingPin?.type === 'report' && editingPin.category_id === c.id),
+      ),
+    [mapCategories, editingPin?.type, editingPin?.category_id],
   )
+  // 8 categorías exactas para Evento. Conserva `ayudantia` solo si se edita un
+  // evento histórico creado antes de moverla a Reporte.
   const eventCategories = useMemo(
     () =>
-      CATEGORIES.filter((c) => c.kind === 'event').sort((a, b) =>
+      CATEGORIES.filter(
+        (c) =>
+          c.kind === 'event' || (editingPin?.type === 'event' && editingPin.category_id === c.id),
+      ).sort((a, b) =>
         localizedName(a, i18n.language).localeCompare(
           localizedName(b, i18n.language),
           i18n.language,
           { sensitivity: 'base' },
         ),
       ),
-    [i18n.language],
+    [i18n.language, editingPin?.type, editingPin?.category_id],
   )
-  // Estudiantes solo pueden sugerir 6 categorías de infraestructura como `place`;
-  // moderadores y admins ven las mismas categorías (incluida `entrada`).
+  // Infraestructura fija para Lugar: estudiantes pueden sugerir 17 categorías
+  // (30 días pendientes); staff suma `entrada` y `easter-egg`.
   const placeCategories = useMemo(
     () =>
-      isModerator
-        ? mapCategories
-        : mapCategories.filter(
-            (c) =>
-              isStudentPlaceCategory(c.id) ||
-              (editingPin?.is_permanent && editingPin.category_id === c.id),
-          ),
-    [isModerator, mapCategories, editingPin?.category_id, editingPin?.is_permanent],
+      mapCategories.filter(
+        (c) =>
+          (isModerator ? isPlaceCategory(c.id) : isStudentPlaceCategory(c.id)) ||
+          (editingPin?.type === 'place' && editingPin.category_id === c.id),
+      ),
+    [isModerator, mapCategories, editingPin?.type, editingPin?.category_id],
   )
   const canCreatePlace = can(role, 'pin.create.place')
   const isVerifiedLocked = !!editingPin?.is_permanent && !isModerator
@@ -182,7 +209,8 @@ export function CreatePinModal() {
   // Los errores aparecen tras el primer intento de envío y desde ahí se
   // recalculan con cada cambio, para que se vayan al corregir el campo.
   const [submitAttempted, setSubmitAttempted] = useState(false)
-  const errors = submitAttempted ? validatePinForm(values) : {}
+  const effectiveIsOfficial = isModerator && (values.isOfficial || values.categoryId === 'entrada')
+  const errors = submitAttempted ? validatePinForm(values, effectiveIsOfficial) : {}
   const setField = <K extends keyof PinFormValues>(key: K, value: PinFormValues[K]) =>
     setValues((prev) => ({ ...prev, [key]: value }))
 
@@ -395,6 +423,8 @@ export function CreatePinModal() {
       if (createdPendingPlace) {
         void queryClient.invalidateQueries({ queryKey: ['notifications'] })
         setSubmittedPlace({ id: result.id, title: result.title })
+      } else if (!editingPin && result && result.type === 'event' && !result.is_official) {
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       }
       setValues(emptyValues((canCreatePlace ? placeCategories : reportCategories)[0]?.id ?? null))
       setSubmitAttempted(false)
@@ -424,6 +454,24 @@ export function CreatePinModal() {
         showToast(t('pin.locationOccupied'))
         return
       }
+      if (message.includes('EVENT_TOO_LONG_UNOFFICIAL')) {
+        showToast(
+          t('pin.eventTooLongUnofficial', {
+            days: MAX_UNOFFICIAL_EVENT_DAYS,
+            defaultValue: 'Los eventos de la comunidad pueden durar como máximo {{days}} días.',
+          }),
+        )
+        return
+      }
+      if (message.includes('EVENT_TOO_LONG_OFFICIAL')) {
+        showToast(
+          t('pin.eventTooLongOfficial', {
+            days: MAX_OFFICIAL_EVENT_DAYS,
+            defaultValue: 'Los eventos oficiales pueden durar como máximo {{days}} días.',
+          }),
+        )
+        return
+      }
       const floorKey = floorRejectionKey(message)
       if (floorKey) {
         showToast(t(floorKey))
@@ -442,7 +490,7 @@ export function CreatePinModal() {
   const submit = (e?: React.SyntheticEvent) => {
     e?.preventDefault()
     setSubmitAttempted(true)
-    if (Object.keys(validatePinForm(values)).length > 0) return
+    if (Object.keys(validatePinForm(values, effectiveIsOfficial)).length > 0) return
     if (values.type === 'event') {
       const startIso = values.startsAt ? new Date(values.startsAt).toISOString() : null
       const endIso = values.endsAt ? new Date(values.endsAt).toISOString() : null
@@ -901,7 +949,9 @@ export function CreatePinModal() {
                     align="left"
                   />
                   {errors.startsAt && (
-                    <p className="text-xs font-semibold text-brand mt-1">{errors.startsAt}</p>
+                    <p className="text-xs font-semibold text-brand mt-1">
+                      {t('pin.startsAtRequired', 'Elige la fecha y hora de inicio.')}
+                    </p>
                   )}
                 </div>
                 <div className="space-y-2">
@@ -916,7 +966,26 @@ export function CreatePinModal() {
                     align="right"
                   />
                   {errors.endsAt && (
-                    <p className="text-xs font-semibold text-brand mt-1">{errors.endsAt}</p>
+                    <p className="text-xs font-semibold text-brand mt-1">
+                      {errors.endsAt === 'ENDS_AT_REQUIRED'
+                        ? t('pin.endsAtRequired', 'Elige la fecha y hora de término.')
+                        : errors.endsAt === 'ENDS_BEFORE_STARTS'
+                          ? t(
+                              'pin.endsBeforeStarts',
+                              'La fecha de término debe ser posterior al inicio.',
+                            )
+                          : errors.endsAt === 'EVENT_TOO_LONG_UNOFFICIAL'
+                            ? t('pin.eventTooLongUnofficial', {
+                                days: MAX_UNOFFICIAL_EVENT_DAYS,
+                                defaultValue:
+                                  'Los eventos de la comunidad pueden durar como máximo {{days}} días.',
+                              })
+                            : t('pin.eventTooLongOfficial', {
+                                days: MAX_OFFICIAL_EVENT_DAYS,
+                                defaultValue:
+                                  'Los eventos oficiales pueden durar como máximo {{days}} días.',
+                              })}
+                    </p>
                   )}
                 </div>
               </div>

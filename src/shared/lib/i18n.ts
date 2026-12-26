@@ -307,6 +307,17 @@ const es = {
       verifiedNoticeTitle: '¡Tu lugar fue verificado!',
       verifiedNoticeBody:
         '“{{title}}” ya es permanente en el mapa con tu nombre como autor. ¡Gracias por ayudar a construir UDP Map!',
+      ephemeralPromotedBadge: 'Ascenso especial',
+      ephemeralPromotedTitle: '¡Ascenso inesperado a permanente!',
+      ephemeralPromotedBody:
+        '“{{title}}” era temporal, pero al equipo le gustó tanto que lo dejó permanente en el mapa (ojo: se puede revocar si desaparece).',
+      ephemeralVerifyWarning:
+        'Esta categoría suele ser temporal. No recomendamos fijarla salvo que sea algo habitual; puedes revocarlo después si deja de existir.',
+      startsAtRequired: 'Elige la fecha y hora de inicio.',
+      endsAtRequired: 'Elige la fecha y hora de término.',
+      endsBeforeStarts: 'La fecha de término debe ser posterior al inicio.',
+      eventTooLongUnofficial: 'Los eventos de la comunidad pueden durar como máximo {{days}} días.',
+      eventTooLongOfficial: 'Los eventos oficiales pueden durar como máximo {{days}} días.',
       verifierNoteLabel: 'Nota del equipo',
       verifyDialogTitle: 'Verificar y hacer permanente',
       verifyDialogBody:
@@ -1348,6 +1359,17 @@ const en = {
       verifiedNoticeTitle: 'Your place was verified!',
       verifiedNoticeBody:
         '“{{title}}” is now permanent on the map with your name as author. Thank you for helping build UDP Map!',
+      ephemeralPromotedBadge: 'Special promotion',
+      ephemeralPromotedTitle: 'Unexpected permanent upgrade!',
+      ephemeralPromotedBody:
+        '“{{title}}” started as temporary, but the team liked it so much they made it permanent on the map (heads up: it can be revoked if it disappears).',
+      ephemeralVerifyWarning:
+        'This category is usually temporary. We do not recommend pinning it permanently unless it is regular; you can revoke it later if it disappears.',
+      startsAtRequired: 'Choose a start date and time.',
+      endsAtRequired: 'Choose an end date and time.',
+      endsBeforeStarts: 'The end date must be after the start date.',
+      eventTooLongUnofficial: 'Community events can last at most {{days}} days.',
+      eventTooLongOfficial: 'Official events can last at most {{days}} days.',
       verifierNoteLabel: 'Note from the team',
       verifyDialogTitle: 'Verify and make permanent',
       verifyDialogBody:

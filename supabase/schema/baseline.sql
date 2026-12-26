@@ -863,7 +863,9 @@ begin
        and (
          new.category_id is null
          or new.category_id not in (
-           'sala', 'biblioteca', 'computacion', 'casino', 'bano', 'ascensor', 'escalera', 'rampa'
+           'sala', 'biblioteca', 'computacion', 'casino', 'comida', 'bano', 'agua',
+           'microondas', 'impresora', 'enchufe', 'bicicletero', 'ascensor',
+           'escalera', 'rampa', 'ping-pong', 'deporte', 'otro'
          )
        ) then
       raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador.';
@@ -883,6 +885,24 @@ begin
       new.votes_down := old.votes_down;
     end if;
   end if;
+
+  if new.type = 'event'
+     and new.starts_at is not null
+     and new.ends_at is not null
+     and (new.starts_at is distinct from old.starts_at
+          or new.ends_at is distinct from old.ends_at
+          or new.is_official is distinct from old.is_official) then
+    if new.ends_at <= new.starts_at then
+      raise exception 'La hora de término debe ser posterior al inicio.';
+    end if;
+    if not coalesce(new.is_official, false) and (new.ends_at - new.starts_at) > interval '7 days' then
+      raise exception 'EVENT_TOO_LONG_UNOFFICIAL';
+    end if;
+    if coalesce(new.is_official, false) and (new.ends_at - new.starts_at) > interval '60 days' then
+      raise exception 'EVENT_TOO_LONG_OFFICIAL';
+    end if;
+  end if;
+
   -- No se bloquean votos ni actualizaciones ajenas a la clasificación de filas históricas.
   if new.category_id = 'entrada' and
      (new.category_id, new.type, new.is_permanent) is distinct from
@@ -1259,7 +1279,9 @@ begin
 
   if p_type = 'place' and v_role not in ('moderator', 'admin') then
     if p_category_id is null or p_category_id not in (
-      'sala', 'biblioteca', 'computacion', 'casino', 'bano', 'ascensor', 'escalera', 'rampa'
+      'sala', 'biblioteca', 'computacion', 'casino', 'comida', 'bano', 'agua',
+      'microondas', 'impresora', 'enchufe', 'bicicletero', 'ascensor',
+      'escalera', 'rampa', 'ping-pong', 'deporte', 'otro'
     ) then
       raise exception 'Esta categoría de lugar solo puede publicarla un moderador o administrador';
     end if;
@@ -1289,6 +1311,18 @@ begin
     else null
   end;
   v_is_permanent := (p_type = 'place' and v_is_official);
+
+  if p_type = 'event' and p_starts_at is not null and p_ends_at is not null then
+    if p_ends_at <= p_starts_at then
+      raise exception 'La hora de término debe ser posterior al inicio.';
+    end if;
+    if not v_is_official and (p_ends_at - p_starts_at) > interval '7 days' then
+      raise exception 'EVENT_TOO_LONG_UNOFFICIAL';
+    end if;
+    if v_is_official and (p_ends_at - p_starts_at) > interval '60 days' then
+      raise exception 'EVENT_TOO_LONG_OFFICIAL';
+    end if;
+  end if;
 
   if v_is_permanent then
     v_expires_at := null;
@@ -2271,9 +2305,11 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  v_note text;
-  v_self boolean;
-  v_body text;
+  v_note               text;
+  v_self               boolean;
+  v_ephemeral_promoted boolean;
+  v_title              text;
+  v_body               text;
 begin
   if new.is_permanent is not distinct from old.is_permanent then return new; end if;
   if not new.is_permanent then return new; end if;
@@ -2282,9 +2318,25 @@ begin
   v_note := nullif(trim(coalesce(current_setting('udpmap.verify_note', true), '')), '');
   v_self := (current_setting('udpmap.self_verify', true) = 'on')
             or (new.creator_id = auth.uid());
+  v_ephemeral_promoted := (
+    new.verified_from = 'report'
+    and new.category_id in (
+      'sala-libre', 'ayudantia', 'estudio', 'food-truck',
+      'incidencia', 'objeto-perdido', 'objeto-encontrado', 'silencio'
+    )
+  );
 
-  v_body := '“' || left(new.title, 80) || '” ya es permanente en el mapa'
-    || case when v_self then '.' else '. Ganaste +25 de karma. ¡Gracias por aportar!' end;
+  if v_ephemeral_promoted then
+    v_title := '¡Ascenso inesperado a permanente!';
+    v_body := '“' || left(new.title, 80)
+      || '” era temporal, pero al equipo le gustó tanto que lo dejó permanente en el mapa (ojo: se puede revocar si desaparece)'
+      || case when v_self then '.' else '. Ganaste +25 de karma.' end;
+  else
+    v_title := '¡Tu lugar fue verificado!';
+    v_body := '“' || left(new.title, 80) || '” ya es permanente en el mapa'
+      || case when v_self then '.' else '. Ganaste +25 de karma. ¡Gracias por aportar!' end;
+  end if;
+
   if v_note is not null then
     v_body := v_body || ' · ' || left(v_note, 220);
   end if;
@@ -2293,7 +2345,7 @@ begin
     new.creator_id,
     'pin_verified',
     'pins',
-    '¡Tu lugar fue verificado!',
+    v_title,
     v_body,
     '/mapa?pin=' || new.id::text,
     'pin_verified:' || new.id::text,
@@ -2303,10 +2355,56 @@ begin
       'pinTitle', left(new.title, 100),
       'verifier', coalesce(new.verifier_entity_name, 'Administración UDP'),
       'karma', case when v_self then 0 else 25 end,
-      'note', v_note
+      'note', v_note,
+      'ephemeralPromoted', v_ephemeral_promoted
     ),
     auth.uid()
   );
+  return new;
+end;
+$fn$;
+
+create or replace function public.notify_admins_about_unofficial_event()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_author text;
+begin
+  if new.type <> 'event' or coalesce(new.is_official, false) then
+    return new;
+  end if;
+
+  if new.creator_id is not null then
+    select nullif(trim(name), '') into v_author
+    from public.profiles
+    where id = new.creator_id;
+  end if;
+
+  insert into public.notifications
+    (user_id, actor_id, type, category, audience, title, body, url, payload, dedupe_key)
+  select
+    p.id,
+    new.creator_id,
+    'moderation_update',
+    'moderation',
+    'admin',
+    'Nuevo evento · ' || left(new.title, 80),
+    coalesce(v_author, 'Estudiante UDP') || ' publicó un evento. Revísalo en el mapa.',
+    '/mapa?pin=' || new.id::text,
+    jsonb_build_object(
+      'kind', 'unofficial_event',
+      'pinId', new.id,
+      'categoryId', new.category_id,
+      'pinTitle', left(new.title, 100)
+    ),
+    'unofficial_event:' || new.id::text
+  from public.profiles p
+  where p.role = 'admin'
+  on conflict (user_id, dedupe_key) do nothing;
+
   return new;
 end;
 $fn$;
@@ -4065,6 +4163,11 @@ drop trigger if exists on_place_suggestion_notification on public.pins;
 create trigger on_place_suggestion_notification
   after insert on public.pins
   for each row execute function public.notify_admins_about_place_suggestion();
+
+drop trigger if exists on_unofficial_event_notification on public.pins;
+create trigger on_unofficial_event_notification
+  after insert on public.pins
+  for each row execute function public.notify_admins_about_unofficial_event();
 
 drop trigger if exists on_pin_comment_notification on public.pin_comments;
 create trigger on_pin_comment_notification

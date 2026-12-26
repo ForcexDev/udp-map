@@ -25,7 +25,7 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useGuard } from '@/features/auth/useGuard'
 import { can } from '@/features/auth/permissions'
-import { FACULTIES } from '@/shared/data/campusData'
+import { FACULTIES, isEphemeralReportCategory } from '@/shared/data/campusData'
 import { floorName } from '@/features/mapping/areaStyles'
 import { locationBreadcrumb, useMapping } from '@/features/mapping/useMapping'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -475,6 +475,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
         pinTitle={pin.title}
         authorName={pin.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
         verifierEntity={role === 'admin' ? 'Administración UDP' : 'Equipo UDP'}
+        isEphemeralCategory={isEphemeralReportCategory(pin.category_id)}
         pending={promote.isPending}
         onCancel={() => setShowVerifyDialog(false)}
         onConfirm={(note) => {

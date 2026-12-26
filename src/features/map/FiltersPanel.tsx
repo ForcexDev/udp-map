@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { SlidersHorizontal, Star, X } from 'lucide-react'
 import { useFilterStore } from '@/shared/stores/filterStore'
 import { useUIStore } from '@/shared/stores/uiStore'
-import { CATEGORIES } from '@/shared/data/campusData'
+import { CATEGORIES, DEPRECATED_CATEGORY_IDS } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { useGuard } from '@/features/auth/useGuard'
 import type { PinType } from '@/shared/types/database'
@@ -48,7 +48,9 @@ export function FiltersPanel() {
     clear,
   } = useFilterStore()
 
-  const reportCategories = CATEGORIES.filter((c) => c.kind === 'report').sort((a, b) =>
+  const reportCategories = CATEGORIES.filter(
+    (c) => c.kind === 'report' && (!DEPRECATED_CATEGORY_IDS.has(c.id) || c.id === categoryId),
+  ).sort((a, b) =>
     localizedName(a, i18n.language).localeCompare(localizedName(b, i18n.language), i18n.language, {
       sensitivity: 'base',
     }),
