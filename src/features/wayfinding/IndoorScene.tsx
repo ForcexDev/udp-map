@@ -388,10 +388,10 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
           .join(' ')
 
         const styleAttr = `--pin-color:${markerColor(pin)};--pin-fade:${isExpiring ? expiry.opacity : 1};--pin-remaining:${remaining}`
-        const badgeText = !isRoom ? pinFloorBadge(pin.floor, pin.floor_to) : null
         const isRangeBadge = pin.floor_to != null && pin.floor_to !== pin.floor
+        const badgeText = !isRoom && !isRangeBadge ? pinFloorBadge(pin.floor, null) : null
         const badge = badgeText
-          ? `<span class="pin-marker__floor${isRangeBadge ? ' pin-marker__floor--range' : ''}">${escapeHtml(badgeText)}</span>`
+          ? `<span class="pin-marker__floor">${escapeHtml(badgeText)}</span>`
           : ''
         const inner =
           isRoom && pin.room_code

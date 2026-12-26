@@ -35,6 +35,7 @@ import { groupNotifications, notificationLook } from './notificationMeta'
 import { PushCard } from './PushCard'
 import { NotificationPreferences } from './NotificationPreferences'
 import { Button } from '@/shared/ui/Button'
+import { PlaceVerifiedNotice, type VerifiedNoticeData } from '@/features/pins/PlaceReviewDialogs'
 import './inbox.css'
 
 type PersonalCategory = Exclude<NotificationCategory, 'moderation'>
@@ -149,6 +150,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
   const [filter, setFilter] = useState<Filter>('all')
   const [settings, setSettings] = useState(false)
   const [clearing, setClearing] = useState(false)
+  const [verifiedNotice, setVerifiedNotice] = useState<VerifiedNoticeData | null>(null)
   const now = useNowTick()
   const personal = useMemo(
     () => notifications.filter((n) => n.audience === 'personal'),
@@ -187,6 +189,22 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
 
   function open(item: AppNotification) {
     if (!item.read_at) setRead.mutate({ id: item.id, read: true }, { onError: failed })
+    if (item.type === 'pin_verified') {
+      const payload = item.payload ?? {}
+      const titleFromPayload = typeof payload.pinTitle === 'string' ? payload.pinTitle : null
+      const titleMatch = item.body.match(/“([^”]+)”/)
+      setVerifiedNotice({
+        title: titleFromPayload || titleMatch?.[1] || item.title,
+        verifier:
+          typeof payload.verifier === 'string' && payload.verifier
+            ? payload.verifier
+            : 'Administración UDP',
+        karma: typeof payload.karma === 'number' ? payload.karma : 25,
+        note: typeof payload.note === 'string' && payload.note ? payload.note : null,
+        url: item.url && item.url !== '/' ? item.url : '/mapa',
+      })
+      return
+    }
     if (item.url && item.url !== '/') {
       navigate(item.url)
       onNavigate()
@@ -376,6 +394,15 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
         confirmText={t('notifications.clearAllConfirm')}
         cancelText={t('common.cancel', 'Cancelar')}
         onConfirm={() => deleteAll.mutate(undefined, { onError: failed })}
+      />
+      <PlaceVerifiedNotice
+        data={verifiedNotice}
+        onClose={() => setVerifiedNotice(null)}
+        onViewOnMap={(url) => {
+          setVerifiedNotice(null)
+          navigate(url)
+          onNavigate()
+        }}
       />
     </div>
   )

@@ -594,15 +594,13 @@ export function MapView({
           el.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${shortRoomCode(pin.room_code)}</span>`
         } else {
           el.innerHTML = markerSvgContent(pin)
-          // Insignia de planta (o rango multipiso, ej. S2-1): sin ella, pines
-          // en la misma vertical son indistinguibles al mirar todas las plantas.
-          const badgeText = pinFloorBadge(pin.floor, pin.floor_to)
+          // Insignia de planta para pines de un solo piso (los multipiso
+          // muestran su rango dentro de la ficha para no tapar el icono en el mapa).
+          const isRange = pin.floor_to != null && pin.floor_to !== pin.floor
+          const badgeText = isRange ? null : pinFloorBadge(pin.floor, null)
           if (badgeText) {
             const badge = document.createElement('span')
-            const isRange = pin.floor_to != null && pin.floor_to !== pin.floor
-            badge.className = isRange
-              ? 'pin-marker__floor pin-marker__floor--range'
-              : 'pin-marker__floor'
+            badge.className = 'pin-marker__floor'
             badge.textContent = badgeText
             el.appendChild(badge)
           }

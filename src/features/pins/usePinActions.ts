@@ -4,7 +4,15 @@ import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { useAuthStore } from '@/features/auth/authStore'
-import { deletePin, extendPinTTL, toggleFavorite, unverifyPin, verifyPin, votePin } from './api'
+import {
+  deletePin,
+  extendPinTTL,
+  rejectPlaceSuggestion,
+  toggleFavorite,
+  unverifyPin,
+  verifyPin,
+  votePin,
+} from './api'
 
 /**
  * Las RPC de moderación devuelven mensajes pensados para leerse ("Este pin ya
@@ -71,19 +79,46 @@ export function usePinActions() {
   })
 
   const promote = useMutation({
-    mutationFn: ({ pinId, verifierName }: { pinId: string; verifierName?: string }) =>
-      verifyPin(pinId, verifierName),
+    mutationFn: ({
+      pinId,
+      verifierName,
+      note,
+    }: {
+      pinId: string
+      verifierName?: string
+      note?: string
+    }) => verifyPin(pinId, verifierName, note),
     onSuccess: () => showToast(t('pin.verifiedSuccess', '¡Pin verificado y fijado!')),
-    onSettled: () => void invalidatePins(),
+    onSettled: () => {
+      void invalidatePins()
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
     onError: (err) => showToast(messageOf(err, t('common.error'))),
   })
 
   const unverify = useMutation({
-    mutationFn: ({ pinId, hours }: { pinId: string; hours?: number }) =>
-      unverifyPin(pinId, hours ?? 24),
+    mutationFn: ({ pinId, hours, reason }: { pinId: string; hours?: number; reason?: string }) =>
+      unverifyPin(pinId, hours ?? 24, reason),
     onSuccess: () =>
       showToast(t('pin.unverified', 'Verificación retirada; el pin vuelve a tener plazo')),
-    onSettled: () => void invalidatePins(),
+    onSettled: () => {
+      void invalidatePins()
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+    onError: (err) => showToast(messageOf(err, t('common.error'))),
+  })
+
+  const rejectSuggestion = useMutation({
+    mutationFn: ({ pinId, reason }: { pinId: string; reason?: string }) =>
+      rejectPlaceSuggestion(pinId, reason),
+    onSuccess: () => {
+      selectPin(null)
+      showToast(t('pin.suggestionRejected', 'Sugerencia rechazada y autor notificado.'))
+    },
+    onSettled: () => {
+      void invalidatePins()
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
     onError: (err) => showToast(messageOf(err, t('common.error'))),
   })
 
@@ -104,5 +139,5 @@ export function usePinActions() {
     onError: () => showToast(t('common.error')),
   })
 
-  return { vote, remove, promote, unverify, extendTTL, favorite }
+  return { vote, remove, promote, unverify, rejectSuggestion, extendTTL, favorite }
 }

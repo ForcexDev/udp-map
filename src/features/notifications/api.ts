@@ -5,6 +5,7 @@ import type { AppNotification, NotificationCategory, Pin, Role } from '@/shared/
 const demoRead = new Set<string>()
 const deletedDemoIds = new Set<string>()
 const demoEdits = new Map<string, AppNotification>()
+const demoPersonal = new Map<string, AppNotification>()
 
 export function recordDemoPlaceEdit(before: Pin, pin: Pin) {
   const fields = [
@@ -27,6 +28,109 @@ export function recordDemoPlaceEdit(before: Pin, pin: Pin) {
     body: 'El autor actualizó ' + fields.join(', ') + '.',
     url: '/mapa?pin=' + pin.id,
     payload: { kind: 'verified_place_edit', pinId: pin.id, fields },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
+export function recordDemoPlaceSuggestion(pin: Pin) {
+  const id = 'place_suggestion:' + pin.id
+  demoRead.delete(id)
+  demoEdits.set(id, {
+    id,
+    user_id: 'demo-admin',
+    actor_id: pin.creator_id,
+    type: 'moderation_update',
+    category: 'moderation',
+    audience: 'admin',
+    title: 'Nueva sugerencia · ' + pin.title,
+    body: `${pin.creator_name || 'Estudiante UDP'} sugirió este lugar. Revísalo en el mapa.`,
+    url: '/mapa?pin=' + pin.id,
+    payload: {
+      kind: 'place_suggestion',
+      pinId: pin.id,
+      categoryId: pin.category_id,
+      pinTitle: pin.title,
+    },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
+export function recordDemoPinVerified(pin: Pin, note?: string | null, selfVerify = false) {
+  demoRead.add('place_suggestion:' + pin.id)
+  if (!pin.creator_id) return
+  const cleanNote = note?.trim() || null
+  const id = 'pin_verified:' + pin.id
+  demoRead.delete(id)
+  const baseBody = `“${pin.title}” ya es permanente en el mapa${
+    selfVerify ? '.' : '. Ganaste +25 de karma. ¡Gracias por aportar!'
+  }`
+  demoPersonal.set(id, {
+    id,
+    user_id: pin.creator_id,
+    actor_id: null,
+    type: 'pin_verified',
+    category: 'pins',
+    audience: 'personal',
+    title: '¡Tu lugar fue verificado!',
+    body: cleanNote ? `${baseBody} · ${cleanNote}` : baseBody,
+    url: '/mapa?pin=' + pin.id,
+    payload: {
+      kind: 'pin_verified',
+      pinId: pin.id,
+      pinTitle: pin.title,
+      verifier: pin.verifier_entity_name ?? 'Administración UDP',
+      karma: selfVerify ? 0 : 25,
+      note: cleanNote,
+    },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
+export function recordDemoPinUnverified(pin: Pin, reason?: string | null) {
+  const cleanReason = reason?.trim()
+  if (!pin.creator_id || !cleanReason) return
+  const id = `pin_unverified:${pin.id}:${Date.now()}`
+  demoPersonal.set(id, {
+    id,
+    user_id: pin.creator_id,
+    actor_id: null,
+    type: 'moderation_update',
+    category: 'pins',
+    audience: 'personal',
+    title: 'Se retiró la verificación de tu lugar',
+    body: `“${pin.title}” volvió a tener plazo: ${cleanReason}`,
+    url: '/mapa?pin=' + pin.id,
+    payload: { kind: 'pin_unverified', pinId: pin.id, pinTitle: pin.title, reason: cleanReason },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
+export function recordDemoPlaceRejected(pin: Pin, reason?: string | null) {
+  demoRead.add('place_suggestion:' + pin.id)
+  if (!pin.creator_id) return
+  const cleanReason = reason?.trim() || null
+  const id = 'place_rejected:' + pin.id
+  demoPersonal.set(id, {
+    id,
+    user_id: pin.creator_id,
+    actor_id: null,
+    type: 'moderation_update',
+    category: 'pins',
+    audience: 'personal',
+    title: 'Sobre tu sugerencia de lugar',
+    body: cleanReason
+      ? `“${pin.title}” no pudo sumarse al mapa: ${cleanReason}`
+      : `“${pin.title}” no pudo sumarse al mapa por ahora. ¡Gracias por avisar!`,
+    url: '/mapa',
+    payload: { kind: 'place_rejected', pinTitle: pin.title, reason: cleanReason },
     dedupe_key: id,
     read_at: null,
     created_at: new Date().toISOString(),
@@ -124,6 +228,13 @@ function demoSeed(userId: string, role: Role): AppNotification[] {
         read_at: demoRead.has(edit.id) ? edit.created_at : null,
       })
     }
+  for (const note of demoPersonal.values()) {
+    if (note.user_id !== userId) continue
+    personal.unshift({
+      ...note,
+      read_at: demoRead.has(note.id) ? note.created_at : null,
+    })
+  }
   return personal
 }
 

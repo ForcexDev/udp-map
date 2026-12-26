@@ -144,8 +144,12 @@ pueden crear `type = 'place'` únicamente en `sala`, `biblioteca`, `computacion`
 `bano`, `ascensor`, `escalera` o `rampa` (con `is_permanent = false` y plazo fijo de
 720 h pendiente de verificación; `bano` se añadió en
 `20261225000100_allow_student_bano_place` y `biblioteca` en
-`20261225000300_add_biblioteca_category`); `entrada` y la permanencia directa quedan
-para moderadores y administradores. `entrada` solo se admite como lugar
+`20261225000300_add_biblioteca_category`). Desde `20261225000400_place_suggestion_flow`,
+un `place` creado por moderador/admin solo nace permanente si marca
+`p_is_official = true` (o si es `entrada`, que siempre se fuerza oficial y
+permanente); sin `p_is_official` nace también pendiente de revisión por 720 h y
+recorre el flujo completo de sugerencia (disparando `on_place_suggestion_notification`
+para administración con enlace `/mapa?pin=<id>`). `entrada` solo se admite como lugar
 permanente, nunca como reporte o evento nuevo. No se reclasifican filas históricas.
 La creación requiere la RPC. Los permisos directos de `pins` son SELECT para
 anon y SELECT, UPDATE y DELETE para authenticated, sujetos a RLS. Un evento sin `ends_at` usa el respaldo de
@@ -166,12 +170,18 @@ migración `20261105000100_pin_location_definer` fijan esa misma propiedad;
 esta última debe aplicarse y comprobarse en otros entornos. El control de quién
 puede mover sigue en `authorize_pin_move`, que se ejecuta antes.
 
-`extend_pin_ttl` y `unverify_pin` comprueban rol y estado y explican los rechazos.
-`verify_and_make_permanent` acepta reportes y lugares sugeridos pendientes
-(`is_permanent = false`), los hace permanentes, registra verificador y premia
-con 25 de karma. La insignia de creador verificado requiere al menos dos pines
-verificados; no se concede por cada primera verificación. Desverificar resta
-el premio y devuelve un plazo. Las insignias no se retiran. Se guarda la
+`extend_pin_ttl`, `unverify_pin` y `reject_place_suggestion` comprueban rol y
+estado y explican los rechazos. `verify_and_make_permanent` acepta reportes y
+lugares sugeridos pendientes (`is_permanent = false`), conserva la autoría
+original, los hace permanentes, registra verificador, admite nota amable
+opcional (`p_note`), marca leída la alerta `place_suggestion:<id>` y premia con
+25 de karma cuando verifica a otra persona (auto-verificarse al probar el flujo
+envía igual el aviso `pin_verified` sin sumar karma ni insignia). La insignia de
+creador verificado requiere al menos dos pines verificados; no se concede por
+cada primera verificación. Desverificar resta el premio (si no fue
+auto-verificación), devuelve un plazo y notifica al autor si se indica `p_reason`.
+`reject_place_suggestion` notifica al autor con motivo opcional y elimina una
+sugerencia pendiente de lugar. Las insignias no se retiran. Se guarda la
 procedencia en `pins.verified_from` para recuperar lugar o reporte al desverificar.
 En verificaciones anteriores, sin procedencia, se recupera reporte. La RPC
 rechaza pines vencidos o sin plazo y deriva la entidad verificadora del rol.

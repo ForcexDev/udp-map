@@ -1209,13 +1209,15 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  v_role          text;
-  v_created_today integer;
-  v_day_start     timestamptz;
-  v_ttl_hours     integer;
-  v_is_permanent  boolean;
-  v_expires_at    timestamptz;
-  v_pin           public.pins;
+  v_role            text;
+  v_created_today   integer;
+  v_day_start       timestamptz;
+  v_ttl_hours       integer;
+  v_is_official     boolean;
+  v_official_entity text;
+  v_is_permanent    boolean;
+  v_expires_at      timestamptz;
+  v_pin             public.pins;
 begin
   if auth.uid() is null then
     raise exception 'Debes iniciar sesión para crear un pin';
@@ -1271,14 +1273,27 @@ begin
     raise exception 'Coordenadas del pin inválidas';
   end if;
 
-  -- El plazo no se acepta del cliente: se deduce del rol, tipo y categoría.
-  v_is_permanent := (p_type = 'place' and v_role in ('moderator', 'admin'));
+  -- El plazo no se acepta del cliente: se deduce del rol, tipo y si es oficial.
+  -- Un lugar es permanente directo solo si lo firma el equipo como oficial (o
+  -- si es `entrada`); si admin/mod apaga «Publicar como Oficial», nace pendiente
+  -- por 30 días igual que una sugerencia de estudiante.
+  v_is_official := (
+    v_role in ('moderator', 'admin')
+    and (coalesce(p_is_official, false) or p_category_id = 'entrada')
+  );
+  v_official_entity := case
+    when v_is_official then coalesce(
+      nullif(trim(p_official_entity_name), ''),
+      case v_role when 'admin' then 'Administración UDP' else 'Equipo UDP' end
+    )
+    else null
+  end;
+  v_is_permanent := (p_type = 'place' and v_is_official);
 
   if v_is_permanent then
     v_expires_at := null;
   elsif p_type = 'place' then
-    -- Sugerencia de lugar de estudiante: visible desde el inicio con 30 días
-    -- pendiente de verificación humana.
+    -- Sugerencia de lugar pendiente de verificación humana (30 días).
     v_expires_at := now() + interval '720 hours';
   elsif p_type = 'event' then
     v_expires_at := coalesce(p_ends_at, now() + interval '24 hours');
@@ -1307,8 +1322,8 @@ begin
     v_expires_at,
     p_starts_at,
     p_ends_at,
-    coalesce(p_is_official, false),
-    case when coalesce(p_is_official, false) then p_official_entity_name else null end,
+    v_is_official,
+    v_official_entity,
     p_floor,
     p_floor_to,
     p_building_id,
@@ -1364,8 +1379,9 @@ $fn$;
 -- Verificar = graduar un reporte o un lugar sugerido pendiente a permanente.
 -- Premia al autor con 25 de karma y, al segundo pin verificado, con la insignia de Cartógrafo.
 create or replace function public.verify_and_make_permanent(
-  p_pin uuid,
-  p_verifier_name text default 'Equipo UDP'
+  p_pin           uuid,
+  p_verifier_name text default 'Equipo UDP',
+  p_note          text default null
 )
 returns void
 language plpgsql
@@ -1375,6 +1391,7 @@ as $fn$
 declare
   v_pin            public.pins;
   v_verified_count integer;
+  v_self_verify    boolean;
 begin
   if public.user_role() not in ('moderator', 'admin') then
     raise exception 'Solo moderadores y administradores pueden verificar pines.';
@@ -1400,6 +1417,11 @@ begin
     raise exception 'Solo se pueden verificar reportes o lugares pendientes.';
   end if;
 
+  v_self_verify := (v_pin.creator_id is not null and v_pin.creator_id = auth.uid());
+
+  perform set_config('udpmap.verify_note', coalesce(nullif(trim(p_note), ''), ''), true);
+  perform set_config('udpmap.self_verify', case when v_self_verify then 'on' else 'off' end, true);
+
   update public.pins
   set is_permanent = true,
       verified_from = v_pin.type,
@@ -1408,7 +1430,12 @@ begin
       verifier_entity_name = case public.user_role() when 'admin' then 'Administración UDP' else 'Equipo UDP' end
   where id = p_pin;
 
-  if v_pin.creator_id is not null then
+  update public.notifications
+  set read_at = now()
+  where dedupe_key = 'place_suggestion:' || p_pin::text
+    and read_at is null;
+
+  if v_pin.creator_id is not null and not v_self_verify then
     perform public.adjust_karma(v_pin.creator_id, 25);
 
     select count(*) into v_verified_count
@@ -1429,14 +1456,19 @@ $fn$;
 -- el aporte del estudiante. Devuelve los 25 de karma, pero NO retira la
 -- insignia de Cartógrafo: en este proyecto los badges son permanentes una vez
 -- obtenidos y no se rompe esa regla por un caso raro.
-create or replace function public.unverify_pin(p_pin uuid, p_hours integer default 24)
+create or replace function public.unverify_pin(
+  p_pin    uuid,
+  p_hours  integer default 24,
+  p_reason text    default null
+)
 returns void
 language plpgsql
 security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  v_pin public.pins;
+  v_pin    public.pins;
+  v_reason text;
 begin
   if public.user_role() not in ('moderator', 'admin') then
     raise exception 'Solo moderadores y administradores pueden quitar la verificación de un pin.';
@@ -1469,9 +1501,91 @@ begin
       expires_at = now() + make_interval(hours => p_hours)
   where id = p_pin;
 
-  if v_pin.creator_id is not null then
+  if v_pin.creator_id is not null and v_pin.creator_id <> auth.uid() then
     perform public.adjust_karma(v_pin.creator_id, -25);
   end if;
+
+  v_reason := nullif(trim(p_reason), '');
+  if v_pin.creator_id is not null and v_reason is not null then
+    perform public.create_notification(
+      v_pin.creator_id,
+      'moderation_update',
+      'pins',
+      'Se retiró la verificación de tu lugar',
+      '“' || left(v_pin.title, 80) || '” volvió a tener plazo: ' || left(v_reason, 220),
+      '/mapa?pin=' || v_pin.id::text,
+      'pin_unverified:' || v_pin.id::text || ':' || extract(epoch from now())::bigint::text,
+      jsonb_build_object(
+        'kind', 'pin_unverified',
+        'pinId', v_pin.id,
+        'pinTitle', left(v_pin.title, 100),
+        'reason', left(v_reason, 220)
+      ),
+      auth.uid()
+    );
+  end if;
+end;
+$fn$;
+
+create or replace function public.reject_place_suggestion(
+  p_pin    uuid,
+  p_reason text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_pin    public.pins;
+  v_reason text;
+  v_body   text;
+begin
+  if public.user_role() not in ('moderator', 'admin') then
+    raise exception 'Solo moderadores y administradores pueden rechazar sugerencias.';
+  end if;
+
+  select * into v_pin from public.pins where id = p_pin for update;
+  if not found then
+    raise exception 'Pin no encontrado.';
+  end if;
+
+  if v_pin.type <> 'place' or v_pin.is_permanent then
+    raise exception 'Solo se pueden rechazar sugerencias de lugar pendientes.';
+  end if;
+
+  update public.notifications
+  set read_at = now()
+  where dedupe_key = 'place_suggestion:' || p_pin::text
+    and read_at is null;
+
+  v_reason := nullif(trim(p_reason), '');
+  if v_pin.creator_id is not null then
+    v_body := case
+      when v_reason is not null then
+        '“' || left(v_pin.title, 80) || '” no pudo sumarse al mapa: ' || left(v_reason, 220)
+      else
+        '“' || left(v_pin.title, 80) || '” no pudo sumarse al mapa por ahora. ¡Gracias por avisar!'
+    end;
+
+    perform public.create_notification(
+      v_pin.creator_id,
+      'moderation_update',
+      'pins',
+      'Sobre tu sugerencia de lugar',
+      v_body,
+      '/mapa',
+      'place_rejected:' || v_pin.id::text,
+      jsonb_build_object(
+        'kind', 'place_rejected',
+        'pinTitle', left(v_pin.title, 100),
+        'reason', v_reason
+      ),
+      auth.uid()
+    );
+  end if;
+
+  delete from public.pins where id = p_pin;
 end;
 $fn$;
 
@@ -2156,24 +2270,88 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $fn$
+declare
+  v_note text;
+  v_self boolean;
+  v_body text;
 begin
   if new.is_permanent is not distinct from old.is_permanent then return new; end if;
   if not new.is_permanent then return new; end if;
   if new.creator_id is null then return new; end if;
-  -- Verificarse el propio pin no es noticia para uno mismo.
-  if new.creator_id = auth.uid() then return new; end if;
+
+  v_note := nullif(trim(coalesce(current_setting('udpmap.verify_note', true), '')), '');
+  v_self := (current_setting('udpmap.self_verify', true) = 'on')
+            or (new.creator_id = auth.uid());
+
+  v_body := '“' || left(new.title, 80) || '” ya es permanente en el mapa'
+    || case when v_self then '.' else '. Ganaste +25 de karma. ¡Gracias por aportar!' end;
+  if v_note is not null then
+    v_body := v_body || ' · ' || left(v_note, 220);
+  end if;
 
   perform public.create_notification(
     new.creator_id,
     'pin_verified',
     'pins',
-    'Tu publicación fue verificada',
-    '“' || left(new.title, 80) || '” ya es permanente. Ganaste 25 de karma.',
+    '¡Tu lugar fue verificado!',
+    v_body,
     '/mapa?pin=' || new.id::text,
     'pin_verified:' || new.id::text,
-    jsonb_build_object('pinId', new.id),
+    jsonb_build_object(
+      'kind', 'pin_verified',
+      'pinId', new.id,
+      'pinTitle', left(new.title, 100),
+      'verifier', coalesce(new.verifier_entity_name, 'Administración UDP'),
+      'karma', case when v_self then 0 else 25 end,
+      'note', v_note
+    ),
     auth.uid()
   );
+  return new;
+end;
+$fn$;
+
+create or replace function public.notify_admins_about_place_suggestion()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_author text;
+begin
+  if new.type <> 'place' or new.is_permanent then
+    return new;
+  end if;
+
+  if new.creator_id is not null then
+    select nullif(trim(name), '') into v_author
+    from public.profiles
+    where id = new.creator_id;
+  end if;
+
+  insert into public.notifications
+    (user_id, actor_id, type, category, audience, title, body, url, payload, dedupe_key)
+  select
+    p.id,
+    new.creator_id,
+    'moderation_update',
+    'moderation',
+    'admin',
+    'Nueva sugerencia · ' || left(new.title, 80),
+    coalesce(v_author, 'Estudiante UDP') || ' sugirió este lugar. Revísalo en el mapa.',
+    '/mapa?pin=' || new.id::text,
+    jsonb_build_object(
+      'kind', 'place_suggestion',
+      'pinId', new.id,
+      'categoryId', new.category_id,
+      'pinTitle', left(new.title, 100)
+    ),
+    'place_suggestion:' || new.id::text
+  from public.profiles p
+  where p.role = 'admin'
+  on conflict (user_id, dedupe_key) do nothing;
+
   return new;
 end;
 $fn$;
@@ -3883,6 +4061,11 @@ create trigger on_pin_verified_notification
   after update of is_permanent on public.pins
   for each row execute function public.notify_pin_verified();
 
+drop trigger if exists on_place_suggestion_notification on public.pins;
+create trigger on_place_suggestion_notification
+  after insert on public.pins
+  for each row execute function public.notify_admins_about_place_suggestion();
+
 drop trigger if exists on_pin_comment_notification on public.pin_comments;
 create trigger on_pin_comment_notification
   after insert on public.pin_comments
@@ -4483,8 +4666,9 @@ grant execute on function public.create_pin_with_daily_limit(
 grant execute on function public.vote_pin(uuid, smallint)                    to authenticated, service_role;
 grant execute on function public.vote_thread(uuid, integer)                  to authenticated, service_role;
 grant execute on function public.extend_pin_ttl(uuid, integer)               to authenticated, service_role;
-grant execute on function public.verify_and_make_permanent(uuid, text)       to authenticated, service_role;
-grant execute on function public.unverify_pin(uuid, integer)                 to authenticated, service_role;
+grant execute on function public.verify_and_make_permanent(uuid, text, text) to authenticated, service_role;
+grant execute on function public.unverify_pin(uuid, integer, text)           to authenticated, service_role;
+grant execute on function public.reject_place_suggestion(uuid, text)         to authenticated, service_role;
 grant execute on function public.register_push_subscription(text, text, text, text, text) to authenticated, service_role;
 grant execute on function public.create_content_report(text, uuid, text, text)      to authenticated, service_role;
 grant execute on function public.claim_moderation_report(uuid)               to authenticated, service_role;

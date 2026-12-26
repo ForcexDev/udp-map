@@ -43,7 +43,7 @@ describe('PinBadges', () => {
     expect(screen.queryByText('Permanente')).not.toBeInTheDocument()
   })
 
-  it('muestra badge de verificado y sin expiración para un place o pin permanente', () => {
+  it('muestra badge limpio de verificado sin inventar entidad si no hay verificador', () => {
     render(
       <MemoryRouter>
         <PinBadges
@@ -52,7 +52,38 @@ describe('PinBadges', () => {
       </MemoryRouter>,
     )
     expect(screen.getByText('Lugar')).toBeInTheDocument()
-    expect(screen.getByText(/Verificado por/)).toBeInTheDocument()
+    expect(screen.getByText('Verificado')).toBeInTheDocument()
+    expect(screen.queryByText(/Centro de Alumnos/)).not.toBeInTheDocument()
     expect(screen.queryByText(/Expira/)).not.toBeInTheDocument()
+  })
+
+  it('conserva el crédito del autor y muestra Verificado por cuando hay verificador', () => {
+    render(
+      <MemoryRouter>
+        <PinBadges
+          pin={{
+            ...base,
+            type: 'place',
+            creator_name: 'Gabriel González',
+            verifier_entity_name: 'Administración UDP',
+            is_permanent: true,
+            expires_at: null,
+          }}
+        />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Gabriel González')).toBeInTheDocument()
+    expect(screen.getByText(/Verificado por/)).toBeInTheDocument()
+    expect(screen.getByText('Administración UDP')).toBeInTheDocument()
+  })
+
+  it('muestra Pendiente de revisión para un lugar sugerido todavía temporal', () => {
+    render(
+      <MemoryRouter>
+        <PinBadges pin={{ ...base, type: 'place', is_permanent: false }} />
+      </MemoryRouter>,
+    )
+    expect(screen.getByText('Pendiente de revisión')).toBeInTheDocument()
+    expect(screen.getByText(/Expira/)).toBeInTheDocument()
   })
 })

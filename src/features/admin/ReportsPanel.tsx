@@ -3,9 +3,11 @@ import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
   AlertTriangle,
+  BadgeCheck,
   BellRing,
   CheckCheck,
   CheckCircle2,
+  ExternalLink,
   MapPin,
   MessageSquare,
   Trash2,
@@ -14,7 +16,12 @@ import {
 import { useAuthStore } from '@/features/auth/authStore'
 import { useMarkCategoryRead, useNotifications } from '@/features/notifications/useNotifications'
 import { relativeTime } from '@/shared/utils/datetime'
-import type { ContentReport, ModerationStatus } from '@/shared/types/database'
+import { isLivePin } from '@/shared/utils/expiry'
+import type { ContentReport, ModerationStatus, Pin } from '@/shared/types/database'
+import { usePins } from '@/features/pins/usePins'
+import { usePinActions } from '@/features/pins/usePinActions'
+import { ReasonReviewDialog, VerifyPlaceDialog } from '@/features/pins/PlaceReviewDialogs'
+import { pinContext } from './pinContext'
 import {
   useClaimModerationReport,
   useModerationQueue,
@@ -68,7 +75,8 @@ function TeamInbox() {
           return (
             <li key={notification.id} className="flex items-baseline gap-3 px-4 py-2.5">
               <span className="min-w-0 flex-1 truncate text-[13px] font-medium">
-                {notification.payload?.kind === 'verified_place_edit' ? (
+                {notification.payload?.kind === 'verified_place_edit' ||
+                notification.payload?.kind === 'place_suggestion' ? (
                   <Link to={notification.url} className="hover:underline">
                     {notification.title} · {notification.body}
                   </Link>
@@ -84,6 +92,114 @@ function TeamInbox() {
           )
         })}
       </ul>
+    </section>
+  )
+}
+
+function PendingPlaceSuggestions() {
+  const { t } = useTranslation()
+  const role = useAuthStore((state) => state.role)
+  const { pins } = usePins()
+  const { promote, rejectSuggestion } = usePinActions()
+  const [verifying, setVerifying] = useState<Pin | null>(null)
+  const [rejecting, setRejecting] = useState<Pin | null>(null)
+
+  const pending = pins.filter((p) => p.type === 'place' && !p.is_permanent && isLivePin(p))
+  if (pending.length === 0) return null
+
+  const verifierEntity = role === 'admin' ? 'Administración UDP' : 'Equipo UDP'
+
+  return (
+    <section className="mb-7 overflow-hidden rounded-2xl border border-[var(--admin-line)] bg-[var(--admin-card)]">
+      <div className="flex items-center justify-between gap-3 border-b border-[var(--admin-line)] px-4 py-3">
+        <div className="flex items-center gap-2">
+          <MapPin size={15} className="text-[var(--admin-red)]" aria-hidden />
+          <h2 className="text-[13.5px] font-semibold">
+            {t('admin.pendingPlacesTitle', 'Sugerencias de lugares')}
+          </h2>
+        </div>
+        <span className="admin-muted text-xs font-semibold tabular-nums">{pending.length}</span>
+      </div>
+
+      <ul className="m-0 list-none divide-y divide-[var(--admin-line)] p-0">
+        {pending.map((pin) => (
+          <li
+            key={pin.id}
+            className="flex flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between"
+          >
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[14px] font-semibold">{pin.title}</p>
+              <p className="admin-muted mt-0.5 truncate text-xs">
+                {pinContext(pin)} · {pin.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Link
+                to={`/mapa?pin=${pin.id}`}
+                className="admin-pill inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold ui-press"
+              >
+                <ExternalLink size={12} aria-hidden />
+                {t('pin.viewOnMap', 'Ver en el mapa')}
+              </Link>
+              <button
+                type="button"
+                onClick={() => setVerifying(pin)}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full bg-[var(--admin-red)] px-3 text-xs font-semibold text-white ui-press"
+              >
+                <BadgeCheck size={13} aria-hidden />
+                {t('admin.verifyPlace', 'Verificar')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setRejecting(pin)}
+                className="admin-pill inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold ui-press"
+              >
+                <XCircle size={13} aria-hidden />
+                {t('admin.rejectPlace', 'Rechazar')}
+              </button>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <VerifyPlaceDialog
+        open={Boolean(verifying)}
+        pinTitle={verifying?.title ?? ''}
+        authorName={verifying?.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
+        verifierEntity={verifierEntity}
+        pending={promote.isPending}
+        onCancel={() => setVerifying(null)}
+        onConfirm={(note) => {
+          if (!verifying) return
+          promote.mutate(
+            { pinId: verifying.id, verifierName: verifierEntity, note },
+            { onSuccess: () => setVerifying(null) },
+          )
+        }}
+      />
+
+      <ReasonReviewDialog
+        open={Boolean(rejecting)}
+        title={t('pin.rejectDialogTitle', 'Rechazar sugerencia de lugar')}
+        description={t('pin.rejectDialogDesc', {
+          title: rejecting?.title ?? '',
+          defaultValue: 'Se retirará “{{title}}” del mapa y se enviará un aviso amable al autor.',
+        })}
+        confirmLabel={t('pin.rejectSuggestion', 'Rechazar sugerencia')}
+        placeholder={t(
+          'pin.rejectPlaceholder',
+          'Ej. Ya existe un pin para este lugar o falta confirmar el edificio.',
+        )}
+        pending={rejectSuggestion.isPending}
+        onCancel={() => setRejecting(null)}
+        onConfirm={(reason) => {
+          if (!rejecting) return
+          rejectSuggestion.mutate(
+            { pinId: rejecting.id, reason },
+            { onSuccess: () => setRejecting(null) },
+          )
+        }}
+      />
     </section>
   )
 }
@@ -141,6 +257,7 @@ export function ReportsPanel() {
       width="narrow"
     >
       <TeamInbox />
+      <PendingPlaceSuggestions />
 
       <div
         role="group"
