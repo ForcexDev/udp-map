@@ -9,6 +9,8 @@ interface CustomTimePickerProps {
   placeholder?: string
   /** Ofrece "sin hora" — para una hora de término opcional. */
   clearable?: boolean
+  /** Hora de referencia ('HH:mm') para centrar la lista cuando el campo está vacío. */
+  referenceTime?: string
   error?: boolean
   align?: 'left' | 'right'
 }
@@ -22,18 +24,50 @@ function minuteOptions(current: string): string[] {
   return [...MINUTES, current].sort()
 }
 
+/**
+ * Interpreta una hora escrita a mano (`930`, `1115`, `9:30`, `14`, `09.15`) en
+ * formato estricto `HH:mm`. Devuelve `null` si no representa una hora válida.
+ */
+export function parseTypedTime(raw: string): string | null {
+  const clean = raw.trim().replace(/[.,;\s]+/g, ':')
+  if (!clean) return ''
+
+  let h: number
+  let m: number
+
+  if (clean.includes(':')) {
+    const parts = clean.split(':')
+    if (parts.length !== 2) return null
+    if (!/^\d{1,2}$/.test(parts[0]) || !/^\d{1,2}$/.test(parts[1])) return null
+    h = Number(parts[0])
+    m = Number(parts[1])
+  } else if (/^\d{1,2}$/.test(clean)) {
+    h = Number(clean)
+    m = 0
+  } else if (/^\d{3}$/.test(clean)) {
+    h = Number(clean.slice(0, 1))
+    m = Number(clean.slice(1))
+  } else if (/^\d{4}$/.test(clean)) {
+    h = Number(clean.slice(0, 2))
+    m = Number(clean.slice(2))
+  } else {
+    return null
+  }
+
+  if (h < 0 || h > 23 || m < 0 || m > 59) return null
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
+}
+
 const COLUMN = 'flex-1 max-h-[168px] overflow-y-auto hide-scrollbar flex flex-col gap-0.5 pr-0.5'
 const OPTION =
   'h-8 shrink-0 rounded-xl text-xs font-semibold tabular-nums transition-all cursor-pointer'
 
 /**
- * Selector de hora con panel propio, hermano de CustomDateTimePicker.
+ * Selector de hora editable a mano y con panel desplegable propio.
  *
- * Ni `<input type="time">` ni `<select>` sirven aquí: en ambos el desplegable
- * lo dibuja el navegador y no admite CSS, así que aparecía una lista de sistema
- * que no se parecía a nada del resto de UDP Map. La única salida es no usar el
- * desplegable nativo y pintar el panel a mano, que es lo que ya hacía el
- * selector de fecha.
+ * Permite escribir directo (`11:15`, `1115`, `930`) para cargar programas
+ * largos rápido en móvil o escritorio, y conserva el botón de reloj para elegir
+ * con toques sin depender de `<input type="time">` nativo.
  */
 export function CustomTimePicker({
   value,
@@ -41,15 +75,24 @@ export function CustomTimePicker({
   label,
   placeholder = '--:--',
   clearable = false,
+  referenceTime,
   error = false,
   align = 'left',
 }: CustomTimePickerProps) {
   const [isOpen, setIsOpen] = useState(false)
+  const [draft, setDraft] = useState(value)
+  const [isFocused, setIsFocused] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
   const hourRef = useRef<HTMLButtonElement>(null)
   const minuteRef = useRef<HTMLButtonElement>(null)
 
   const [hour = '', minute = ''] = value ? value.split(':') : []
+  const [refHour = '09'] = (referenceTime || '09:00').split(':')
+  const scrollTargetHour = hour || refHour
+
+  useEffect(() => {
+    if (!isFocused) setDraft(value)
+  }, [value, isFocused])
 
   useEffect(() => {
     if (!isOpen) return
@@ -71,45 +114,133 @@ export function CustomTimePicker({
     }
   }, [isOpen])
 
-  // Abrir en 22:00 y ver la lista desde las 00 obliga a buscar a mano.
+  // Al abrir el panel, centra la lista en la hora actual o de referencia en vez
+  // de obligar a scrollear desde las 00:00.
   useEffect(() => {
     if (!isOpen) return
     hourRef.current?.scrollIntoView({ block: 'center' })
     minuteRef.current?.scrollIntoView({ block: 'center' })
   }, [isOpen])
 
-  const pickHour = (h: string) => onChange(`${h}:${minute || '00'}`)
-  const pickMinute = (m: string) => onChange(`${hour || '00'}:${m}`)
+  const commitDraft = (raw: string) => {
+    const trimmed = raw.trim()
+    if (!trimmed) {
+      if (clearable) {
+        onChange('')
+        setDraft('')
+      } else {
+        setDraft(value)
+      }
+      return
+    }
+    const parsed = parseTypedTime(trimmed)
+    if (parsed !== null) {
+      onChange(parsed)
+      setDraft(parsed)
+    } else {
+      setDraft(value)
+    }
+  }
+
+  const handleInputChange = (raw: string) => {
+    // Solo dígitos y separadores de hora; evita caracteres sueltos accidentales.
+    const sanitized = raw.replace(/[^\d:.,]/g, '').slice(0, 5)
+    setDraft(sanitized)
+    if (!sanitized) {
+      if (clearable) onChange('')
+      return
+    }
+    // Actualiza en vivo cuando ya tiene 4 dígitos (`1130`) o `HH:mm` completo (`11:30`).
+    if (/^\d{2}:\d{2}$/.test(sanitized)) {
+      const parsed = parseTypedTime(sanitized)
+      if (parsed) onChange(parsed)
+    } else if (/^\d{4}$/.test(sanitized)) {
+      const parsed = parseTypedTime(sanitized)
+      if (parsed) {
+        onChange(parsed)
+        setDraft(parsed)
+      }
+    }
+  }
+
+  const pickHour = (h: string) => {
+    const next = `${h}:${minute || '00'}`
+    onChange(next)
+    setDraft(next)
+  }
+  const pickMinute = (m: string) => {
+    const next = `${hour || refHour}:${m}`
+    onChange(next)
+    setDraft(next)
+  }
 
   return (
     <div ref={containerRef} className="relative">
-      <button
-        type="button"
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-label={label}
-        aria-expanded={isOpen}
-        className={`flex w-full cursor-pointer items-center gap-2 rounded-2xl border px-3 py-2.5 text-sm font-semibold shadow-xs transition-all ${
+      <div
+        className={`flex w-full items-center gap-1.5 rounded-2xl border px-3 py-2 text-sm font-semibold shadow-xs transition-all ${
           error
             ? 'border-rose-500 bg-rose-50/50 text-rose-900 dark:bg-rose-950/30 dark:text-rose-200'
-            : isOpen
+            : isOpen || isFocused
               ? 'border-brand bg-card ring-4 ring-[#C22B38]/10'
               : 'border-[#E6E0D5] bg-card hover:bg-[#FAF8F5] dark:border-white/[0.07] dark:hover:bg-[#252A37]'
         }`}
       >
-        <Clock
-          size={14}
-          className={
-            value ? 'shrink-0 text-brand' : 'shrink-0 text-stone-400'
-          }
-        />
-        <span
-          className={`tabular-nums ${
-            value ? 'font-bold text-stone-900 dark:text-stone-100' : 'text-stone-400'
-          }`}
+        <button
+          type="button"
+          onClick={() => setIsOpen((prev) => !prev)}
+          aria-label={label}
+          aria-expanded={isOpen}
+          className="grid h-6 w-6 shrink-0 cursor-pointer place-items-center rounded-lg text-stone-400 transition-colors hover:bg-subtle"
         >
-          {value || placeholder}
-        </span>
-      </button>
+          <Clock size={14} className={value ? 'text-brand' : 'text-stone-400'} />
+        </button>
+
+        <input
+          type="text"
+          inputMode="numeric"
+          autoComplete="off"
+          aria-label={label}
+          placeholder={placeholder}
+          value={draft}
+          onFocus={(e) => {
+            setIsFocused(true)
+            e.currentTarget.select()
+          }}
+          onBlur={() => {
+            setIsFocused(false)
+            commitDraft(draft)
+          }}
+          onChange={(e) => handleInputChange(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault()
+              commitDraft(draft)
+              setIsOpen(false)
+              e.currentTarget.blur()
+            } else if (e.key === 'Escape') {
+              setDraft(value)
+              setIsOpen(false)
+              e.currentTarget.blur()
+            }
+          }}
+          className="w-full min-w-0 bg-transparent py-0.5 text-sm font-bold tabular-nums text-stone-900 outline-none placeholder:font-semibold placeholder:text-stone-400 dark:text-stone-100 dark:placeholder:text-stone-500"
+        />
+
+        {clearable && draft && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => {
+              onChange('')
+              setDraft('')
+            }}
+            aria-label="Sin hora"
+            className="grid h-5 w-5 shrink-0 cursor-pointer place-items-center rounded-full text-stone-400 hover:bg-subtle hover:text-stone-700 dark:hover:text-stone-200"
+          >
+            <X size={12} />
+          </button>
+        )}
+      </div>
 
       {isOpen && (
         <div
@@ -127,7 +258,7 @@ export function CustomTimePicker({
                 return (
                   <button
                     key={h}
-                    ref={selected ? hourRef : undefined}
+                    ref={h === scrollTargetHour ? hourRef : undefined}
                     type="button"
                     onClick={() => pickHour(h)}
                     className={`${OPTION} ${
@@ -170,9 +301,10 @@ export function CustomTimePicker({
                 type="button"
                 onClick={() => {
                   onChange('')
+                  setDraft('')
                   setIsOpen(false)
                 }}
-                className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-subtle py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-white/[0.12]"
+                className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-subtle py-1.5 text-xs font-semibold text-stone-600 transition-colors hover:bg-stone-200 dark:text-stone-300 dark:hover:bg-white/[0.12]"
               >
                 <X size={12} /> Sin hora
               </button>
@@ -180,7 +312,7 @@ export function CustomTimePicker({
             <button
               type="button"
               onClick={() => setIsOpen(false)}
-              className="flex flex-1 items-center justify-center gap-1 rounded-xl bg-brand py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#A82430] dark:hover:bg-[#C22B38] shadow-xs"
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1 rounded-xl bg-brand py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#A82430] dark:hover:bg-[#C22B38] shadow-xs"
             >
               <Check size={12} /> Listo
             </button>

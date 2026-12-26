@@ -28,7 +28,18 @@ export function EventScheduleEditor({
 
   const days = useMemo(() => daysBetween(eventStartsAt, eventEndsAt), [eventStartsAt, eventEndsAt])
   const defaultDay = days[0] ?? ''
+  const defaultStartTime = eventStartsAt.includes('T')
+    ? eventStartsAt.split('T')[1].slice(0, 5)
+    : ''
   const isMultiDay = days.length > 1
+
+  const addBlock = () => {
+    const last = rows[rows.length - 1]
+    const nextDay = last?.day || defaultDay
+    // Encadena la hora de término del bloque anterior como inicio del nuevo.
+    const nextStart = last ? last.end || last.start : defaultStartTime
+    onChange([...rows, emptyRow(nextDay, nextStart)])
+  }
 
   const update = (key: string, patch: Partial<ScheduleRow>) => {
     onChange(rows.map((r) => (r.key === key ? { ...r, ...patch } : r)))
@@ -93,12 +104,14 @@ export function EventScheduleEditor({
                       value={row.start}
                       onChange={(start) => update(row.key, { start })}
                       label={t('pin.scheduleStart', 'Hora de inicio')}
+                      referenceTime={defaultStartTime || '09:00'}
                     />
                     <CustomTimePicker
                       value={row.end}
                       onChange={(end) => update(row.key, { end })}
                       label={t('pin.scheduleEnd', 'Hora de término (opcional)')}
                       placeholder={t('pin.scheduleNoEnd', 'Sin fin')}
+                      referenceTime={row.start || defaultStartTime || '09:00'}
                       align="right"
                       clearable
                     />
@@ -150,8 +163,8 @@ export function EventScheduleEditor({
           {rows.length < MAX_SCHEDULE_ITEMS && (
             <button
               type="button"
-              onClick={() => onChange([...rows, emptyRow(defaultDay)])}
-              className="ui-press flex w-full items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-200 py-3 text-xs font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700 dark:text-neutral-400"
+              onClick={addBlock}
+              className="ui-press flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl border border-dashed border-neutral-200 py-3 text-xs font-bold text-neutral-500 transition-colors hover:border-[#D41F2D] hover:text-[#D41F2D] dark:border-neutral-700 dark:text-neutral-400"
             >
               {rows.length === 0 ? <CalendarClock size={15} /> : <Plus size={15} />}
               {rows.length === 0
