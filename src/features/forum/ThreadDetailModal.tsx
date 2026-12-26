@@ -4,7 +4,6 @@ import { useTranslation } from 'react-i18next'
 import {
   BadgeCheck,
   Flag,
-  MessageSquareOff,
   Pin as PinIcon,
   Send,
   ThumbsDown,
@@ -12,6 +11,8 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Dialog } from '@/shared/ui/Dialog'
+import '@/features/map/walkthrough.css'
+import { SadDogArt } from '@/features/map/WelcomeArt'
 import { PublicProfileModal } from '@/features/profile/PublicProfileModal'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useUIStore } from '@/shared/stores/uiStore'
@@ -182,13 +183,10 @@ export function ThreadDetailModal({ threadId, onClose }: ThreadDetailModalProps)
           {t('common.loading')}
         </div>
       ) : !thread ? (
-        <div className="flex flex-col items-center gap-3 px-6 py-16 text-center">
-          <MessageSquareOff
-            size={34}
-            strokeWidth={1.4}
-            aria-hidden="true"
-            className="forum-quiet opacity-55"
-          />
+        <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+          <div className="about-sheet mx-auto w-full max-w-[190px] !bg-transparent">
+            <SadDogArt />
+          </div>
           <div className="space-y-1">
             <p className="m-0 text-[16px] font-semibold text-[var(--forum-ink)]">
               {t('forum.threadUnavailableTitle', 'Hilo no disponible')}
