@@ -6,6 +6,7 @@ import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { useAuthStore } from '@/features/auth/authStore'
 import {
   deletePin,
+  deletePinWithReason,
   extendPinTTL,
   rejectPlaceSuggestion,
   toggleFavorite,
@@ -78,6 +79,20 @@ export function usePinActions() {
     onError: () => showToast(t('common.error')),
   })
 
+  const removeWithReason = useMutation({
+    mutationFn: ({ pin, reason }: { pin: Pin; reason?: string }) =>
+      deletePinWithReason(pin, reason),
+    onSuccess: () => {
+      selectPin(null)
+      showToast(t('pin.deletedWithNotice', 'Pin eliminado y autor notificado.'))
+    },
+    onSettled: () => {
+      void invalidatePins()
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+    onError: (err) => showToast(messageOf(err, t('common.error'))),
+  })
+
   const promote = useMutation({
     mutationFn: ({
       pinId,
@@ -139,5 +154,14 @@ export function usePinActions() {
     onError: () => showToast(t('common.error')),
   })
 
-  return { vote, remove, promote, unverify, rejectSuggestion, extendTTL, favorite }
+  return {
+    vote,
+    remove,
+    removeWithReason,
+    promote,
+    unverify,
+    rejectSuggestion,
+    extendTTL,
+    favorite,
+  }
 }

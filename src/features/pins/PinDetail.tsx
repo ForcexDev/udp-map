@@ -92,9 +92,11 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
   const setRouteTarget = useUIStore((s) => s.setRouteTarget)
   const startMovingPin = useUIStore((s) => s.startMovingPin)
   const openCreateModal = useUIStore((s) => s.openCreateModal)
-  const { vote, remove, promote, unverify, rejectSuggestion, extendTTL, favorite } = usePinActions()
+  const { vote, remove, removeWithReason, promote, unverify, rejectSuggestion, extendTTL, favorite } =
+    usePinActions()
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showModDeleteDialog, setShowModDeleteDialog] = useState(false)
   const [showVerifyDialog, setShowVerifyDialog] = useState(false)
   const [showUnverifyDialog, setShowUnverifyDialog] = useState(false)
   const [showRejectDialog, setShowRejectDialog] = useState(false)
@@ -161,7 +163,13 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
   }
 
   const onDelete = () => {
-    setShowDeleteConfirm(true)
+    // Al borrar el pin de otra persona como moderador/admin pedimos motivo
+    // opcional para que el autor reciba un aviso amable con el perrito apenado.
+    if (!isOwner && can(role, 'pin.moderate') && pin.creator_id) {
+      setShowModDeleteDialog(true)
+    } else {
+      setShowDeleteConfirm(true)
+    }
   }
 
   const devUnlockMap = useUIStore((s) => s.devUnlockMap)
@@ -466,6 +474,29 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
         )}
         confirmText={t('common.delete', 'Eliminar')}
         onConfirm={() => remove.mutate(pin)}
+      />
+
+      <ReasonReviewDialog
+        open={showModDeleteDialog}
+        title={t('pin.confirmDeleteTitle', '¿Eliminar este pin?')}
+        description={t('pin.modDeleteDialogDesc', {
+          title: pin.title,
+          defaultValue:
+            'Se retirará “{{title}}” del mapa con sus fotos y comentarios, y se avisará al autor.',
+        })}
+        confirmLabel={t('pin.delete', 'Eliminar pin')}
+        placeholder={t(
+          'pin.modDeletePlaceholder',
+          'Ej. Duplicado, fuera del campus o información desactualizada.',
+        )}
+        pending={removeWithReason.isPending}
+        onCancel={() => setShowModDeleteDialog(false)}
+        onConfirm={(reason) => {
+          removeWithReason.mutate(
+            { pin, reason },
+            { onSuccess: () => setShowModDeleteDialog(false) },
+          )
+        }}
       />
 
       <ReportContentDialog target={reportTarget} onClose={() => setReportTarget(null)} />

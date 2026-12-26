@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import * as RadixDialog from '@radix-ui/react-dialog'
-import { AlertTriangle, BadgeCheck, Clock, MapPin, Sparkles, X } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, BadgeX, Clock, MapPin, MapPinOff, Sparkles, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import '@/features/map/walkthrough.css'
-import { AboutDogArt } from '@/features/map/WelcomeArt'
+import { AboutDogArt, SadDogArt } from '@/features/map/WelcomeArt'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Avisos editoriales del flujo de sugerencias de Lugar.
@@ -395,6 +395,197 @@ export function ReasonReviewDialog({
             </button>
             <button type="button" onClick={handleClose} className="login-btn-secondary ui-press">
               {t('common.cancel', 'Cancelar')}
+            </button>
+          </div>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  )
+}
+
+export type ModerationNoticeKind = 'place_rejected' | 'pin_unverified' | 'pin_deleted'
+
+export interface ModerationNoticeData {
+  kind: ModerationNoticeKind
+  title: string
+  reason: string | null
+  url: string | null
+}
+
+interface PlaceModerationNoticeProps {
+  data: ModerationNoticeData | null
+  onClose: () => void
+  onViewOnMap: (url: string) => void
+}
+
+/**
+ * Tarjeta editorial con el perrito apenado para los tres avisos negativos
+ * sobre un pin del usuario: sugerencia rechazada, verificación retirada o pin
+ * eliminado por el equipo.
+ */
+export function PlaceModerationNotice({
+  data,
+  onClose,
+  onViewOnMap,
+}: PlaceModerationNoticeProps) {
+  const { t } = useTranslation()
+
+  const badge =
+    data?.kind === 'pin_unverified'
+      ? t('pin.unverifiedBadge', 'Verificación retirada')
+      : data?.kind === 'pin_deleted'
+        ? t('pin.deletedBadge', 'Pin retirado')
+        : t('pin.rejectedBadge', 'Sugerencia revisada')
+
+  const title =
+    data?.kind === 'pin_unverified'
+      ? t('pin.unverifiedNoticeTitle', 'Se retiró la verificación')
+      : data?.kind === 'pin_deleted'
+        ? t('pin.deletedNoticeTitle', 'Tu pin fue retirado')
+        : t('pin.rejectedNoticeTitle', 'Sobre tu sugerencia')
+
+  const body =
+    data?.kind === 'pin_unverified'
+      ? t('pin.unverifiedNoticeBody', {
+          title: data.title,
+          defaultValue:
+            '“{{title}}” dejó de ser permanente y volvió a tener plazo temporal en el mapa.',
+        })
+      : data?.kind === 'pin_deleted'
+        ? t('pin.deletedNoticeBody', {
+            title: data.title,
+            defaultValue: 'El equipo retiró “{{title}}” del mapa.',
+          })
+        : t('pin.rejectedNoticeBody', {
+            title: data?.title ?? '',
+            defaultValue:
+              '“{{title}}” no pudo quedar en el mapa por ahora. ¡Igual gracias por avisar y ayudar a mejorar UDP Map!',
+          })
+
+  const BadgeIcon = data?.kind === 'pin_deleted' ? MapPinOff : BadgeX
+
+  return (
+    <RadixDialog.Root open={Boolean(data)} onOpenChange={(open) => !open && onClose()}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-[4500] bg-black/50 backdrop-blur-xs" />
+        <RadixDialog.Content className="about-sheet fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-[28px] border px-7 pb-7 pt-5 premium-shadow animate-scale-in focus:outline-none">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100/90 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-950/50 dark:text-amber-200">
+              <BadgeIcon size={13} strokeWidth={2.2} aria-hidden />
+              {badge}
+            </span>
+            <RadixDialog.Close asChild>
+              <button
+                type="button"
+                aria-label={t('common.close', 'Cerrar')}
+                className="about-action -mr-2 grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full ui-press"
+              >
+                <X size={20} strokeWidth={1.8} aria-hidden />
+              </button>
+            </RadixDialog.Close>
+          </div>
+
+          <div className="mx-auto mt-2 max-w-[190px]">
+            <SadDogArt />
+          </div>
+
+          <div className="mt-2 text-center">
+            <RadixDialog.Title className="about-title text-balance">{title}</RadixDialog.Title>
+            <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[33ch] text-[14.5px] leading-relaxed text-balance">
+              {body}
+            </RadixDialog.Description>
+          </div>
+
+          {data?.reason && (
+            <div className="mt-4 rounded-2xl border border-warm bg-card px-4 py-3 text-left">
+              <p className="text-[11px] font-bold uppercase tracking-wide text-stone-400 dark:text-stone-500">
+                {t('pin.moderationReasonLabel', 'Motivo del equipo')}
+              </p>
+              <p className="mt-1 text-[13.5px] leading-snug text-stone-700 dark:text-stone-200">
+                {data.reason}
+              </p>
+            </div>
+          )}
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            {data?.url ? (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onViewOnMap(data.url!)}
+                  className="login-btn-primary ui-press"
+                >
+                  <MapPin size={17} strokeWidth={2.1} aria-hidden />
+                  {t('pin.viewOnMap', 'Ver en el mapa')}
+                </button>
+                <button type="button" onClick={onClose} className="login-btn-secondary ui-press">
+                  {t('common.close', 'Cerrar')}
+                </button>
+              </>
+            ) : (
+              <button type="button" onClick={onClose} className="login-btn-primary ui-press">
+                {t('common.understood', 'Entendido')}
+              </button>
+            )}
+          </div>
+        </RadixDialog.Content>
+      </RadixDialog.Portal>
+    </RadixDialog.Root>
+  )
+}
+
+interface PinUnavailableNoticeProps {
+  open: boolean
+  onClose: () => void
+}
+
+/**
+ * Aviso amable con el perrito apenado cuando «Ver en el mapa» o un enlace
+ * compartido apunta a un pin que ya venció o fue eliminado.
+ */
+export function PinUnavailableNotice({ open, onClose }: PinUnavailableNoticeProps) {
+  const { t } = useTranslation()
+
+  return (
+    <RadixDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
+      <RadixDialog.Portal>
+        <RadixDialog.Overlay className="fixed inset-0 z-[4500] bg-black/50 backdrop-blur-xs" />
+        <RadixDialog.Content className="about-sheet fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-[28px] border px-7 pb-7 pt-5 premium-shadow animate-scale-in focus:outline-none">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-200/80 px-2.5 py-1 text-[11px] font-bold text-stone-700 dark:bg-white/10 dark:text-stone-300">
+              <MapPinOff size={13} strokeWidth={2.2} aria-hidden />
+              {t('map.pinUnavailableBadge', 'Pin no disponible')}
+            </span>
+            <RadixDialog.Close asChild>
+              <button
+                type="button"
+                aria-label={t('common.close', 'Cerrar')}
+                className="about-action -mr-2 grid h-10 w-10 shrink-0 cursor-pointer place-items-center rounded-full ui-press"
+              >
+                <X size={20} strokeWidth={1.8} aria-hidden />
+              </button>
+            </RadixDialog.Close>
+          </div>
+
+          <div className="mx-auto mt-2 max-w-[190px]">
+            <SadDogArt />
+          </div>
+
+          <div className="mt-2 text-center">
+            <RadixDialog.Title className="about-title text-balance">
+              {t('map.pinUnavailableTitle', 'Este pin ya no está en el mapa')}
+            </RadixDialog.Title>
+            <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[33ch] text-[14.5px] leading-relaxed text-balance">
+              {t(
+                'map.pinUnavailableBody',
+                'Puede haber vencido o haber sido retirado por su autor o el equipo.',
+              )}
+            </RadixDialog.Description>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-2.5">
+            <button type="button" onClick={onClose} className="login-btn-primary ui-press">
+              {t('common.understood', 'Entendido')}
             </button>
           </div>
         </RadixDialog.Content>

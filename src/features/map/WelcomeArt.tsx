@@ -90,6 +90,63 @@ function SmilingDog() {
   )
 }
 
+function SadSittingBody() {
+  return (
+    <>
+      <path d="M63 87C46 93 33 95 23 92Q18 90 21 96C31 101 47 99 65 95Z" />
+      <path d="M79 30Q69 43 56 51Q41 60 44 82Q45 97 57 97H79Q82 90 66 89Q79 79 85 65L97 41Z" />
+      <path d="M77 58L85 95H99Q99 91 92 89L94 60Z M71 67L73 96H89Q90 92 82 90L85 61Z" />
+      <path d="M61 69Q77 71 70 89L77 90M83 75L85 90" fill="none" stroke={white} strokeWidth="1.4" />
+    </>
+  )
+}
+
+function SadDog() {
+  return (
+    <g className="welcome-dog" fill={black} stroke={black} strokeWidth="1.6">
+      <g transform="translate(134 0) scale(-1 1)">
+        <SadSittingBody />
+      </g>
+      <path d="M38 48L42 70L46 65L49 74L58 60L54 61L63 47Z" fill={white} stroke="none" />
+      <path d="M36 39L34 48L47 59L68 47L86 54L78 44L91 40Q81 34 69 40Z" fill={red} stroke="none" />
+      {/* Misma silueta que SmilingDog con orejas relajadas hacia afuera y gesto apenado. */}
+      <g transform="translate(0 1) rotate(5 52 28)">
+        <path d="M31 26L21 9Q21 5 41 13Q52 9 63 13L83 8Q84 12 74 25Q80 46 53 48Q25 47 31 26Z" />
+        <path
+          d="M33 32L42 34L52 25L62 34L72 32Q67 47 52 46Q37 46 33 32Z"
+          fill={white}
+          stroke="none"
+        />
+        <path
+          d="M39 24.5Q42.5 23 45.5 21M65 24.5Q61.5 23 58.5 21"
+          stroke={white}
+          strokeWidth="1.6"
+          fill="none"
+        />
+        <circle cx="43" cy="27" r="2.1" fill={white} stroke="none" />
+        <circle cx="61" cy="27" r="2.1" fill={white} stroke="none" />
+        <path d="M48 31.5Q52 29.5 56 31.5Q52 37.5 48 31.5Z" />
+        <path d="M46.5 41.5Q52 37.5 57.5 41.5" stroke={black} strokeWidth="1.8" fill="none" />
+      </g>
+    </g>
+  )
+}
+
+function MutedPin({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
+  return (
+    <g transform={`translate(${x} ${y}) scale(${size})`} stroke="none">
+      <ellipse rx="12" ry="2.6" fill={mid} opacity=".28" />
+      <path
+        fill={shade}
+        stroke={mid}
+        strokeWidth="2"
+        d="M0 -3C-5 -10 -22 -24 -22 -40A22 22 0 0 1 22 -40C22 -24 5 -10 0 -3Z"
+      />
+      <path d="M-6 -46L6 -34M6 -46L-6 -34" stroke={mid} strokeWidth="3" strokeLinecap="round" />
+    </g>
+  )
+}
+
 function Pin({ x, y, size = 1 }: { x: number; y: number; size?: number }) {
   return (
     <g transform={`translate(${x} ${y}) scale(${size})`} stroke="none">
@@ -428,6 +485,37 @@ export function AboutDogArt() {
       </g>
       <g transform="translate(64 13) scale(.96)">
         <SmilingDog />
+      </g>
+    </svg>
+  )
+}
+
+/** Versión con el perrito apenado para avisos de retiro, rechazo o pin no disponible. */
+export function SadDogArt() {
+  return (
+    <svg
+      className="about-dog-art"
+      viewBox="0 0 240 122"
+      aria-hidden="true"
+      stroke={ink}
+      strokeWidth="1.7"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      fill="none"
+    >
+      <path d="M22 108H218M68 115H136" stroke={mid} />
+      <ellipse cx="122" cy="110" rx="52" ry="4" fill={shade} stroke="none" />
+      <g transform="translate(36 105) scale(.42)">
+        <Tree />
+      </g>
+      <g transform="translate(192 106) scale(.34)">
+        <Tree />
+      </g>
+      <g transform="translate(172 92) scale(.6)">
+        <MutedPin x={0} y={0} />
+      </g>
+      <g transform="translate(64 13) scale(.96)">
+        <SadDog />
       </g>
     </svg>
   )

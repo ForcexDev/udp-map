@@ -1,14 +1,17 @@
 import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/lib/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
 import { MapSearch } from './MapSearch'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { useFilterStore } from '@/shared/stores/filterStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
 import { usePins } from '@/features/pins/usePins'
 import { PinDetail } from '@/features/pins/PinDetail'
+import { PinUnavailableNotice } from '@/features/pins/PlaceReviewDialogs'
 import { CreatePinModal } from '@/features/pins/CreatePinModal'
 import { TutorialModal } from './TutorialModal'
 import { updatePinLocation } from '@/features/pins/api'
@@ -198,8 +201,11 @@ function useUserLocation() {
 
 export function MapPage() {
   const { t } = useTranslation()
-  const { pins, favoriteIds, isLoading: pinsLoading } = usePins()
-  const handledPinLinkRef = useRef<string | null>(null)
+  const location = useLocation()
+  const navigate = useNavigate()
+  const { pins, favoriteIds, isLoading: pinsLoading, isFetching: pinsFetching } = usePins()
+  const clearedFilterForPinRef = useRef<string | null>(null)
+  const [showPinUnavailable, setShowPinUnavailable] = useState(false)
   const role = useAuthStore((s) => s.role)
   const pickingLocation = useUIStore((s) => s.pickingLocation)
   const cancelPickingLocation = useUIStore((s) => s.cancelPickingLocation)
@@ -305,24 +311,43 @@ export function MapPage() {
     }
   }, [])
 
-  // Deep link handler para ?pin= y ?faculty=
+  // Deep link handler para ?pin= y ?faculty=.
+  // Escucha `location.search` (no solo `window.location.search` al montar) para
+  // que «Ver en el mapa» desde Avisos funcione también cuando ya estamos en `/mapa`.
   useEffect(() => {
-    const params = new URLSearchParams(window.location.search)
+    const params = new URLSearchParams(location.search)
     const pinParam = params.get('pin')
     const facultyParam = params.get('faculty')
 
-    if (pinParam) {
-      if (pinsLoading || handledPinLinkRef.current === pinParam) return
-      handledPinLinkRef.current = pinParam
+    if (!pinParam) {
+      clearedFilterForPinRef.current = null
+    } else {
+      if (pinsLoading) return
       const exists = pins.find((p) => p.id === pinParam)
-      if (exists && selectedPinId !== pinParam) {
+      if (exists) {
         selectPin(pinParam)
-      } else if (!exists) {
-        showToast(t('map.pinUnavailable', 'Este pin ya expiró o fue eliminado.'))
+        clearedFilterForPinRef.current = null
+        params.delete('pin')
+        const qs = params.toString()
+        navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true })
+        return
       }
+      // Si el pin no está en la lista actual pero hay filtros activos, limpiamos
+      // filtros una vez y esperamos a que llegue la lista completa antes de darlo por borrado.
+      const f = useFilterStore.getState()
+      const hasRestrictiveFilters =
+        f.types.length < 3 || f.categoryId !== null || f.facultyId !== null || f.onlyFavorites
+      if (hasRestrictiveFilters && clearedFilterForPinRef.current !== pinParam) {
+        clearedFilterForPinRef.current = pinParam
+        f.clear()
+        return
+      }
+      if (pinsFetching) return
+      clearedFilterForPinRef.current = null
+      setShowPinUnavailable(true)
       params.delete('pin')
       const qs = params.toString()
-      window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
+      navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true })
       return
     }
 
@@ -332,10 +357,19 @@ export function MapPage() {
         useUIStore.getState().selectFaculty(facultyParam)
         params.delete('faculty')
         const qs = params.toString()
-        window.history.replaceState({}, '', qs ? `${window.location.pathname}?${qs}` : window.location.pathname)
+        navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true })
       }
     }
-  }, [faculties, pins, pinsLoading, selectedPinId, selectPin, showToast, t])
+  }, [
+    faculties,
+    location.pathname,
+    location.search,
+    navigate,
+    pins,
+    pinsFetching,
+    pinsLoading,
+    selectPin,
+  ])
 
   // ── Calcular ruta (una sola vez al activar / cambiar modo accesible) ─────
   // Industry standard: calcular ruta al inicio, no recalcular en cada update
@@ -811,6 +845,10 @@ export function MapPage() {
       <FacultyDetail key="faculty-detail" />
       <CreatePinModal />
       <TutorialModal />
+      <PinUnavailableNotice
+        open={showPinUnavailable}
+        onClose={() => setShowPinUnavailable(false)}
+      />
     </div>
   )
 }

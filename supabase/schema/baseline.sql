@@ -1540,13 +1540,18 @@ begin
   end if;
 
   v_reason := nullif(trim(p_reason), '');
-  if v_pin.creator_id is not null and v_reason is not null then
+  if v_pin.creator_id is not null then
     perform public.create_notification(
       v_pin.creator_id,
       'moderation_update',
       'pins',
       'Se retiró la verificación de tu lugar',
-      '“' || left(v_pin.title, 80) || '” volvió a tener plazo: ' || left(v_reason, 220),
+      case
+        when v_reason is not null then
+          '“' || left(v_pin.title, 80) || '” volvió a tener plazo: ' || left(v_reason, 220)
+        else
+          '“' || left(v_pin.title, 80) || '” dejó de ser permanente y volvió a tener plazo temporal.'
+      end,
       '/mapa?pin=' || v_pin.id::text,
       'pin_unverified:' || v_pin.id::text || ':' || extract(epoch from now())::bigint::text,
       jsonb_build_object(
@@ -1558,6 +1563,64 @@ begin
       auth.uid()
     );
   end if;
+end;
+$fn$;
+
+create or replace function public.moderator_delete_pin(
+  p_pin    uuid,
+  p_reason text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_pin    public.pins;
+  v_reason text;
+  v_body   text;
+begin
+  if public.user_role() not in ('moderator', 'admin') then
+    raise exception 'Solo moderadores y administradores pueden retirar pines con motivo.';
+  end if;
+
+  select * into v_pin from public.pins where id = p_pin for update;
+  if not found then
+    raise exception 'Pin no encontrado.';
+  end if;
+
+  update public.notifications
+  set read_at = now()
+  where dedupe_key in ('place_suggestion:' || p_pin::text, 'unofficial_event:' || p_pin::text)
+    and read_at is null;
+
+  v_reason := nullif(trim(p_reason), '');
+  if v_pin.creator_id is not null and (v_pin.creator_id <> auth.uid() or v_reason is not null) then
+    v_body := case
+      when v_reason is not null then
+        'El equipo retiró “' || left(v_pin.title, 80) || '” del mapa: ' || left(v_reason, 220)
+      else
+        'El equipo retiró “' || left(v_pin.title, 80) || '” del mapa.'
+    end;
+
+    perform public.create_notification(
+      v_pin.creator_id,
+      'moderation_update',
+      'pins',
+      'Tu pin fue retirado',
+      v_body,
+      '/mapa',
+      'pin_deleted:' || v_pin.id::text,
+      jsonb_build_object(
+        'kind', 'pin_deleted',
+        'pinTitle', left(v_pin.title, 100),
+        'reason', left(v_reason, 220)
+      ),
+      auth.uid()
+    );
+  end if;
+
+  delete from public.pins where id = p_pin;
 end;
 $fn$;
 
@@ -3690,7 +3753,11 @@ security definer
 set search_path = public, pg_temp
 as $fn$
 declare
-  v_report public.content_reports;
+  v_report      public.content_reports;
+  v_pin_creator uuid;
+  v_pin_title   text;
+  v_reason      text;
+  v_pin_body    text;
 begin
   if public.user_role() <> 'admin' then raise exception 'Acceso exclusivo para administradores'; end if;
   if p_action is null or p_action not in ('dismiss', 'delete') then raise exception 'Acción inválida'; end if;
@@ -3705,6 +3772,12 @@ begin
       and is_permanent and creator_id = v_report.reporter_id;
     if not found then raise exception 'INVALID_REMOVAL_TARGET'; end if;
   elsif p_action = 'delete' then
+    if v_report.target_type = 'pin' then
+      select creator_id, title into v_pin_creator, v_pin_title
+      from public.pins
+      where id = v_report.target_id;
+    end if;
+
     case v_report.target_type
       when 'pin' then delete from public.pins where id = v_report.target_id;
       when 'pin_comment' then delete from public.pin_comments where id = v_report.target_id;
@@ -3713,11 +3786,13 @@ begin
     end case;
   end if;
 
+  v_reason := nullif(trim(p_note), '');
+
   update public.content_reports
   set status = case when p_action = 'dismiss' then 'dismissed' else 'resolved' end,
       assigned_to = auth.uid(),
       resolution_action = p_action,
-      resolution_note = nullif(trim(p_note), ''),
+      resolution_note = v_reason,
       resolved_at = now()
   where id = p_report_id
   returning * into v_report;
@@ -3740,6 +3815,32 @@ begin
     auth.uid(),
     'personal'
   );
+
+  if v_pin_creator is not null and v_pin_creator <> v_report.reporter_id then
+    v_pin_body := case
+      when v_reason is not null then
+        'El equipo retiró “' || left(coalesce(v_pin_title, 'tu pin'), 80) || '” del mapa: ' || left(v_reason, 220)
+      else
+        'El equipo retiró “' || left(coalesce(v_pin_title, 'tu pin'), 80) || '” del mapa tras una revisión.'
+    end;
+
+    perform public.create_notification(
+      v_pin_creator,
+      'moderation_update',
+      'pins',
+      'Tu pin fue retirado',
+      v_pin_body,
+      '/mapa',
+      'pin_deleted:' || v_report.target_id::text,
+      jsonb_build_object(
+        'kind', 'pin_deleted',
+        'pinTitle', left(coalesce(v_pin_title, 'Tu pin'), 100),
+        'reason', left(v_reason, 220)
+      ),
+      auth.uid(),
+      'personal'
+    );
+  end if;
 
   return v_report;
 end;
@@ -4771,6 +4872,7 @@ grant execute on function public.vote_thread(uuid, integer)                  to 
 grant execute on function public.extend_pin_ttl(uuid, integer)               to authenticated, service_role;
 grant execute on function public.verify_and_make_permanent(uuid, text, text) to authenticated, service_role;
 grant execute on function public.unverify_pin(uuid, integer, text)           to authenticated, service_role;
+grant execute on function public.moderator_delete_pin(uuid, text)            to authenticated, service_role;
 grant execute on function public.reject_place_suggestion(uuid, text)         to authenticated, service_role;
 grant execute on function public.register_push_subscription(text, text, text, text, text) to authenticated, service_role;
 grant execute on function public.create_content_report(text, uuid, text, text)      to authenticated, service_role;

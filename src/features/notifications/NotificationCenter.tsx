@@ -35,7 +35,13 @@ import { groupNotifications, notificationLook } from './notificationMeta'
 import { PushCard } from './PushCard'
 import { NotificationPreferences } from './NotificationPreferences'
 import { Button } from '@/shared/ui/Button'
-import { PlaceVerifiedNotice, type VerifiedNoticeData } from '@/features/pins/PlaceReviewDialogs'
+import {
+  PlaceModerationNotice,
+  PlaceVerifiedNotice,
+  type ModerationNoticeData,
+  type ModerationNoticeKind,
+  type VerifiedNoticeData,
+} from '@/features/pins/PlaceReviewDialogs'
 import './inbox.css'
 
 type PersonalCategory = Exclude<NotificationCategory, 'moderation'>
@@ -151,6 +157,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
   const [settings, setSettings] = useState(false)
   const [clearing, setClearing] = useState(false)
   const [verifiedNotice, setVerifiedNotice] = useState<VerifiedNoticeData | null>(null)
+  const [moderationNotice, setModerationNotice] = useState<ModerationNoticeData | null>(null)
   const now = useNowTick()
   const personal = useMemo(
     () => notifications.filter((n) => n.audience === 'personal'),
@@ -189,12 +196,14 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
 
   function open(item: AppNotification) {
     if (!item.read_at) setRead.mutate({ id: item.id, read: true }, { onError: failed })
+    const payload = item.payload ?? {}
+    const titleFromPayload = typeof payload.pinTitle === 'string' ? payload.pinTitle : null
+    const titleMatch = item.body.match(/“([^”]+)”/)
+    const extractedTitle = titleFromPayload || titleMatch?.[1] || item.title
+
     if (item.type === 'pin_verified') {
-      const payload = item.payload ?? {}
-      const titleFromPayload = typeof payload.pinTitle === 'string' ? payload.pinTitle : null
-      const titleMatch = item.body.match(/“([^”]+)”/)
       setVerifiedNotice({
-        title: titleFromPayload || titleMatch?.[1] || item.title,
+        title: extractedTitle,
         verifier:
           typeof payload.verifier === 'string' && payload.verifier
             ? payload.verifier
@@ -206,6 +215,33 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
       })
       return
     }
+
+    const rawKind = typeof payload.kind === 'string' ? payload.kind : null
+    const dedupe = item.dedupe_key ?? ''
+    const moderationKind: ModerationNoticeKind | null =
+      rawKind === 'place_rejected' || dedupe.startsWith('place_rejected:')
+        ? 'place_rejected'
+        : rawKind === 'pin_unverified' || dedupe.startsWith('pin_unverified:')
+          ? 'pin_unverified'
+          : rawKind === 'pin_deleted' || dedupe.startsWith('pin_deleted:')
+            ? 'pin_deleted'
+            : null
+
+    if (moderationKind) {
+      const reason =
+        typeof payload.reason === 'string' && payload.reason.trim() ? payload.reason.trim() : null
+      setModerationNotice({
+        kind: moderationKind,
+        title: extractedTitle,
+        reason,
+        url:
+          moderationKind === 'pin_unverified' && item.url && item.url !== '/' && item.url !== '/mapa'
+            ? item.url
+            : null,
+      })
+      return
+    }
+
     if (item.url && item.url !== '/') {
       navigate(item.url)
       onNavigate()
@@ -401,6 +437,15 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
         onClose={() => setVerifiedNotice(null)}
         onViewOnMap={(url) => {
           setVerifiedNotice(null)
+          navigate(url)
+          onNavigate()
+        }}
+      />
+      <PlaceModerationNotice
+        data={moderationNotice}
+        onClose={() => setModerationNotice(null)}
+        onViewOnMap={(url) => {
+          setModerationNotice(null)
           navigate(url)
           onNavigate()
         }}

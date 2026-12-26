@@ -216,8 +216,12 @@ y finalmente deselección. El pin detiene propagación; dividir el resto en
 handlers independientes ya abrió dos fichas con el mismo toque.
 
 `MapPage` admite `/mapa?faculty=<id>` si el ID existe en el catálogo: selecciona
-su ficha y, al resolver un destino, limpia la query con `replaceState`.
-Con `?pin=` y una lista no vacía de pines, la rama del pin tiene prioridad;
+su ficha y, al resolver un destino, limpia la query con `navigate(..., { replace: true })`.
+Escucha `location.search` para que «Ver en el mapa» desde Avisos funcione también
+estando ya en `/mapa`: si `?pin=` no aparece por filtros activos, limpia los
+filtros una vez antes de resolver; si el pin ya venció o fue eliminado, abre la
+tarjeta editorial `PinUnavailableNotice` con `SadDogArt` en lugar de ignorar el
+toque. Con `?pin=` y una lista no vacía de pines, la rama del pin tiene prioridad;
 no hay un fallback general a facultad si ese pin no se encuentra.
 
 ### Bienvenida e identidad
@@ -498,8 +502,10 @@ automático al buzón de administración por eventos no oficiales). `PinDetail`,
 `PlaceReviewDialogs` y `usePinActions` gestionan la ficha, la revisión amable
 (verificar con nota opcional conservando autoría —con advertencia suave y
 aviso irónico `ephemeralPromoted` si el equipo fija un reporte efímero—, quitar
-verificación o rechazar sugerencia con motivo) y las tarjetas editoriales tras
-sugerir o verificarse un lugar. El ciclo de vida, campos protegidos y cupos están en
+verificación, rechazar sugerencia o eliminar un pin ajeno con motivo opcional
+mediante `moderator_delete_pin`) y las tarjetas editoriales tras sugerir,
+verificarse (`AboutDogArt`) o retirarse/rechazarse/desverificarse un pin
+(`PlaceModerationNotice` y `PinUnavailableNotice` con `SadDogArt`). El ciclo de vida, campos protegidos y cupos están en
 [base de datos](base-de-datos.md#ciclo-de-vida-de-un-pin).
 
 Para un lugar verificado, `PinDetail` ofrece «Solicitar eliminación» al autor

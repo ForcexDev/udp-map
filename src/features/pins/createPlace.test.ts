@@ -8,8 +8,15 @@ vi.mock('@/shared/lib/supabase', () => ({
   PHOTOS_BUCKET: 'pin-photos',
 }))
 
-const { createPin, verifyPin, updatePin, deletePin, unverifyPin, rejectPlaceSuggestion } =
-  await import('./api')
+const {
+  createPin,
+  verifyPin,
+  updatePin,
+  deletePin,
+  deletePinWithReason,
+  unverifyPin,
+  rejectPlaceSuggestion,
+} = await import('./api')
 const { fetchNotifications } = await import('@/features/notifications/api')
 const { demoDb, demoPinCreationEvents } = await import('./demoStore')
 const { useAuthStore } = await import('@/features/auth/authStore')
@@ -380,5 +387,39 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
     expect(notice?.title).toContain('Ascenso inesperado')
     expect(notice?.payload?.ephemeralPromoted).toBe(true)
     expect(notice?.body).toContain('se puede revocar')
+  })
+
+  it('eliminar el pin de otra persona con motivo notifica al autor y quitar verificación sin motivo igual avisa', async () => {
+    const pin = await createPin(
+      {
+        ...BASE_INPUT,
+        title: 'Pin temporal de prueba',
+        type: 'report',
+        categoryId: 'incidencia',
+        lat: -33.4451,
+        lng: -70.6651,
+      },
+      [],
+    )
+    useAuthStore.setState({ role: 'admin', user: { id: 'test-mod', name: 'Admin' } as never })
+    await verifyPin(pin.id, 'Administración UDP')
+    await unverifyPin(pin.id, 24)
+
+    const afterUnverify = await fetchNotifications('test-student', 'student')
+    expect(
+      afterUnverify.some(
+        (n) => n.payload?.kind === 'pin_unverified' && n.payload?.pinId === pin.id && n.payload?.reason === null,
+      ),
+    ).toBe(true)
+
+    await deletePinWithReason(pin, 'Se resolvió la incidencia.')
+    expect(demoDb.pins.some((p) => p.id === pin.id)).toBe(false)
+
+    const afterDelete = await fetchNotifications('test-student', 'student')
+    const deletedNotice = afterDelete.find(
+      (n) => n.payload?.kind === 'pin_deleted' && n.payload?.pinTitle === 'Pin temporal de prueba',
+    )
+    expect(deletedNotice).toBeTruthy()
+    expect(deletedNotice?.payload?.reason).toBe('Se resolvió la incidencia.')
   })
 })

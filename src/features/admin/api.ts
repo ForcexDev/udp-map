@@ -270,12 +270,30 @@ export async function adminSetPinFloors(
   }
 }
 
-export async function adminDeletePin(pinId: string): Promise<void> {
+export async function adminDeletePin(pinId: string, reason?: string | null): Promise<void> {
+  const cleanReason = reason?.trim() || null
   if (!supabase) {
+    const current = demoDb.pins.find((p) => p.id === pinId)
     demoDb.pins = demoDb.pins.filter((p) => p.id !== pinId)
+    if (current?.creator_id) {
+      const { useAuthStore } = await import('@/features/auth/authStore')
+      const actorId = useAuthStore.getState().user?.id
+      if (current.creator_id !== actorId || Boolean(cleanReason)) {
+        const { recordDemoPinDeleted } = await import('@/features/notifications/api')
+        recordDemoPinDeleted(current, cleanReason)
+      }
+    }
     return
   }
-  const { error } = await supabase.from('pins').delete().eq('id', pinId)
+  const { error } = await supabase.rpc('moderator_delete_pin', {
+    p_pin: pinId,
+    p_reason: cleanReason,
+  })
+  if (error && isMissingFunction(error)) {
+    const { error: fallbackError } = await supabase.from('pins').delete().eq('id', pinId)
+    if (fallbackError) throw fallbackError
+    return
+  }
   if (error) throw error
 }
 

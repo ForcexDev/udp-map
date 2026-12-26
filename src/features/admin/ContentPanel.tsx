@@ -6,7 +6,7 @@ import { MapPinOff, ShieldCheck, Trash2 } from 'lucide-react'
 import type { Pin, PinType } from '@/shared/types/database'
 import { fetchAdminPins, adminDeletePin } from './api'
 import { useUIStore } from '@/shared/stores/uiStore'
-import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
+import { ReasonReviewDialog } from '@/features/pins/PlaceReviewDialogs'
 import { categoryById } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { AdminEmpty, AdminLoading, AdminScreen, AdminTabs } from './AdminScreen'
@@ -48,10 +48,13 @@ export function ContentPanel() {
   })
 
   const deleteMutation = useMutation({
-    mutationFn: adminDeletePin,
+    mutationFn: ({ pinId, reason }: { pinId: string; reason?: string }) =>
+      adminDeletePin(pinId, reason),
     onSuccess: () => {
       showToast('Pin eliminado.')
       void queryClient.invalidateQueries({ queryKey: ['admin'] })
+      void queryClient.invalidateQueries({ queryKey: ['pins'] })
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       setPendingDelete(null)
     },
     onError: (err) => showToast(err instanceof Error ? err.message : 'No se pudo eliminar el pin.'),
@@ -176,16 +179,26 @@ export function ContentPanel() {
         </ul>
       )}
 
-      {pendingDelete && (
-        <ConfirmDialog
-          open={Boolean(pendingDelete)}
-          onOpenChange={(open) => !open && setPendingDelete(null)}
-          title={t('admin.deletePin')}
-          description={`«${pendingDelete.title}» desaparecerá del mapa con sus fotos y comentarios. No se puede deshacer.`}
-          confirmText={deleteMutation.isPending ? 'Eliminando…' : 'Eliminar'}
-          onConfirm={() => deleteMutation.mutate(pendingDelete.id)}
-        />
-      )}
+      <ReasonReviewDialog
+        open={Boolean(pendingDelete)}
+        title={t('admin.deletePin')}
+        description={t('pin.modDeleteDialogDesc', {
+          title: pendingDelete?.title ?? '',
+          defaultValue:
+            'Se retirará “{{title}}” del mapa con sus fotos y comentarios, y se avisará al autor.',
+        })}
+        confirmLabel={t('common.delete', 'Eliminar')}
+        placeholder={t(
+          'pin.modDeletePlaceholder',
+          'Ej. Duplicado, fuera del campus o información desactualizada.',
+        )}
+        pending={deleteMutation.isPending}
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={(reason) => {
+          if (!pendingDelete) return
+          deleteMutation.mutate({ pinId: pendingDelete.id, reason })
+        }}
+      />
         </>
       )}
     </AdminScreen>
