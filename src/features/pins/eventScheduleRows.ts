@@ -17,8 +17,8 @@ export interface ScheduleRow {
 
 const pad = (n: number) => String(n).padStart(2, '0')
 
-export function emptyRow(day: string): ScheduleRow {
-  return { key: crypto.randomUUID(), day, start: '', end: '', title: '', subtitle: '' }
+export function emptyRow(day: string, start = ''): ScheduleRow {
+  return { key: crypto.randomUUID(), day, start, end: '', title: '', subtitle: '' }
 }
 
 /** 'YYYY-MM-DD' + 'HH:mm' → ISO, interpretado en la zona del navegador. */

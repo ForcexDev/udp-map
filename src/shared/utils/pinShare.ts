@@ -7,12 +7,13 @@ export interface PinShareInput {
   typeLabel: string
   categoryName?: string | null
   eventDate?: string | null
-  locationParts?: string[]
+  facultyName?: string | null
+  floorLabel?: string | null
   roomCode?: string | null
-  ctaLabel: string
+  url: string
 }
 
-const MAX_SHARE_DESC = 180
+const MAX_SHARE_DESC = 160
 
 function trimDescription(raw: string | null | undefined): string | null {
   if (!raw) return null
@@ -23,42 +24,57 @@ function trimDescription(raw: string | null | undefined): string | null {
 }
 
 /**
- * Construye el texto al compartir un pin (WhatsApp, Telegram, portapapeles).
+ * Quita el primer segmento de `indoorParts` cuando repite el nombre de la
+ * facultad (p. ej. "Comunicación y Letras" dentro de "Facultad de Comunicación
+ * y Letras" al usar Pisos rápidos).
+ */
+export function dedupeIndoorParts(
+  facultyName: string | null | undefined,
+  indoorParts: string[],
+): string[] {
+  const fac = (facultyName ?? '').trim().toLowerCase()
+  if (!fac) return indoorParts
+  return indoorParts.filter((part, idx) => {
+    if (idx !== 0) return true
+    const clean = part.trim().toLowerCase()
+    return !(clean === fac || fac.includes(clean))
+  })
+}
+
+/**
+ * Formato limpio y compacto para compartir un pin en WhatsApp, Telegram o
+ * portapapeles:
  *
- * `navigator.share({ title, text, url })` en Android/WhatsApp suele ignorar
- * `title` y concatenar solo `text + " " + url`. Incluir el tipo/categoría
- * («Evento · Feria», «Lugar · Biblioteca»), el título, la fecha/ubicación, la
- * descripción y un cierre «Ver en UDP Map:» evita mensajes sin título o con el
- * enlace pegado al final de la descripción.
+ *   Charla — Democracia en la era de la IA
+ *   Facultad de Comunicación y Letras · 14 ene, 09:00 - 16:00
+ *   1ra Conferencia de Comunicación Política
+ *
+ *   https://udp-map.vercel.app/mapa?pin=...
  */
 export function buildPinShareText(input: PinShareInput): string {
   const title = input.title.trim()
-  const header = input.categoryName ? `${input.typeLabel} · ${input.categoryName}` : input.typeLabel
+  const lead = input.categoryName?.trim() || input.typeLabel.trim()
+  const headline = `${lead} — ${title}`
 
-  const locationPieces: string[] = []
-  for (const part of input.locationParts ?? []) {
-    const clean = part.trim()
-    if (!clean) continue
-    // Evita repetir el nombre cuando el pin se llama igual que la facultad.
-    if (clean.toLowerCase() === title.toLowerCase()) continue
-    if (!locationPieces.some((p) => p.toLowerCase() === clean.toLowerCase())) {
-      locationPieces.push(clean)
-    }
+  const metaPieces: string[] = []
+  const faculty = input.facultyName?.trim()
+  if (faculty && faculty.toLowerCase() !== title.toLowerCase()) {
+    metaPieces.push(faculty)
   }
-  if (input.roomCode?.trim()) {
-    const code = input.roomCode.trim()
-    if (!locationPieces.some((p) => p.toLowerCase() === code.toLowerCase())) {
-      locationPieces.push(code)
-    }
-  }
+  const floor = input.floorLabel?.trim()
+  if (floor) metaPieces.push(floor)
+  const room = input.roomCode?.trim()
+  if (room && room.toLowerCase() !== title.toLowerCase()) metaPieces.push(room)
+  const date = input.eventDate?.trim()
+  if (date) metaPieces.push(date)
 
-  const metaPieces = [input.eventDate?.trim() || null, ...locationPieces].filter(Boolean)
   const description = trimDescription(input.description)
 
-  const lines = [header, title]
-  if (metaPieces.length > 0) lines.push(metaPieces.join(' · '))
-  if (description) lines.push(description)
-  lines.push(input.ctaLabel)
+  const bodyLines = [headline]
+  if (metaPieces.length > 0) bodyLines.push(metaPieces.join(' · '))
+  if (description && description.toLowerCase() !== title.toLowerCase()) {
+    bodyLines.push(description)
+  }
 
-  return lines.join('\n')
+  return `${bodyLines.join('\n')}\n\n${input.url}`
 }
