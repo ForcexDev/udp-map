@@ -212,6 +212,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
         note: typeof payload.note === 'string' && payload.note ? payload.note : null,
         url: item.url && item.url !== '/' ? item.url : '/mapa',
         ephemeralPromoted: Boolean(payload.ephemeralPromoted),
+        isEvent: Boolean(payload.isEvent) || payload.kind === 'event_verified',
       })
       return
     }
@@ -221,7 +222,9 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
     const moderationKind: ModerationNoticeKind | null =
       rawKind === 'place_rejected' || dedupe.startsWith('place_rejected:')
         ? 'place_rejected'
-        : rawKind === 'pin_unverified' || dedupe.startsWith('pin_unverified:')
+        : rawKind === 'pin_unverified' ||
+            dedupe.startsWith('pin_unverified:') ||
+            dedupe.startsWith('event_unverified:')
           ? 'pin_unverified'
           : rawKind === 'pin_deleted' || dedupe.startsWith('pin_deleted:')
             ? 'pin_deleted'
@@ -238,6 +241,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
           moderationKind === 'pin_unverified' && item.url && item.url !== '/' && item.url !== '/mapa'
             ? item.url
             : null,
+        isEvent: Boolean(payload.isEvent) || dedupe.startsWith('event_unverified:'),
       })
       return
     }

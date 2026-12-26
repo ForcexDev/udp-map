@@ -93,8 +93,18 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
   const setRouteTarget = useUIStore((s) => s.setRouteTarget)
   const startMovingPin = useUIStore((s) => s.startMovingPin)
   const openCreateModal = useUIStore((s) => s.openCreateModal)
-  const { vote, remove, removeWithReason, promote, unverify, rejectSuggestion, extendTTL, favorite } =
-    usePinActions()
+  const {
+    vote,
+    remove,
+    removeWithReason,
+    promote,
+    unverify,
+    verifyEvent,
+    unverifyEvent,
+    rejectSuggestion,
+    extendTTL,
+    favorite,
+  } = usePinActions()
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
   const [showModDeleteDialog, setShowModDeleteDialog] = useState(false)
@@ -135,6 +145,17 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
     can(role, 'pin.makePermanent') &&
     pin.is_permanent &&
     pin.category_id !== 'entrada' &&
+    !!pin.verifier_entity_name
+  const canVerifyEvent =
+    can(role, 'pin.makePermanent') &&
+    pin.type === 'event' &&
+    !pin.is_official &&
+    !pin.verifier_entity_name &&
+    (!pin.ends_at || Date.parse(pin.ends_at) > now)
+  const canUnverifyEvent =
+    can(role, 'pin.makePermanent') &&
+    pin.type === 'event' &&
+    !pin.is_official &&
     !!pin.verifier_entity_name
   const canMove = can(role, 'pin.update.location')
   const photos = pin.pin_photos ?? []
@@ -406,7 +427,13 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             <span>{t('pin.directions', 'Cómo llegar')}</span>
           </button>
 
-          {(canDelete || canPromote || canExtend || canUnverify || canEdit) && (
+          {(canDelete ||
+            canPromote ||
+            canVerifyEvent ||
+            canExtend ||
+            canUnverify ||
+            canUnverifyEvent ||
+            canEdit) && (
             <div className="mt-3 flex flex-wrap gap-2">
               {canEdit && (
                 <button
@@ -436,6 +463,16 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
                   {t('pin.verifyAndFix', 'Verificar y Fijar')}
                 </button>
               )}
+              {canVerifyEvent && (
+                <button
+                  type="button"
+                  onClick={() => setShowVerifyDialog(true)}
+                  className={ACTION_CHIP}
+                >
+                  <BadgeCheck size={14} className="text-sky-500" />{' '}
+                  {t('pin.verifyEvent', 'Verificar evento')}
+                </button>
+              )}
               {canPromote && pin.type === 'place' && !pin.is_permanent && (
                 <button
                   type="button"
@@ -456,7 +493,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
                   {t('pin.extendTime', 'Extender (+24h)')}
                 </button>
               )}
-              {canUnverify && (
+              {(canUnverify || canUnverifyEvent) && (
                 <button
                   type="button"
                   onClick={() => setShowUnverifyDialog(true)}
@@ -535,9 +572,17 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
         authorName={pin.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
         verifierEntity={role === 'admin' ? 'Administración UDP' : 'Equipo UDP'}
         isEphemeralCategory={isEphemeralReportCategory(pin.category_id)}
-        pending={promote.isPending}
+        isEvent={pin.type === 'event'}
+        pending={pin.type === 'event' ? verifyEvent.isPending : promote.isPending}
         onCancel={() => setShowVerifyDialog(false)}
         onConfirm={(note) => {
+          if (pin.type === 'event') {
+            verifyEvent.mutate(
+              { pinId: pin.id, note },
+              { onSuccess: () => setShowVerifyDialog(false) },
+            )
+            return
+          }
           promote.mutate(
             {
               pinId: pin.id,
@@ -552,18 +597,32 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
       <ReasonReviewDialog
         open={showUnverifyDialog}
         title={t('pin.unverifyDialogTitle', 'Quitar verificación')}
-        description={t(
-          'pin.unverifyDialogDesc',
-          'El pin volverá a tener plazo de 24 horas y dejará de ser permanente.',
-        )}
+        description={
+          pin.type === 'event'
+            ? t(
+                'pin.unverifyEventDialogDesc',
+                'El evento dejará de aparecer verificado, pero seguirá publicado en la agenda.',
+              )
+            : t(
+                'pin.unverifyDialogDesc',
+                'El pin volverá a tener plazo de 24 horas y dejará de ser permanente.',
+              )
+        }
         confirmLabel={t('pin.unverify', 'Quitar verificación')}
         placeholder={t(
           'pin.unverifyPlaceholder',
           'Ej. Falta confirmar el piso o el lugar cerró temporalmente.',
         )}
-        pending={unverify.isPending}
+        pending={pin.type === 'event' ? unverifyEvent.isPending : unverify.isPending}
         onCancel={() => setShowUnverifyDialog(false)}
         onConfirm={(reason) => {
+          if (pin.type === 'event') {
+            unverifyEvent.mutate(
+              { pinId: pin.id, reason },
+              { onSuccess: () => setShowUnverifyDialog(false) },
+            )
+            return
+          }
           unverify.mutate(
             { pinId: pin.id, hours: 24, reason },
             { onSuccess: () => setShowUnverifyDialog(false) },

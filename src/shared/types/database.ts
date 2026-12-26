@@ -303,6 +303,12 @@ export interface UserBadge {
 
 /** `system` son los avisos de difusión del panel — ver migración 20260827000000. */
 export type NotificationCategory = 'profile' | 'forum' | 'events' | 'moderation' | 'system' | 'pins'
+/**
+ * Claves configurables en `notification_preferences`. Separa los recordatorios
+ * de eventos propios (`events`) de los nuevos eventos oficiales/verificados de
+ * la facultad (`events_verified`, App ON / Push OFF por defecto).
+ */
+export type NotificationPreferenceCategory = NotificationCategory | 'events_verified'
 type NotificationAudience = 'personal' | 'admin'
 export type NotificationType =
   | 'achievement'
@@ -315,9 +321,9 @@ export type NotificationType =
   | 'pin_comment'
   | 'event_official'
 
-/** Qué avisos quiere alguien, por categoría y canal. Sin fila = todo sí. */
+/** Qué avisos quiere alguien, por categoría y canal. */
 export interface NotificationPreference {
-  category: NotificationCategory
+  category: NotificationPreferenceCategory
   in_app: boolean
   push: boolean
 }

@@ -669,7 +669,8 @@ create index if not exists idx_forum_comments_parent  on public.forum_comments (
 
 create table if not exists public.notification_preferences (
   user_id     uuid        not null references public.profiles(id) on delete cascade,
-  category    text        not null check (category in ('profile', 'forum', 'events', 'moderation', 'system', 'pins')),
+  category    text        not null constraint notification_preferences_category_check
+                          check (category in ('profile', 'forum', 'events', 'events_verified', 'moderation', 'system', 'pins')),
   /** Si se guarda la notificación en la campana. */
   in_app      boolean     not null default true,
   /** Si además sale al teléfono. Requiere in_app: no se puede mandar push de
@@ -1624,6 +1625,155 @@ begin
 end;
 $fn$;
 
+create or replace function public.verify_event(
+  p_pin  uuid,
+  p_note text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_pin         public.pins;
+  v_self_verify boolean;
+  v_verifier    text;
+  v_note        text;
+  v_body        text;
+begin
+  if public.user_role() not in ('moderator', 'admin') then
+    raise exception 'Solo moderadores y administradores pueden verificar eventos.';
+  end if;
+
+  select * into v_pin from public.pins where id = p_pin for update;
+  if not found then
+    raise exception 'Evento no encontrado.';
+  end if;
+
+  if v_pin.type <> 'event' then
+    raise exception 'Solo se pueden verificar pines de tipo evento.';
+  end if;
+
+  if coalesce(v_pin.is_official, false) or v_pin.verifier_entity_name is not null then
+    raise exception 'Este evento ya es oficial o está verificado.';
+  end if;
+
+  if v_pin.ends_at is not null and v_pin.ends_at <= now() then
+    raise exception 'PIN_EXPIRED';
+  end if;
+
+  v_verifier := case public.user_role() when 'admin' then 'Administración UDP' else 'Equipo UDP' end;
+  v_self_verify := (v_pin.creator_id is not null and v_pin.creator_id = auth.uid());
+  v_note := nullif(trim(p_note), '');
+
+  update public.pins
+  set verifier_entity_name = v_verifier
+  where id = p_pin;
+
+  update public.notifications
+  set read_at = now()
+  where dedupe_key = 'unofficial_event:' || p_pin::text
+    and read_at is null;
+
+  if v_pin.creator_id is not null and not v_self_verify then
+    perform public.adjust_karma(v_pin.creator_id, 25);
+  end if;
+
+  if v_pin.creator_id is not null then
+    v_body := '“' || left(v_pin.title, 80) || '” ahora aparece verificado en UDP Map'
+      || case when v_self_verify then '.' else '. Ganaste +25 de karma. ¡Gracias por organizarlo!' end;
+    if v_note is not null then
+      v_body := v_body || ' · ' || left(v_note, 220);
+    end if;
+
+    perform public.create_notification(
+      v_pin.creator_id,
+      'pin_verified',
+      'events',
+      '¡Tu evento fue verificado!',
+      v_body,
+      '/mapa?pin=' || v_pin.id::text,
+      'event_verified:' || v_pin.id::text,
+      jsonb_build_object(
+        'kind', 'event_verified',
+        'isEvent', true,
+        'pinId', v_pin.id,
+        'pinTitle', left(v_pin.title, 100),
+        'verifier', v_verifier,
+        'karma', case when v_self_verify then 0 else 25 end,
+        'note', v_note
+      ),
+      auth.uid()
+    );
+  end if;
+end;
+$fn$;
+
+create or replace function public.unverify_event(
+  p_pin    uuid,
+  p_reason text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $fn$
+declare
+  v_pin    public.pins;
+  v_reason text;
+  v_body   text;
+begin
+  if public.user_role() not in ('moderator', 'admin') then
+    raise exception 'Solo moderadores y administradores pueden quitar la verificación de un evento.';
+  end if;
+
+  select * into v_pin from public.pins where id = p_pin for update;
+  if not found then
+    raise exception 'Evento no encontrado.';
+  end if;
+
+  if v_pin.type <> 'event' or v_pin.verifier_entity_name is null or coalesce(v_pin.is_official, false) then
+    raise exception 'Este evento no tiene una verificación que deshacer.';
+  end if;
+
+  update public.pins
+  set verifier_entity_name = null
+  where id = p_pin;
+
+  if v_pin.creator_id is not null and v_pin.creator_id <> auth.uid() then
+    perform public.adjust_karma(v_pin.creator_id, -25);
+  end if;
+
+  v_reason := nullif(trim(p_reason), '');
+  if v_pin.creator_id is not null then
+    v_body := case
+      when v_reason is not null then
+        '“' || left(v_pin.title, 80) || '” dejó de aparecer verificado: ' || left(v_reason, 220)
+      else
+        '“' || left(v_pin.title, 80) || '” dejó de aparecer verificado, pero sigue publicado en la agenda.'
+    end;
+
+    perform public.create_notification(
+      v_pin.creator_id,
+      'moderation_update',
+      'events',
+      'Se retiró la verificación de tu evento',
+      v_body,
+      '/mapa?pin=' || v_pin.id::text,
+      'event_unverified:' || v_pin.id::text || ':' || extract(epoch from now())::bigint::text,
+      jsonb_build_object(
+        'kind', 'pin_unverified',
+        'isEvent', true,
+        'pinId', v_pin.id,
+        'pinTitle', left(v_pin.title, 100),
+        'reason', left(v_reason, 220)
+      ),
+      auth.uid()
+    );
+  end if;
+end;
+$fn$;
+
 create or replace function public.reject_place_suggestion(
   p_pin    uuid,
   p_reason text default null
@@ -2335,14 +2485,17 @@ security definer
 set search_path = public
 as $fn$
 declare
-  v_id uuid;
+  v_id       uuid;
+  v_pref_cat text;
 begin
   if p_user_id is null then return null; end if;
+
+  v_pref_cat := case when p_type = 'event_official' then 'events_verified' else p_category end;
 
   -- Los avisos de trabajo del equipo NO son opcionales: quien modera tiene que
   -- enterarse de una denuncia. Silenciarlos sería dejar la cola sin vigilar sin
   -- que nadie decida hacerlo.
-  if p_audience = 'personal' and not public.wants_notification(p_user_id, p_category, 'in_app') then
+  if p_audience = 'personal' and not public.wants_notification(p_user_id, v_pref_cat, 'in_app') then
     return null;
   end if;
 
@@ -2567,7 +2720,7 @@ as $fn$
     (select case when p_channel = 'push' then pref.push else pref.in_app end
        from public.notification_preferences pref
       where pref.user_id = p_user_id and pref.category = p_category),
-    true
+    case when p_category = 'events_verified' and p_channel = 'push' then false else true end
   );
 $fn$;
 
@@ -2664,15 +2817,18 @@ declare
   v_persona   record;
   v_cuando    text;
   v_facultad  text;
+  v_label     text;
 begin
-  -- Solo eventos, solo oficiales, solo con facultad a la que avisar.
-  if new.type <> 'event' or not new.is_official or new.faculty_id is null then
+  -- Solo eventos con facultad a la que avisar, cuando son oficiales o verificados.
+  if new.type <> 'event'
+     or new.faculty_id is null
+     or not (coalesce(new.is_official, false) or new.verifier_entity_name is not null) then
     return new;
   end if;
 
-  -- En UPDATE, solo cuando CRUZA a oficial. Sin esto, editarle el título a un
-  -- evento ya oficial volvería a avisar a toda la facultad.
-  if tg_op = 'UPDATE' and old.is_official then
+  -- En UPDATE, solo cuando CRUZA a oficial o verificado.
+  if tg_op = 'UPDATE'
+     and (coalesce(old.is_official, false) or old.verifier_entity_name is not null) then
     return new;
   end if;
 
@@ -2682,6 +2838,7 @@ begin
     when new.starts_at is null then ''
     else ' · ' || to_char(new.starts_at at time zone 'America/Santiago', 'DD/MM HH24:MI')
   end;
+  v_label := case when coalesce(new.is_official, false) then ': evento oficial' else ': evento verificado' end;
 
   for v_persona in
     select id from public.profiles
@@ -2692,13 +2849,15 @@ begin
       v_persona.id,
       'event_official',
       'events',
-      coalesce(v_facultad, 'Tu facultad') || ': evento oficial',
+      coalesce(v_facultad, 'Tu facultad') || v_label,
       left(new.title, 90) || v_cuando,
       '/eventos?event=' || new.id::text,
-      -- Por evento y persona: si se edita, no se vuelve a avisar aunque el
-      -- trigger corriera otra vez.
       'event_official:' || new.id::text,
-      jsonb_build_object('pinId', new.id, 'facultyId', new.faculty_id),
+      jsonb_build_object(
+        'pinId', new.id,
+        'facultyId', new.faculty_id,
+        'verified', not coalesce(new.is_official, false)
+      ),
       new.creator_id
     );
   end loop;
@@ -2713,13 +2872,20 @@ language plpgsql
 security definer
 set search_path = public, pg_temp
 as $fn$
+declare
+  v_pref_cat text;
 begin
-  -- Las correcciones de autores solo aparecen en la bandeja interna.
-  if new.audience = 'admin' and new.payload->>'kind' = 'verified_place_edit' then
+  -- Las correcciones de autores y eventos no oficiales quedan en el buzón
+  -- interno sin generar ruido de push en el teléfono.
+  if new.audience = 'admin'
+     and new.payload->>'kind' in ('verified_place_edit', 'unofficial_event') then
     return new;
   end if;
+
+  v_pref_cat := case when new.type = 'event_official' then 'events_verified' else new.category end;
+
   if new.audience = 'personal'
-     and not public.wants_notification(new.user_id, new.category, 'push') then
+     and not public.wants_notification(new.user_id, v_pref_cat, 'push') then
     return new;
   end if;
 
@@ -4208,7 +4374,7 @@ create trigger on_role_change_activity_log
 
 drop trigger if exists on_official_event_notification on public.pins;
 create trigger on_official_event_notification
-  after insert or update of is_official on public.pins
+  after insert or update of is_official, verifier_entity_name on public.pins
   for each row execute function public.notify_faculty_official_event();
 
 create or replace function public.notify_verified_place_edit()
@@ -4873,6 +5039,8 @@ grant execute on function public.extend_pin_ttl(uuid, integer)               to 
 grant execute on function public.verify_and_make_permanent(uuid, text, text) to authenticated, service_role;
 grant execute on function public.unverify_pin(uuid, integer, text)           to authenticated, service_role;
 grant execute on function public.moderator_delete_pin(uuid, text)            to authenticated, service_role;
+grant execute on function public.verify_event(uuid, text)                    to authenticated, service_role;
+grant execute on function public.unverify_event(uuid, text)                  to authenticated, service_role;
 grant execute on function public.reject_place_suggestion(uuid, text)         to authenticated, service_role;
 grant execute on function public.register_push_subscription(text, text, text, text, text) to authenticated, service_role;
 grant execute on function public.create_content_report(text, uuid, text, text)      to authenticated, service_role;

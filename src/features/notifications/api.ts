@@ -176,6 +176,69 @@ export function recordDemoPinDeleted(pin: Pin, reason?: string | null) {
   })
 }
 
+export function recordDemoEventVerified(pin: Pin, note?: string | null, selfVerify = false) {
+  demoRead.add('unofficial_event:' + pin.id)
+  if (!pin.creator_id) return
+  const cleanNote = note?.trim() || null
+  const id = 'event_verified:' + pin.id
+  demoRead.delete(id)
+  const baseBody = `“${pin.title}” ahora aparece verificado en UDP Map${
+    selfVerify ? '.' : '. Ganaste +25 de karma. ¡Gracias por organizarlo!'
+  }`
+  demoPersonal.set(id, {
+    id,
+    user_id: pin.creator_id,
+    actor_id: null,
+    type: 'pin_verified',
+    category: 'events',
+    audience: 'personal',
+    title: '¡Tu evento fue verificado!',
+    body: cleanNote ? `${baseBody} · ${cleanNote}` : baseBody,
+    url: '/mapa?pin=' + pin.id,
+    payload: {
+      kind: 'event_verified',
+      isEvent: true,
+      pinId: pin.id,
+      pinTitle: pin.title,
+      verifier: pin.verifier_entity_name ?? 'Administración UDP',
+      karma: selfVerify ? 0 : 25,
+      note: cleanNote,
+    },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
+export function recordDemoEventUnverified(pin: Pin, reason?: string | null) {
+  if (!pin.creator_id) return
+  const cleanReason = reason?.trim() || null
+  const id = `event_unverified:${pin.id}:${Date.now()}`
+  demoPersonal.set(id, {
+    id,
+    user_id: pin.creator_id,
+    actor_id: null,
+    type: 'moderation_update',
+    category: 'events',
+    audience: 'personal',
+    title: 'Se retiró la verificación de tu evento',
+    body: cleanReason
+      ? `“${pin.title}” dejó de aparecer verificado: ${cleanReason}`
+      : `“${pin.title}” dejó de aparecer verificado, pero sigue publicado en la agenda.`,
+    url: '/mapa?pin=' + pin.id,
+    payload: {
+      kind: 'pin_unverified',
+      isEvent: true,
+      pinId: pin.id,
+      pinTitle: pin.title,
+      reason: cleanReason,
+    },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
 export function recordDemoPlaceRejected(pin: Pin, reason?: string | null) {
   demoRead.add('place_suggestion:' + pin.id)
   if (!pin.creator_id) return

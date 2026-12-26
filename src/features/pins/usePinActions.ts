@@ -10,7 +10,9 @@ import {
   extendPinTTL,
   rejectPlaceSuggestion,
   toggleFavorite,
+  unverifyEvent,
   unverifyPin,
+  verifyEvent,
   verifyPin,
   votePin,
 } from './api'
@@ -123,6 +125,28 @@ export function usePinActions() {
     onError: (err) => showToast(messageOf(err, t('common.error'))),
   })
 
+  const verifyEventMutation = useMutation({
+    mutationFn: ({ pinId, note }: { pinId: string; note?: string }) => verifyEvent(pinId, note),
+    onSuccess: () => showToast(t('pin.eventVerifiedSuccess', '¡Evento verificado!')),
+    onSettled: () => {
+      void invalidatePins()
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+    onError: (err) => showToast(messageOf(err, t('common.error'))),
+  })
+
+  const unverifyEventMutation = useMutation({
+    mutationFn: ({ pinId, reason }: { pinId: string; reason?: string }) =>
+      unverifyEvent(pinId, reason),
+    onSuccess: () =>
+      showToast(t('pin.eventUnverified', 'Verificación retirada del evento.')),
+    onSettled: () => {
+      void invalidatePins()
+      void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+    onError: (err) => showToast(messageOf(err, t('common.error'))),
+  })
+
   const rejectSuggestion = useMutation({
     mutationFn: ({ pinId, reason }: { pinId: string; reason?: string }) =>
       rejectPlaceSuggestion(pinId, reason),
@@ -160,6 +184,8 @@ export function usePinActions() {
     removeWithReason,
     promote,
     unverify,
+    verifyEvent: verifyEventMutation,
+    unverifyEvent: unverifyEventMutation,
     rejectSuggestion,
     extendTTL,
     favorite,

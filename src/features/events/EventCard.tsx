@@ -1,6 +1,7 @@
 import type { ElementType } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
+  BadgeCheck,
   Calendar as CalendarIcon,
   CalendarClock,
   Check,
@@ -146,7 +147,7 @@ export function EventCard({
               </button>
             </h3>
 
-            {(phase === 'live' || event.is_official) && (
+            {(phase === 'live' || event.is_official || event.verifier_entity_name) && (
               <div className="flex shrink-0 items-center gap-2 pt-0.5">
                 {phase === 'live' && (
                   <span className="inline-flex items-center gap-1.5 text-[11.5px] font-semibold text-[var(--events-red)]">
@@ -157,11 +158,16 @@ export function EventCard({
                     {t('events.live', 'En vivo')}
                   </span>
                 )}
-                {event.is_official && (
+                {event.is_official ? (
                   <span className="rounded-full bg-[var(--events-wash)] px-2 py-0.5 text-[11px] font-semibold text-[var(--events-ink)]">
                     {t('events.official', 'Oficial')}
                   </span>
-                )}
+                ) : event.verifier_entity_name ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-sky-100/80 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:bg-sky-950/50 dark:text-sky-200">
+                    <BadgeCheck size={12} aria-hidden="true" />
+                    {t('pin.verifiedBadge', 'Verificado')}
+                  </span>
+                ) : null}
               </div>
             )}
           </div>

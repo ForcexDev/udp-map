@@ -574,11 +574,13 @@ correo. Eso no prueba privacidad de la tabla `profiles`: revisa
 
 `ReportsPanel` reúne cola de denuncias, sección de sugerencias de lugares
 pendientes (con acceso directo al mapa, verificar con nota y rechazar con
-motivo) y avisos del equipo. `UsersPanel` y `EditUserDialog`
+motivo), sección de eventos comunitarios por verificar (`verify_event` en 1
+toque, conservando autoría y vencimiento) y avisos del equipo. `UsersPanel` y `EditUserDialog`
 permiten cambiar rol y editar nombre, facultad, carrera y año de ingreso
 mediante `admin_update_user_profile` (también en demo sobre `MOCK_PROFILES`),
 registrando `profile_updated` en `ActivityLogPanel`. `NotificationCenter` muestra
-avisos personales y preferencias. `features/notifications/inbox.css` presenta la bandeja, el menú de acciones y los estados vacíos. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
+avisos personales y preferencias (`NotificationPreferences` separa `Eventos` —recordatorios
+con App/Push activos— de `Eventos verificados`, con App ON y Push OFF por defecto). `features/notifications/inbox.css` presenta la bandeja, el menú de acciones y los estados vacíos. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
 de inicio (`profileSetupPreview`, `LoginModal` con `useOneTap={!user}` y
 bienvenida) para probar sobre `/mapa` sin modificar el perfil ni la base;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque

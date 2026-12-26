@@ -29,6 +29,8 @@ import {
   demoRemovePhotos,
   demoVerifyPin,
   demoUnverifyPin,
+  demoVerifyEvent,
+  demoUnverifyEvent,
   demoExtendPinTTL,
   demoPinCreationEvents,
   demoSchedules,
@@ -752,6 +754,47 @@ export async function unverifyPin(
   }
   if (cleanReason) args.p_reason = cleanReason
   const { error } = await supabase.rpc('unverify_pin', args)
+  if (error) throw error
+}
+
+/** Verifica un evento comunitario en 1 toque sin volverlo permanente ni quitar su autoría. */
+export async function verifyEvent(pinId: string, note?: string | null): Promise<void> {
+  if (!supabase) {
+    const { role, user } = useAuthStore.getState()
+    if (!can(role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
+    const entity = role === 'admin' ? 'Administración UDP' : 'Equipo UDP'
+    const pin = demoDb.pins.find((p) => p.id === pinId)
+    const selfVerify = Boolean(pin && user && pin.creator_id === user.id)
+    demoVerifyEvent(pinId, entity)
+    if (pin) {
+      const { recordDemoEventVerified } = await import('@/features/notifications/api')
+      recordDemoEventVerified(pin, note, selfVerify)
+    }
+    return
+  }
+  const cleanNote = note?.trim()
+  const args: Record<string, unknown> = { p_pin: pinId }
+  if (cleanNote) args.p_note = cleanNote
+  const { error } = await supabase.rpc('verify_event', args)
+  if (error) throw error
+}
+
+/** Retira el sello de verificación de un evento comunitario (el evento sigue publicado). */
+export async function unverifyEvent(pinId: string, reason?: string | null): Promise<void> {
+  if (!supabase) {
+    if (!can(useAuthStore.getState().role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
+    const pin = demoDb.pins.find((p) => p.id === pinId)
+    demoUnverifyEvent(pinId)
+    if (pin) {
+      const { recordDemoEventUnverified } = await import('@/features/notifications/api')
+      recordDemoEventUnverified(pin, reason)
+    }
+    return
+  }
+  const cleanReason = reason?.trim()
+  const args: Record<string, unknown> = { p_pin: pinId }
+  if (cleanReason) args.p_reason = cleanReason
+  const { error } = await supabase.rpc('unverify_event', args)
   if (error) throw error
 }
 
