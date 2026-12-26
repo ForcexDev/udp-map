@@ -192,10 +192,17 @@ envía igual el aviso `pin_verified` sin sumar karma ni insignia). Desde
 `20261225000700_verify_events_and_event_push_prefs`, `verify_event` y
 `unverify_event` cumplen el mismo flujo para eventos comunitarios sin volverlos
 permanentes (conservan `ends_at`/`expires_at` y autoría, disparan
-`notify_faculty_official_event` a los estudiantes de la facultad y agregan la
+`notify_faculty_official_event` según el alcance configurado y agregan la
 preferencia `events_verified` en `notification_preferences` con defecto
 `in_app = true`, `push = false`, mientras `queue_notification_push` deja los
-avisos admin `unofficial_event` solo en bandeja interna sin push). La insignia de
+avisos admin `unofficial_event` solo en bandeja interna sin push). Desde
+`20261225000800_event_verified_faculty_prefs`, `notification_preferences.faculty_ids`
+(`text[] null`, restringida a `events_verified`) permite personalizar qué
+facultades o edificios sin carrera (p. ej. Biblioteca Nicanor Parra, Deportes o
+facultades vecinas) disparan `notify_faculty_official_event`: `NULL` conserva el
+defecto («Solo mi facultad» vía `profiles.faculty_id`), `['*']` cubre todo el
+campus (incluidos eventos verificados sin `faculty_id`) y una lista explícita
+avisa solo de esos ids. La insignia de
 creador verificado requiere al menos dos pines verificados; no se concede por
 cada primera verificación. Desde `20261225000600_moderator_delete_pin_and_unverify_notice`,
 desverificar resta el premio (si no fue auto-verificación), devuelve un plazo y
@@ -406,10 +413,14 @@ el baseline: debe revisarse la ACL concreta para cada operación.
 
 `create_notification` y `queue_notification_push` consultan
 `wants_notification` para no discrepar entre canales.
-La ausencia de fila en `notification_preferences` significa permitir:
-se guardan excepciones, no filas predeterminadas para todos. `in_app` y `push`
-son ejes separados; `push_needs_in_app` impide push sin aviso en la bandeja.
-La audiencia admin no es silenciable.
+La ausencia de fila en `notification_preferences` significa permitir (salvo
+`events_verified` en `push`, que nace en `false`): se guardan excepciones, no
+filas predeterminadas para todos. `in_app` y `push` son ejes separados;
+`push_needs_in_app` impide push sin aviso en la bandeja. Para `events_verified`,
+`faculty_ids` (`NULL` = solo tu facultad, `['*']` = todo el campus, o lista de
+ids de `faculties`) acota qué eventos oficiales/verificados llegan; el check
+`notification_preferences_faculty_ids_scope` impide poblarla en otras categorías
+o con elementos nulos. La audiencia admin no es silenciable.
 
 `wants_notification` es DEFINER y consulta preferencias de terceros; por eso
 se revocó `EXECUTE` también a PUBLIC y solo se concede al servicio.
