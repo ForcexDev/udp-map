@@ -1,63 +1,28 @@
-## 1.0.0-alpha.2 — 2026-12-10
+## 1.0.0-alpha.2 — 2026-12-26
 
-- Sala usa un birrete, Estudio un libro abierto y Ayudantía una persona frente a una pizarra.
-- Las 29 categorías usan iconos normalizados y pines uniformes de 24 px centrados con precisión al alejar el zoom; Comida y Casino se distinguen por su dibujo.
-- Diálogo de inicio de sesión renovado (sin botón duplicado de Google) y apertura automática al votar, comentar o responder en el foro sin sesión.
-- Nuevo diseño más limpio en Foro, Perfil, Eventos, Administración, Avisos y «Sobre nosotros»
-- Eventos con fotos de portada, filtro por facultad y pestañas de fecha más claras
-- Nuevo icono de Feria en el mapa, filtros y eventos
-- En Perfil, la pestaña `Reportes` ahora se llama `Pines` y los comentarios abren directo en el mapa
-- Las listas desplegables con buscador ya no recortan opciones al desplazarte
-- Avisos claros al marcar asistencia sin sesión o al abrir un evento ya finalizado
-- Diálogo para reportar contenido renovado y lectura a pantalla completa en hilos del foro en móvil
-- Tipografía DM Sans unificada en toda la aplicación
-- Búsqueda por calle, número y alias con copia rápida de la dirección encontrada
-- Categorías ordenadas alfabéticamente y banderas de idioma en Ajustes
-- En «Nuevo pin» ahora aparecen Lugar, Evento y Reporte; los estudiantes pueden sugerir lugares de campus
-- Puedes corregir tus lugares verificados sin perder la autoría
-- Nueva bienvenida ilustrada y acceso directo a la práctica guiada
-- Mejoras en el inicio de sesión, selección de facultad, accesibilidad y reducción de movimiento
-- Edición de facultad, carrera y año de ingreso desde Administración > Usuarios
-- Al fijar un pin, ubicación más accesible y marcador más preciso
-- Nuevo icono de UDP Map y silueta mejorada para notificaciones en Android
-- Práctica guiada del mapa renovada sin pantalla oscura ni bloqueos: buscador actual, 2D/3D y cambio de sede reales, explicación de temporales y permanentes, y «Omitir paso»
-- Se ocultan del mapa base los iconos de universidades, bibliotecas, galerías y museos de OpenStreetMap (conservando comercios, salud y paraderos)
-- Cada perímetro de facultad ahora muestra su nombre propio con un borde y tinte más suaves en ambos temas
-- El tutorial del mapa ya no se traba al elegir la facultad
+- Nuevo lenguaje visual con tipografía DM Sans en toda la aplicación, nuevo icono de UDP Map y diseño renovado en Foro, Perfil, Eventos, Avisos y Administración.
+- Mapa más despejado y preciso: nombres propios en cada facultad, iconos normalizados por categoría, menos ruido externo dentro del campus y búsqueda por sala, calle o alias con copia rápida de dirección.
+- Exploración por plantas renovada: selector vertical de pisos en 2D, vista 3D en pruebas con edificios y plantas aislables, y soporte de pines multipiso (casinos, ascensores o escaleras).
+- Publicación separada en Lugar, Evento y Reporte: ahora puedes sugerir lugares fijos del campus con revisión de 30 días, editar tus lugares verificados sin perder la autoría y elegir entre categorías renovadas de reportes y eventos (Incidencia, Taller, Exposición, Cine, Cultura y Biblioteca).
+- Eventos con portada, filtro por facultad, bloques de programa editables a mano, verificación en un toque y preferencia propia en Avisos para activar o silenciar notificaciones push de eventos verificados.
+- Avisos más claros y cercanos: tarjetas ilustradas al sugerir, verificar o retirar un pin, y pantalla explicativa cuando un enlace compartido ya venció o fue eliminado.
+- Visor de fotos deslizable a pantalla completa y formato limpio al compartir lugares, eventos o reportes.
+- Nueva bienvenida ilustrada y práctica guiada interactiva sin bloqueos, con buscador real, 2D/3D, cambio de sede y opción de omitir paso.
 
 ## 1.0.0-alpha.1 — 2026-11-18
 
-- Nueva tipografía, más amable y legible, que carga desde la propia aplicación
-- Nombres de calles y lugares un poco más pequeños para despejar el mapa
-- El botón para ubicarte en el mapa ya no queda oculto bajo la búsqueda en iPhone
-- La barra de navegación inferior ya no aparece cortada en la aplicación instalada en iPhone
+- Nueva tipografía más legible, cargada directamente desde la aplicación.
+- Nombres de calles y lugares más discretos para despejar el mapa.
+- Botón de ubicación y barra de navegación inferior corregidos en iPhone y PWA instalada.
 
 ## 0.8.0 — 2026-11-04
 
-- Navegación interior más sencilla: colores suaves, controles estables y reproducción limitada a 30 FPS que se pausa al ocultar la pestaña
-- Cámara interior corregida y vista despejada de marcadores y plantas superiores durante el recorrido
-- La navegación interior oculta los edificios del mapa que tapaban la vista 3D
-- Elige un punto de partida para navegar aunque no tengas ubicación activada
-- Ajuste de la altura de la aplicación al abrirla en iOS para evitar espacio vacío bajo la navegación
-- "Cómo llegar" giro a giro hasta la puerta de la sala en los edificios con interior mapeado (beta)
-- Una figura recorre la ruta, la cámara la sigue y el selector cambia solo de piso al subir
-- Ruta sin escaleras real por ascensor, y microdirección de la sala en su ficha
-- Botón para separar los pisos de un edificio en 3D
+- «Cómo llegar» giro a giro hasta la puerta de la sala en edificios con interior mapeado (beta), con ruta accesible por ascensor, microdirección y origen manual sin GPS.
+- Vista interior en 3D más fluida: colores suaves, cámara estable, cambio automático de piso durante el recorrido y edificios externos ocultos al navegar.
+- Ajuste de altura en iOS para eliminar espacios vacíos sobre la barra inferior.
 
 ## Anteriores a 0.8.0
 
-- Rediseño integral de la interfaz con estética cálida, bordes suaves y mejor legibilidad
-- Nueva Lente Contextual sobre el mapa para filtrar edificio y planta sin tapar la vista
-- Selector de pisos adaptable con controles de carrusel cuando desborda el ancho
-- Nueva guía al pulsar "Cómo llegar", con pasos de acceso y planta y opción "Sin escaleras"
-- Cabecera de facultad reorganizada en dos filas desahogadas para evitar choques de botones
-- Barra de navegación inferior más limpia y botón central directo para publicar en el mapa
-- Píldoras de salas en el mapa con código tabular de lectura rápida
-- Tus eventos marcados ahora aparecen en tu perfil
-- El buscador encuentra salas por código, edificio o número
-- Puedes ver el perfil de quien va a tu evento
-- Te avisamos cuando verifican tu publicación o alguien la comenta
-- Los avisos del panel ahora pueden llevarte al pin del que hablan
-- Actualizar espera la preparación del worker y reduce las recargas prematuras
-- Al marcar asistencia a un evento se te dice que quien organiza verá tu nombre
-- Centro de avisos rehecho: agrupados por día, más legibles y con "Vaciar todo"
+- Rediseño integral con estética cálida, barra inferior limpia, botón central para publicar y guía paso a paso al trazar rutas.
+- Buscador de salas por código o edificio, píldoras de sala en el mapa, eventos guardados en el perfil y lista de asistentes para organizadores.
+- Centro de avisos agrupado por día con enlaces directos al mapa, notificaciones de verificación/comentarios y actualización más estable.
