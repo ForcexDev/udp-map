@@ -549,8 +549,10 @@ export function MapPage() {
           {compact3dHud ? (
             <IndoorTopBar onExit={handleExitIndoor3d} />
           ) : (
-            /* Top Bar: Search (Left) + Bell & Sidebar (Right) */
-            <div className="flex items-start justify-between gap-2.5 w-full pointer-events-auto animate-fade-in">
+            /* Top Bar: Search (Left) + Bell & Sidebar (Right)
+             * `relative z-30` garantiza que el desplegable de `MapSearch` quede
+             * siempre por encima de la fila inferior de `FiltersPanel` (`z-20`). */
+            <div className="relative z-30 flex items-start justify-between gap-2.5 w-full pointer-events-auto animate-fade-in">
               <MapSearch pins={pins} />
 
               {/* Top Right Actions: Bell + Menu (aligned with Sidebar right edge!) */}
@@ -594,7 +596,7 @@ export function MapPage() {
             </div>
           )}
 
-          <div className="pointer-events-auto self-start">
+          <div className="relative z-20 pointer-events-auto self-start">
             <FiltersPanel />
           </div>
         </div>

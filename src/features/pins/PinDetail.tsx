@@ -25,7 +25,8 @@ import { useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useGuard } from '@/features/auth/useGuard'
 import { can } from '@/features/auth/permissions'
-import { FACULTIES, isEphemeralReportCategory } from '@/shared/data/campusData'
+import { categoryById, FACULTIES, isEphemeralReportCategory } from '@/shared/data/campusData'
+import { buildPinShareText } from '@/shared/utils/pinShare'
 import { floorName } from '@/features/mapping/areaStyles'
 import { locationBreadcrumb, useMapping } from '@/features/mapping/useMapping'
 import { ConfirmDialog } from '@/shared/ui/ConfirmDialog'
@@ -104,7 +105,18 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
 
   const faculty = FACULTIES.find((f) => f.id === pin.faculty_id)
   const { mapping } = useMapping()
-  const indoorParts = locationBreadcrumb(mapping, pin, floorName)
+  const rawIndoorParts = locationBreadcrumb(mapping, pin, floorName)
+  // Cuando el edificio base se llama igual que la facultad (p. ej. "Pisos rápidos"
+  // en Biblioteca Nicanor Parra), evitamos repetir "Biblioteca · Biblioteca · Piso 1".
+  const facultyDisplayName = faculty ? localizedName(faculty, i18n.language) : ''
+  const indoorParts = rawIndoorParts.filter(
+    (part, idx) =>
+      !(
+        idx === 0 &&
+        facultyDisplayName &&
+        part.trim().toLowerCase() === facultyDisplayName.trim().toLowerCase()
+      ),
+  )
   const isOwner = user !== null && pin.creator_id === user.id
   const requestRemoval =
     isOwner && pin.is_permanent && pin.type === 'place' && !can(role, 'pin.moderate')
@@ -197,22 +209,44 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
 
   const handleShare = async () => {
     const url = `${window.location.origin}/mapa?pin=${pin.id}`
+    const category = categoryById(pin.category_id)
+    const typeLabel =
+      pin.type === 'event'
+        ? t('pin.typeEvent', 'Evento')
+        : pin.type === 'place'
+          ? t('pin.typePlace', 'Lugar')
+          : t('pin.typeReport', 'Reporte')
+    const shareText = buildPinShareText({
+      type: pin.type,
+      title: pin.title,
+      description: pin.description,
+      typeLabel,
+      categoryName: category ? localizedName(category, i18n.language) : null,
+      eventDate:
+        pin.type === 'event' && pin.starts_at && pin.ends_at
+          ? formatEventDate(pin.starts_at, pin.ends_at)
+          : null,
+      locationParts: [faculty ? localizedName(faculty, i18n.language) : '', ...indoorParts],
+      roomCode: pin.room_code,
+      ctaLabel: t('pin.shareViewOnMap', 'Ver en UDP Map:'),
+    })
+    const clipboardText = `${shareText} ${url}`
 
     if (navigator.share) {
       try {
         await navigator.share({
           title: pin.title,
-          text: pin.description ?? undefined,
-          url: url,
+          text: shareText,
+          url,
         })
       } catch (err) {
         if (err instanceof Error && err.name !== 'AbortError') {
-          navigator.clipboard.writeText(url)
+          await navigator.clipboard.writeText(clipboardText)
           useUIStore.getState().showToast(t('common.copied', 'Enlace copiado al portapapeles'))
         }
       }
     } else {
-      navigator.clipboard.writeText(url)
+      await navigator.clipboard.writeText(clipboardText)
       useUIStore.getState().showToast(t('common.copied', 'Enlace copiado al portapapeles'))
     }
   }

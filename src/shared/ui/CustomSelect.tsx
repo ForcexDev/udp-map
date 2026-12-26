@@ -195,8 +195,9 @@ export function CustomSelect({
               <div className="shrink-0 border-b border-[#E6E0D5] bg-card p-2 dark:border-white/[0.07]">
                 <div className="flex items-center gap-2 rounded-xl bg-subtle px-2.5 py-1.5">
                   <Search size={13} className="shrink-0 text-stone-400 dark:text-stone-500" />
+                  {/* Sin autoFocus: en móvil abría el teclado al instante al
+                      desplegar la lista, tapando casi todas las opciones. */}
                   <input
-                    autoFocus
                     aria-label={t('common.search', 'Buscar')}
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
