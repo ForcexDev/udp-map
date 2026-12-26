@@ -537,13 +537,22 @@ export function PlaceModerationNotice({
 interface PinUnavailableNoticeProps {
   open: boolean
   onClose: () => void
+  badge?: string
+  title?: string
+  body?: string
 }
 
 /**
  * Aviso amable con el perrito apenado cuando «Ver en el mapa» o un enlace
- * compartido apunta a un pin que ya venció o fue eliminado.
+ * compartido apunta a un pin o evento que ya venció o fue eliminado.
  */
-export function PinUnavailableNotice({ open, onClose }: PinUnavailableNoticeProps) {
+export function PinUnavailableNotice({
+  open,
+  onClose,
+  badge,
+  title,
+  body,
+}: PinUnavailableNoticeProps) {
   const { t } = useTranslation()
 
   return (
@@ -554,7 +563,7 @@ export function PinUnavailableNotice({ open, onClose }: PinUnavailableNoticeProp
           <div className="flex items-center justify-between gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-stone-200/80 px-2.5 py-1 text-[11px] font-bold text-stone-700 dark:bg-white/10 dark:text-stone-300">
               <MapPinOff size={13} strokeWidth={2.2} aria-hidden />
-              {t('map.pinUnavailableBadge', 'Pin no disponible')}
+              {badge ?? t('map.pinUnavailableBadge', 'Pin no disponible')}
             </span>
             <RadixDialog.Close asChild>
               <button
@@ -573,13 +582,14 @@ export function PinUnavailableNotice({ open, onClose }: PinUnavailableNoticeProp
 
           <div className="mt-2 text-center">
             <RadixDialog.Title className="about-title text-balance">
-              {t('map.pinUnavailableTitle', 'Este pin ya no está en el mapa')}
+              {title ?? t('map.pinUnavailableTitle', 'Este pin ya no está en el mapa')}
             </RadixDialog.Title>
             <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[33ch] text-[14.5px] leading-relaxed text-balance">
-              {t(
-                'map.pinUnavailableBody',
-                'Puede haber vencido o haber sido retirado por su autor o el equipo.',
-              )}
+              {body ??
+                t(
+                  'map.pinUnavailableBody',
+                  'Puede haber vencido o haber sido retirado por su autor o el equipo.',
+                )}
             </RadixDialog.Description>
           </div>
 

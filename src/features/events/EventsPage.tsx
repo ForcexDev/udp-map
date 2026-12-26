@@ -13,6 +13,7 @@ import { eventPhase, eventTouchesDay } from '@/shared/utils/eventState'
 import { EventCard } from './EventCard'
 import { EventCalendarDialog } from './EventCalendarDialog'
 import { EventAttendeesDialog } from './EventAttendeesDialog'
+import { PinUnavailableNotice } from '@/features/pins/PlaceReviewDialogs'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { localizedName } from '@/shared/utils/localized'
@@ -37,10 +38,10 @@ export function EventsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const startPickingLocation = useUIStore((s) => s.startPickingLocation)
   const selectPin = useUIStore((s) => s.selectPin)
-  const showToast = useUIStore((s) => s.showToast)
   const guard = useGuard()
   const now = useNowTick()
   const handledLinkRef = useRef<string | null>(null)
+  const [showEventUnavailable, setShowEventUnavailable] = useState(false)
 
   const { pins, isLoading, error } = usePins()
   const { data: userRSVPs = [] } = useUserRSVPs()
@@ -75,7 +76,11 @@ export function EventsPage() {
 
   useEffect(() => {
     const linkedEventId = searchParams.get('event')
-    if (!linkedEventId || isLoading || handledLinkRef.current === linkedEventId) return
+    if (!linkedEventId) {
+      handledLinkRef.current = null
+      return
+    }
+    if (isLoading || handledLinkRef.current === linkedEventId) return
     handledLinkRef.current = linkedEventId
     const linkedEvent = events.find((event) => event.id === linkedEventId)
     if (linkedEvent) {
@@ -83,11 +88,11 @@ export function EventsPage() {
       navigate(`/mapa?pin=${linkedEvent.id}`, { replace: true })
       return
     }
-    showToast(t('events.linkExpired', 'Este evento ya terminó o no está disponible.'))
+    setShowEventUnavailable(true)
     const next = new URLSearchParams(searchParams)
     next.delete('event')
     setSearchParams(next, { replace: true })
-  }, [events, isLoading, navigate, searchParams, selectPin, setSearchParams, showToast, t])
+  }, [events, isLoading, navigate, searchParams, selectPin, setSearchParams])
 
   const handleCreateEvent = () => {
     if (!guard('pin.create.event')) return
@@ -431,6 +436,17 @@ export function EventsPage() {
         pinId={attendeesOf?.id ?? null}
         eventTitle={attendeesOf?.title ?? ''}
         onClose={() => setAttendeesOf(null)}
+      />
+
+      <PinUnavailableNotice
+        open={showEventUnavailable}
+        onClose={() => setShowEventUnavailable(false)}
+        badge={t('events.unavailableBadge', 'Evento no disponible')}
+        title={t('events.unavailableTitle', 'Este evento ya no está disponible')}
+        body={t(
+          'events.unavailableBody',
+          'Puede haber terminado o haber sido retirado por su organizador o el equipo.',
+        )}
       />
     </div>
   )
