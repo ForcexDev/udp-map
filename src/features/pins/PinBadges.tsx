@@ -99,16 +99,33 @@ export function PinBadges({ pin, expiryGuiaAttr }: { pin: Pin; expiryGuiaAttr?: 
       </button>,
     )
 
-    if (pin.verifier_entity_name || (pin.is_permanent && !pin.is_official)) {
-      const verifierName = pin.verifier_entity_name || 'Centro de Alumnos UDP'
+    if (pin.verifier_entity_name) {
       badges.push(
         <div key="verified" className="flex items-center gap-1">
           <BadgeCheck size={14} className="text-blue-500" />
           <span className="text-neutral-700 dark:text-neutral-300">
             {t('pin.verifiedByLabel', 'Verificado por:')}{' '}
-            <span className="text-[#D41F2D] font-bold">{verifierName}</span>
+            <span className="text-[#D41F2D] font-bold">{pin.verifier_entity_name}</span>
           </span>
         </div>,
+      )
+    } else if (pin.is_permanent) {
+      badges.push(
+        <div key="verified" className="flex items-center gap-1">
+          <BadgeCheck size={14} className="text-blue-500" />
+          <span className="text-neutral-700 dark:text-neutral-300">
+            {t('pin.verifiedBadge', 'Verificado')}
+          </span>
+        </div>,
+      )
+    } else if (pin.type === 'place') {
+      badges.push(
+        <span
+          key="pending-place"
+          className="inline-flex items-center rounded-full border border-amber-300/70 bg-amber-50 px-2 py-0.5 text-[11px] font-bold text-amber-800 dark:border-amber-500/30 dark:bg-amber-950/40 dark:text-amber-200"
+        >
+          {t('pin.pendingReview', 'Pendiente de revisión')}
+        </span>,
       )
     }
   }

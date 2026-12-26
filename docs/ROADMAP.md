@@ -83,14 +83,17 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
         correcto según edificio/facultad (ej. `E441.1.S101`, `SMV-03`). Cuando
         calce con un patrón conocido, autocompletar edificio, piso y dirección o
         referencia.
-      - [ ] **Revisión amable**: al aceptar en `Revisión` / `/admin/mapeo` (y notificar a
-        admin/moderador al entrar una sugerencia de `sala`, `casino` o
-        `computacion` — nunca para avisos efímeros), permitir que admin/mod
-        **corrija el código o formato** y envíe una respuesta amable al
-        estudiante confirmando que fue aceptado y sugiriendo el formato correcto
-        para la próxima. Permitir también **devolver una sugerencia con motivo
-        amable** (p. ej. falta foto del cartel o piso/código no coincide), no
-        solo aprobar o borrar.
+      - [x] **Revisión amable de sugerencias de lugar**: al entrar un `Lugar`
+        pendiente (de estudiante o de admin/mod sin «Publicar como Oficial»),
+        avisa a administración con enlace directo al mapa (`/mapa?pin=<id>`),
+        aparece en `/admin/moderacion` y muestra tarjeta editorial de 30 días al
+        publicar. Desde el pin o el panel se puede aceptar con nota amable
+        opcional (conservando autoría y enviando tarjeta editorial al autor),
+        quitar verificación con motivo o rechazar la sugerencia con motivo
+        amable. Migración lista en
+        `supabase/migrations/20261225000400_place_suggestion_flow.sql`
+        (aplicación manual en Supabase SQL Editor). Queda pendiente sumar el
+        formato guiado de código de sala y revisión dentro de `/admin/mapeo`.
       - [ ] **Salas y `computacion` pre-indexadas por facultad**: ofrecer en el
         alta las salas y laboratorios ya indexados de la facultad como
         «pendientes» para que quien aporte solo los ubique y confirme en terreno,

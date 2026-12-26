@@ -42,6 +42,7 @@ import { BOUNDARY_RECT } from '@/features/map/campusBoundary'
 import { ReportContentDialog, type ReportTarget } from '@/features/moderation/ReportContentDialog'
 import { RoomMicroaddress } from '@/features/wayfinding/RoomMicroaddress'
 import { IconButton } from '@/shared/ui/Button'
+import { ReasonReviewDialog, VerifyPlaceDialog } from './PlaceReviewDialogs'
 
 interface PinDetailProps {
   pin: Pin
@@ -91,9 +92,12 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
   const setRouteTarget = useUIStore((s) => s.setRouteTarget)
   const startMovingPin = useUIStore((s) => s.startMovingPin)
   const openCreateModal = useUIStore((s) => s.openCreateModal)
-  const { vote, remove, promote, unverify, extendTTL, favorite } = usePinActions()
+  const { vote, remove, promote, unverify, rejectSuggestion, extendTTL, favorite } = usePinActions()
 
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false)
+  const [showVerifyDialog, setShowVerifyDialog] = useState(false)
+  const [showUnverifyDialog, setShowUnverifyDialog] = useState(false)
+  const [showRejectDialog, setShowRejectDialog] = useState(false)
   const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null)
 
   const faculty = FACULTIES.find((f) => f.id === pin.faculty_id)
@@ -389,16 +393,21 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               {canPromote && (
                 <button
                   type="button"
-                  onClick={() =>
-                    promote.mutate({
-                      pinId: pin.id,
-                      verifierName: role === 'admin' ? 'Administración UDP' : 'Equipo UDP',
-                    })
-                  }
+                  onClick={() => setShowVerifyDialog(true)}
                   className={ACTION_CHIP}
                 >
                   <BadgeCheck size={14} className="text-sky-500" />{' '}
                   {t('pin.verifyAndFix', 'Verificar y Fijar')}
+                </button>
+              )}
+              {canPromote && pin.type === 'place' && !pin.is_permanent && (
+                <button
+                  type="button"
+                  onClick={() => setShowRejectDialog(true)}
+                  className={ACTION_CHIP}
+                >
+                  <BadgeX size={14} className="text-rose-500" />{' '}
+                  {t('pin.rejectSuggestion', 'Rechazar sugerencia')}
                 </button>
               )}
               {canExtend && (
@@ -414,7 +423,7 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
               {canUnverify && (
                 <button
                   type="button"
-                  onClick={() => unverify.mutate({ pinId: pin.id, hours: 24 })}
+                  onClick={() => setShowUnverifyDialog(true)}
                   className={ACTION_CHIP}
                 >
                   <BadgeX size={14} className="text-amber-500" />{' '}
@@ -460,6 +469,69 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
       />
 
       <ReportContentDialog target={reportTarget} onClose={() => setReportTarget(null)} />
+
+      <VerifyPlaceDialog
+        open={showVerifyDialog}
+        pinTitle={pin.title}
+        authorName={pin.creator_name || t('pin.defaultAuthor', 'Estudiante UDP')}
+        verifierEntity={role === 'admin' ? 'Administración UDP' : 'Equipo UDP'}
+        pending={promote.isPending}
+        onCancel={() => setShowVerifyDialog(false)}
+        onConfirm={(note) => {
+          promote.mutate(
+            {
+              pinId: pin.id,
+              verifierName: role === 'admin' ? 'Administración UDP' : 'Equipo UDP',
+              note,
+            },
+            { onSuccess: () => setShowVerifyDialog(false) },
+          )
+        }}
+      />
+
+      <ReasonReviewDialog
+        open={showUnverifyDialog}
+        title={t('pin.unverifyDialogTitle', 'Quitar verificación')}
+        description={t(
+          'pin.unverifyDialogDesc',
+          'El pin volverá a tener plazo de 24 horas y dejará de ser permanente.',
+        )}
+        confirmLabel={t('pin.unverify', 'Quitar verificación')}
+        placeholder={t(
+          'pin.unverifyPlaceholder',
+          'Ej. Falta confirmar el piso o el lugar cerró temporalmente.',
+        )}
+        pending={unverify.isPending}
+        onCancel={() => setShowUnverifyDialog(false)}
+        onConfirm={(reason) => {
+          unverify.mutate(
+            { pinId: pin.id, hours: 24, reason },
+            { onSuccess: () => setShowUnverifyDialog(false) },
+          )
+        }}
+      />
+
+      <ReasonReviewDialog
+        open={showRejectDialog}
+        title={t('pin.rejectDialogTitle', 'Rechazar sugerencia de lugar')}
+        description={t('pin.rejectDialogDesc', {
+          title: pin.title,
+          defaultValue: 'Se retirará “{{title}}” del mapa y se enviará un aviso amable al autor.',
+        })}
+        confirmLabel={t('pin.rejectSuggestion', 'Rechazar sugerencia')}
+        placeholder={t(
+          'pin.rejectPlaceholder',
+          'Ej. Ya existe un pin para este lugar o falta confirmar el edificio.',
+        )}
+        pending={rejectSuggestion.isPending}
+        onCancel={() => setShowRejectDialog(false)}
+        onConfirm={(reason) => {
+          rejectSuggestion.mutate(
+            { pinId: pin.id, reason },
+            { onSuccess: () => setShowRejectDialog(false) },
+          )
+        }}
+      />
     </>
   )
 }

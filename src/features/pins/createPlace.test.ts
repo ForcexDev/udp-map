@@ -8,7 +8,9 @@ vi.mock('@/shared/lib/supabase', () => ({
   PHOTOS_BUCKET: 'pin-photos',
 }))
 
-const { createPin, verifyPin, updatePin, deletePin, unverifyPin } = await import('./api')
+const { createPin, verifyPin, updatePin, deletePin, unverifyPin, rejectPlaceSuggestion } =
+  await import('./api')
+const { fetchNotifications } = await import('@/features/notifications/api')
 const { demoDb, demoPinCreationEvents } = await import('./demoStore')
 const { useAuthStore } = await import('@/features/auth/authStore')
 
@@ -162,6 +164,8 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
       [],
     )
     expect(direct.is_permanent).toBe(true)
+    expect(direct.is_official).toBe(true)
+    expect(direct.official_entity_name).toBe('Equipo UDP')
     expect(direct.expires_at).toBeNull()
 
     await verifyPin(pending.id, 'Equipo UDP')
@@ -169,5 +173,73 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
     expect(verified?.is_permanent).toBe(true)
     expect(verified?.expires_at).toBeNull()
     expect(verified?.verifier_entity_name).toBe('Equipo UDP')
+  })
+
+  it('admin sin «Publicar como Oficial» recorre el flujo pendiente, notifica y se auto-verifica sin karma', async () => {
+    useAuthStore.setState({
+      role: 'admin',
+      user: { id: 'test-mod', name: 'Admin Test' } as never,
+    })
+    const draft = await createPin(
+      {
+        ...BASE_INPUT,
+        title: 'Biblioteca de prueba',
+        userId: 'test-mod',
+        userName: 'Admin Test',
+        categoryId: 'biblioteca',
+        isOfficial: false,
+        lat: -33.4425,
+        lng: -70.6625,
+      },
+      [],
+    )
+    expect(draft.is_permanent).toBe(false)
+    expect(draft.is_official).toBe(false)
+    expect(draft.expires_at).not.toBeNull()
+
+    const adminAlerts = await fetchNotifications('test-mod', 'admin')
+    expect(
+      adminAlerts.some(
+        (n) => n.audience === 'admin' && n.payload?.kind === 'place_suggestion' && n.payload?.pinId === draft.id,
+      ),
+    ).toBe(true)
+
+    await verifyPin(draft.id, 'Administración UDP', '¡Gracias por revisar!')
+    const verified = demoDb.pins.find((p) => p.id === draft.id)
+    expect(verified?.is_permanent).toBe(true)
+    expect(verified?.verifier_entity_name).toBe('Administración UDP')
+
+    const personalAlerts = await fetchNotifications('test-mod', 'admin')
+    const verifiedNotice = personalAlerts.find(
+      (n) => n.audience === 'personal' && n.type === 'pin_verified' && n.payload?.pinId === draft.id,
+    )
+    expect(verifiedNotice).toBeTruthy()
+    expect(verifiedNotice?.payload?.karma).toBe(0)
+    expect(verifiedNotice?.payload?.note).toBe('¡Gracias por revisar!')
+  })
+
+  it('rechazar una sugerencia pendiente la elimina y notifica al autor', async () => {
+    const pending = await createPin(
+      {
+        ...BASE_INPUT,
+        title: 'Sala duplicada',
+        categoryId: 'sala',
+        lat: -33.4426,
+        lng: -70.6626,
+      },
+      [],
+    )
+    useAuthStore.setState({ role: 'admin', user: { id: 'test-mod', name: 'Admin' } as never })
+    await rejectPlaceSuggestion(pending.id, 'Ya existía esta sala en el piso 2.')
+    expect(demoDb.pins.some((p) => p.id === pending.id)).toBe(false)
+
+    const authorAlerts = await fetchNotifications('test-student', 'student')
+    expect(
+      authorAlerts.some(
+        (n) =>
+          n.payload?.kind === 'place_rejected' &&
+          n.body.includes('Ya existía esta sala en el piso 2.'),
+      ),
+    ).toBe(true)
   })
 })

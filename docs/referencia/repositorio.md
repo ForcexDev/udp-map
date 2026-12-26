@@ -144,9 +144,10 @@ La regla compartida vive en `floorVisibility.ts`:
   no en plantas superiores de esa facultad.
 - Un pin multipiso (`floor`..`floor_to`, p. ej. `-2` a `-1` o `1` a `5`) cubre
   todas las plantas de su rango (saltando el inexistente `0`), se muestra en
-  cada una de ellas con insignia compacta (`pinFloorBadge`: `S2-1`, `1-5`),
-  una sola vez en «Todo» y en `IndoorScene` se ubica en la planta activa del
-  rango. `normalizeFloorRange`, `pinCoversFloor`, `floorRangesOverlap`,
+  cada una de ellas sin recargar el marcador con pastilla de rango exterior (el
+  rango se muestra dentro de la ficha, buscador y rutas), aparece una sola vez
+  en «Todo» y en `IndoorScene` se ubica en la planta activa del rango.
+  `normalizeFloorRange`, `pinCoversFloor`, `floorRangesOverlap`,
   `preferredPinFloor` y `formatFloorRange` centralizan esta regla.
 - Las áreas exteriores se ven en todas las plantas. Sin planta activa, el
   interior muestra la planta por defecto de cada edificio; no apila todas.
@@ -483,8 +484,11 @@ El límite remoto es 300 pines vivos ordenados por creación, sin cursor o pagin
 real. `boundsSnapshot` conserva una instantánea síncrona para otros consumidores,
 no una suscripción que dispare el fetch en cada movimiento. `CreatePinModal` e
 `IndoorFields` preparan la publicación (incluyendo el selector opcional
-`Hasta piso` para lugares y eventos multipiso); `PinDetail` y `usePinActions` la ficha
-y acciones. El ciclo de vida, campos protegidos y cupos están en
+`Hasta piso` para lugares y eventos multipiso); `PinDetail`,
+`PlaceReviewDialogs` y `usePinActions` gestionan la ficha, la revisión amable
+(verificar con nota opcional conservando autoría, quitar verificación o
+rechazar sugerencia con motivo) y las tarjetas editoriales tras sugerir o
+verificarse un lugar. El ciclo de vida, campos protegidos y cupos están en
 [base de datos](base-de-datos.md#ciclo-de-vida-de-un-pin).
 
 Para un lugar verificado, `PinDetail` ofrece «Solicitar eliminación» al autor
@@ -547,7 +551,9 @@ mientras se conoce el rol. Los perfiles públicos usan `profiles_public` sin
 correo. Eso no prueba privacidad de la tabla `profiles`: revisa
 [las observaciones SQL](base-de-datos.md#discrepancias-y-observaciones-abiertas).
 
-`ReportsPanel` reúne cola y avisos del equipo. `UsersPanel` y `EditUserDialog`
+`ReportsPanel` reúne cola de denuncias, sección de sugerencias de lugares
+pendientes (con acceso directo al mapa, verificar con nota y rechazar con
+motivo) y avisos del equipo. `UsersPanel` y `EditUserDialog`
 permiten cambiar rol y editar nombre, facultad, carrera y año de ingreso
 mediante `admin_update_user_profile` (también en demo sobre `MOCK_PROFILES`),
 registrando `profile_updated` en `ActivityLogPanel`. `NotificationCenter` muestra

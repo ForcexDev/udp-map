@@ -199,7 +199,12 @@ export async function createPin(
     if (isPlace && !isModerator && !isStudentPlaceCategory(input.categoryId)) {
       throw new Error('Esta categoría de lugar solo puede publicarla un moderador o administrador')
     }
-    const isPermanent = isPlace && isModerator
+    const isOfficial = isModerator && (Boolean(input.isOfficial) || input.categoryId === 'entrada')
+    const officialEntity = isOfficial
+      ? input.officialEntityName?.trim() ||
+        (role === 'admin' ? 'Administración UDP' : 'Equipo UDP')
+      : null
+    const isPermanent = isPlace && isOfficial
     const demoExpiresAt = isPermanent ? null : isPlace ? expiresAtFromTtl(720) : expires_at
     const hasDailyLimit = !isModerator
     if (hasDailyLimit && hasReachedDailyPinLimit(demoPinCreationEvents, input.userId)) {
@@ -242,14 +247,17 @@ export async function createPin(
       expires_at: demoExpiresAt,
       starts_at: input.startsAt ?? null,
       ends_at: input.endsAt ?? null,
-      is_official: input.isOfficial ?? false,
-      official_entity_name:
-        input.officialEntityName ?? (input.isOfficial ? 'Administración UDP' : null),
+      is_official: isOfficial,
+      official_entity_name: officialEntity,
       created_at: nowIso(),
       pin_photos: [],
     }
     demoDb.pins.unshift(pin)
     demoPinCreationEvents.push({ creator_id: input.userId, created_at: pin.created_at })
+    if (isPlace && !isPermanent) {
+      const { recordDemoPlaceSuggestion } = await import('@/features/notifications/api')
+      recordDemoPlaceSuggestion(pin)
+    }
     demoAddPhotos(pin.id, photos)
     if (schedule.length > 0) demoReplaceSchedule(pin.id, schedule)
     return pin
@@ -607,17 +615,32 @@ export async function makePermanent(
   return verifyPin(pinId, verifierName)
 }
 
-export async function verifyPin(pinId: string, verifierName: string = 'Equipo UDP'): Promise<void> {
+export async function verifyPin(
+  pinId: string,
+  verifierName: string = 'Equipo UDP',
+  note?: string | null,
+): Promise<void> {
   if (!supabase) {
-    const role = useAuthStore.getState().role
+    const { role, user } = useAuthStore.getState()
     if (!can(role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
-    demoVerifyPin(pinId, role === 'admin' ? 'Administración UDP' : 'Equipo UDP')
+    const entity = role === 'admin' ? 'Administración UDP' : 'Equipo UDP'
+    const pin = demoDb.pins.find((p) => p.id === pinId)
+    const selfVerify = Boolean(pin && user && pin.creator_id === user.id)
+    demoVerifyPin(pinId, entity)
+    if (pin) {
+      const { recordDemoPinVerified } = await import('@/features/notifications/api')
+      recordDemoPinVerified(pin, note, selfVerify)
+    }
     return
   }
-  const { error } = await supabase.rpc('verify_and_make_permanent', {
+  const cleanNote = note?.trim()
+  const args: Record<string, unknown> = {
     p_pin: pinId,
     p_verifier_name: verifierName,
-  })
+  }
+  // Solo envía `p_note` si trae texto para seguir compatible antes de aplicar la migración.
+  if (cleanNote) args.p_note = cleanNote
+  const { error } = await supabase.rpc('verify_and_make_permanent', args)
   if (error) throw error
 }
 
@@ -630,15 +653,49 @@ export async function verifyPin(pinId: string, verifierName: string = 'Equipo UD
  * categoría puede describir un sitio fijo o algo que está pasando ahora— y sin
  * vuelta atrás un moderador equivocado solo podía borrar el aporte.
  */
-export async function unverifyPin(pinId: string, hours: number = 24): Promise<void> {
+export async function unverifyPin(
+  pinId: string,
+  hours: number = 24,
+  reason?: string | null,
+): Promise<void> {
   if (!supabase) {
     if (!can(useAuthStore.getState().role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
+    const pin = demoDb.pins.find((p) => p.id === pinId)
     demoUnverifyPin(pinId, hours)
+    if (pin) {
+      const { recordDemoPinUnverified } = await import('@/features/notifications/api')
+      recordDemoPinUnverified(pin, reason)
+    }
     return
   }
-  const { error } = await supabase.rpc('unverify_pin', {
+  const cleanReason = reason?.trim()
+  const args: Record<string, unknown> = {
     p_pin: pinId,
     p_hours: hours,
+  }
+  if (cleanReason) args.p_reason = cleanReason
+  const { error } = await supabase.rpc('unverify_pin', args)
+  if (error) throw error
+}
+
+/** Rechaza una sugerencia de lugar pendiente con motivo amable y retira el pin. */
+export async function rejectPlaceSuggestion(pinId: string, reason?: string | null): Promise<void> {
+  if (!supabase) {
+    if (!can(useAuthStore.getState().role, 'pin.makePermanent')) throw new Error('FORBIDDEN')
+    const idx = demoDb.pins.findIndex((p) => p.id === pinId)
+    if (idx === -1) throw new Error('Pin no encontrado.')
+    const pin = demoDb.pins[idx]
+    if (pin.type !== 'place' || pin.is_permanent) {
+      throw new Error('Solo se pueden rechazar sugerencias de lugar pendientes.')
+    }
+    demoDb.pins.splice(idx, 1)
+    const { recordDemoPlaceRejected } = await import('@/features/notifications/api')
+    recordDemoPlaceRejected(pin, reason)
+    return
+  }
+  const { error } = await supabase.rpc('reject_place_suggestion', {
+    p_pin: pinId,
+    p_reason: reason?.trim() || null,
   })
   if (error) throw error
 }

@@ -22,6 +22,7 @@ import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { floorRejectionKey } from '@/shared/utils/floorValidation'
 import { normalizeFloorRange } from '@/shared/utils/floorVisibility'
 import { Button, IconButton } from '@/shared/ui/Button'
+import { PlaceSubmittedNotice } from './PlaceReviewDialogs'
 
 const MAX_DESCRIPTION = 1500
 
@@ -105,7 +106,9 @@ export function CreatePinModal() {
   const draftLocation = useUIStore((s) => s.draftLocation)
   const draftPinType = useUIStore((s) => s.draftPinType)
   const close = useUIStore((s) => s.closeCreateModal)
+  const selectPin = useUIStore((s) => s.selectPin)
   const showToast = useUIStore((s) => s.showToast)
+  const [submittedPlace, setSubmittedPlace] = useState<{ id: string; title: string } | null>(null)
   const role = useAuthStore((s) => s.role)
   const user = useAuthStore((s) => s.user)
   const queryClient = useQueryClient()
@@ -234,9 +237,13 @@ export function CreatePinModal() {
               : reportCategories
         // Se reinicia todo, también planta y código: antes quedaban pegados los
         // del pin anterior porque el reset solo corría tras un guardado.
+        // Para mod/admin, un Lugar nuevo parte como oficial por defecto (firma
+        // institucional y permanente al tiro); apagar el switch lo envía como
+        // sugerencia pendiente de 30 días, igual que el flujo de estudiante.
         setValues({
           ...emptyValues(initialList[0]?.id ?? null),
           type: initialType,
+          isOfficial: isModerator && initialType === 'place',
           facultyId: draftLocation ? facultyIdAt(draftLocation.lat, draftLocation.lng) : null,
         })
       }
@@ -293,10 +300,12 @@ export function CreatePinModal() {
       const endsAtIso =
         values.type === 'event' && values.endsAt ? new Date(values.endsAt).toISOString() : null
 
-      const officialEntityName = values.isOfficial
-        ? role === 'moderator'
-          ? 'Centro de Alumnos FIC'
-          : 'Administración UDP'
+      const isEntrance = values.categoryId === 'entrada'
+      const effectiveIsOfficial = isModerator && (values.isOfficial || isEntrance)
+      const officialEntityName = effectiveIsOfficial
+        ? role === 'admin'
+          ? 'Administración UDP'
+          : 'Equipo UDP'
         : null
 
       // El programa solo existe para eventos. Si el pin deja de serlo, se envía
@@ -354,7 +363,7 @@ export function CreatePinModal() {
           lng: draftLocation.lng,
           userId: user.id,
           userName: user.name,
-          isOfficial: values.isOfficial,
+          isOfficial: effectiveIsOfficial,
           officialEntityName,
           startsAt: startsAtIso,
           endsAt: endsAtIso,
@@ -370,17 +379,23 @@ export function CreatePinModal() {
       // El pin se creó pero sus fotos no subieron. Se cierra igual: reabrir el
       // formulario invitaría a reintentar y eso crearía un pin duplicado. Las
       // fotos se añaden después editando el pin.
+      const createdPendingPlace =
+        !editingPin && result && result.type === 'place' && !result.is_permanent
       if (result?.photosFailed) {
         showToast(t('pin.createdWithoutPhotos', 'Pin creado, pero las fotos no se pudieron subir'))
       } else if (result?.scheduleFailed) {
         showToast(
           t('pin.createdWithoutSchedule', 'Evento creado, pero su programa no se pudo guardar'),
         )
-      } else {
+      } else if (!createdPendingPlace) {
         showToast(editingPin ? t('pin.updated', 'Pin actualizado') : t('pin.created'))
       }
       void queryClient.invalidateQueries({ queryKey: ['pin-schedule'] })
       void queryClient.invalidateQueries({ queryKey: ['schedule-counts'] })
+      if (createdPendingPlace) {
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        setSubmittedPlace({ id: result.id, title: result.title })
+      }
       setValues(emptyValues((canCreatePlace ? placeCategories : reportCategories)[0]?.id ?? null))
       setSubmitAttempted(false)
       setPhotos([])
@@ -461,6 +476,7 @@ export function CreatePinModal() {
     : t('pin.facultyNone')
 
   return (
+    <>
     <RadixDialog.Root open={open} onOpenChange={(o) => !o && close()}>
       <RadixDialog.Portal>
         <RadixDialog.Overlay className="fixed inset-0 z-[3000] bg-black/40 backdrop-blur-md animate-fade-in" />
@@ -522,15 +538,15 @@ export function CreatePinModal() {
                   ))}
                 </div>
                 {type === 'place' && !editingPin && (
-                  <p className="ml-0.5 text-xs text-stone-500 dark:text-stone-400">
-                    {isModerator
+                  <p className="ml-0.5 text-xs leading-snug text-stone-500 dark:text-stone-400">
+                    {isModerator && (values.isOfficial || values.categoryId === 'entrada')
                       ? t(
                           'pin.placePermanentHint',
-                          'Se publicará como lugar permanente en el mapa.',
+                          'Se publicará como lugar oficial permanente en el mapa.',
                         )
                       : t(
                           'pin.placePendingHint',
-                          'Se publicará visible durante 30 días mientras un moderador lo verifica.',
+                          'Se publicará como sugerencia visible por 30 días. Al verificarse pasará a ser permanente con tu nombre.',
                         )}
                   </p>
                 )}
@@ -974,16 +990,33 @@ export function CreatePinModal() {
                       </label>
                     </div>
                     <p className="text-xs text-stone-600 dark:text-stone-400 font-normal leading-snug pl-6">
-                      El autor se mostrará como{' '}
-                      <span className="font-semibold text-brand">
-                        {role === 'moderator' ? 'Centro de Alumnos FIC' : 'Administración UDP'}
-                      </span>
-                      .
+                      {values.categoryId === 'entrada' ? (
+                        t(
+                          'pin.entranceAlwaysOfficial',
+                          'Las entradas siempre se publican como lugar oficial permanente.',
+                        )
+                      ) : values.isOfficial ? (
+                        <>
+                          {t('pin.officialShownAs', 'El autor se mostrará como')}{' '}
+                          <span className="font-semibold text-brand">
+                            {role === 'admin' ? 'Administración UDP' : 'Equipo UDP'}
+                          </span>
+                          .
+                        </>
+                      ) : type === 'place' && !editingPin ? (
+                        t(
+                          'pin.officialOffPendingHint',
+                          'Desactivado: saldrá con tu nombre como sugerencia por 30 días hasta que se verifique.',
+                        )
+                      ) : (
+                        t('pin.officialOffPersonalHint', 'Desactivado: se publicará con tu nombre.')
+                      )}
                     </p>
                   </div>
                   <Switch
                     id="pin-official"
-                    checked={values.isOfficial}
+                    checked={values.categoryId === 'entrada' ? true : values.isOfficial}
+                    disabled={values.categoryId === 'entrada'}
                     onChange={(v) => setField('isOfficial', v)}
                     tone="sky"
                   />
@@ -1032,5 +1065,14 @@ export function CreatePinModal() {
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>
+    <PlaceSubmittedNotice
+      title={submittedPlace?.title ?? null}
+      onClose={() => setSubmittedPlace(null)}
+      onViewPin={() => {
+        if (submittedPlace) selectPin(submittedPlace.id)
+        setSubmittedPlace(null)
+      }}
+    />
+    </>
   )
 }
