@@ -326,6 +326,11 @@ export interface NotificationPreference {
   category: NotificationPreferenceCategory
   in_app: boolean
   push: boolean
+  /**
+   * Solo para `events_verified`: `null`/omitido = solo la facultad del perfil,
+   * `['*']` = todo el campus, o lista explícita de ids de `faculties`.
+   */
+  faculty_ids?: string[] | null
 }
 
 /** Las piezas de moderación que se reparten una a una. */

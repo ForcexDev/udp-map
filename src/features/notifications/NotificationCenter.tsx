@@ -320,7 +320,7 @@ export function NotificationCenter({ onNavigate }: { onNavigate: () => void }) {
         )}
       </header>
       {settings ? (
-        <div className="space-y-5 pt-4">
+        <div className="space-y-6 pt-4">
           <PushCard />
           <NotificationPreferences />
         </div>

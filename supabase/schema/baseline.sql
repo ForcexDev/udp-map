@@ -676,9 +676,20 @@ create table if not exists public.notification_preferences (
   /** Si además sale al teléfono. Requiere in_app: no se puede mandar push de
    *  algo que no existe. Lo impone el CHECK de abajo, no la interfaz. */
   push        boolean     not null default true,
+  /** Solo para `events_verified`: NULL = solo `profiles.faculty_id`, `['*']` = todo el campus,
+   *  o lista explícita de ids de `faculties` (incl. Biblioteca, Deportes, etc.). */
+  faculty_ids text[]      null,
   updated_at  timestamptz not null default now(),
   primary key (user_id, category),
-  constraint push_needs_in_app check (in_app or not push)
+  constraint push_needs_in_app check (in_app or not push),
+  constraint notification_preferences_faculty_ids_scope check (
+    faculty_ids is null
+    or (
+      category = 'events_verified'
+      and array_position(faculty_ids, null) is null
+      and coalesce(array_length(faculty_ids, 1), 0) <= 50
+    )
+  )
 );
 
 create table if not exists public.moderator_capabilities (
@@ -2819,9 +2830,9 @@ declare
   v_facultad  text;
   v_label     text;
 begin
-  -- Solo eventos con facultad a la que avisar, cuando son oficiales o verificados.
+  -- Solo eventos oficiales o verificados. Un evento sin facultad sigue llegando
+  -- a quienes eligieron «Todo el campus» (`'*'`).
   if new.type <> 'event'
-     or new.faculty_id is null
      or not (coalesce(new.is_official, false) or new.verifier_entity_name is not null) then
     return new;
   end if;
@@ -2832,7 +2843,9 @@ begin
     return new;
   end if;
 
-  select name into v_facultad from public.faculties where id = new.faculty_id;
+  if new.faculty_id is not null then
+    select name into v_facultad from public.faculties where id = new.faculty_id;
+  end if;
 
   v_cuando := case
     when new.starts_at is null then ''
@@ -2841,15 +2854,29 @@ begin
   v_label := case when coalesce(new.is_official, false) then ': evento oficial' else ': evento verificado' end;
 
   for v_persona in
-    select id from public.profiles
-     where faculty_id = new.faculty_id
-       and id <> coalesce(new.creator_id, '00000000-0000-0000-0000-000000000000'::uuid)
+    select p.id
+    from public.profiles p
+    left join public.notification_preferences pref
+      on pref.user_id = p.id
+     and pref.category = 'events_verified'
+    where p.id <> coalesce(new.creator_id, '00000000-0000-0000-0000-000000000000'::uuid)
+      and coalesce(pref.in_app, true)
+      and (
+        case
+          when pref.faculty_ids is null then
+            new.faculty_id is not null and p.faculty_id = new.faculty_id
+          when '*' = any(pref.faculty_ids) then
+            true
+          else
+            new.faculty_id is not null and new.faculty_id = any(pref.faculty_ids)
+        end
+      )
   loop
     perform public.create_notification(
       v_persona.id,
       'event_official',
       'events',
-      coalesce(v_facultad, 'Tu facultad') || v_label,
+      coalesce(v_facultad, 'UDP') || v_label,
       left(new.title, 90) || v_cuando,
       '/eventos?event=' || new.id::text,
       'event_official:' || new.id::text,

@@ -579,8 +579,10 @@ toque, conservando autoría y vencimiento) y avisos del equipo. `UsersPanel` y `
 permiten cambiar rol y editar nombre, facultad, carrera y año de ingreso
 mediante `admin_update_user_profile` (también en demo sobre `MOCK_PROFILES`),
 registrando `profile_updated` en `ActivityLogPanel`. `NotificationCenter` muestra
-avisos personales y preferencias (`NotificationPreferences` separa `Eventos` —recordatorios
-con App/Push activos— de `Eventos verificados`, con App ON y Push OFF por defecto). `features/notifications/inbox.css` presenta la bandeja, el menú de acciones y los estados vacíos. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
+avisos personales y preferencias (`PushCard` ofrece un interruptor editorial
+limpio para Web Push y `NotificationPreferences` separa `Eventos` —recordatorios
+con App/Push activos— de `Eventos verificados`, con App ON, Push OFF por defecto
+y selector multiselección de facultades y espacios como Biblioteca o Deportes). `features/notifications/inbox.css` presenta la bandeja, el menú de acciones y los estados vacíos. `SettingsPanel` concentra autotest, entregas por servicio y la vista previa
 de inicio (`profileSetupPreview`, `LoginModal` con `useOneTap={!user}` y
 bienvenida) para probar sobre `/mapa` sin modificar el perfil ni la base;
 `BroadcastPanel` difunde. `CapabilitiesEditor` configura capacidades, aunque
