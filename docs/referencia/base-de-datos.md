@@ -139,23 +139,34 @@ Los roles moderador/admin tienen la exención escrita en la función.
 
 El servidor calcula caducidad e ignora el plazo propuesto por el navegador:
 categoría/TTL para reportes, fin del evento para eventos y permanencia cuando
-corresponde. Desde `20261224020000_student_place_suggestions`, estudiantes
-pueden crear `type = 'place'` únicamente en `sala`, `biblioteca`, `computacion`, `casino`,
-`bano`, `ascensor`, `escalera` o `rampa` (con `is_permanent = false` y plazo fijo de
-720 h pendiente de verificación; `bano` se añadió en
-`20261225000100_allow_student_bano_place` y `biblioteca` en
-`20261225000300_add_biblioteca_category`). Desde `20261225000400_place_suggestion_flow`,
-un `place` creado por moderador/admin solo nace permanente si marca
-`p_is_official = true` (o si es `entrada`, que siempre se fuerza oficial y
-permanente); sin `p_is_official` nace también pendiente de revisión por 720 h y
-recorre el flujo completo de sugerencia (disparando `on_place_suggestion_notification`
-para administración con enlace `/mapa?pin=<id>`). `entrada` solo se admite como lugar
+corresponde. Desde `20261224020000_student_place_suggestions`, ampliado por
+`20261225000500_taxonomy_and_event_controls`, estudiantes pueden crear
+`type = 'place'` en toda la infraestructura fija (`sala`, `biblioteca`,
+`computacion`, `casino`, `comida`, `bano`, `agua`, `microondas`, `impresora`,
+`enchufe`, `bicicletero`, `ascensor`, `escalera`, `rampa`, `ping-pong`,
+`deporte` u `otro`, con `is_permanent = false` y plazo fijo de 720 h pendiente
+de verificación; `entrada` y `easter-egg` quedan para staff). Desde
+`20261225000400_place_suggestion_flow`, un `place` creado por moderador/admin
+solo nace permanente si marca `p_is_official = true` (o si es `entrada`, que
+siempre se fuerza oficial y permanente); sin `p_is_official` nace también
+pendiente de revisión por 720 h y recorre el flujo completo de sugerencia
+(disparando `on_place_suggestion_notification` para administración con enlace
+`/mapa?pin=<id>`). Para `type = 'event'`, `create_pin_with_daily_limit` y
+`protect_pin_sensitive_fields` limitan la duración a 7 días en eventos no
+oficiales (`EVENT_TOO_LONG_UNOFFICIAL`) y 60 días en eventos oficiales
+(`EVENT_TOO_LONG_OFFICIAL`), y `on_unofficial_event_notification` avisa a
+administración al publicarse un evento no oficial. Si `verify_and_make_permanent`
+fija un reporte normalmente efímero (`verified_from = 'report'` en categoría
+temporal), `notify_pin_verified` avisa igualmente al autor con mensaje especial
+(`payload.ephemeralPromoted = true`). `entrada` solo se admite como lugar
 permanente, nunca como reporte o evento nuevo. No se reclasifican filas históricas.
 La creación requiere la RPC. Los permisos directos de `pins` son SELECT para
 anon y SELECT, UPDATE y DELETE para authenticated, sujetos a RLS. Un evento sin `ends_at` usa el respaldo de
 24 horas de la RPC. La descripción admite hasta 1500 caracteres. El catálogo
-conserva TTL distintos, incluidos `sala` y `computacion` (720 horas) y
-`sala-libre` (6 horas).
+conserva TTL distintos (`sala-libre` y `ayudantia` 4 h, `estudio` 6 h,
+`food-truck` 8 h, `incidencia` 12 h, `objeto-perdido`/`objeto-encontrado` 72 h,
+`sala`/`biblioteca`/`computacion` 720 h) y conserva `silencio` en BD por
+integridad de pines históricos.
 
 `prevent_occupied_pin_location` serializa altas con advisory lock por
 coordenada (`lat:lng`) y comprueba solape de plantas (NULL con NULL para

@@ -10,7 +10,12 @@ import type {
 import type { Bounds } from '@/shared/utils/geo'
 import { isInBounds } from '@/shared/utils/geo'
 import { expiresAtFromTtl, isLivePin } from '@/shared/utils/expiry'
-import { categoryById, isStudentPlaceCategory } from '@/shared/data/campusData'
+import {
+  categoryById,
+  isStudentPlaceCategory,
+  MAX_OFFICIAL_EVENT_DAYS,
+  MAX_UNOFFICIAL_EVENT_DAYS,
+} from '@/shared/data/campusData'
 import { facultyIdAt } from '@/shared/data/facultyStore'
 import { indoorLocationAt, mappingSnapshot } from '@/features/mapping/mappingCache'
 import { validatePinFloor } from '@/shared/utils/floorValidation'
@@ -59,6 +64,24 @@ interface CreatePinInput {
 }
 
 const nowIso = () => new Date().toISOString()
+const DAY_MS = 24 * 60 * 60 * 1000
+
+function assertEventDuration(
+  startsAt: string | null | undefined,
+  endsAt: string | null | undefined,
+  isOfficial: boolean,
+) {
+  if (!startsAt || !endsAt) return
+  const diff = Date.parse(endsAt) - Date.parse(startsAt)
+  if (Number.isNaN(diff)) return
+  if (diff <= 0) throw new Error('La hora de término debe ser posterior al inicio.')
+  if (!isOfficial && diff > MAX_UNOFFICIAL_EVENT_DAYS * DAY_MS) {
+    throw new Error('EVENT_TOO_LONG_UNOFFICIAL')
+  }
+  if (isOfficial && diff > MAX_OFFICIAL_EVENT_DAYS * DAY_MS) {
+    throw new Error('EVENT_TOO_LONG_OFFICIAL')
+  }
+}
 
 // ── Lectura limitada a 300 pines, con bounds opcionales (docs/referencia/repositorio.md, pines) ──
 
@@ -200,6 +223,9 @@ export async function createPin(
       throw new Error('Esta categoría de lugar solo puede publicarla un moderador o administrador')
     }
     const isOfficial = isModerator && (Boolean(input.isOfficial) || input.categoryId === 'entrada')
+    if (input.type === 'event') {
+      assertEventDuration(input.startsAt, input.endsAt, isOfficial)
+    }
     const officialEntity = isOfficial
       ? input.officialEntityName?.trim() ||
         (role === 'admin' ? 'Administración UDP' : 'Equipo UDP')
@@ -240,6 +266,7 @@ export async function createPin(
       room_code: input.roomCode ?? null,
       building: null,
       creator_id: input.userId,
+      creator_name: input.userName,
       votes_up: 0,
       votes_down: 0,
       reports: 0,
@@ -257,6 +284,10 @@ export async function createPin(
     if (isPlace && !isPermanent) {
       const { recordDemoPlaceSuggestion } = await import('@/features/notifications/api')
       recordDemoPlaceSuggestion(pin)
+    }
+    if (input.type === 'event' && !isOfficial) {
+      const { recordDemoUnofficialEvent } = await import('@/features/notifications/api')
+      recordDemoUnofficialEvent(pin)
     }
     demoAddPhotos(pin.id, photos)
     if (schedule.length > 0) demoReplaceSchedule(pin.id, schedule)
@@ -413,6 +444,10 @@ export async function updatePin(
 
       const nextType = isModerator ? (input.type ?? pin.type) : pin.type
       const nextCategory = input.categoryId === undefined ? pin.category_id : input.categoryId
+      const nextIsOfficial =
+        isModerator && input.isOfficial !== undefined ? input.isOfficial : pin.is_official
+      const nextStartsAt = input.startsAt !== undefined ? input.startsAt : pin.starts_at
+      const nextEndsAt = input.endsAt !== undefined ? input.endsAt : pin.ends_at
       if (nextCategory === 'entrada' && (!isModerator || nextType !== 'place' || !isVerified))
         throw new Error('ENTRANCE_REQUIRES_STAFF_PLACE')
       if (
@@ -422,6 +457,15 @@ export async function updatePin(
         !isStudentPlaceCategory(nextCategory)
       )
         throw new Error('INVALID_PLACE_CATEGORY')
+      if (
+        nextType === 'event' &&
+        (nextStartsAt !== pin.starts_at ||
+          nextEndsAt !== pin.ends_at ||
+          nextIsOfficial !== pin.is_official ||
+          nextType !== pin.type)
+      ) {
+        assertEventDuration(nextStartsAt, nextEndsAt, nextIsOfficial)
+      }
       const before = { ...pin }
       if (canEditStruct) {
         if (input.categoryId !== undefined) pin.category_id = input.categoryId

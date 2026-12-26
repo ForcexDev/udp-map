@@ -1,5 +1,6 @@
 import { supabase } from '@/shared/lib/supabase'
 import { isMissingFunction } from '@/shared/utils/rpcErrors'
+import { isEphemeralReportCategory } from '@/shared/data/campusData'
 import type { AppNotification, NotificationCategory, Pin, Role } from '@/shared/types/database'
 
 const demoRead = new Set<string>()
@@ -59,15 +60,49 @@ export function recordDemoPlaceSuggestion(pin: Pin) {
   })
 }
 
+export function recordDemoUnofficialEvent(pin: Pin) {
+  const id = 'unofficial_event:' + pin.id
+  demoRead.delete(id)
+  demoEdits.set(id, {
+    id,
+    user_id: 'demo-admin',
+    actor_id: pin.creator_id,
+    type: 'moderation_update',
+    category: 'moderation',
+    audience: 'admin',
+    title: 'Nuevo evento · ' + pin.title,
+    body: `${pin.creator_name || 'Estudiante UDP'} publicó un evento. Revísalo en el mapa.`,
+    url: '/mapa?pin=' + pin.id,
+    payload: {
+      kind: 'unofficial_event',
+      pinId: pin.id,
+      categoryId: pin.category_id,
+      pinTitle: pin.title,
+    },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
 export function recordDemoPinVerified(pin: Pin, note?: string | null, selfVerify = false) {
   demoRead.add('place_suggestion:' + pin.id)
   if (!pin.creator_id) return
   const cleanNote = note?.trim() || null
   const id = 'pin_verified:' + pin.id
   demoRead.delete(id)
-  const baseBody = `“${pin.title}” ya es permanente en el mapa${
-    selfVerify ? '.' : '. Ganaste +25 de karma. ¡Gracias por aportar!'
-  }`
+  const ephemeralPromoted =
+    pin.verified_from === 'report' && isEphemeralReportCategory(pin.category_id)
+  const title = ephemeralPromoted
+    ? '¡Ascenso inesperado a permanente!'
+    : '¡Tu lugar fue verificado!'
+  const baseBody = ephemeralPromoted
+    ? `“${pin.title}” era temporal, pero al equipo le gustó tanto que lo dejó permanente en el mapa (ojo: se puede revocar si desaparece)${
+        selfVerify ? '.' : '. Ganaste +25 de karma.'
+      }`
+    : `“${pin.title}” ya es permanente en el mapa${
+        selfVerify ? '.' : '. Ganaste +25 de karma. ¡Gracias por aportar!'
+      }`
   demoPersonal.set(id, {
     id,
     user_id: pin.creator_id,
@@ -75,7 +110,7 @@ export function recordDemoPinVerified(pin: Pin, note?: string | null, selfVerify
     type: 'pin_verified',
     category: 'pins',
     audience: 'personal',
-    title: '¡Tu lugar fue verificado!',
+    title,
     body: cleanNote ? `${baseBody} · ${cleanNote}` : baseBody,
     url: '/mapa?pin=' + pin.id,
     payload: {
@@ -85,6 +120,7 @@ export function recordDemoPinVerified(pin: Pin, note?: string | null, selfVerify
       verifier: pin.verifier_entity_name ?? 'Administración UDP',
       karma: selfVerify ? 0 : 25,
       note: cleanNote,
+      ephemeralPromoted,
     },
     dedupe_key: id,
     read_at: null,

@@ -46,9 +46,13 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       No sustituir esa revisión por un GRANT masivo.
 - [ ] Comprobar en el entorno las filas interiores inválidas anteriores al
       trigger. El control nuevo no corrige retrospectivamente los datos.
-- [ ] Evaluar soporte de correos `@udp.cl` (además de `@mail.udp.cl`) y un rol
-      de profesor/docente: revisar impacto en `handle_new_user`, `isUdpEmail`,
-      RLS, capacidades y experiencia de inicio.
+- [ ] Evaluar soporte de correos `@udp.cl` (además de `@mail.udp.cl`) y roles
+      de `docente` y `funcionario`: revisar impacto en `handle_new_user`,
+      `isUdpEmail`, RLS, capacidades y experiencia de inicio (permisos de base
+      equivalentes a estudiante salvo badge/perfil).
+- [ ] **Rol de confianza / organizador de eventos**: permitir que personas u
+      organizaciones de confianza del campus publiquen eventos sin fricción ni
+      tope corto de duración, separado de permisos de administración/moderación.
 
 ## Salas y mapeo
 
@@ -102,9 +106,25 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
         sacar **foto del cartel y del horario pegado afuera**, sin bloquear la
         publicación si no se adjunta. No mezclar aquí baños, sala libre,
         ascensor ni escalera (no pertenecen al catálogo de salas/horarios).
+      - [x] **Taxonomía limpia `Lugar` / `Reporte` / `Evento` y controles de
+        eventos**: separación clara de infraestructura fija en `Lugar` (17
+        categorías sugeribles por estudiantes + `entrada` y `easter-egg` solo
+        staff), 8 categorías efímeras en `Reporte` (`sala-libre`, `ayudantia`
+        movida desde Evento, `estudio`, `food-truck`, nueva `incidencia`,
+        `objeto-perdido`, `objeto-encontrado`, `otro`; `silencio` oculta del
+        alta sin borrar pines antiguos) y 8 categorías en `Evento` (`charla`,
+        `feria`, `taller`, `deporte-evento`, `exposicion`, `cine`, `cultura`,
+        `fiesta`). Tope de duración en eventos (7 días comunidad / 60 días
+        oficiales), aviso automático a administración por eventos no oficiales y
+        advertencia suave + notificación juguetona/irónica si el equipo fija un
+        reporte efímero. Migración lista en
+        `supabase/migrations/20261225000500_taxonomy_and_event_controls.sql`
+        (aplicación manual en Supabase SQL Editor).
       - [ ] **Estado temporal «Fuera de servicio» en fijos**: aviso corto sobre
         infraestructura permanente (ej. ascensor malo, impresora sin tinta,
-        dispensador vacío o lab cerrado) sin borrar el pin base.
+        dispensador vacío o lab cerrado) sin borrar el pin base, evaluando si
+        conviene una alerta opcional a nivel de facultad (hoy se coordina en los
+        comentarios del pin).
       - Confirmación antes de publicar, pin visible/social desde ese momento y
         sin aprobación automática por reloj. Concretar caducidad/gracia y acceso
         efectivo preservando la preferencia administrativa registrada. El área no

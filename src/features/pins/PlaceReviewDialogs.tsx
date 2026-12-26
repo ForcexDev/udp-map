@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import * as RadixDialog from '@radix-ui/react-dialog'
-import { BadgeCheck, Clock, MapPin, X } from 'lucide-react'
+import { AlertTriangle, BadgeCheck, Clock, MapPin, Sparkles, X } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 import '@/features/map/walkthrough.css'
 import { AboutDogArt } from '@/features/map/WelcomeArt'
@@ -81,6 +81,7 @@ export interface VerifiedNoticeData {
   karma: number
   note: string | null
   url: string
+  ephemeralPromoted?: boolean
 }
 
 interface PlaceVerifiedNoticeProps {
@@ -91,6 +92,7 @@ interface PlaceVerifiedNoticeProps {
 
 export function PlaceVerifiedNotice({ data, onClose, onViewOnMap }: PlaceVerifiedNoticeProps) {
   const { t } = useTranslation()
+  const ephemeralPromoted = Boolean(data?.ephemeralPromoted)
 
   return (
     <RadixDialog.Root open={Boolean(data)} onOpenChange={(open) => !open && onClose()}>
@@ -99,6 +101,12 @@ export function PlaceVerifiedNotice({ data, onClose, onViewOnMap }: PlaceVerifie
         <RadixDialog.Content className="about-sheet fixed left-1/2 top-1/2 z-[4510] max-h-[90dvh] w-[calc(100vw-2rem)] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto hide-scrollbar rounded-[28px] border px-7 pb-7 pt-5 premium-shadow animate-scale-in focus:outline-none">
           <div className="flex items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-1.5">
+              {ephemeralPromoted && (
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100/90 px-2.5 py-1 text-[11px] font-bold text-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                  <Sparkles size={12} strokeWidth={2.2} aria-hidden />
+                  {t('pin.ephemeralPromotedBadge', 'Ascenso especial')}
+                </span>
+              )}
               <span className="inline-flex items-center gap-1 rounded-full bg-sky-100/90 px-2.5 py-1 text-[11px] font-bold text-sky-800 dark:bg-sky-950/60 dark:text-sky-200">
                 <BadgeCheck size={13} strokeWidth={2.2} aria-hidden />
                 {data?.verifier || 'Administración UDP'}
@@ -126,14 +134,22 @@ export function PlaceVerifiedNotice({ data, onClose, onViewOnMap }: PlaceVerifie
 
           <div className="mt-2 text-center">
             <RadixDialog.Title className="about-title text-balance">
-              {t('pin.verifiedNoticeTitle', '¡Tu lugar fue verificado!')}
+              {ephemeralPromoted
+                ? t('pin.ephemeralPromotedTitle', '¡Ascenso inesperado a permanente!')
+                : t('pin.verifiedNoticeTitle', '¡Tu lugar fue verificado!')}
             </RadixDialog.Title>
             <RadixDialog.Description className="about-muted mx-auto mt-2.5 max-w-[33ch] text-[14.5px] leading-relaxed text-balance">
-              {t('pin.verifiedNoticeBody', {
-                title: data?.title ?? '',
-                defaultValue:
-                  '“{{title}}” ya es permanente en el mapa con tu nombre como autor. ¡Gracias por ayudar a construir UDP Map!',
-              })}
+              {ephemeralPromoted
+                ? t('pin.ephemeralPromotedBody', {
+                    title: data?.title ?? '',
+                    defaultValue:
+                      '“{{title}}” era temporal, pero al equipo le gustó tanto que lo dejó permanente en el mapa (ojo: se puede revocar si desaparece).',
+                  })
+                : t('pin.verifiedNoticeBody', {
+                    title: data?.title ?? '',
+                    defaultValue:
+                      '“{{title}}” ya es permanente en el mapa con tu nombre como autor. ¡Gracias por ayudar a construir UDP Map!',
+                  })}
             </RadixDialog.Description>
           </div>
 
@@ -174,6 +190,7 @@ interface VerifyPlaceDialogProps {
   pinTitle: string
   authorName: string
   verifierEntity: string
+  isEphemeralCategory?: boolean
   pending?: boolean
   onCancel: () => void
   onConfirm: (note: string) => void
@@ -184,6 +201,7 @@ export function VerifyPlaceDialog({
   pinTitle,
   authorName,
   verifierEntity,
+  isEphemeralCategory = false,
   pending = false,
   onCancel,
   onConfirm,
@@ -229,6 +247,22 @@ export function VerifyPlaceDialog({
                 '“{{title}}” pasará a ser permanente. Se conservará el crédito de {{author}} y aparecerá verificado por {{verifier}}.',
             })}
           </RadixDialog.Description>
+
+          {isEphemeralCategory && (
+            <div className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-amber-300/70 bg-amber-50/90 px-3.5 py-2.5 text-left text-xs leading-relaxed text-amber-900 dark:border-amber-700/50 dark:bg-amber-950/40 dark:text-amber-200">
+              <AlertTriangle
+                size={15}
+                className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
+                aria-hidden
+              />
+              <span>
+                {t(
+                  'pin.ephemeralVerifyWarning',
+                  'Esta categoría suele ser temporal. No recomendamos fijarla salvo que sea algo habitual; puedes revocarlo después si deja de existir.',
+                )}
+              </span>
+            </div>
+          )}
 
           <div className="mt-4 space-y-1.5">
             <label

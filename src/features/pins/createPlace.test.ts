@@ -79,12 +79,34 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
     expect(biblio.expires_at).not.toBeNull()
   })
 
-  it('estudiante no puede publicar entrada ni categorías fuera de la lista permitida', async () => {
+  it('estudiante puede sugerir infraestructura fija ampliada (microondas, bicicletero, comida fija)', async () => {
+    for (const [idx, categoryId] of (['microondas', 'bicicletero', 'comida'] as const).entries()) {
+      const pin = await createPin(
+        {
+          ...BASE_INPUT,
+          title: `Lugar ${categoryId}`,
+          categoryId,
+          lat: -33.4431 + idx * 0.0002,
+          lng: -70.6631 + idx * 0.0002,
+        },
+        [],
+      )
+      expect(pin.type).toBe('place')
+      expect(pin.category_id).toBe(categoryId)
+      expect(pin.is_permanent).toBe(false)
+      expect(pin.expires_at).not.toBeNull()
+    }
+  })
+
+  it('estudiante no puede publicar entrada ni categorías efímeras o de staff como lugar', async () => {
     await expect(
       createPin({ ...BASE_INPUT, categoryId: 'entrada', lat: -33.4412, lng: -70.6612 }, []),
     ).rejects.toThrow()
     await expect(
-      createPin({ ...BASE_INPUT, categoryId: 'comida', lat: -33.4413, lng: -70.6613 }, []),
+      createPin({ ...BASE_INPUT, categoryId: 'food-truck', lat: -33.4413, lng: -70.6613 }, []),
+    ).rejects.toThrow()
+    await expect(
+      createPin({ ...BASE_INPUT, categoryId: 'easter-egg', lat: -33.44135, lng: -70.66135 }, []),
     ).rejects.toThrow()
   })
 
@@ -241,5 +263,122 @@ describe('createPin — lugares sugeridos por estudiantes (Bloque B.1)', () => {
           n.body.includes('Ya existía esta sala en el piso 2.'),
       ),
     ).toBe(true)
+  })
+
+  it('eventos aplican tope de 7 días (comunidad) y 60 días (oficiales) y avisan al buzón admin si no son oficiales', async () => {
+    const start = new Date(Date.now() + 3600_000)
+    const plusDays = (days: number) => new Date(start.getTime() + days * 24 * 3600_000).toISOString()
+
+    await expect(
+      createPin(
+        {
+          ...BASE_INPUT,
+          type: 'event',
+          title: 'Evento eterno',
+          categoryId: 'taller',
+          startsAt: start.toISOString(),
+          endsAt: plusDays(8),
+          lat: -33.4441,
+          lng: -70.6641,
+        },
+        [],
+      ),
+    ).rejects.toThrow('EVENT_TOO_LONG_UNOFFICIAL')
+
+    const communityEvent = await createPin(
+      {
+        ...BASE_INPUT,
+        type: 'event',
+        title: 'Ciclo de cine',
+        categoryId: 'cine',
+        startsAt: start.toISOString(),
+        endsAt: plusDays(3),
+        lat: -33.4442,
+        lng: -70.6642,
+      },
+      [],
+    )
+    expect(communityEvent.type).toBe('event')
+    expect(communityEvent.is_official).toBe(false)
+
+    const adminAlerts = await fetchNotifications('test-mod', 'admin')
+    expect(
+      adminAlerts.some(
+        (n) =>
+          n.audience === 'admin' &&
+          n.payload?.kind === 'unofficial_event' &&
+          n.payload?.pinId === communityEvent.id &&
+          n.url === `/mapa?pin=${communityEvent.id}`,
+      ),
+    ).toBe(true)
+
+    useAuthStore.setState({ role: 'admin', user: { id: 'test-mod', name: 'Admin' } as never })
+    const officialExpo = await createPin(
+      {
+        ...BASE_INPUT,
+        type: 'event',
+        userId: 'test-mod',
+        userName: 'Admin',
+        title: 'Exposición del mes',
+        categoryId: 'exposicion',
+        isOfficial: true,
+        startsAt: start.toISOString(),
+        endsAt: plusDays(30),
+        lat: -33.4443,
+        lng: -70.6643,
+      },
+      [],
+    )
+    expect(officialExpo.is_official).toBe(true)
+
+    await expect(
+      createPin(
+        {
+          ...BASE_INPUT,
+          type: 'event',
+          userId: 'test-mod',
+          userName: 'Admin',
+          title: 'Exposición demasiado larga',
+          categoryId: 'exposicion',
+          isOfficial: true,
+          startsAt: start.toISOString(),
+          endsAt: plusDays(61),
+          lat: -33.4444,
+          lng: -70.6644,
+        },
+        [],
+      ),
+    ).rejects.toThrow('EVENT_TOO_LONG_OFFICIAL')
+  })
+
+  it('fijar un reporte efímero (p. ej. food-truck) sigue permitido y envía el aviso irónico al autor', async () => {
+    const report = await createPin(
+      {
+        ...BASE_INPUT,
+        type: 'report',
+        title: 'Food truck de Monster',
+        categoryId: 'food-truck',
+        lat: -33.4448,
+        lng: -70.6648,
+      },
+      [],
+    )
+    expect(report.type).toBe('report')
+    expect(report.is_permanent).toBe(false)
+
+    useAuthStore.setState({ role: 'admin', user: { id: 'test-mod', name: 'Admin' } as never })
+    await verifyPin(report.id, 'Administración UDP')
+
+    const promoted = demoDb.pins.find((p) => p.id === report.id)
+    expect(promoted?.is_permanent).toBe(true)
+    expect(promoted?.verified_from).toBe('report')
+
+    const authorAlerts = await fetchNotifications('test-student', 'student')
+    const notice = authorAlerts.find(
+      (n) => n.audience === 'personal' && n.type === 'pin_verified' && n.payload?.pinId === report.id,
+    )
+    expect(notice?.title).toContain('Ascenso inesperado')
+    expect(notice?.payload?.ephemeralPromoted).toBe(true)
+    expect(notice?.body).toContain('se puede revocar')
   })
 })
