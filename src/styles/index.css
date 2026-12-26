@@ -931,30 +931,8 @@ body {
   background: #fef08a;
 }
 
-/* Insignia de planta sobre el marcador. Sin ella, dos pines de pisos distintos
-   en la misma vertical son indistinguibles cuando se ven todas las plantas. */
-.pin-marker__floor {
-  position: absolute;
-  top: -5px;
-  right: -6px;
-  min-width: 15px;
-  height: 15px;
-  padding: 0 3px;
-  border-radius: 999px;
-  background: #18181b;
-  border: 1.5px solid white;
-  color: white;
-  font-size: 8.5px;
-  font-weight: 800;
-  line-height: 12px;
-  text-align: center;
-  letter-spacing: -0.02em;
-  white-space: nowrap;
-  pointer-events: none;
-}
-
 /* Marcador elevado dentro de LabelOverlay (sin .maplibregl-marker): necesita
-   ser bloque contenedor para .pin-marker__floor y el sonar de eventos. */
+   ser bloque contenedor para el sonar de eventos. */
 .pin-marker--elevated {
   position: relative;
 }

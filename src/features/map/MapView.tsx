@@ -51,7 +51,6 @@ import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
 import {
   pinCoversFloor,
-  pinFloorBadge,
   pinVisibleOnFloor,
   preferredPinFloor,
 } from '@/shared/utils/floorVisibility'
@@ -593,17 +592,9 @@ export function MapView({
         if (isRoom && pin.room_code) {
           el.innerHTML = `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${shortRoomCode(pin.room_code)}</span>`
         } else {
+          // El piso o rango se muestra dentro de la ficha y las listas, no como
+          // pastilla encima del icono circular, para mantener el mapa limpio.
           el.innerHTML = markerSvgContent(pin)
-          // Insignia de planta para pines de un solo piso (los multipiso
-          // muestran su rango dentro de la ficha para no tapar el icono en el mapa).
-          const isRange = pin.floor_to != null && pin.floor_to !== pin.floor
-          const badgeText = isRange ? null : pinFloorBadge(pin.floor, null)
-          if (badgeText) {
-            const badge = document.createElement('span')
-            badge.className = 'pin-marker__floor'
-            badge.textContent = badgeText
-            el.appendChild(badge)
-          }
         }
       }
       el.style.setProperty('--pin-color', markerColor(pin))

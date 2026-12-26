@@ -143,10 +143,10 @@ La regla compartida vive en `floorVisibility.ts`:
 - Un pin con `floor: null` es exterior: cuenta como suelo y se ve con planta 1,
   no en plantas superiores de esa facultad.
 - Un pin multipiso (`floor`..`floor_to`, p. ej. `-2` a `-1` o `1` a `5`) cubre
-  todas las plantas de su rango (saltando el inexistente `0`), se muestra en
-  cada una de ellas sin recargar el marcador con pastilla de rango exterior (el
-  rango se muestra dentro de la ficha, buscador y rutas), aparece una sola vez
-  en «Todo» y en `IndoorScene` se ubica en la planta activa del rango.
+  todas las plantas de su rango (saltando el inexistente `0`), aparece una sola
+  vez en «Todo» y en `IndoorScene` se ubica en la planta activa del rango. Los
+  marcadores circulares en el mapa no llevan pastilla de piso en la esquina: el
+  piso o rango se consulta dentro de la ficha, buscador y rutas.
   `normalizeFloorRange`, `pinCoversFloor`, `floorRangesOverlap`,
   `preferredPinFloor` y `formatFloorRange` centralizan esta regla.
 - Las áreas exteriores se ven en todas las plantas. Sin planta activa, el

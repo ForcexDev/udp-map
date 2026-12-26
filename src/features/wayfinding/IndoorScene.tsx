@@ -17,7 +17,6 @@ import { expiryState, FADE_WINDOW_MS } from '@/shared/utils/expiry'
 import {
   GROUND_LEVEL,
   pinCoversFloor,
-  pinFloorBadge,
   pinVisibleOnFloor,
   preferredPinFloor,
 } from '@/shared/utils/floorVisibility'
@@ -388,15 +387,10 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
           .join(' ')
 
         const styleAttr = `--pin-color:${markerColor(pin)};--pin-fade:${isExpiring ? expiry.opacity : 1};--pin-remaining:${remaining}`
-        const isRangeBadge = pin.floor_to != null && pin.floor_to !== pin.floor
-        const badgeText = !isRoom && !isRangeBadge ? pinFloorBadge(pin.floor, null) : null
-        const badge = badgeText
-          ? `<span class="pin-marker__floor">${escapeHtml(badgeText)}</span>`
-          : ''
         const inner =
           isRoom && pin.room_code
             ? `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${escapeHtml(shortRoomCode(pin.room_code))}</span>`
-            : `${markerSvgContent(pin)}${badge}`
+            : markerSvgContent(pin)
 
         const id = `${FLOOR_LABELS}pin:${pin.id}`
         wanted.add(id)
