@@ -288,6 +288,7 @@ const es = {
       typeReport: 'Reporte',
       typePlace: 'Lugar',
       typeEvent: 'Evento',
+      shareViewOnMap: 'Ver en UDP Map:',
       placePendingHint:
         'Se publicará como sugerencia visible por 30 días. Al verificarse pasará a ser permanente con tu nombre.',
       placePermanentHint: 'Se publicará como lugar oficial permanente en el mapa.',
@@ -1364,6 +1365,7 @@ const en = {
       typeReport: 'Report',
       typePlace: 'Place',
       typeEvent: 'Event',
+      shareViewOnMap: 'View on UDP Map:',
       placePendingHint:
         'It will be published as a visible suggestion for 30 days. Once verified it becomes permanent with your name.',
       placePermanentHint: 'It will be published as an official permanent place on the map.',

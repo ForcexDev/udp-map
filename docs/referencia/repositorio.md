@@ -499,7 +499,9 @@ para pines históricos) y **Evento** (8 categorías: `charla`, `feria`, `taller`
 `deporte-evento`, `exposicion`, `cine`, `cultura` y `fiesta`, con tope de
 duración de 7 días para comunidad y 60 días para oficiales, más aviso
 automático al buzón de administración por eventos no oficiales). `PinDetail`,
-`PlaceReviewDialogs` y `usePinActions` gestionan la ficha, la revisión amable
+`PlaceReviewDialogs` y `usePinActions` gestionan la ficha (al compartir arma
+un texto estructurado con `shared/utils/pinShare.ts`: tipo, categoría, título,
+fecha/ubicación, descripción y enlace directo al pin), la revisión amable
 (verificar con nota opcional conservando autoría —con advertencia suave y
 aviso irónico `ephemeralPromoted` si el equipo fija un reporte efímero—, quitar
 verificación, rechazar sugerencia o eliminar un pin ajeno con motivo opcional
