@@ -97,6 +97,17 @@ export async function resolveModerationReport(
           throw new Error('INVALID_REMOVAL_TARGET')
         const { deletePin } = await import('@/features/pins/api')
         await deletePin(pin)
+      } else if (action === 'delete' && report.target_type === 'pin') {
+        const { demoDb } = await import('@/features/pins/demoStore')
+        const pin = demoDb.pins.find((p) => p.id === report.target_id)
+        if (pin) {
+          const { deletePin } = await import('@/features/pins/api')
+          await deletePin(pin)
+          if (pin.creator_id && pin.creator_id !== report.reporter_id) {
+            const { recordDemoPinDeleted } = await import('@/features/notifications/api')
+            recordDemoPinDeleted(pin, note)
+          }
+        }
       }
       report.status = action === 'delete' ? 'resolved' : 'dismissed'
       report.resolution_action = action

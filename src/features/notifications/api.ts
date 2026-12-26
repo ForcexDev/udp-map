@@ -129,8 +129,8 @@ export function recordDemoPinVerified(pin: Pin, note?: string | null, selfVerify
 }
 
 export function recordDemoPinUnverified(pin: Pin, reason?: string | null) {
-  const cleanReason = reason?.trim()
-  if (!pin.creator_id || !cleanReason) return
+  if (!pin.creator_id) return
+  const cleanReason = reason?.trim() || null
   const id = `pin_unverified:${pin.id}:${Date.now()}`
   demoPersonal.set(id, {
     id,
@@ -140,9 +140,36 @@ export function recordDemoPinUnverified(pin: Pin, reason?: string | null) {
     category: 'pins',
     audience: 'personal',
     title: 'Se retiró la verificación de tu lugar',
-    body: `“${pin.title}” volvió a tener plazo: ${cleanReason}`,
+    body: cleanReason
+      ? `“${pin.title}” volvió a tener plazo: ${cleanReason}`
+      : `“${pin.title}” dejó de ser permanente y volvió a tener plazo temporal.`,
     url: '/mapa?pin=' + pin.id,
     payload: { kind: 'pin_unverified', pinId: pin.id, pinTitle: pin.title, reason: cleanReason },
+    dedupe_key: id,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  })
+}
+
+export function recordDemoPinDeleted(pin: Pin, reason?: string | null) {
+  demoRead.add('place_suggestion:' + pin.id)
+  demoRead.add('unofficial_event:' + pin.id)
+  if (!pin.creator_id) return
+  const cleanReason = reason?.trim() || null
+  const id = 'pin_deleted:' + pin.id
+  demoPersonal.set(id, {
+    id,
+    user_id: pin.creator_id,
+    actor_id: null,
+    type: 'moderation_update',
+    category: 'pins',
+    audience: 'personal',
+    title: 'Tu pin fue retirado',
+    body: cleanReason
+      ? `El equipo retiró “${pin.title}” del mapa: ${cleanReason}`
+      : `El equipo retiró “${pin.title}” del mapa.`,
+    url: '/mapa',
+    payload: { kind: 'pin_deleted', pinTitle: pin.title, reason: cleanReason },
     dedupe_key: id,
     read_at: null,
     created_at: new Date().toISOString(),

@@ -181,7 +181,8 @@ migración `20261105000100_pin_location_definer` fijan esa misma propiedad;
 esta última debe aplicarse y comprobarse en otros entornos. El control de quién
 puede mover sigue en `authorize_pin_move`, que se ejecuta antes.
 
-`extend_pin_ttl`, `unverify_pin` y `reject_place_suggestion` comprueban rol y
+`extend_pin_ttl`, `unverify_pin`, `moderator_delete_pin` y
+`reject_place_suggestion` comprueban rol y
 estado y explican los rechazos. `verify_and_make_permanent` acepta reportes y
 lugares sugeridos pendientes (`is_permanent = false`), conserva la autoría
 original, los hace permanentes, registra verificador, admite nota amable
@@ -189,9 +190,15 @@ opcional (`p_note`), marca leída la alerta `place_suggestion:<id>` y premia con
 25 de karma cuando verifica a otra persona (auto-verificarse al probar el flujo
 envía igual el aviso `pin_verified` sin sumar karma ni insignia). La insignia de
 creador verificado requiere al menos dos pines verificados; no se concede por
-cada primera verificación. Desverificar resta el premio (si no fue
-auto-verificación), devuelve un plazo y notifica al autor si se indica `p_reason`.
-`reject_place_suggestion` notifica al autor con motivo opcional y elimina una
+cada primera verificación. Desde `20261225000600_moderator_delete_pin_and_unverify_notice`,
+desverificar resta el premio (si no fue auto-verificación), devuelve un plazo y
+notifica siempre al autor (`payload.kind = 'pin_unverified'`, con `reason`
+opcional); `moderator_delete_pin` retira un pin con motivo opcional
+(`payload.kind = 'pin_deleted'`) avisando siempre al autor de un pin ajeno (o al
+propio staff si escribió motivo) y limpiando alertas administrativas asociadas;
+y `resolve_moderation_report` también notifica `pin_deleted` al autor cuando una
+denuncia termina retirando su pin.
+`reject_place_suggestion` notifica al autor con motivo opcional (`place_rejected`) y elimina una
 sugerencia pendiente de lugar. Las insignias no se retiran. Se guarda la
 procedencia en `pins.verified_from` para recuperar lugar o reporte al desverificar.
 En verificaciones anteriores, sin procedencia, se recupera reporte. La RPC

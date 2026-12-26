@@ -77,5 +77,11 @@ export function usePins() {
     [pinsQuery.data, onlyFavorites, favoriteIds],
   )
 
-  return { pins, favoriteIds, isLoading: pinsQuery.isLoading, error: pinsQuery.error }
+  return {
+    pins,
+    favoriteIds,
+    isLoading: pinsQuery.isLoading,
+    isFetching: pinsQuery.isFetching,
+    error: pinsQuery.error,
+  }
 }

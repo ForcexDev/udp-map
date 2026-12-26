@@ -1,4 +1,5 @@
 import { supabase, PHOTOS_BUCKET } from '@/shared/lib/supabase'
+import { isMissingFunction } from '@/shared/utils/rpcErrors'
 import { fetchPublicProfiles, type PublicProfile } from '@/shared/lib/publicProfiles'
 import type {
   Pin,
@@ -607,6 +608,38 @@ export async function deletePin(pin: Pin): Promise<void> {
   // otros tres caminos de borrado —panel de admin, moderación y el cron de
   // expiración— que antes dejaban los archivos colgando.
   const { error } = await supabase.from('pins').delete().eq('id', pin.id).select('id').single()
+  if (error) throw error
+}
+
+/**
+ * Retiro de un pin por moderador o admin con motivo opcional para el autor.
+ * Si la RPC nueva aún no se aplicó en Supabase, cae al borrado estándar sin romper.
+ */
+export async function deletePinWithReason(pin: Pin, reason?: string | null): Promise<void> {
+  const cleanReason = reason?.trim() || null
+  if (!supabase) {
+    const { role, user } = useAuthStore.getState()
+    if (!can(role, 'pin.moderate')) throw new Error('FORBIDDEN')
+    const current = demoDb.pins.find((p) => p.id === pin.id) ?? pin
+    demoDb.pins = demoDb.pins.filter((p) => p.id !== pin.id)
+    demoDb.comments.delete(pin.id)
+    demoDb.votes.delete(pin.id)
+    demoSchedules.delete(pin.id)
+    if (current.creator_id && (current.creator_id !== user?.id || Boolean(cleanReason))) {
+      const { recordDemoPinDeleted } = await import('@/features/notifications/api')
+      recordDemoPinDeleted(current, cleanReason)
+    }
+    return
+  }
+
+  const { error } = await supabase.rpc('moderator_delete_pin', {
+    p_pin: pin.id,
+    p_reason: cleanReason,
+  })
+  if (error && isMissingFunction(error)) {
+    await deletePin(pin)
+    return
+  }
   if (error) throw error
 }
 
