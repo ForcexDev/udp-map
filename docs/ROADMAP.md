@@ -321,6 +321,15 @@ El detalle de operación y rollback está en [despliegue](guias/despliegue.md), 
 en una lista de fases cerradas. El experimento de payload puro retirado y los
 diagnósticos anteriores permanecen accesibles desde [decisiones push](decisiones/notificaciones-push.md).
 
+<a id="infraestructura"></a>
+
+## Infraestructura
+
+- [ ] Ejecutar el plan de migración y escala campus a arquitectura híbrida
+      Cloudflare + Supabase (dominio definitivo `mapa.udp.cl`, `udp-map-web`,
+      R2 y `udp-map-ops` con Queues, Fases 0–4) según la decisión registrada en
+      [infraestructura Cloudflare](decisiones/infraestructura-cloudflare.md).
+
 ## Administración
 
 - [x] Rediseño completo del panel de administración (`/admin`) para escritorio y móvil, con foco especial en teléfono (navegación agrupada de 7 secciones, barra inferior móvil, hoja «Más», pestañas con subrayado rojo UDP, tablas/rejillas equilibradas y legibilidad), siguiendo la línea editorial limpia de la bienvenida.
