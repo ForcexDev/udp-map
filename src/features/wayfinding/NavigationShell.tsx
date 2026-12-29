@@ -17,6 +17,7 @@ import type {
 import { ActiveBottomBar } from './ActiveBottomBar'
 import { ActiveManeuverBanner } from './ActiveManeuverBanner'
 import { ActiveMapControls } from './ActiveMapControls'
+import './wayfinding.css'
 import {
   focusStepCamera,
   followUnifiedPose,
@@ -731,35 +732,39 @@ export function NavigationShell({
     const field = pickingField ?? 'destination'
     if (pickingSubMode === 'map') {
       return (
-        <MapEndpointReticle
-          field={field}
-          onConfirm={(ep) => useNavigationStore.getState().setEndpoint(field, ep)}
-          onCancel={() => useNavigationStore.getState().openEndpointPicker(field, 'search')}
-        />
+        <div className="nav-shell contents">
+          <MapEndpointReticle
+            field={field}
+            onConfirm={(ep) => useNavigationStore.getState().setEndpoint(field, ep)}
+            onCancel={() => useNavigationStore.getState().openEndpointPicker(field, 'search')}
+          />
+        </div>
       )
     }
 
     const otherEnd = field === 'origin' ? destination : origin
     return (
-      <EndpointPicker
-        field={field}
-        isDesktop={isDesktop}
-        pins={pins}
-        favoriteIds={favoriteIds}
-        userLocation={userLocation}
-        referenceLocation={endpointLatLng(otherEnd, userLocation)}
-        onSelect={(ep) => useNavigationStore.getState().setEndpoint(field, ep)}
-        onPickOnMap={() => useNavigationStore.getState().openEndpointPicker(field, 'map')}
-        onRequestLocation={requestLocation}
-        onClose={() => useNavigationStore.getState().closeEndpointPicker()}
-      />
+      <div className="nav-shell contents">
+        <EndpointPicker
+          field={field}
+          isDesktop={isDesktop}
+          pins={pins}
+          favoriteIds={favoriteIds}
+          userLocation={userLocation}
+          referenceLocation={endpointLatLng(otherEnd, userLocation)}
+          onSelect={(ep) => useNavigationStore.getState().setEndpoint(field, ep)}
+          onPickOnMap={() => useNavigationStore.getState().openEndpointPicker(field, 'map')}
+          onRequestLocation={requestLocation}
+          onClose={() => useNavigationStore.getState().closeEndpointPicker()}
+        />
+      </div>
     )
   }
 
   // ── Estado: Planificador / Vista previa (`planning`) ──
   if (mode === 'planning') {
     return (
-      <>
+      <div className="nav-shell contents">
         {!isDesktop && (
           <PlannerHeader {...headerProps} variant="floating" headerRef={mobileHeaderRef} />
         )}
@@ -783,14 +788,14 @@ export function NavigationShell({
           onPickOrigin={() => useNavigationStore.getState().openEndpointPicker('origin', 'search')}
           onUseIndoorTail={handleUseIndoorTail}
         />
-      </>
+      </div>
     )
   }
 
   // ── Estado: Navegación Activa (`active`) ──
   if (!activeRoute || !currentActiveStep) {
     return (
-      <>
+      <div className="nav-shell contents">
         {!isDesktop && (
           <PlannerHeader {...headerProps} variant="floating" headerRef={mobileHeaderRef} />
         )}
@@ -814,14 +819,14 @@ export function NavigationShell({
           onPickOrigin={() => useNavigationStore.getState().openEndpointPicker('origin', 'search')}
           onUseIndoorTail={handleUseIndoorTail}
         />
-      </>
+      </div>
     )
   }
 
   const nextStep = activeRoute.steps[safeActiveStepIndex + 1] ?? null
 
   return (
-    <>
+    <div className="nav-shell contents">
       <ActiveManeuverBanner
         step={currentActiveStep}
         nextStep={nextStep}
@@ -899,7 +904,7 @@ export function NavigationShell({
         onToggleSpeed={() => setSimSpeed((s) => (s === 1 ? 3 : 1))}
         onExit={() => handleExit(false)}
       />
-    </>
+    </div>
   )
 }
 

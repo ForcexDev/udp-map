@@ -301,9 +301,11 @@ El motor fusiona en un solo grafo de búsqueda A* (perfiles `fastest` y
 2. **Grafos interiores explícitos** (`nav_nodes` / `nav_edges` de Supabase o
    demo) por facultad y planta.
 3. **Infraestructura de pines reales** (`entrada`, `rampa`, `ascensor`,
-   `escalera`, filtrando pines ancla de facultad) y **polígonos de áreas
-   exteriores transitables** (`Patio`), lo que habilita rutas Pin-a-Pin y atajos
-   por patios incluso en edificios sin grafo interior completo.
+   `escalera`, filtrando pines ancla de facultad) y **red de visibilidad peatonal
+   interior de campus** (rodeando las huellas de edificios por vértices
+   exteriores sin atravesar construcciones ajenas, con paso interior recto desde
+   cada entrada a calle hacia el patio y una sola puerta de patio para edificios
+   interiores como `V432-ASTRO` o `CK` para impedir atajos indebidos por dentro).
 
 Cuando el origen GPS está fuera del campus o el viaje cruza campus (p. ej.
 Centro ↔ Huechuraba), `googleMapsLink.ts` entrega un `externalHandoff` honesto
@@ -317,10 +319,11 @@ se informa la barrera en lugar de simular una ruta accesible.
 
 La experiencia unificada Pin-a-Pin se monta de forma diferida (`React.lazy` en
 `MapPage`, solo cuando `navigationStore.mode !== 'idle'`) a través de
-`wayfinding/NavigationShell`, con puntos de entrada desde `PinDetail` («Cómo
-llegar» y «Partir desde aquí»), `FacultyDetail` («Cómo llegar» hacia facultad,
-edificio o área enfocada), `MapSearch` (acceso directo en blanco) y la query
-`/mapa?pin=<id>&ir=1`.
+`wayfinding/NavigationShell` con el lenguaje editorial de papel, tinta y rojo
+UDP (`wayfinding/wayfinding.css`, ámbito `.nav-shell`, coherente con Perfil,
+Foro, Avisos y la barra lateral). Sus puntos de entrada se mantienen sobrios:
+`PinDetail` («Cómo llegar»), `FacultyDetail` (botón de icono junto a compartir)
+y la query `/mapa?pin=<id>&ir=1`.
 
 Durante `planning`, `picking-endpoint` y `active`:
 

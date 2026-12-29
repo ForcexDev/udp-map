@@ -546,6 +546,16 @@ export function FacultyDetail() {
                   <Plus size={16} aria-hidden />
                 </IconButton>
                 <IconButton
+                  onClick={handleDirections}
+                  aria-label={t('pin.directions', 'Cómo llegar')}
+                  title={t('pin.directions', 'Cómo llegar')}
+                  variant="subtle"
+                  shape="square"
+                  size="sm"
+                >
+                  <Navigation size={15} aria-hidden />
+                </IconButton>
+                <IconButton
                   onClick={handleShare}
                   aria-label={t('common.share', 'Compartir')}
                   title={t('common.share', 'Compartir')}
@@ -567,19 +577,9 @@ export function FacultyDetail() {
                 </IconButton>
               </div>
             </div>
-            <div className="flex items-start justify-between gap-3">
-              <h2 className="min-w-0 flex-1 text-[17px] font-bold leading-snug tracking-tight text-stone-900 sm:text-xl dark:text-stone-100">
-                {localizedName(faculty, i18n.language)}
-              </h2>
-              <button
-                type="button"
-                onClick={handleDirections}
-                className="ui-press mt-0.5 flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl bg-brand px-3 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-brand-dark"
-              >
-                <Navigation size={13} strokeWidth={2.3} aria-hidden="true" />
-                <span>{t('pin.directions', 'Cómo llegar')}</span>
-              </button>
-            </div>
+            <h2 className="text-[17px] font-bold leading-snug tracking-tight text-stone-900 sm:text-xl dark:text-stone-100">
+              {localizedName(faculty, i18n.language)}
+            </h2>
           </div>
 
           {/* Fila 2: Selector rápido de pisos en 2D (o cuando IndoorTopBar no está arriba) */}

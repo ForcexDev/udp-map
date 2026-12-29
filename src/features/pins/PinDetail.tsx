@@ -3,7 +3,6 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Navigation,
-  CornerUpRight,
   MapPin,
   Star,
   ThumbsDown,
@@ -206,12 +205,6 @@ export function PinDetail({ pin, isFavorite, isOpen = true }: PinDetailProps) {
     useNavigationStore.getState().openDirectionsTo(dest, { returnToPinId: pin.id })
   }
 
-  const onStartFromHereClick = () => {
-    const origin = endpointFromPin(pin, endpointSubtitle)
-    selectPin(null)
-    useNavigationStore.getState().openDirectionsFrom(origin)
-  }
-
   const handleShare = async () => {
     const url = `${window.location.origin}/mapa?pin=${pin.id}`
     const category = categoryById(pin.category_id)
@@ -404,25 +397,14 @@ export function PinDetail({ pin, isFavorite, isOpen = true }: PinDetailProps) {
             )}
           </div>
 
-          {/* CTAs Pin-a-Pin: «Cómo llegar» (primario) + «Partir desde aquí» (secundario compacto) */}
-          <div className="mt-3 flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onDirectionsClick}
-              className="ui-press flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:opacity-95"
-            >
-              <Navigation size={15} strokeWidth={2.2} aria-hidden="true" />
-              <span>{t('pin.directions', 'Cómo llegar')}</span>
-            </button>
-            <button
-              type="button"
-              onClick={onStartFromHereClick}
-              className="ui-press flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-[#E6E0D5] bg-card px-3.5 py-2.5 text-xs font-semibold text-stone-700 shadow-xs transition-colors hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:text-stone-200 dark:hover:bg-[#252A37]"
-            >
-              <CornerUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
-              <span>{t('pin.startFromHere', 'Partir desde aquí')}</span>
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={onDirectionsClick}
+            className="ui-press mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-full bg-[#c62030] px-4 py-2.5 text-xs font-semibold text-white transition-opacity hover:opacity-93 dark:bg-[#c81e2d]"
+          >
+            <Navigation size={15} strokeWidth={2.2} aria-hidden="true" />
+            <span>{t('pin.directions', 'Cómo llegar')}</span>
+          </button>
 
           {(canDelete ||
             canPromote ||

@@ -51,7 +51,7 @@ export function ActiveMapControls({
   const [floorMenuOpen, setFloorMenuOpen] = useState(false)
 
   const baseBtn =
-    'ui-press pointer-events-auto flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-2xl border border-warm glass-hud premium-shadow text-stone-800 dark:text-stone-100 transition-colors'
+    'nav-surface ui-press pointer-events-auto flex h-11 min-w-11 cursor-pointer items-center justify-center rounded-full shadow-[0_6px_20px_rgba(25,26,32,0.12)] transition-colors hover:bg-[var(--nav-wash)]'
 
   const currentFloorToken =
     activeFloor !== null
@@ -107,9 +107,9 @@ export function ActiveMapControls({
         <button
           type="button"
           onClick={onRecenter}
-          className="ui-press pointer-events-auto flex h-11 cursor-pointer items-center gap-1.5 rounded-2xl bg-brand px-3.5 text-xs font-bold text-white shadow-md hover:bg-brand-dark"
+          className="nav-btn-primary pointer-events-auto flex h-11 cursor-pointer items-center gap-1.5 px-4 text-xs shadow-[0_6px_20px_rgba(25,26,32,0.18)]"
         >
-          <Crosshair size={16} strokeWidth={2.3} aria-hidden="true" />
+          <Crosshair size={15} strokeWidth={2.2} aria-hidden="true" />
           <span>{t('wayfinder.recenter', 'Centrar')}</span>
         </button>
       ) : (
@@ -130,7 +130,7 @@ export function ActiveMapControls({
             <div
               role="menu"
               aria-label={t('wayfinder.floorQuickMenu', 'Cambiar planta')}
-              className="mr-2 flex flex-col gap-0.5 rounded-2xl border border-warm glass-hud p-1 premium-shadow animate-fade-in"
+              className="nav-card mr-2 flex flex-col gap-0.5 rounded-2xl p-1 shadow-[0_10px_28px_rgba(25,26,32,0.16)] animate-fade-in"
             >
               {availableFloors.map((f) => {
                 const isAct = f.level === activeFloor
@@ -144,10 +144,10 @@ export function ActiveMapControls({
                       onSelectFloor(f.level)
                       setFloorMenuOpen(false)
                     }}
-                    className={`ui-press flex h-8 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2 text-xs font-bold tabular-nums transition-colors ${
+                    className={`flex h-8 min-w-10 cursor-pointer items-center justify-center rounded-xl px-2 text-xs font-semibold tabular-nums transition-colors ${
                       isAct
-                        ? 'bg-brand text-white'
-                        : 'text-stone-700 hover:bg-subtle dark:text-stone-200'
+                        ? 'bg-[var(--nav-red-solid)] text-white'
+                        : 'text-[var(--nav-ink)] hover:bg-[var(--nav-wash)]'
                     }`}
                   >
                     {f.label ? f.label.slice(0, 4) : floorShortName(f.level)}

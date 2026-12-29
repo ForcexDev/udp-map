@@ -82,9 +82,9 @@ export function ActiveBottomBar({
         <div
           role="dialog"
           aria-label={t('wayfinder.stepList', 'Lista de pasos')}
-          className="pointer-events-auto max-h-60 overflow-y-auto overscroll-contain rounded-2xl border border-warm glass-hud p-2 premium-shadow animate-fade-in"
+          className="nav-card pointer-events-auto max-h-60 overflow-y-auto overscroll-contain rounded-2xl p-2 shadow-[0_14px_34px_rgba(25,26,32,0.16)] animate-fade-in"
         >
-          <div className="flex flex-col gap-0.5">
+          <div className="flex flex-col">
             {steps.map((s) => {
               const current = s.index === stepIndex
               return (
@@ -95,13 +95,13 @@ export function ActiveBottomBar({
                     onSelectStep(s.index)
                     setDrawerOpen(false)
                   }}
-                  className={`flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs transition-colors ${
+                  className={`nav-row flex w-full cursor-pointer items-center gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs ${
                     current
-                      ? 'bg-stone-900 font-bold text-[#FAF8F5] dark:bg-stone-100 dark:text-stone-950'
-                      : 'font-medium text-stone-700 hover:bg-subtle dark:text-stone-200'
+                      ? 'bg-[var(--nav-wash)] font-semibold text-[var(--nav-ink)]'
+                      : 'font-medium text-[var(--nav-quiet)]'
                   }`}
                 >
-                  <ManeuverIcon icon={s.icon} size={15} strokeWidth={2.2} />
+                  <ManeuverIcon icon={s.icon} size={15} strokeWidth={2} />
                   <span className="min-w-0 flex-1 truncate">{s.text}</span>
                   <span className="shrink-0 tabular-nums opacity-70">
                     {s.index + 1}/{total}
@@ -114,7 +114,7 @@ export function ActiveBottomBar({
       )}
 
       {/* Barra compacta principal */}
-      <div className="pointer-events-auto overflow-hidden rounded-[24px] border border-warm glass-hud premium-shadow">
+      <div className="nav-card pointer-events-auto overflow-hidden rounded-[22px] shadow-[0_12px_32px_rgba(25,26,32,0.14)]">
         {/* Progreso fino superior */}
         <div
           role="progressbar"
@@ -215,7 +215,7 @@ export function ActiveBottomBar({
           <button
             type="button"
             onClick={onExit}
-            className="ui-press flex h-10 shrink-0 cursor-pointer items-center justify-center rounded-2xl bg-brand px-4 text-xs font-bold text-white hover:bg-brand-dark"
+            className="nav-btn-primary flex h-9 shrink-0 cursor-pointer items-center justify-center px-4 text-xs"
           >
             {t('wayfinder.exit', 'Salir')}
           </button>

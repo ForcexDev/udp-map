@@ -229,6 +229,8 @@ export interface MergedCampusGraph {
   nodesByBuildingFloor: Map<string, number[]>
   /** Nodos por área de patio (`courtyard` / `green`) para enganchar consultas. */
   nodesByCourtyardArea: Map<string, number[]>
+  /** Nodos de suelo exterior / grafo de visibilidad 2D por facultad (rodeando edificios). */
+  campusGroundNodesByFaculty: Map<string, number[]>
   /** Portales registrados (entradas, rampas, patios, fachadas inferidas). */
   portals: PortalRecord[]
   portalsByBuilding: Map<string, PortalRecord[]>
@@ -274,7 +276,6 @@ const HOST_BUILDING_TOKEN_M = 18
 const HOST_BUILDING_EXTERIOR_STAIRS_M = 12
 const HOST_BUILDING_DUAL_STAIRS_M = 5
 const COURTYARD_PORTAL_MATCH_M = 6
-const COURTYARD_EXISTING_ENTRANCE_M = 10
 const COURTYARD_NEAR_M = 12
 const EXTERIOR_STAIRS_COURTYARD_M = 8
 const STREET_SNAP_PORTAL_M = 45
@@ -359,25 +360,317 @@ function expandFloorRange(floor: number, floorTo: number | null | undefined): nu
   return levels.sort((a, b) => levelIndex(a) - levelIndex(b))
 }
 
-/** Comprueba si el segmento `a → b` atraviesa el interior (> 0,6 m del borde) de algún edificio prohibido. */
+/** Comprueba si el segmento `a → b` atraviesa el interior (> 0,25 m del borde) de algún edificio prohibido. */
 function segmentCrossesBuildings(
   a: [number, number],
   b: [number, number],
   buildings: readonly Building[],
   allowedBuildingIds: ReadonlySet<string>,
 ): boolean {
-  const SAMPLES = 7
+  const segLen = metersBetween(a, b)
+  const samples = Math.max(7, Math.min(40, Math.ceil(segLen / 2.2)))
   for (const bldg of buildings) {
     if (allowedBuildingIds.has(bldg.id)) continue
-    for (let i = 1; i <= SAMPLES; i++) {
-      const t = i / (SAMPLES + 1)
+    for (let i = 1; i <= samples; i++) {
+      const t = i / (samples + 1)
       const pt: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
       if (!isPointInPolygon({ lat: pt[1], lng: pt[0] }, bldg.footprint)) continue
       const hit = closestPointOnPolygon(bldg.footprint, pt)
-      if (hit && hit.distanceM > 0.6) return true
+      if (!hit || hit.distanceM > 0.25) return true
     }
   }
   return false
+}
+
+/** Comprueba si un punto exterior queda fuera de todas las huellas de edificios. */
+function isOutsideAllBuildings(pt: [number, number], buildings: readonly Building[]): boolean {
+  for (const b of buildings) {
+    if (isPointInPolygon({ lat: pt[1], lng: pt[0] }, b.footprint)) return false
+  }
+  return true
+}
+
+/**
+ * Genera puntos de paso exteriores (~1,8 m hacia afuera) alrededor de cada esquina
+ * y tramos largos de una huella de edificio para que el grafo peatonal de campus
+ * rodee los edificios limpiamente sin atravesarlos.
+ */
+function outwardCornerWaypoints(
+  footprint: Polygon,
+  facBuildings: readonly Building[],
+  facPolygon: Polygon | null,
+): [number, number][] {
+  const ring = openRing(footprint.coordinates[0] ?? [])
+  if (ring.length < 3) return []
+  const center = polygonCentroid(footprint)
+  const plane = makeLocalPlaneAt(center[1], center[0])
+  const pts = ring.map(([lo, la]) => plane.toLocal(lo, la))
+  const m = pts.length
+
+  const isAcceptable = (wp: [number, number]): boolean => {
+    if (!isOutsideAllBuildings(wp, facBuildings)) return false
+    if (facPolygon) {
+      if (!isPointInPolygon({ lat: wp[1], lng: wp[0] }, facPolygon)) {
+        const hit = closestPointOnPolygon(facPolygon, wp)
+        if (!hit || hit.distanceM > 2.5) return false
+      }
+    }
+    return true
+  }
+
+  // Normal unitaria saliente de cada arista `i -> (i+1)%m`.
+  const edgeOutNormals: { x: number; y: number }[] = []
+  for (let i = 0; i < m; i++) {
+    const a = pts[i]
+    const b = pts[(i + 1) % m]
+    const dx = b.x - a.x
+    const dy = b.y - a.y
+    const len = Math.hypot(dx, dy)
+    if (len < 1e-6) {
+      edgeOutNormals.push({ x: 0, y: 0 })
+      continue
+    }
+    let nx = dy / len
+    let ny = -dx / len
+    const mx = (a.x + b.x) / 2
+    const my = (a.y + b.y) / 2
+    const probe = plane.toLngLat({ x: mx + nx * 0.4, y: my + ny * 0.4 })
+    if (isPointInPolygon({ lat: probe[1], lng: probe[0] }, footprint)) {
+      nx = -nx
+      ny = -ny
+    }
+    edgeOutNormals.push({ x: nx, y: ny })
+  }
+
+  const out: [number, number][] = []
+  for (let i = 0; i < m; i++) {
+    const nPrev = edgeOutNormals[(i - 1 + m) % m]
+    const nCurr = edgeOutNormals[i]
+    let bx = nPrev.x + nCurr.x
+    let by = nPrev.y + nCurr.y
+    const blen = Math.hypot(bx, by)
+    if (blen < 1e-5) {
+      bx = nCurr.x
+      by = nCurr.y
+    } else {
+      bx /= blen
+      by /= blen
+    }
+    for (const off of [1.9, 1.1, 0.55]) {
+      const cand = plane.toLngLat({ x: pts[i].x + bx * off, y: pts[i].y + by * off })
+      if (isAcceptable(cand)) {
+        out.push(cand)
+        break
+      }
+    }
+  }
+  return out
+}
+
+/**
+ * Proyecta en línea recta desde una entrada de calle hacia el interior de `b.footprint`
+ * perpendicular a la fachada para encontrar la salida natural al patio/campus en la
+ * pared opuesta del mismo edificio (p. ej. Entrada Vergara 432 → pared trasera de V432).
+ */
+function projectStraightThroughBuilding(
+  b: Building,
+  entryLng: number,
+  entryLat: number,
+  facBuildings: readonly Building[],
+  facPolygon: Polygon | null,
+): { wallPt: [number, number]; outsidePt: [number, number] } | null {
+  const ring = openRing(b.footprint.coordinates[0] ?? [])
+  if (ring.length < 3) return null
+  const plane = makeLocalPlaneAt(entryLat, entryLng)
+  const pts = ring.map(([lo, la]) => plane.toLocal(lo, la))
+  const m = pts.length
+
+  // 1. Encontrar la arista de fachada más cercana a la entrada.
+  let bestEdgeIdx = 0
+  let bestEdgeDist = Infinity
+  let bestProj = { x: 0, y: 0 }
+  for (let i = 0; i < m; i++) {
+    const a = pts[i]
+    const c = pts[(i + 1) % m]
+    const dx = c.x - a.x
+    const dy = c.y - a.y
+    const len2 = dx * dx + dy * dy
+    const t = len2 > 1e-9 ? Math.max(0, Math.min(1, (-a.x * dx - a.y * dy) / len2)) : 0
+    const px = a.x + dx * t
+    const py = a.y + dy * t
+    const d = Math.hypot(px, py)
+    if (d < bestEdgeDist) {
+      bestEdgeDist = d
+      bestEdgeIdx = i
+      bestProj = { x: px, y: py }
+    }
+  }
+
+  const ea = pts[bestEdgeIdx]
+  const eb = pts[(bestEdgeIdx + 1) % m]
+  const edx = eb.x - ea.x
+  const edy = eb.y - ea.y
+  const elen = Math.hypot(edx, edy)
+  if (elen < 1e-6) return null
+
+  // 2. Elegir la normal perpendicular que apunta HACIA ADENTRO de `b.footprint`.
+  let nx = edy / elen
+  let ny = -edx / elen
+  const probeIn = plane.toLngLat({ x: bestProj.x + nx * 1.2, y: bestProj.y + ny * 1.2 })
+  if (!isPointInPolygon({ lat: probeIn[1], lng: probeIn[0] }, b.footprint)) {
+    nx = -nx
+    ny = -ny
+  }
+
+  // 3. Trazar rayo `bestProj + t * (nx, ny)` (t > 1.5 m) contra las paredes opuestas de `b`.
+  const hits: { t: number; x: number; y: number }[] = []
+  for (let i = 0; i < m; i++) {
+    if (i === bestEdgeIdx) continue
+    const p1 = pts[i]
+    const p2 = pts[(i + 1) % m]
+    const sx = p2.x - p1.x
+    const sy = p2.y - p1.y
+    const denom = nx * sy - ny * sx
+    if (Math.abs(denom) < 1e-9) continue
+    const qpx = p1.x - bestProj.x
+    const qpy = p1.y - bestProj.y
+    const t = (qpx * sy - qpy * sx) / denom
+    const u = (qpx * ny - qpy * nx) / denom
+    if (t > 1.5 && u >= -1e-4 && u <= 1 + 1e-4) {
+      hits.push({ t, x: bestProj.x + nx * t, y: bestProj.y + ny * t })
+    }
+  }
+  hits.sort((a, bHit) => a.t - bHit.t)
+
+  const checkExitAnchor = (
+    wallXY: { x: number; y: number },
+    dirX: number,
+    dirY: number,
+  ): { wallPt: [number, number]; outsidePt: [number, number] } | null => {
+    const wallPt = plane.toLngLat(wallXY)
+    for (const off of [1.8, 1.1, 0.55]) {
+      const cand = plane.toLngLat({ x: wallXY.x + dirX * off, y: wallXY.y + dirY * off })
+      if (!isOutsideAllBuildings(cand, facBuildings)) continue
+      if (facPolygon) {
+        if (!isPointInPolygon({ lat: cand[1], lng: cand[0] }, facPolygon)) {
+          const hit = closestPointOnPolygon(facPolygon, cand)
+          if (!hit || hit.distanceM > 3) continue
+        }
+      }
+      return { wallPt, outsidePt: cand }
+    }
+    return null
+  }
+
+  for (const h of hits) {
+    const ok = checkExitAnchor(h, nx, ny)
+    if (ok) return ok
+  }
+
+  // Fallback: si el rayo recto choca con otro edificio justo detrás, buscar en los bordes
+  // no-fachada el punto con espacio exterior libre más cercano al eje proyectado.
+  const refXY = hits[0] ?? { x: bestProj.x + nx * 10, y: bestProj.y + ny * 10 }
+  let bestFallback: { wallPt: [number, number]; outsidePt: [number, number]; d: number } | null =
+    null
+  for (let i = 0; i < m; i++) {
+    if (i === bestEdgeIdx) continue
+    const p1 = pts[i]
+    const p2 = pts[(i + 1) % m]
+    const dx = p2.x - p1.x
+    const dy = p2.y - p1.y
+    const len = Math.hypot(dx, dy)
+    if (len < 1e-6) continue
+    let onx = dy / len
+    let ony = -dx / len
+    const mx = (p1.x + p2.x) / 2
+    const my = (p1.y + p2.y) / 2
+    const pr = plane.toLngLat({ x: mx + onx * 0.4, y: my + ony * 0.4 })
+    if (isPointInPolygon({ lat: pr[1], lng: pr[0] }, b.footprint)) {
+      onx = -onx
+      ony = -ony
+    }
+    for (const frac of [0.25, 0.5, 0.75]) {
+      const wxy = { x: p1.x + dx * frac, y: p1.y + dy * frac }
+      const ok = checkExitAnchor(wxy, onx, ony)
+      if (!ok) continue
+      const d = Math.hypot(wxy.x - refXY.x, wxy.y - refXY.y)
+      if (!bestFallback || d < bestFallback.d) {
+        bestFallback = { ...ok, d }
+      }
+    }
+  }
+  return bestFallback ? { wallPt: bestFallback.wallPt, outsidePt: bestFallback.outsidePt } : null
+}
+
+/**
+ * Encuentra el único punto de acceso al patio/campus más limpio para un edificio interior
+ * (sin entrada propia a la calle), asegurando espacio exterior libre de otros edificios.
+ */
+function pickSingleCampusDoorForBuilding(
+  b: Building,
+  targetPts: readonly [number, number][],
+  facBuildings: readonly Building[],
+  facPolygon: Polygon | null,
+): { wallPt: [number, number]; outsidePt: [number, number] } | null {
+  const ring = openRing(b.footprint.coordinates[0] ?? [])
+  if (ring.length < 3) return null
+  const center = polygonCentroid(b.footprint)
+  const plane = makeLocalPlaneAt(center[1], center[0])
+  const pts = ring.map(([lo, la]) => plane.toLocal(lo, la))
+  const m = pts.length
+
+  let best: { wallPt: [number, number]; outsidePt: [number, number]; score: number } | null = null
+
+  for (let i = 0; i < m; i++) {
+    const p1 = pts[i]
+    const p2 = pts[(i + 1) % m]
+    const dx = p2.x - p1.x
+    const dy = p2.y - p1.y
+    const len = Math.hypot(dx, dy)
+    if (len < 1e-6) continue
+    let nx = dy / len
+    let ny = -dx / len
+    const mx = (p1.x + p2.x) / 2
+    const my = (p1.y + p2.y) / 2
+    const pr = plane.toLngLat({ x: mx + nx * 0.4, y: my + ny * 0.4 })
+    if (isPointInPolygon({ lat: pr[1], lng: pr[0] }, b.footprint)) {
+      nx = -nx
+      ny = -ny
+    }
+
+    for (const frac of [0.3, 0.5, 0.7]) {
+      const wxy = { x: p1.x + dx * frac, y: p1.y + dy * frac }
+      const wallPt = plane.toLngLat(wxy)
+      let outsidePt: [number, number] | null = null
+      for (const off of [1.8, 1.1, 0.55]) {
+        const cand = plane.toLngLat({ x: wxy.x + nx * off, y: wxy.y + ny * off })
+        if (!isOutsideAllBuildings(cand, facBuildings)) continue
+        if (facPolygon && !isPointInPolygon({ lat: cand[1], lng: cand[0] }, facPolygon)) {
+          const hit = closestPointOnPolygon(facPolygon, cand)
+          if (!hit || hit.distanceM > 3) continue
+        }
+        outsidePt = cand
+        break
+      }
+      if (!outsidePt) continue
+
+      let score = 0
+      if (targetPts.length > 0) {
+        let minD = Infinity
+        for (const tp of targetPts) {
+          const d = metersBetween(outsidePt, tp)
+          if (d < minD) minD = d
+        }
+        score = minD
+      }
+      // Preferir el punto medio de la pared cuando las distancias empatan
+      if (frac === 0.5) score -= 0.4
+      if (!best || score < best.score) {
+        best = { wallPt, outsidePt, score }
+      }
+    }
+  }
+  return best ? { wallPt: best.wallPt, outsidePt: best.outsidePt } : null
 }
 
 /** Comprueba si un segmento queda dentro (o rozando el borde ≤ 0,8 m) de un polígono. */
@@ -535,6 +828,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
   const nodeByExplicitId = new Map<string, number>()
   const nodesByBuildingFloor = new Map<string, number[]>()
   const nodesByCourtyardArea = new Map<string, number[]>()
+  const campusGroundNodesByFaculty = new Map<string, number[]>()
   const portals: PortalRecord[] = []
   const portalByNodeId = new Map<number, PortalRecord>()
   const portalsByBuilding = new Map<string, PortalRecord[]>()
@@ -1576,7 +1870,8 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     }
   }
 
-  // ── 7. Envolvente sellada hacia calle + Portales automáticos Edificio ↔ Patio / Campus interior (#44 regla 3) ──
+  // ── 7. Envolvente sellada + Eje recto de entradas + Puerta única de edificios interiores
+  //       + Grafo de visibilidad 2D alrededor de edificios por facultad ──
 
   const facultiesWithStreetEntrance = new Set<string>()
   for (const p of portals) {
@@ -1618,120 +1913,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     }
   }
 
-  const directCourtyardBuildings = new Set<string>()
   const courtyardConnectedBuildings = new Set<string>()
-  const connectedEntityPairs = new Set<string>()
-  const pairKey = (a: string, b: string) => (a < b ? `${a}|${b}` : `${b}|${a}`)
-
-  for (const b of buildings) {
-    const bPortals = portalsByBuilding.get(b.id) ?? []
-
-    for (const c of courtyardAreas) {
-      if (c.faculty_id !== b.faculty_id) continue
-      const contact = closestBoundaryContact(b.footprint, c.polygon)
-      if (!contact || contact.distanceM > COURTYARD_PORTAL_MATCH_M) continue
-      directCourtyardBuildings.add(b.id)
-      courtyardConnectedBuildings.add(b.id)
-      connectedEntityPairs.add(pairKey(`b:${b.id}`, `c:${c.id}`))
-
-      // ¿Ya existe una entrada explícita dando a este patio (<= 10 m)?
-      const existingNear = bPortals.find(
-        (p) =>
-          (p.portalKind === 'entrance' || p.portalKind === 'ramp') &&
-          fastDistM(p.lat, p.lng, contact.buildingPt[1], contact.buildingPt[0]) <=
-            COURTYARD_EXISTING_ENTRANCE_M,
-      )
-      if (existingNear) {
-        if (!existingNear.courtyardAreaIds.includes(c.id)) {
-          existingNear.courtyardAreaIds.push(c.id)
-          addToCourtyard(c.id, existingNear.nodeId)
-        }
-        continue
-      }
-
-      // Crear portal automático `courtyard-access` en P1 sobre el punto medio de la arista compartida.
-      const portalFloor = GROUND_LEVEL
-      const bNode = addNode({
-        kind: 'portal',
-        source: 'synthetic',
-        lng: contact.buildingPt[0],
-        lat: contact.buildingPt[1],
-        facultyId: b.faculty_id,
-        buildingId: b.id,
-        floor: portalFloor,
-        label: `Acceso ${b.short_name || b.name} (${c.name})`,
-        areaId: c.id,
-        areaName: c.name,
-        portalKind: 'courtyard-access',
-        verified: true,
-        wheelchair: true,
-        unconfirmedCourtyardAccess: true,
-      })
-
-      const cNode = addNode({
-        kind: 'courtyard',
-        source: 'synthetic',
-        lng: contact.courtyardPt[0],
-        lat: contact.courtyardPt[1],
-        facultyId: b.faculty_id,
-        buildingId: null,
-        floor: null,
-        label: c.name,
-        areaId: c.id,
-        areaName: c.name,
-        verified: true,
-      })
-      addUndirectedEdge(bNode.id, cNode.id, {
-        environment: 'transition',
-        mode: 'walk',
-        layerSource: 'synthetic',
-        stepFree: true,
-        approximate: false,
-        verified: true,
-        facultyId: b.faculty_id,
-        buildingId: null,
-        floor: null,
-        toFloor: null,
-        streetName: null,
-        highway: null,
-        streetFlags: 0,
-        inclinePct: 0,
-        areaName: c.name,
-        coords: null,
-        isEntranceTransition: true,
-        isCourtyard: true,
-        portalKind: 'courtyard-access',
-        unconfirmedCourtyardAccess: true,
-      })
-      addToCourtyard(c.id, cNode.id)
-      stitchExplicitPortalIfNeeded(b.id, portalFloor, bNode)
-
-      registerPortal({
-        nodeId: bNode.id,
-        buildingId: b.id,
-        facultyId: b.faculty_id,
-        floor: portalFloor,
-        lng: bNode.lng,
-        lat: bNode.lat,
-        portalKind: 'courtyard-access',
-        label: bNode.label ?? b.name,
-        pinId: null,
-        verified: true,
-        wheelchair: true,
-        stepFree: true,
-        rampPinId: null,
-        rampTitle: null,
-        rampVerified: false,
-        unconfirmedRamp: false,
-        unconfirmedCourtyardAccess: true,
-        streetConnected: false,
-        courtyardAreaIds: [c.id],
-      })
-    }
-  }
-
-  // ── 7B. Red peatonal interior de facultad en P1 (conecta edificios del mismo campus aunque
-  //         el área `Patio` no cubra toda la manzana, ej. E441 ↔ CK ↔ V432-SE ↔ V432 ↔ Patio) ──
   const buildingsByFaculty = new Map<string, Building[]>()
   for (const b of buildings) {
     const list = buildingsByFaculty.get(b.faculty_id)
@@ -1739,272 +1921,166 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     else buildingsByFaculty.set(b.faculty_id, [b])
   }
 
-  const CAMPUS_MAX_LINK_M = 60
-  const CAMPUS_SHORTCUT_LINK_M = 25
-
   for (const [facId, facBuildings] of buildingsByFaculty) {
     const facCourtyards = courtyardAreas.filter((c) => c.faculty_id === facId)
-    type CampusEntity =
-      | { key: string; kind: 'building'; building: Building; polygon: GeoJSON.Polygon }
-      | { key: string; kind: 'courtyard'; area: Area; polygon: GeoJSON.Polygon }
-
-    const entities: CampusEntity[] = [
-      ...facBuildings.map((b) => ({
-        key: `b:${b.id}`,
-        kind: 'building' as const,
-        building: b,
-        polygon: b.footprint,
-      })),
-      ...facCourtyards.map((c) => ({
-        key: `c:${c.id}`,
-        kind: 'courtyard' as const,
-        area: c,
-        polygon: c.polygon,
-      })),
-    ]
-    if (entities.length < 2) continue
-
-    const primaryCourtyardName = facCourtyards[0]?.name ?? 'Patio interior'
-
-    interface CampusCandidate {
-      i: number
-      j: number
-      distM: number
-      ptA: [number, number]
-      ptB: [number, number]
-    }
-    const candidates: CampusCandidate[] = []
-    for (let i = 0; i < entities.length; i++) {
-      for (let j = i + 1; j < entities.length; j++) {
-        const ea = entities[i]
-        const eb = entities[j]
-        if (ea.kind === 'courtyard' && eb.kind === 'courtyard') continue
-        const contact = closestBoundaryContact(ea.polygon, eb.polygon)
-        if (!contact || contact.distanceM > CAMPUS_MAX_LINK_M) continue
-
-        // Verificar que el paso interior no atraviese un tercer edificio de la facultad.
-        const allowed = new Set<string>()
-        if (ea.kind === 'building') allowed.add(ea.building.id)
-        if (eb.kind === 'building') allowed.add(eb.building.id)
-        if (
-          contact.distanceM > 1.5 &&
-          segmentCrossesBuildings(contact.buildingPt, contact.courtyardPt, facBuildings, allowed)
-        ) {
-          continue
-        }
-        candidates.push({
-          i,
-          j,
-          distM: contact.distanceM,
-          ptA: contact.buildingPt,
-          ptB: contact.courtyardPt,
-        })
-      }
-    }
-
-    candidates.sort((a, b) => a.distM - b.distM)
-
-    // Union-Find inicializado con los pares ya unidos por Step 7 (patios directos).
-    const parent = entities.map((_, idx) => idx)
-    const findRoot = (x: number): number => {
-      while (parent[x] !== x) {
-        parent[x] = parent[parent[x]]
-        x = parent[x]
-      }
-      return x
-    }
-    const union = (a: number, b: number): boolean => {
-      const ra = findRoot(a)
-      const rb = findRoot(b)
-      if (ra === rb) return false
-      parent[ra] = rb
-      return true
-    }
-
-    for (const c of candidates) {
-      if (connectedEntityPairs.has(pairKey(entities[c.i].key, entities[c.j].key))) {
-        union(c.i, c.j)
-      }
-    }
-
-    const ensureBuildingCampusPortal = (
-      b: Building,
-      pt: [number, number],
-      areaLabel: string,
-    ): UnifiedNode => {
-      // Reutilizar portal `courtyard-access` cercano (<= 6 m) en P1 si ya existe.
-      const existing = (portalsByBuilding.get(b.id) ?? []).find(
-        (p) =>
-          p.portalKind === 'courtyard-access' &&
-          p.floor === GROUND_LEVEL &&
-          fastDistM(p.lat, p.lng, pt[1], pt[0]) <= 6,
-      )
-      if (existing) return overlayNodes[existing.nodeId - streetNodeCount]
-
-      const bNode = addNode({
-        kind: 'portal',
-        source: 'synthetic',
-        lng: pt[0],
-        lat: pt[1],
-        facultyId: b.faculty_id,
-        buildingId: b.id,
-        floor: GROUND_LEVEL,
-        label: `Acceso ${b.short_name || b.name} (${areaLabel})`,
-        areaId: null,
-        areaName: areaLabel,
-        portalKind: 'courtyard-access',
-        verified: true,
-        wheelchair: true,
-        unconfirmedCourtyardAccess: true,
-      })
-      stitchExplicitPortalIfNeeded(b.id, GROUND_LEVEL, bNode)
-      registerPortal({
-        nodeId: bNode.id,
-        buildingId: b.id,
-        facultyId: b.faculty_id,
-        floor: GROUND_LEVEL,
-        lng: bNode.lng,
-        lat: bNode.lat,
-        portalKind: 'courtyard-access',
-        label: bNode.label ?? b.name,
-        pinId: null,
-        verified: true,
-        wheelchair: true,
-        stepFree: true,
-        rampPinId: null,
-        rampTitle: null,
-        rampVerified: false,
-        unconfirmedRamp: false,
-        unconfirmedCourtyardAccess: true,
-        streetConnected: false,
-        courtyardAreaIds: [],
-      })
-      return bNode
-    }
+    const facPolygon = facultyById.get(facId)?.polygon ?? null
+    const primaryCourtyard = facCourtyards[0] ?? null
+    const primaryCourtyardName = primaryCourtyard?.name ?? 'Patio interior'
 
     const campusGroundNodeIds: number[] = []
-    for (const c of facCourtyards) {
-      for (const nid of nodesByCourtyardArea.get(c.id) ?? []) {
-        if (!campusGroundNodeIds.includes(nid)) campusGroundNodeIds.push(nid)
-      }
+    const addCampusGroundNode = (nodeId: number) => {
+      if (!campusGroundNodeIds.includes(nodeId)) campusGroundNodeIds.push(nodeId)
+      if (primaryCourtyard) addToCourtyard(primaryCourtyard.id, nodeId)
     }
 
-    for (const c of candidates) {
-      const ea = entities[c.i]
-      const eb = entities[c.j]
-      const pk = pairKey(ea.key, eb.key)
-      if (connectedEntityPairs.has(pk)) continue
-
-      const neededForMst = findRoot(c.i) !== findRoot(c.j)
-      const bothAlreadyOnDirectCourtyard =
-        ea.kind === 'building' &&
-        eb.kind === 'building' &&
-        directCourtyardBuildings.has(ea.building.id) &&
-        directCourtyardBuildings.has(eb.building.id)
-      const isShortProximity = c.distM <= CAMPUS_SHORTCUT_LINK_M && !bothAlreadyOnDirectCourtyard
-      if (!neededForMst && !isShortProximity) continue
-
-      union(c.i, c.j)
-      connectedEntityPairs.add(pk)
-
-      const linkAreaName =
-        ea.kind === 'courtyard'
-          ? ea.area.name
-          : eb.kind === 'courtyard'
-            ? eb.area.name
-            : primaryCourtyardName
-
-      const nodeA =
-        ea.kind === 'building'
-          ? ensureBuildingCampusPortal(ea.building, c.ptA, linkAreaName)
-          : addNode({
-              kind: 'courtyard',
-              source: 'synthetic',
-              lng: c.ptA[0],
-              lat: c.ptA[1],
-              facultyId: facId,
-              buildingId: null,
-              floor: null,
-              label: ea.area.name,
-              areaId: ea.area.id,
-              areaName: ea.area.name,
-              verified: true,
-            })
-      if (ea.kind === 'courtyard') {
-        addToCourtyard(ea.area.id, nodeA.id)
-        campusGroundNodeIds.push(nodeA.id)
-      } else {
-        courtyardConnectedBuildings.add(ea.building.id)
-      }
-
-      const nodeB =
-        eb.kind === 'building'
-          ? ensureBuildingCampusPortal(eb.building, c.ptB, linkAreaName)
-          : addNode({
-              kind: 'courtyard',
-              source: 'synthetic',
-              lng: c.ptB[0],
-              lat: c.ptB[1],
-              facultyId: facId,
-              buildingId: null,
-              floor: null,
-              label: eb.area.name,
-              areaId: eb.area.id,
-              areaName: eb.area.name,
-              verified: true,
-            })
-      if (eb.kind === 'courtyard') {
-        addToCourtyard(eb.area.id, nodeB.id)
-        campusGroundNodeIds.push(nodeB.id)
-      } else {
-        courtyardConnectedBuildings.add(eb.building.id)
-      }
-
-      if (ea.kind === 'building' && eb.kind === 'building') {
-        // Nodo intermedio de paso exterior/patio para que `instructions.ts` narre
-        // «Sal de A» → «Cruza Patio» → «Ingresa a B» limpiamente.
-        const midLng = (c.ptA[0] + c.ptB[0]) / 2
-        const midLat = (c.ptA[1] + c.ptB[1]) / 2
-        const midNode = addNode({
+    // Sembrar también anclas interiores de áreas `courtyard`/`green` (fuera de edificios).
+    for (const c of facCourtyards) {
+      for (const nid of nodesByCourtyardArea.get(c.id) ?? []) addCampusGroundNode(nid)
+      const cCenter = safeInteriorPoint(c.polygon)
+      if (isOutsideAllBuildings(cCenter, facBuildings)) {
+        const cn = addNode({
           kind: 'courtyard',
           source: 'synthetic',
-          lng: midLng,
-          lat: midLat,
+          lng: cCenter[0],
+          lat: cCenter[1],
           facultyId: facId,
           buildingId: null,
           floor: null,
-          label: linkAreaName,
-          areaId: facCourtyards[0]?.id ?? null,
-          areaName: linkAreaName,
+          label: c.name,
+          areaId: c.id,
+          areaName: c.name,
           verified: true,
         })
-        campusGroundNodeIds.push(midNode.id)
-        for (const endNode of [nodeA, nodeB]) {
-          addUndirectedEdge(endNode.id, midNode.id, {
-            environment: 'transition',
+        addToCourtyard(c.id, cn.id)
+        addCampusGroundNode(cn.id)
+      }
+    }
+
+    // 7A. Puntos de paso exteriores rodeando cada esquina de los edificios de la facultad
+    //     para que A* camine SIEMPRE por fuera de edificios no-destino (ej. rodear V432-ASTRO).
+    for (const b of facBuildings) {
+      const wps = outwardCornerWaypoints(b.footprint, facBuildings, facPolygon)
+      for (const wp of wps) {
+        // Deduplicar waypoints exteriores a <= 1.8 m entre sí para mantener el grafo liviano.
+        const dup = campusGroundNodeIds.some((nid) => {
+          const p = getNode(nid)
+          return fastDistM(p.lat, p.lng, wp[1], wp[0]) <= 1.8
+        })
+        if (dup) continue
+        const wpNode = addNode({
+          kind: 'courtyard',
+          source: 'synthetic',
+          lng: wp[0],
+          lat: wp[1],
+          facultyId: facId,
+          buildingId: null,
+          floor: null,
+          label: primaryCourtyardName,
+          areaId: primaryCourtyard?.id ?? null,
+          areaName: primaryCourtyardName,
+          verified: true,
+        })
+        addCampusGroundNode(wpNode.id)
+      }
+    }
+
+    const rearAnchorPts: [number, number][] = []
+    for (const c of facCourtyards) {
+      rearAnchorPts.push(safeInteriorPoint(c.polygon))
+    }
+
+    // 7B. Edificios con entrada a la calle (ej. V432, E441): proyectar eje recto desde cada
+    //     entrada hasta la pared opuesta que da al patio/campus, creando un pasillo interior
+    //     directo y recto `Entrada ↔ Patio` (sin zigzaguear ni atravesar edificios vecinos).
+    const streetBuildings: Building[] = []
+    const interiorBuildings: Building[] = []
+    for (const b of facBuildings) {
+      const bPortals = portalsByBuilding.get(b.id) ?? []
+      const hasStreet = bPortals.some((p) => p.streetConnected)
+      if (hasStreet) streetBuildings.push(b)
+      else interiorBuildings.push(b)
+    }
+
+    for (const b of streetBuildings) {
+      if (facBuildings.length < 2 && facCourtyards.length === 0) continue
+      const bPortals = portalsByBuilding.get(b.id) ?? []
+      const streetEntrances = bPortals.filter(
+        (p) => p.streetConnected && (p.portalKind === 'entrance' || p.portalKind === 'ramp'),
+      )
+
+      // Si ya existe una entrada explícita/real mirando al patio (no conectada a calle), enlazarla.
+      const existingPatioPortals = bPortals.filter(
+        (p) => !p.streetConnected && (p.portalKind === 'entrance' || p.portalKind === 'ramp'),
+      )
+      for (const ep of existingPatioPortals) {
+        courtyardConnectedBuildings.add(b.id)
+        addCampusGroundNode(ep.nodeId)
+        rearAnchorPts.push([ep.lng, ep.lat])
+      }
+
+      for (const ent of streetEntrances) {
+        const proj = projectStraightThroughBuilding(b, ent.lng, ent.lat, facBuildings, facPolygon)
+        if (!proj) continue
+        courtyardConnectedBuildings.add(b.id)
+
+        const bBackNode = addNode({
+          kind: 'portal',
+          source: 'synthetic',
+          lng: proj.wallPt[0],
+          lat: proj.wallPt[1],
+          facultyId: facId,
+          buildingId: b.id,
+          floor: GROUND_LEVEL,
+          label: `Acceso ${b.short_name || b.name} (${primaryCourtyardName})`,
+          areaId: primaryCourtyard?.id ?? null,
+          areaName: primaryCourtyardName,
+          portalKind: 'courtyard-access',
+          verified: true,
+          wheelchair: true,
+          unconfirmedCourtyardAccess: true,
+        })
+        const cBackNode = addNode({
+          kind: 'courtyard',
+          source: 'synthetic',
+          lng: proj.outsidePt[0],
+          lat: proj.outsidePt[1],
+          facultyId: facId,
+          buildingId: null,
+          floor: null,
+          label: primaryCourtyardName,
+          areaId: primaryCourtyard?.id ?? null,
+          areaName: primaryCourtyardName,
+          verified: true,
+        })
+
+        // Pasillo recto interior `Entrada ↔ Puerta al patio` dentro del edificio de la entrada.
+        if (!explicitFloorKeys.has(floorKey(b.id, GROUND_LEVEL))) {
+          addUndirectedEdge(ent.nodeId, bBackNode.id, {
+            environment: 'indoor',
             mode: 'walk',
             layerSource: 'synthetic',
             stepFree: true,
             approximate: false,
             verified: true,
             facultyId: facId,
-            buildingId: null,
-            floor: null,
+            buildingId: b.id,
+            floor: GROUND_LEVEL,
             toFloor: null,
             streetName: null,
             highway: null,
             streetFlags: 0,
             inclinePct: 0,
-            areaName: linkAreaName,
-            coords: null,
-            isEntranceTransition: true,
-            isCourtyard: true,
-            portalKind: 'courtyard-access',
-            unconfirmedCourtyardAccess: true,
+            areaName: b.short_name || b.name,
+            coords: [
+              [ent.lng, ent.lat],
+              [bBackNode.lng, bBackNode.lat],
+            ],
           })
+        } else {
+          stitchExplicitPortalIfNeeded(b.id, GROUND_LEVEL, bBackNode)
         }
-      } else {
-        addUndirectedEdge(nodeA.id, nodeB.id, {
+
+        addUndirectedEdge(bBackNode.id, cBackNode.id, {
           environment: 'transition',
           mode: 'walk',
           layerSource: 'synthetic',
@@ -2019,19 +2095,162 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           highway: null,
           streetFlags: 0,
           inclinePct: 0,
-          areaName: linkAreaName,
+          areaName: primaryCourtyardName,
           coords: null,
           isEntranceTransition: true,
           isCourtyard: true,
           portalKind: 'courtyard-access',
           unconfirmedCourtyardAccess: true,
         })
+
+        addCampusGroundNode(cBackNode.id)
+        rearAnchorPts.push(proj.outsidePt)
+
+        registerPortal({
+          nodeId: bBackNode.id,
+          buildingId: b.id,
+          facultyId: facId,
+          floor: GROUND_LEVEL,
+          lng: bBackNode.lng,
+          lat: bBackNode.lat,
+          portalKind: 'courtyard-access',
+          label: bBackNode.label ?? b.name,
+          pinId: null,
+          verified: true,
+          wheelchair: true,
+          stepFree: true,
+          rampPinId: null,
+          rampTitle: null,
+          rampVerified: false,
+          unconfirmedRamp: false,
+          unconfirmedCourtyardAccess: true,
+          streetConnected: false,
+          courtyardAreaIds: primaryCourtyard ? [primaryCourtyard.id] : [],
+        })
       }
     }
 
-    // Enlazar nodos de suelo exterior/patio de la misma facultad con línea de vista
-    // libre de huellas de edificios para caminar directo por el patio sin entrar a
-    // edificios intermedios (ej. E441 → Patio → V432 sin atravesar C-IEEE).
+    // 7C. Edificios interiores SIN entrada a calle (ej. V432-ASTRO, CK, Edificio/Robótica,
+    //     C-IEEE, V432-SE): exactamente UNA puerta única hacia el patio/campus. Al ser hojas
+    //     con 1 sola salida, ninguna ruta puede usarlos jamás como túnel de paso.
+    for (const b of interiorBuildings) {
+      if (facBuildings.length < 2 && facCourtyards.length === 0) continue
+
+      // Si el edificio toca directamente un área `courtyard`, priorizar ese contacto.
+      let doorChoice: { wallPt: [number, number]; outsidePt: [number, number]; area: Area | null } | null =
+        null
+      for (const c of facCourtyards) {
+        const contact = closestBoundaryContact(b.footprint, c.polygon)
+        if (!contact || contact.distanceM > COURTYARD_PORTAL_MATCH_M) continue
+        // Asegurar que el ancla exterior quede fuera de todas las huellas de edificios.
+        const outPt: [number, number] = contact.courtyardPt
+        if (!isOutsideAllBuildings(outPt, facBuildings)) {
+          const fallback = pickSingleCampusDoorForBuilding(
+            b,
+            [safeInteriorPoint(c.polygon)],
+            facBuildings,
+            facPolygon,
+          )
+          if (fallback) {
+            doorChoice = { ...fallback, area: c }
+            break
+          }
+        } else {
+          doorChoice = { wallPt: contact.buildingPt, outsidePt: outPt, area: c }
+          break
+        }
+      }
+
+      if (!doorChoice) {
+        const picked = pickSingleCampusDoorForBuilding(b, rearAnchorPts, facBuildings, facPolygon)
+        if (picked) doorChoice = { ...picked, area: primaryCourtyard }
+      }
+      if (!doorChoice) continue
+
+      courtyardConnectedBuildings.add(b.id)
+      const doorAreaName = doorChoice.area?.name ?? primaryCourtyardName
+      const bDoorNode = addNode({
+        kind: 'portal',
+        source: 'synthetic',
+        lng: doorChoice.wallPt[0],
+        lat: doorChoice.wallPt[1],
+        facultyId: facId,
+        buildingId: b.id,
+        floor: GROUND_LEVEL,
+        label: `Acceso ${b.short_name || b.name} (${doorAreaName})`,
+        areaId: doorChoice.area?.id ?? null,
+        areaName: doorAreaName,
+        portalKind: 'courtyard-access',
+        verified: true,
+        wheelchair: true,
+        unconfirmedCourtyardAccess: true,
+      })
+      const cDoorNode = addNode({
+        kind: 'courtyard',
+        source: 'synthetic',
+        lng: doorChoice.outsidePt[0],
+        lat: doorChoice.outsidePt[1],
+        facultyId: facId,
+        buildingId: null,
+        floor: null,
+        label: doorAreaName,
+        areaId: doorChoice.area?.id ?? null,
+        areaName: doorAreaName,
+        verified: true,
+      })
+
+      addUndirectedEdge(bDoorNode.id, cDoorNode.id, {
+        environment: 'transition',
+        mode: 'walk',
+        layerSource: 'synthetic',
+        stepFree: true,
+        approximate: false,
+        verified: true,
+        facultyId: facId,
+        buildingId: null,
+        floor: null,
+        toFloor: null,
+        streetName: null,
+        highway: null,
+        streetFlags: 0,
+        inclinePct: 0,
+        areaName: doorAreaName,
+        coords: null,
+        isEntranceTransition: true,
+        isCourtyard: true,
+        portalKind: 'courtyard-access',
+        unconfirmedCourtyardAccess: true,
+      })
+
+      stitchExplicitPortalIfNeeded(b.id, GROUND_LEVEL, bDoorNode)
+      if (doorChoice.area) addToCourtyard(doorChoice.area.id, cDoorNode.id)
+      addCampusGroundNode(cDoorNode.id)
+
+      registerPortal({
+        nodeId: bDoorNode.id,
+        buildingId: b.id,
+        facultyId: facId,
+        floor: GROUND_LEVEL,
+        lng: bDoorNode.lng,
+        lat: bDoorNode.lat,
+        portalKind: 'courtyard-access',
+        label: bDoorNode.label ?? b.name,
+        pinId: null,
+        verified: true,
+        wheelchair: true,
+        stepFree: true,
+        rampPinId: null,
+        rampTitle: null,
+        rampVerified: false,
+        unconfirmedRamp: false,
+        unconfirmedCourtyardAccess: true,
+        streetConnected: false,
+        courtyardAreaIds: doorChoice.area ? [doorChoice.area.id] : [],
+      })
+    }
+
+    // 7D. Grafo de visibilidad 2D sobre `campusGroundNodeIds`: une todos los puntos
+    //     exteriores del campus cuya línea recta NO cruza ninguna huella de edificio.
     const emptyAllowed = new Set<string>()
     for (let i = 0; i < campusGroundNodeIds.length; i++) {
       const aId = campusGroundNodeIds[i]
@@ -2040,7 +2259,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
         const bId = campusGroundNodeIds[j]
         const pb = getNode(bId)
         const d = fastDistM(pa.lat, pa.lng, pb.lat, pb.lng)
-        if (d < 0.5 || d > 50) continue
+        if (d < 0.3 || d > 110) continue
         if (segmentCrossesBuildings([pa.lng, pa.lat], [pb.lng, pb.lat], facBuildings, emptyAllowed))
           continue
         addUndirectedEdge(aId, bId, {
@@ -2064,6 +2283,8 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
         })
       }
     }
+
+    campusGroundNodesByFaculty.set(facId, campusGroundNodeIds)
   }
 
   for (const b of buildings) {
@@ -3194,6 +3415,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     nodeByExplicitId,
     nodesByBuildingFloor,
     nodesByCourtyardArea,
+    campusGroundNodesByFaculty,
     portals,
     portalsByBuilding,
     portalsByFaculty,
@@ -3519,32 +3741,39 @@ export function createQueryOverlay(
     return qNode.id
   }
 
-  /** Conecta un punto en un patio al grafo del patio (esquivando huellas de edificios). */
-  const attachToCourtyard = (
+  /** Conecta un punto exterior en un patio/campus al grafo de visibilidad 2D (esquivando huellas). */
+  const attachToCampusGround = (
     lng: number,
     lat: number,
-    area: Area,
+    facultyId: string,
+    area: Area | null,
     label: string,
   ): number | null => {
-    const cNodes = merged.nodesByCourtyardArea.get(area.id) ?? []
+    const groundSet = new Set<number>(merged.campusGroundNodesByFaculty.get(facultyId) ?? [])
+    if (area) {
+      for (const nid of merged.nodesByCourtyardArea.get(area.id) ?? []) groundSet.add(nid)
+    }
+    const cNodes = [...groundSet]
     if (cNodes.length === 0) return null
+    const areaName = area?.name ?? 'Patio'
     const qNode = addQueryNode({
       kind: 'query',
       source: 'synthetic',
       lng,
       lat,
-      facultyId: area.faculty_id,
+      facultyId,
       buildingId: null,
       floor: null,
       label,
-      areaId: area.id,
-      areaName: area.name,
+      areaId: area?.id ?? null,
+      areaName,
       verified: true,
     })
 
+    const facBuildings = merged.buildings.filter((b) => b.faculty_id === facultyId)
     const blocked = new Set<string>()
     let linked = 0
-    const sorted = [...cNodes]
+    const sorted = cNodes
       .map((nid) => {
         const p = getCoord(nid)
         return { nid, p, dist: fastDistM(lat, lng, p.lat, p.lng) }
@@ -3552,7 +3781,8 @@ export function createQueryOverlay(
       .sort((a, b) => a.dist - b.dist)
 
     for (const { nid, p, dist } of sorted) {
-      if (segmentCrossesBuildings([lng, lat], [p.lng, p.lat], merged.buildings, blocked)) continue
+      if (dist > 110) break
+      if (segmentCrossesBuildings([lng, lat], [p.lng, p.lat], facBuildings, blocked)) continue
       addQueryEdge(qNode.id, nid, {
         distanceM: dist,
         environment: 'outdoor',
@@ -3561,7 +3791,7 @@ export function createQueryOverlay(
         stepFree: true,
         approximate: false,
         verified: true,
-        facultyId: area.faculty_id,
+        facultyId,
         buildingId: null,
         floor: null,
         toFloor: null,
@@ -3569,12 +3799,12 @@ export function createQueryOverlay(
         highway: null,
         streetFlags: 0,
         inclinePct: 0,
-        areaName: area.name,
+        areaName,
         coords: null,
         isCourtyard: true,
       })
       linked++
-      if (linked >= 4) break
+      if (linked >= 12) break
     }
     if (linked === 0 && sorted.length > 0) {
       addQueryEdge(qNode.id, sorted[0].nid, {
@@ -3585,7 +3815,7 @@ export function createQueryOverlay(
         stepFree: true,
         approximate: false,
         verified: true,
-        facultyId: area.faculty_id,
+        facultyId,
         buildingId: null,
         floor: null,
         toFloor: null,
@@ -3593,13 +3823,20 @@ export function createQueryOverlay(
         highway: null,
         streetFlags: 0,
         inclinePct: 0,
-        areaName: area.name,
+        areaName,
         coords: null,
         isCourtyard: true,
       })
     }
     return qNode.id
   }
+
+  const attachToCourtyard = (
+    lng: number,
+    lat: number,
+    area: Area,
+    label: string,
+  ): number | null => attachToCampusGround(lng, lat, area.faculty_id, area, label)
 
   /** Encuentra el edificio (real o pseudo-edificio) de un punto interior. */
   const resolveEndpointBuilding = (
@@ -3792,11 +4029,20 @@ export function createQueryOverlay(
         if (entries.length > 0) return entries
       }
 
-      // ¿Pin en un patio (`Mesa de Ping Pong` en Patio FIC)?
+      // ¿Pin en un patio (`Mesa de Ping Pong` en Patio FIC) o en el suelo interior del campus?
       const insideCourtyard = smallestContaining(merged.courtyardAreas, ep.lng, ep.lat)
       if (insideCourtyard) {
         const nid = attachToCourtyard(ep.lng, ep.lat, insideCourtyard, ep.label)
         if (nid !== null) return [{ nodeId: nid, initialCostSec: 0, label: ep.label }]
+      }
+      if (ep.facultyId && ep.floor === null && (merged.campusGroundNodesByFaculty.get(ep.facultyId)?.length ?? 0) > 0) {
+        const facPoly = merged.facultyById.get(ep.facultyId)?.polygon ?? null
+        if (!facPoly || isPointInPolygon({ lat: ep.lat, lng: ep.lng }, facPoly)) {
+          const primaryArea =
+            merged.courtyardAreas.find((c) => c.faculty_id === ep.facultyId) ?? null
+          const nid = attachToCampusGround(ep.lng, ep.lat, ep.facultyId, primaryArea, ep.label)
+          if (nid !== null) return [{ nodeId: nid, initialCostSec: 0, label: ep.label }]
+        }
       }
 
       // Pin en facultad/lugar sin interior mapeado:

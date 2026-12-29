@@ -5,7 +5,6 @@ import { floorName } from '@/features/mapping/areaStyles'
 import { facultyIdAt, useFaculties } from '@/shared/data/facultyStore'
 import { currentMap } from '@/shared/lib/mapInstance'
 import { useUIStore } from '@/shared/stores/uiStore'
-import { Button } from '@/shared/ui/Button'
 import { GROUND_LEVEL } from '@/shared/utils/floorVisibility'
 import { localizedName } from '@/shared/utils/localized'
 import type { NavEndpoint } from '@/shared/utils/routing'
@@ -189,16 +188,14 @@ export function MapEndpointReticle({ field, onConfirm, onCancel }: MapEndpointRe
       </div>
 
       {/* Tarjeta inferior de confirmación */}
-      <div className="pointer-events-auto absolute bottom-4 inset-x-3 z-30 animate-fade-up sm:left-4 sm:right-auto sm:w-[388px]">
-        <div className="flex flex-col gap-3.5 rounded-[28px] border border-warm glass-hud p-4 premium-shadow">
+      <div className="pointer-events-auto absolute bottom-4 inset-x-3 z-30 animate-fade-up sm:left-4 sm:right-auto sm:w-[380px]">
+        <div className="nav-card flex flex-col gap-3.5 rounded-[24px] p-4 shadow-[0_14px_36px_rgba(25,26,32,0.16)]">
           <div className="flex items-start justify-between gap-2">
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <span
-                  className={`inline-flex h-5 items-center rounded-md px-1.5 text-[10px] font-bold uppercase tracking-wide ${
-                    isOrigin
-                      ? 'bg-sky-600/14 text-sky-800 dark:bg-sky-400/20 dark:text-sky-200'
-                      : 'bg-brand/12 text-brand'
+                  className={`text-[11px] font-semibold tracking-tight ${
+                    isOrigin ? 'text-[var(--nav-blue)]' : 'text-[var(--nav-red)]'
                   }`}
                 >
                   {isOrigin
@@ -206,15 +203,15 @@ export function MapEndpointReticle({ field, onConfirm, onCancel }: MapEndpointRe
                     : t('wayfinder.reticleDestTitle', 'Punto de destino')}
                 </span>
                 {spot.floor !== null && (
-                  <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-stone-700 dark:text-stone-200">
-                    {spot.floor < 0 ? `S${Math.abs(spot.floor)}` : `P${spot.floor}`}
+                  <span className="text-[11px] font-medium tabular-nums text-[var(--nav-quiet)]">
+                    · {spot.floor < 0 ? `S${Math.abs(spot.floor)}` : `P${spot.floor}`}
                   </span>
                 )}
               </div>
-              <p className="mt-1.5 truncate text-[15px] font-bold tracking-tight text-stone-900 dark:text-stone-100">
+              <p className="mt-1 truncate text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
                 {spot.label}
               </p>
-              <p className="mt-0.5 truncate text-xs text-stone-500 dark:text-stone-400">
+              <p className="mt-0.5 truncate text-xs text-[var(--nav-quiet)]">
                 {spot.subtitle ||
                   t(
                     'wayfinder.reticleHint',
@@ -224,18 +221,23 @@ export function MapEndpointReticle({ field, onConfirm, onCancel }: MapEndpointRe
             </div>
           </div>
 
-          <div className="flex gap-2.5">
-            <Button variant="subtle" size="lg" onClick={onCancel} className="h-11 flex-1 text-xs">
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="nav-surface flex h-10 flex-1 cursor-pointer items-center justify-center rounded-full text-xs font-semibold hover:bg-[var(--nav-wash)]"
+            >
               {t('common.cancel', 'Cancelar')}
-            </Button>
-            <Button
-              variant="primary"
-              size="lg"
+            </button>
+            <button
+              type="button"
               onClick={handleConfirm}
-              className={`h-11 flex-[2] text-xs ${isOrigin ? '!bg-sky-600 hover:!bg-sky-700' : ''}`}
+              className={`nav-btn-primary flex h-10 flex-[2] cursor-pointer items-center justify-center text-xs ${
+                isOrigin ? '!bg-[#2563EB]' : ''
+              }`}
             >
               {t('wayfinder.reticleConfirm', 'Confirmar punto')}
-            </Button>
+            </button>
           </div>
         </div>
       </div>

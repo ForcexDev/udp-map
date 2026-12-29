@@ -4,7 +4,6 @@ import {
   Accessibility,
   AlertTriangle,
   CheckCircle2,
-  ChevronRight,
   ChevronUp,
   ExternalLink,
   LocateFixed,
@@ -20,7 +19,6 @@ import type {
   ExternalHandoff,
   NavProfile,
   RouteComparison,
-  RouteStage,
   RouteStep,
 } from '@/shared/utils/routing'
 import { ManeuverIcon } from './ManeuverIcon'
@@ -121,66 +119,6 @@ function stepGroupLabel(
   return parts.length > 0 ? parts.join(' · ') : t('wayfinder.indoorBadge', 'Interior')
 }
 
-function StageChain({
-  stages,
-  selectedStepIndex,
-  onSelectStep,
-}: {
-  stages: RouteStage[]
-  selectedStepIndex: number | null
-  onSelectStep: (stepIndex: number) => void
-}) {
-  if (stages.length === 0) return null
-  return (
-    <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1 py-1">
-      {stages.map((st, idx) => {
-        const active = selectedStepIndex === st.stepIndex
-        const iconName =
-          st.mode === 'elevator'
-            ? 'elevator'
-            : st.mode === 'ramp'
-              ? 'ramp'
-              : st.mode === 'stairs'
-                ? 'stairs'
-                : st.kind
-        return (
-          <div key={`${st.kind}-${idx}-${st.stepIndex}`} className="flex shrink-0 items-center gap-1">
-            {idx > 0 && (
-              <ChevronRight
-                size={13}
-                aria-hidden="true"
-                className="shrink-0 text-stone-400 dark:text-stone-500"
-              />
-            )}
-            <button
-              type="button"
-              onClick={() => onSelectStep(st.stepIndex)}
-              className={`ui-press inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border px-2.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-                active
-                  ? 'border-stone-900 bg-stone-900 text-[#FAF8F5] dark:border-stone-100 dark:bg-stone-100 dark:text-stone-950'
-                  : 'border-warm bg-card text-stone-700 hover:bg-subtle dark:text-stone-200'
-              }`}
-            >
-              <ManeuverIcon icon={iconName} size={13} strokeWidth={2.2} />
-              <span className="max-w-[140px] truncate">{st.label}</span>
-              {st.floor !== undefined && st.floor !== null && st.kind === 'indoor' && (
-                <span className="tabular-nums opacity-75">{shortFloorToken(st.floor)}</span>
-              )}
-              {st.hasRamp && (
-                <Accessibility
-                  size={12}
-                  aria-hidden="true"
-                  className={active ? 'text-teal-300 dark:text-teal-700' : 'text-teal-600 dark:text-teal-400'}
-                />
-              )}
-            </button>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 function StepList({
   steps,
   selectedStepIndex,
@@ -196,52 +134,50 @@ function StepList({
   if (steps.length === 0) return null
 
   return (
-    <div className="flex flex-col gap-1">
+    <div className="flex flex-col">
       {steps.map((step, i) => {
         const group = stepGroupLabel(step, t)
         const prevGroup = i > 0 ? stepGroupLabel(steps[i - 1], t) : null
         const isSelected = selectedStepIndex === step.index
         const accentIcon =
           step.icon === 'arrive'
-            ? 'bg-emerald-600/12 text-emerald-700 dark:bg-emerald-400/15 dark:text-emerald-300'
+            ? 'text-emerald-700 dark:text-emerald-400'
             : profile === 'accessible'
-              ? 'bg-sky-600/10 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300'
-              : 'bg-subtle text-stone-700 dark:text-stone-200'
+              ? 'text-[var(--nav-blue)]'
+              : 'text-[var(--nav-ink)]'
 
         return (
-          <div key={step.index}>
+          <div key={step.index} className={i > 0 && group === prevGroup ? 'border-t border-[var(--nav-line)]' : ''}>
             {group !== prevGroup && (
-              <div className="mb-1 mt-2.5 flex items-center justify-between px-1 text-[11px] font-bold tracking-tight text-stone-500 first:mt-0 dark:text-stone-400">
-                <span>{group}</span>
+              <div className="pb-1 pt-3 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)] first:pt-1">
+                {group}
               </div>
             )}
             <button
               type="button"
               onClick={() => onSelectStep(step.index)}
               aria-current={isSelected ? 'step' : undefined}
-              className={`ui-press flex w-full cursor-pointer items-start gap-3 rounded-2xl border px-3 py-2.5 text-left transition-colors ${
-                isSelected
-                  ? 'border-stone-900 bg-card shadow-xs dark:border-stone-200/50 dark:bg-white/[0.08]'
-                  : 'border-transparent hover:bg-card/80 dark:hover:bg-white/[0.04]'
+              className={`flex w-full cursor-pointer items-start gap-3 rounded-xl px-2 py-2.5 text-left transition-colors ${
+                isSelected ? 'bg-[var(--nav-wash)]' : 'hover:bg-[var(--nav-wash)]'
               }`}
             >
               <span
-                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${accentIcon}`}
+                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] ${accentIcon}`}
               >
-                <ManeuverIcon icon={step.icon} size={17} strokeWidth={2.2} />
+                <ManeuverIcon icon={step.icon} size={16} strokeWidth={2} />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
+                <span className="block text-[13px] font-semibold leading-snug text-[var(--nav-ink)]">
                   {step.text}
                 </span>
                 {step.detail && (
-                  <span className="mt-0.5 block text-xs leading-snug text-stone-500 dark:text-stone-400">
+                  <span className="mt-0.5 block text-xs leading-snug text-[var(--nav-quiet)]">
                     {step.detail}
                   </span>
                 )}
               </span>
               {step.meters > 0 && (
-                <span className="mt-0.5 shrink-0 text-xs font-semibold tabular-nums text-stone-500 dark:text-stone-400">
+                <span className="mt-0.5 shrink-0 text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
                   {formatDistance(step.meters)}
                 </span>
               )}
@@ -538,84 +474,75 @@ function PlannerBody({
   )
   const showExpandedDetails = isDesktop || !sheet.isPeek
 
+  const summaryMeta = [
+    activeRoute.shortcutLabel,
+    floorRange,
+    diffChip,
+  ].filter(Boolean)
+
   return (
-    <div className="flex flex-col gap-3 px-4 pb-5 pt-1.5">
-      {/* Fila hero: ETA + distancia + llegada (+ CTA Iniciar en móvil) */}
+    <div className="flex flex-col gap-3 px-4 pb-5 pt-2">
+      {/* Fila hero editorial: ETA + distancia + llegada (+ CTA Iniciar en móvil) */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <div className="flex items-baseline gap-2">
             <span
-              className={`text-[24px] font-bold leading-none tracking-tight tabular-nums ${
+              className={`text-[26px] font-semibold leading-none tracking-[-0.03em] tabular-nums ${
                 profile === 'accessible' && !isDegradedAccessible
-                  ? 'text-sky-700 dark:text-sky-300'
-                  : 'text-stone-900 dark:text-stone-100'
+                  ? 'text-[var(--nav-blue)]'
+                  : 'text-[var(--nav-ink)]'
               }`}
             >
               {formatEtaMinutes(activeRoute.durationSeconds)}
             </span>
-            <span className="text-sm font-medium tabular-nums text-stone-500 dark:text-stone-400">
+            <span className="text-sm font-medium tabular-nums text-[var(--nav-quiet)]">
               {formatDistance(activeRoute.distanceMeters)}
             </span>
           </div>
-          <p className="mt-1 text-xs font-medium tabular-nums text-stone-500 dark:text-stone-400">
-            {t('wayfinder.arrivalAt', 'Llegada {{time}}', {
-              time: formatArrivalClock(activeRoute.durationSeconds),
-            })}
+          <p className="mt-1 truncate text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
+            <span>
+              {t('wayfinder.arrivalAt', 'Llegada {{time}}', {
+                time: formatArrivalClock(activeRoute.durationSeconds),
+              })}
+            </span>
+            {summaryMeta.map((part) => (
+              <span key={part}>
+                <span aria-hidden="true"> · </span>
+                <span>{part}</span>
+              </span>
+            ))}
           </p>
         </div>
 
         {!isDesktop && (
-          <Button
-            variant="primary"
-            size="lg"
+          <button
+            type="button"
             onClick={onStartNavigation}
-            className="h-11 rounded-2xl px-4 text-[13px] shadow-xs"
+            className="nav-btn-primary inline-flex h-10 shrink-0 cursor-pointer items-center gap-1.5 px-4 text-[13px]"
           >
-            <Navigation size={15} strokeWidth={2.3} aria-hidden="true" />
+            <Navigation size={14} strokeWidth={2.2} aria-hidden="true" />
             <span>{t('wayfinder.startRoute', 'Iniciar recorrido')}</span>
-          </Button>
+          </button>
         )}
       </div>
 
-      {/* Badges contextuales: pisos, atajo, diff accesible */}
-      {(floorRange || activeRoute.shortcutLabel || diffChip) && (
-        <div className="flex flex-wrap items-center gap-1.5">
-          {floorRange && (
-            <span className="inline-flex h-6 items-center rounded-full bg-subtle px-2.5 text-[11px] font-bold tabular-nums text-stone-700 dark:text-stone-200">
-              {floorRange}
-            </span>
-          )}
-          {activeRoute.shortcutLabel && (
-            <span className="inline-flex h-6 items-center gap-1 rounded-full bg-emerald-600/12 px-2.5 text-[11px] font-semibold text-emerald-800 dark:bg-emerald-400/15 dark:text-emerald-300">
-              <ManeuverIcon icon="courtyard" size={12} strokeWidth={2.2} />
-              <span>{activeRoute.shortcutLabel}</span>
-            </span>
-          )}
-          {diffChip && (
-            <span className="inline-flex h-6 items-center rounded-full bg-sky-600/10 px-2.5 text-[11px] font-semibold tabular-nums text-sky-800 dark:bg-sky-400/15 dark:text-sky-200">
-              {diffChip}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* Banner de accesibilidad honesta */}
+      {/* Aviso editorial de accesibilidad honesta */}
       {isDegradedAccessible && (
         <div
           role="alert"
-          className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs"
+          className="nav-surface rounded-2xl border-amber-500/40 p-3 text-xs"
         >
-          <div className="flex items-start gap-2">
+          <div className="flex items-start gap-2.5">
             <AlertTriangle
-              size={16}
+              size={15}
               aria-hidden="true"
-              className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"
+              className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
             />
             <div className="min-w-0 flex-1 space-y-1">
               {blockingIssues.map((issue) => (
                 <p
                   key={`${issue.code}-${issue.buildingId ?? ''}-${issue.floor ?? ''}`}
-                  className="font-semibold leading-snug text-stone-900 dark:text-stone-100"
+                  className="font-semibold leading-snug text-[var(--nav-ink)]"
                 >
                   {t(issue.messageKey, issue.fallbackText, issue.messageVars)}
                 </p>
@@ -623,7 +550,7 @@ function PlannerBody({
               <button
                 type="button"
                 onClick={() => onSelectProfile('fastest')}
-                className="ui-press mt-1 inline-flex cursor-pointer items-center gap-1 font-bold text-brand underline underline-offset-2"
+                className="mt-1 inline-flex cursor-pointer items-center font-semibold text-[var(--nav-red)] underline underline-offset-2"
               >
                 {t('wayfinder.viewWalkingRoute', 'Ver ruta a pie')}
               </button>
@@ -633,10 +560,10 @@ function PlannerBody({
       )}
 
       {isVerifiedStepFree && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-600/25 bg-emerald-600/10 px-3 py-2 text-xs font-semibold text-emerald-800 dark:border-emerald-400/25 dark:bg-emerald-400/12 dark:text-emerald-300">
-          <CheckCircle2 size={15} aria-hidden="true" className="shrink-0" />
+        <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+          <CheckCircle2 size={14} aria-hidden="true" className="shrink-0" />
           <span>{t('wayfinder.verifiedStepFree', 'Ruta libre de escaleras verificada')}</span>
-        </div>
+        </p>
       )}
 
       {!isDegradedAccessible &&
@@ -645,7 +572,7 @@ function PlannerBody({
           warningIssues.some(
             (w) => w.code === 'gps-assumed-ground' || w.code === 'unmapped-interior',
           )) && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/8 px-3 py-2 text-[11px] leading-snug text-stone-700 dark:text-stone-300">
+          <div className="space-y-1 text-xs leading-snug text-[var(--nav-quiet)]">
             {(profile === 'accessible'
               ? warningIssues
               : warningIssues.filter(
@@ -656,7 +583,7 @@ function PlannerBody({
               .map((issue) => (
                 <div
                   key={`${issue.code}-${issue.buildingId ?? ''}`}
-                  className="flex items-start gap-1.5 py-0.5"
+                  className="flex items-start gap-1.5"
                 >
                   <AlertTriangle
                     size={13}
@@ -669,32 +596,25 @@ function PlannerBody({
           </div>
         )}
 
-      {/* Cadena horizontal de etapas */}
-      <StageChain
-        stages={activeRoute.stages}
-        selectedStepIndex={selectedStepIndex}
-        onSelectStep={onSelectStep}
-      />
-
       {/* Disparador para desplegar pasos desde peek en móvil */}
       {!isDesktop && sheet.isPeek && activeRoute.steps.length > 0 && (
         <button
           type="button"
           onClick={() => sheet.expand?.()}
-          className="ui-press flex h-9 w-full cursor-pointer items-center justify-between rounded-xl border border-warm bg-card px-3 text-xs font-semibold text-stone-700 hover:bg-subtle dark:text-stone-200"
+          className="nav-surface flex h-10 w-full cursor-pointer items-center justify-between rounded-xl px-3.5 text-xs font-semibold text-[var(--nav-ink)] hover:bg-[var(--nav-wash)]"
         >
           <span>
             {t('wayfinder.indoor.seeSteps', 'Ver los {{n}} pasos', {
               n: activeRoute.steps.length,
             })}
           </span>
-          <ChevronUp size={15} aria-hidden="true" className="text-stone-400" />
+          <ChevronUp size={15} aria-hidden="true" className="text-[var(--nav-quiet)]" />
         </button>
       )}
 
       {/* Contenido completo (expanded en móvil o siempre visible en escritorio) */}
       {showExpandedDetails && (
-        <div className="flex flex-col gap-3 border-t border-warm/70 pt-3">
+        <div className="flex flex-col gap-3 border-t border-[var(--nav-line)] pt-2">
           {activeRoute.microaddress && (
             <div className="rounded-2xl border border-warm bg-card px-3.5 py-2.5 text-xs">
               <div className="font-semibold text-stone-900 dark:text-stone-100">
@@ -744,31 +664,30 @@ export function PlannerSheet(props: PlannerSheetProps) {
 
   const hasExternalHandoff = Boolean(comparison?.externalHandoff)
 
-  // Escritorio: panel lateral izquierdo unificado `w-[388px]` (nunca choca con riel derecho)
+  // Escritorio: panel lateral izquierdo editorial unificado `w-[380px]`
   if (isDesktop) {
     return (
       <aside
         ref={leftPanelRef}
         aria-label={t('wayfinder.howToGetThere', 'Cómo llegar')}
-        className="pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-30 flex w-[388px] flex-col overflow-hidden rounded-[28px] border border-warm bg-sheet/[0.97] backdrop-blur-md premium-shadow"
+        className="nav-card pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-30 flex w-[380px] flex-col overflow-hidden rounded-[24px] shadow-[0_18px_48px_rgba(25,26,32,0.14)]"
       >
         <PlannerHeader {...headerProps} variant="embedded" />
 
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
           <PlannerBody {...props} />
         </div>
 
         {activeRoute && !hasExternalHandoff && (
-          <div className="shrink-0 border-t border-warm bg-sheet/95 px-4 py-3">
-            <Button
-              variant="primary"
-              size="lg"
+          <div className="shrink-0 border-t border-[var(--nav-line)] bg-[var(--nav-paper)] px-4 py-3">
+            <button
+              type="button"
               onClick={onStartNavigation}
-              className="w-full rounded-2xl shadow-xs"
+              className="nav-btn-primary flex h-11 w-full cursor-pointer items-center justify-center gap-2 text-sm"
             >
-              <Navigation size={16} strokeWidth={2.3} aria-hidden="true" />
+              <Navigation size={15} strokeWidth={2.2} aria-hidden="true" />
               <span>{t('wayfinder.startRoute', 'Iniciar recorrido')}</span>
-            </Button>
+            </button>
           </div>
         )}
       </aside>

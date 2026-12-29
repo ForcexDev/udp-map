@@ -441,20 +441,20 @@ export function syncRouteMilestoneOverlay(
     })
   }
 
-  // 3. Píldoras de transferencia clave (máx. 5 para evitar ruido visual, omitiendo
-  //    las que caen justo encima del origen/destino para evitar doble etiqueta).
-  const nearEndpoint = (ms: RouteMilestone): boolean => {
-    for (const end of [originMs, destMs]) {
-      if (!end) continue
-      const dLat = (ms.lngLat[1] - end.lngLat[1]) * 111_320
-      const dLng = (ms.lngLat[0] - end.lngLat[0]) * 92_900
-      if (Math.hypot(dLat, dLng) <= 14) return true
-    }
-    return false
+  // 3. Píldoras de transferencia clave (máx. 4, omitiendo las cercanas al origen,
+  //    destino o entre sí para que nunca se encimen sobre el mapa).
+  const distM = (a: [number, number], b: [number, number]) =>
+    Math.hypot((a[1] - b[1]) * 111_320, (a[0] - b[0]) * 92_900)
+  const kept: RouteMilestone[] = []
+  for (const ms of route.milestones) {
+    if (!TRANSFER_KINDS.has(ms.kind)) continue
+    if (originMs && distM(ms.lngLat, originMs.lngLat) <= 18) continue
+    if (destMs && distM(ms.lngLat, destMs.lngLat) <= 18) continue
+    if (kept.some((k) => distM(ms.lngLat, k.lngLat) <= 22)) continue
+    kept.push(ms)
+    if (kept.length >= 4) break
   }
-  const transfers = route.milestones
-    .filter((m) => TRANSFER_KINDS.has(m.kind) && !nearEndpoint(m))
-    .slice(0, 5)
+  const transfers = kept
 
   const pillSurface = dark
     ? 'bg-[#1E222D]/95 text-stone-100 border-white/15'

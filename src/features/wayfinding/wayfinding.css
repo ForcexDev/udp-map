@@ -1,0 +1,109 @@
+/* Lenguaje editorial compartido de UDP Map: papel, tinta y rojo UDP
+   (coherente con Perfil, Foro, Avisos y la barra lateral). */
+.nav-shell {
+  --nav-paper: #fafaf9;
+  --nav-surface: #ffffff;
+  --nav-wash: rgba(25, 26, 32, 0.05);
+  --nav-ink: #171719;
+  --nav-quiet: #59595d;
+  --nav-line: rgba(25, 26, 32, 0.1);
+  --nav-red: #c62030;
+  --nav-red-solid: #c62030;
+  --nav-red-soft: rgba(198, 32, 48, 0.08);
+  --nav-blue: #2563eb;
+  color: var(--nav-ink);
+}
+
+.dark .nav-shell {
+  --nav-paper: #151820;
+  --nav-surface: #1b1f29;
+  --nav-wash: rgba(255, 255, 255, 0.06);
+  --nav-ink: #f5f5f4;
+  --nav-quiet: #a8acb6;
+  --nav-line: rgba(255, 255, 255, 0.1);
+  --nav-red: #ff666e;
+  --nav-red-solid: #c81e2d;
+  --nav-red-soft: rgba(255, 102, 110, 0.14);
+  --nav-blue: #60a5fa;
+}
+
+.nav-card {
+  background: var(--nav-paper);
+  border: 1px solid var(--nav-line);
+  color: var(--nav-ink);
+}
+
+.nav-surface {
+  background: var(--nav-surface);
+  border: 1px solid var(--nav-line);
+  color: var(--nav-ink);
+}
+
+.nav-tabs {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid var(--nav-line);
+}
+
+.nav-tab {
+  position: relative;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  border: 0;
+  background: transparent;
+  padding: 0 2px;
+  color: var(--nav-quiet);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 150ms ease;
+}
+
+.nav-tab:hover {
+  color: var(--nav-ink);
+}
+
+.nav-tab[aria-pressed='true'] {
+  color: var(--nav-ink);
+  font-weight: 680;
+  box-shadow: inset 0 -2px 0 var(--nav-red);
+}
+
+.nav-tab[data-tone='accessible'][aria-pressed='true'] {
+  box-shadow: inset 0 -2px 0 var(--nav-blue);
+}
+
+.nav-btn-primary {
+  background: var(--nav-red-solid);
+  color: #ffffff;
+  border-radius: 999px;
+  font-weight: 600;
+  transition:
+    opacity 150ms ease,
+    transform 120ms ease;
+}
+
+.nav-btn-primary:hover {
+  opacity: 0.93;
+}
+
+.nav-btn-primary:active {
+  transform: scale(0.98);
+}
+
+.nav-row {
+  border-bottom: 1px solid var(--nav-line);
+  transition: background-color 140ms ease;
+}
+
+.nav-row:last-child {
+  border-bottom: 0;
+}
+
+.nav-row:hover {
+  background: var(--nav-wash);
+}

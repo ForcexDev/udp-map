@@ -101,53 +101,52 @@ export function PlannerHeader({
 
   const wrapperClass =
     variant === 'floating'
-      ? 'pointer-events-auto absolute inset-x-3 top-[calc(8px+env(safe-area-inset-top))] z-30 glass-hud premium-shadow rounded-[22px] border border-warm px-2.5 py-2.5'
-      : 'shrink-0 border-b border-warm bg-sheet/95 px-3.5 pb-3 pt-3'
+      ? 'nav-card pointer-events-auto absolute inset-x-3 top-[calc(8px+env(safe-area-inset-top))] z-30 rounded-[22px] px-3 pt-2.5 shadow-[0_12px_32px_rgba(25,26,32,0.12)]'
+      : 'shrink-0 bg-[var(--nav-paper)] px-4 pt-3.5'
 
   return (
     <header ref={headerRef} className={wrapperClass}>
-      {/* Fila 1: Volver | Origen + Destino | Intercambiar */}
-      <div className="grid grid-cols-[34px_1fr_34px] items-center gap-1.5">
+      {/* Fila 1: Volver | Desde / Hasta | Intercambiar */}
+      <div className="grid grid-cols-[32px_1fr_32px] items-center gap-1.5">
         <IconButton
           onClick={onBack}
           variant="ghost"
           size="sm"
-          shape="square"
+          shape="round"
           aria-label={t('wayfinder.close', 'Cerrar indicaciones')}
         >
-          <ArrowLeft size={17} strokeWidth={2.2} aria-hidden="true" />
+          <ArrowLeft size={17} strokeWidth={2.1} aria-hidden="true" />
         </IconButton>
 
-        <div className="min-w-0 overflow-hidden rounded-2xl border border-warm bg-card">
+        <div className="nav-surface min-w-0 overflow-hidden rounded-2xl">
           {/* Campo Origen */}
           <button
             type="button"
             onClick={onPickOrigin}
             aria-label={t('wayfinder.originLabel', 'Origen')}
-            className="flex h-9 w-full cursor-pointer items-center gap-2 border-b border-warm/70 px-2.5 text-left transition-colors hover:bg-subtle/60"
+            className="flex h-10 w-full cursor-pointer items-center gap-2.5 border-b border-[var(--nav-line)] px-3 text-left transition-colors hover:bg-[var(--nav-wash)]"
           >
-            <span className="flex w-4 shrink-0 flex-col items-center justify-center" aria-hidden="true">
-              <span
-                className={`h-2.5 w-2.5 rounded-full border-2 ${
-                  originIsGps
-                    ? 'border-sky-600 bg-sky-500/20 dark:border-sky-400'
-                    : 'border-stone-500 bg-card dark:border-stone-400'
-                }`}
-              />
-            </span>
+            <span
+              aria-hidden="true"
+              className={`h-2 w-2 shrink-0 rounded-full border-[1.75px] ${
+                originIsGps
+                  ? 'border-sky-600 bg-sky-500/25 dark:border-sky-400'
+                  : 'border-[var(--nav-quiet)] bg-transparent'
+              }`}
+            />
             <span
               className={`min-w-0 flex-1 truncate text-[13px] ${
                 !origin
-                  ? 'font-medium text-stone-400 dark:text-stone-500'
+                  ? 'font-normal text-[var(--nav-quiet)]'
                   : originIsGps && hasGpsFix
                     ? 'font-semibold text-sky-700 dark:text-sky-400'
-                    : 'font-semibold text-stone-900 dark:text-stone-100'
+                    : 'font-semibold text-[var(--nav-ink)]'
               }`}
             >
               {originLabel}
             </span>
             {originBadge && (
-              <span className="shrink-0 rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-stone-600 dark:text-stone-300">
+              <span className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--nav-quiet)]">
                 {originBadge}
               </span>
             )}
@@ -158,31 +157,23 @@ export function PlannerHeader({
             type="button"
             onClick={onPickDestination}
             aria-label={t('wayfinder.destinationLabel', 'Destino')}
-            className="relative flex h-9 w-full cursor-pointer items-center gap-2 px-2.5 text-left transition-colors hover:bg-subtle/60"
+            className="flex h-10 w-full cursor-pointer items-center gap-2.5 px-3 text-left transition-colors hover:bg-[var(--nav-wash)]"
           >
-            {/* Línea conectora punteada entre origen y destino */}
             <span
               aria-hidden="true"
-              className="pointer-events-none absolute -top-2.5 left-[17px] flex flex-col items-center gap-[2px]"
-            >
-              <span className="h-[2px] w-[2px] rounded-full bg-stone-400 dark:bg-stone-500" />
-              <span className="h-[2px] w-[2px] rounded-full bg-stone-400 dark:bg-stone-500" />
-              <span className="h-[2px] w-[2px] rounded-full bg-stone-400 dark:bg-stone-500" />
-            </span>
-            <span className="flex w-4 shrink-0 items-center justify-center" aria-hidden="true">
-              <span className="h-2.5 w-2.5 rounded-full bg-brand ring-2 ring-brand/20" />
-            </span>
+              className="h-2 w-2 shrink-0 rounded-full bg-[var(--nav-red)]"
+            />
             <span
               className={`min-w-0 flex-1 truncate text-[13px] ${
                 !destination
-                  ? 'font-medium text-stone-400 dark:text-stone-500'
-                  : 'font-semibold text-stone-900 dark:text-stone-100'
+                  ? 'font-normal text-[var(--nav-quiet)]'
+                  : 'font-semibold text-[var(--nav-ink)]'
               }`}
             >
               {destLabel}
             </span>
             {destBadge && (
-              <span className="shrink-0 rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-stone-600 dark:text-stone-300">
+              <span className="shrink-0 text-[11px] font-medium tabular-nums text-[var(--nav-quiet)]">
                 {destBadge}
               </span>
             )}
@@ -194,12 +185,12 @@ export function PlannerHeader({
           disabled={!canSwap}
           variant="ghost"
           size="sm"
-          shape="square"
+          shape="round"
           aria-label={t('wayfinder.swap', 'Intercambiar origen y destino')}
         >
           <ArrowUpDown
-            size={16}
-            strokeWidth={2.2}
+            size={15}
+            strokeWidth={2.1}
             aria-hidden="true"
             style={{
               transform: `rotate(${swapTurns * 180}deg)`,
@@ -209,31 +200,27 @@ export function PlannerHeader({
         </IconButton>
       </div>
 
-      {/* Fila 2: Comparativa instantánea A pie vs Sin escaleras */}
+      {/* Fila 2: Pestañas editoriales con subrayado (igual que Perfil, Avisos y Foro) */}
       <div
         role="group"
         aria-label={t('wayfinder.howToGetThere', 'Cómo llegar')}
-        className="mt-2 grid h-9 grid-cols-2 gap-1 rounded-xl bg-subtle p-0.5"
+        className="nav-tabs mt-2 px-1"
       >
         <button
           type="button"
           onClick={() => onSelectProfile('fastest')}
           aria-pressed={profile === 'fastest'}
-          className={`ui-press flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2 text-xs font-semibold transition-colors ${
-            profile === 'fastest'
-              ? 'bg-card text-stone-900 shadow-xs dark:text-stone-100'
-              : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-          }`}
+          className="nav-tab"
         >
           <Footprints
             size={14}
-            strokeWidth={2.2}
+            strokeWidth={2}
             aria-hidden="true"
-            className={profile === 'fastest' ? 'text-brand' : 'text-stone-500 dark:text-stone-400'}
+            className={profile === 'fastest' ? 'text-[var(--nav-red)]' : ''}
           />
-          <span className="truncate">{t('wayfinder.onFoot', 'A pie')}</span>
+          <span>{t('wayfinder.onFoot', 'A pie')}</span>
           {fastestRoute && !isComputing && (
-            <span className="shrink-0 text-[11px] font-bold tabular-nums text-stone-500 dark:text-stone-400">
+            <span className="text-[12px] font-semibold tabular-nums text-[var(--nav-quiet)]">
               {formatShortEta(fastestRoute.durationSeconds)}
             </span>
           )}
@@ -243,40 +230,27 @@ export function PlannerHeader({
           type="button"
           onClick={() => onSelectProfile('accessible')}
           aria-pressed={profile === 'accessible'}
-          className={`ui-press flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-2 text-xs font-semibold transition-colors ${
-            profile === 'accessible'
-              ? 'bg-sky-600/14 text-sky-900 ring-1 ring-sky-600/30 dark:bg-sky-400/20 dark:text-sky-100 dark:ring-sky-400/35'
-              : 'text-stone-600 hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100'
-          }`}
+          data-tone="accessible"
+          className="nav-tab"
         >
           <Accessibility
             size={14}
-            strokeWidth={2.2}
+            strokeWidth={2}
             aria-hidden="true"
-            className={
-              profile === 'accessible'
-                ? 'text-sky-700 dark:text-sky-300'
-                : 'text-stone-500 dark:text-stone-400'
-            }
+            className={profile === 'accessible' ? 'text-[var(--nav-blue)]' : ''}
           />
-          <span className="truncate">{t('wayfinder.stepFree', 'Sin escaleras')}</span>
+          <span>{t('wayfinder.stepFree', 'Sin escaleras')}</span>
           {!isComputing && accessibleHasBarrier ? (
             <AlertTriangle
               size={13}
-              strokeWidth={2.3}
+              strokeWidth={2.2}
               aria-hidden="true"
               className="shrink-0 text-amber-600 dark:text-amber-400"
             />
           ) : (
             accessibleRoute &&
             !isComputing && (
-              <span
-                className={`shrink-0 text-[11px] font-bold tabular-nums ${
-                  profile === 'accessible'
-                    ? 'text-sky-800 dark:text-sky-200'
-                    : 'text-stone-500 dark:text-stone-400'
-                }`}
-              >
+              <span className="text-[12px] font-semibold tabular-nums text-[var(--nav-quiet)]">
                 {formatShortEta(accessibleRoute.durationSeconds)}
               </span>
             )

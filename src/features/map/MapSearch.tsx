@@ -6,7 +6,6 @@ import { useFaculties } from '@/shared/data/facultyStore'
 import { useMapping } from '@/features/mapping/useMapping'
 import { floorName, getAreaStyle, isCoreKind } from '@/features/mapping/areaStyles'
 import type { Pin } from '@/shared/types/database'
-import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { formatFloorRange, preferredPinFloor } from '@/shared/utils/floorVisibility'
 import { polygonCentroid } from '@/shared/utils/geometry'
@@ -308,7 +307,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
           }}
           className="min-w-0 flex-1 truncate bg-transparent text-[13px] sm:text-sm font-medium text-stone-900 dark:text-stone-100 placeholder:text-stone-500 dark:placeholder:text-stone-400 outline-none"
         />
-        {query || open ? (
+        {(query || open) && (
           <button
             type="button"
             aria-label={
@@ -325,38 +324,6 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
             className="-mr-2 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-full text-stone-500 dark:text-stone-400"
           >
             <X size={16} />
-          </button>
-        ) : (
-          <button
-            type="button"
-            aria-label={t('wayfinder.howToGetThere', 'Cómo llegar')}
-            title={t('wayfinder.howToGetThere', 'Cómo llegar')}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => {
-              close()
-              useUIStore.getState().selectPin(null)
-              useUIStore.getState().selectFaculty(null)
-              useNavigationStore.getState().openEmptyDirections()
-            }}
-            className="-mr-1.5 flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-xl text-brand transition-colors hover:bg-brand/10 ui-press"
-          >
-            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" aria-hidden="true">
-              <path
-                d="M11.29 2.71a1 1 0 0 1 1.42 0l8.58 8.58a1 1 0 0 1 0 1.42l-8.58 8.58a1 1 0 0 1-1.42 0l-8.58-8.58a1 1 0 0 1 0-1.42l8.58-8.58Z"
-                fill="currentColor"
-                fillOpacity="0.14"
-                stroke="currentColor"
-                strokeWidth="1.8"
-                strokeLinejoin="round"
-              />
-              <path
-                d="M9.5 14.5v-2.25a1.25 1.25 0 0 1 1.25-1.25h4.25m0 0-2-2m2 2-2 2"
-                stroke="currentColor"
-                strokeWidth="1.9"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
           </button>
         )}
       </div>

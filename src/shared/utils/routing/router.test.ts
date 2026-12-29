@@ -3,6 +3,7 @@ import { FACULTIES } from '@/shared/data/campusData'
 import { mappingDemoDb } from '@/features/mapping/demoStore'
 import { demoDb } from '@/features/pins/demoStore'
 import type { Area, Building, BuildingFloor, NavEdgeRow, NavNodeRow, Pin } from '@/shared/types/database'
+import { isPointInPolygon } from '@/shared/utils/geo'
 import { rectangleFrom } from '@/shared/utils/geometry'
 import {
   STREET_FLAG,
@@ -1568,5 +1569,47 @@ describe('UnifiedCampusRouter — Regresiones P1/P2 (offline, handoff interior, 
     expect(cmpB.fastest!.distanceMeters).toBeLessThan(140)
     expect(cmpB.accessible).not.toBeNull()
     expect(cmpB.accessible!.distanceMeters).toBeLessThan(140)
+  })
+
+  it('(g) Ping Pong → Entrada V432 rodea V432-ASTRO por el patio y cruza recto por dentro de V432 sin atravesar edificios ajenos', () => {
+    const { router, pins, buildings } = buildFicProductionFixture()
+    const byId = (id: string) => pins.find((p) => p.id === id)!
+    const astro = buildings.find((b) => b.id === 'V432-ASTRO')!
+
+    const cmpV432 = router.computeComparison(
+      pinEp(byId('fic-prod-pingpong')),
+      pinEp(byId('fic-prod-ent-v432')),
+    )
+    expect(cmpV432.fastest).not.toBeNull()
+    expect(cmpV432.accessible).not.toBeNull()
+
+    for (const route of [cmpV432.fastest!, cmpV432.accessible!]) {
+      // Solo puede entrar al edificio propio de la entrada (V432), nunca a V432-ASTRO ni a otros edificios
+      expect(route.touchedBuildingIds).toEqual(['V432'])
+      expect(route.distanceMeters).toBeLessThan(130)
+
+      // Ningún segmento exterior ni transición puede muestrear puntos dentro de V432-ASTRO
+      for (const seg of route.segments) {
+        if (seg.buildingId === 'V432') continue
+        for (let i = 0; i < seg.coordinates.length - 1; i++) {
+          const [aLng, aLat] = seg.coordinates[i]
+          const [bLng, bLat] = seg.coordinates[i + 1]
+          for (const t of [0.25, 0.5, 0.75]) {
+            const lng = aLng + (bLng - aLng) * t
+            const lat = aLat + (bLat - aLat) * t
+            expect(isPointInPolygon({ lat, lng }, astro.footprint)).toBe(false)
+          }
+        }
+      }
+    }
+
+    // Y hacia Casino FIC (CK) tampoco debe usar E441, V432-ASTRO ni Edificio como túnel de paso
+    const cmpCasino = router.computeComparison(
+      pinEp(byId('fic-prod-pingpong')),
+      pinEp(byId('fic-prod-casino')),
+    )
+    expect(cmpCasino.fastest).not.toBeNull()
+    expect(cmpCasino.fastest!.touchedBuildingIds).toEqual(['CK'])
+    expect(cmpCasino.accessible).toBeNull()
   })
 })

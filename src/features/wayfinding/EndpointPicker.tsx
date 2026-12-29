@@ -166,8 +166,8 @@ export function EndpointPicker({
   }
 
   const containerClass = isDesktop
-    ? 'pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-40 flex w-[388px] flex-col overflow-hidden rounded-[28px] border border-warm bg-sheet/[0.97] backdrop-blur-md premium-shadow animate-fade-in'
-    : 'pointer-events-auto fixed inset-0 z-40 flex flex-col bg-sheet pt-safe animate-fade-in'
+    ? 'nav-card pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-40 flex w-[380px] flex-col overflow-hidden rounded-[24px] shadow-[0_18px_48px_rgba(25,26,32,0.14)] animate-fade-in'
+    : 'pointer-events-auto fixed inset-0 z-40 flex flex-col bg-[var(--nav-paper)] pt-safe animate-fade-in'
 
   return (
     <section
@@ -179,22 +179,22 @@ export function EndpointPicker({
       className={containerClass}
     >
       {/* Cabecera de búsqueda */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-warm px-3 py-2.5">
+      <div className="flex shrink-0 items-center gap-2 border-b border-[var(--nav-line)] px-3 py-2.5">
         <IconButton
           onClick={onClose}
           variant="ghost"
           size="sm"
-          shape="square"
+          shape="round"
           aria-label={t('common.back', 'Volver')}
         >
-          <ArrowLeft size={17} strokeWidth={2.2} aria-hidden="true" />
+          <ArrowLeft size={17} strokeWidth={2.1} aria-hidden="true" />
         </IconButton>
 
         <div className="relative flex flex-1 items-center">
           <Search
             size={15}
             aria-hidden="true"
-            className="pointer-events-none absolute left-3 text-stone-400"
+            className="pointer-events-none absolute left-3 text-[var(--nav-quiet)]"
           />
           <input
             ref={inputRef}
@@ -214,14 +214,14 @@ export function EndpointPicker({
                 ? t('wayfinder.searchOriginPlaceholder', '¿Desde dónde sales?')
                 : t('wayfinder.searchDestPlaceholder', '¿A dónde quieres ir?')
             }
-            className="h-10 w-full rounded-xl border border-warm bg-card pl-9 pr-9 text-sm font-medium text-stone-900 placeholder:text-stone-400 focus:border-brand focus:outline-none dark:text-stone-100 dark:placeholder:text-stone-500"
+            className="nav-surface h-10 w-full rounded-xl pl-9 pr-9 text-sm font-medium placeholder:text-[var(--nav-quiet)] focus:border-[var(--nav-red)] focus:outline-none"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery('')}
               aria-label={t('common.clearSearch', 'Limpiar búsqueda')}
-              className="absolute right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-lg text-stone-400 hover:bg-subtle hover:text-stone-700 dark:hover:text-stone-200"
+              className="absolute right-2 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full text-[var(--nav-quiet)] hover:bg-[var(--nav-wash)] hover:text-[var(--nav-ink)]"
             >
               <X size={14} aria-hidden="true" />
             </button>
@@ -230,24 +230,24 @@ export function EndpointPicker({
       </div>
 
       {/* Cuerpo: accesos rápidos o resultados */}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-3">
+      <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3">
         {trimmed.length === 0 ? (
           <div className="flex flex-col gap-4">
             {/* Accesos inmediatos: GPS y Elegir en el mapa */}
-            <div className="overflow-hidden rounded-2xl border border-warm bg-card divide-y divide-warm/70">
+            <div className="nav-surface overflow-hidden rounded-2xl">
               <button
                 type="button"
                 onClick={() => commitEndpoint({ kind: 'gps' })}
-                className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-subtle/60"
+                className="nav-row flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-600/12 text-sky-700 dark:bg-sky-400/15 dark:text-sky-300">
-                  <Crosshair size={17} strokeWidth={2.2} aria-hidden="true" />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-blue)]">
+                  <Crosshair size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+                  <span className="block text-[13px] font-semibold text-[var(--nav-ink)]">
                     {t('wayfinder.useMyLocation', 'Tu ubicación (GPS)')}
                   </span>
-                  <span className="block text-xs text-stone-500 dark:text-stone-400">
+                  <span className="block text-xs text-[var(--nav-quiet)]">
                     {userLocation
                       ? t('wayfinder.gpsActiveHint', 'Ubicación actual detectada')
                       : t('wayfinder.activateGps', 'Activar GPS')}
@@ -258,16 +258,16 @@ export function EndpointPicker({
               <button
                 type="button"
                 onClick={onPickOnMap}
-                className="flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-subtle/60"
+                className="nav-row flex w-full cursor-pointer items-center gap-3 px-3.5 py-3 text-left"
               >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-brand/10 text-brand">
-                  <MapPin size={17} strokeWidth={2.2} aria-hidden="true" />
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-red)]">
+                  <MapPin size={16} strokeWidth={2} aria-hidden="true" />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+                  <span className="block text-[13px] font-semibold text-[var(--nav-ink)]">
                     {t('wayfinder.pickOnMap', 'Elegir en el mapa')}
                   </span>
-                  <span className="block text-xs text-stone-500 dark:text-stone-400">
+                  <span className="block text-xs text-[var(--nav-quiet)]">
                     {t('wayfinder.pickOnMapHint', 'Mueve el mapa y fija el punto exacto')}
                   </span>
                 </span>
@@ -277,37 +277,37 @@ export function EndpointPicker({
             {/* Entradas cercanas con indicador de rampa */}
             {nearbyEntrances.length > 0 && (
               <div>
-                <h3 className="mb-1.5 px-1 text-xs font-bold text-stone-500 dark:text-stone-400">
+                <h3 className="mb-1 px-1 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
                   {t('wayfinder.nearbyEntrances', 'Entradas cercanas')}
                 </h3>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col">
                   {nearbyEntrances.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => commitEndpoint(item.endpoint)}
-                      className="ui-press flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-card dark:hover:bg-white/[0.05]"
+                      className="nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-700 dark:text-stone-200">
-                        <DoorOpen size={16} strokeWidth={2} aria-hidden="true" />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-ink)]">
+                        <DoorOpen size={15} strokeWidth={2} aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+                        <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                           {item.title}
                         </span>
-                        <span className="block truncate text-xs text-stone-500 dark:text-stone-400">
+                        <span className="block truncate text-xs text-[var(--nav-quiet)]">
                           {item.subtitle}
                         </span>
                       </span>
-                      <span className="flex shrink-0 items-center gap-1.5">
+                      <span className="flex shrink-0 items-center gap-2">
                         {item.hasRamp && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-teal-600/12 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-400/15 dark:text-teal-300">
-                            <Accessibility size={11} aria-hidden="true" />
+                          <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                            <Accessibility size={12} aria-hidden="true" />
                             <span>{t('wayfinder.rampBadge', 'Rampa')}</span>
                           </span>
                         )}
                         {formatMeters(item.distanceMeters) && (
-                          <span className="text-[11px] font-semibold tabular-nums text-stone-500 dark:text-stone-400">
+                          <span className="text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
                             {formatMeters(item.distanceMeters)}
                           </span>
                         )}
@@ -321,26 +321,26 @@ export function EndpointPicker({
             {/* Favoritos */}
             {favoriteItems.length > 0 && (
               <div>
-                <h3 className="mb-1.5 px-1 text-xs font-bold text-stone-500 dark:text-stone-400">
+                <h3 className="mb-1 px-1 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
                   {t('wayfinder.favorites', 'Favoritos')}
                 </h3>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col">
                   {favoriteItems.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => commitEndpoint(item.endpoint)}
-                      className="ui-press flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-card dark:hover:bg-white/[0.05]"
+                      className="nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/12 text-amber-600 dark:text-amber-400">
-                        <Star size={15} strokeWidth={2.2} aria-hidden="true" />
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-amber-600 dark:text-amber-400">
+                        <Star size={15} strokeWidth={2} aria-hidden="true" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+                        <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                           {item.title}
                         </span>
                         {item.subtitle && (
-                          <span className="block truncate text-xs text-stone-500 dark:text-stone-400">
+                          <span className="block truncate text-xs text-[var(--nav-quiet)]">
                             {item.subtitle}
                           </span>
                         )}
@@ -354,10 +354,10 @@ export function EndpointPicker({
             {/* Recientes */}
             {recents.length > 0 && (
               <div>
-                <h3 className="mb-1.5 px-1 text-xs font-bold text-stone-500 dark:text-stone-400">
+                <h3 className="mb-1 px-1 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
                   {t('wayfinder.recents', 'Recientes')}
                 </h3>
-                <div className="flex flex-col gap-1">
+                <div className="flex flex-col">
                   {recents.map((ep, i) => {
                     const label = ep.kind === 'gps' ? t('wayfinder.indoor.fromHere', 'Tu ubicación') : ep.label
                     const subtitle = ep.kind === 'gps' ? '' : (ep.subtitle ?? '')
@@ -366,17 +366,17 @@ export function EndpointPicker({
                         key={`${ep.kind}-${i}-${label}`}
                         type="button"
                         onClick={() => commitEndpoint(ep)}
-                        className="ui-press flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors hover:bg-card dark:hover:bg-white/[0.05]"
+                        className="nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left"
                       >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-500 dark:text-stone-400">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-quiet)]">
                           <Clock size={15} strokeWidth={2} aria-hidden="true" />
                         </span>
                         <span className="min-w-0 flex-1">
-                          <span className="block truncate text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+                          <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                             {label}
                           </span>
                           {subtitle && (
-                            <span className="block truncate text-xs text-stone-500 dark:text-stone-400">
+                            <span className="block truncate text-xs text-[var(--nav-quiet)]">
                               {subtitle}
                             </span>
                           )}
@@ -389,7 +389,7 @@ export function EndpointPicker({
             )}
           </div>
         ) : results.length > 0 ? (
-          <div id={listboxId} role="listbox" className="flex flex-col gap-1">
+          <div id={listboxId} role="listbox" className="flex flex-col">
             {results.map((item, idx) => {
               const isActive = idx === activeIndex
               return (
@@ -401,40 +401,38 @@ export function EndpointPicker({
                   type="button"
                   onMouseEnter={() => setActiveIndex(idx)}
                   onClick={() => commitEndpoint(item.endpoint)}
-                  className={`ui-press flex w-full cursor-pointer items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-colors ${
-                    isActive
-                      ? 'bg-card shadow-xs ring-1 ring-warm dark:bg-white/[0.08]'
-                      : 'hover:bg-card/80 dark:hover:bg-white/[0.04]'
+                  className={`nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left ${
+                    isActive ? 'bg-[var(--nav-wash)]' : ''
                   }`}
                 >
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-subtle text-stone-700 dark:text-stone-200">
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-ink)]">
                     <ResultIcon kind={item.kind} />
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[13px] font-semibold text-stone-900 dark:text-stone-100">
+                    <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                       {item.title}
                     </span>
                     {item.subtitle && (
-                      <span className="block truncate text-xs text-stone-500 dark:text-stone-400">
+                      <span className="block truncate text-xs text-[var(--nav-quiet)]">
                         {item.subtitle}
                       </span>
                     )}
                   </span>
-                  <span className="flex shrink-0 items-center gap-1.5">
+                  <span className="flex shrink-0 items-center gap-2">
                     {item.hasRamp ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-teal-600/12 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-400/15 dark:text-teal-300">
-                        <Accessibility size={11} aria-hidden="true" />
+                      <span className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                        <Accessibility size={12} aria-hidden="true" />
                         <span>{t('wayfinder.rampBadge', 'Rampa')}</span>
                       </span>
                     ) : (
                       item.badge && (
-                        <span className="rounded-md bg-subtle px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-stone-600 dark:text-stone-300">
+                        <span className="text-[11px] font-semibold tabular-nums text-[var(--nav-quiet)]">
                           {item.badge}
                         </span>
                       )
                     )}
                     {formatMeters(item.distanceMeters) && (
-                      <span className="text-[11px] font-semibold tabular-nums text-stone-500 dark:text-stone-400">
+                      <span className="text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
                         {formatMeters(item.distanceMeters)}
                       </span>
                     )}
@@ -444,11 +442,11 @@ export function EndpointPicker({
             })}
           </div>
         ) : (
-          <div className="rounded-2xl border border-warm bg-card px-4 py-6 text-center">
-            <p className="text-sm font-bold text-stone-900 dark:text-stone-100">
+          <div className="nav-surface rounded-2xl px-4 py-6 text-center">
+            <p className="text-sm font-semibold text-[var(--nav-ink)]">
               {t('wayfinder.searchEmptyTitle', 'Sin coincidencias')}
             </p>
-            <p className="mt-1 text-xs text-stone-500 dark:text-stone-400">
+            <p className="mt-1 text-xs text-[var(--nav-quiet)]">
               {t(
                 'wayfinder.searchEmptyHint',
                 'Prueba con un código de sala (413), edificio (E441), calle o facultad.',
