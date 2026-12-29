@@ -264,6 +264,25 @@ export async function fetchNavGraph(facultyId: string): Promise<NavGraphRows> {
   }
 }
 
+/**
+ * Carga los grafos de navegación de todas las facultades en una pasada.
+ * Permite que el ruteo Pin-a-Pin cruce múltiples edificios mapeados sin cascada de consultas.
+ */
+export async function fetchAllNavGraphs(): Promise<NavGraphRows> {
+  if (!supabase) return mappingDemoDb.allNavSnapshot()
+
+  const [nodesRes, edgesRes] = await Promise.all([
+    supabase.from('nav_nodes').select('*'),
+    supabase.from('nav_edges').select('*'),
+  ])
+  if (nodesRes.error) throw nodesRes.error
+  if (edgesRes.error) throw edgesRes.error
+  return {
+    nodes: (nodesRes.data ?? []) as NavNodeRow[],
+    edges: (edgesRes.data ?? []) as NavEdgeRow[],
+  }
+}
+
 export async function createNavNodes(inputs: NavNodeInput[]): Promise<NavNodeRow[]> {
   if (inputs.length === 0) return []
   if (!supabase) return inputs.map((input) => mappingDemoDb.createNavNode(input))

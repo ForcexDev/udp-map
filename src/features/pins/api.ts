@@ -144,6 +144,40 @@ export async function fetchPins(bounds: Bounds | null, filters: PinFilters): Pro
   }
 }
 
+export const ROUTING_INFRA_CATEGORIES = ['entrada', 'ascensor', 'escalera', 'rampa'] as const
+const ROUTING_INFRA_SET: ReadonlySet<string> = new Set(ROUTING_INFRA_CATEGORIES)
+
+/**
+ * Carga TODOS los pines vivos de infraestructura de ruteo (`entrada`, `ascensor`,
+ * `escalera`, `rampa`) sin recorte de bounds, sin filtros de usuario y sin tope
+ * de 300 filas. Así filtrar el mapa por «Comida» o mirar otra facultad nunca
+ * oculta las puertas ni los ascensores al motor de rutas.
+ */
+export async function fetchRoutingInfraPins(): Promise<Pin[]> {
+  if (!supabase) {
+    return demoDb.pins.filter(
+      (p) => isLivePin(p) && p.category_id !== null && ROUTING_INFRA_SET.has(p.category_id),
+    )
+  }
+
+  try {
+    const { data, error } = await supabase
+      .from('pins')
+      .select('*')
+      .in('category_id', [...ROUTING_INFRA_CATEGORIES])
+      .or(`is_permanent.eq.true,expires_at.gt.${nowIso()}`)
+
+    if (error) {
+      console.error('Error fetching routing infra pins:', error)
+      return []
+    }
+    return (data ?? []) as Pin[]
+  } catch (err) {
+    console.error('Unexpected error fetching routing infra pins:', err)
+    return []
+  }
+}
+
 // ── Subida de fotos: todo o nada ──
 //
 // Antes esto era un bucle que subía y registraba foto por foto y cortaba al

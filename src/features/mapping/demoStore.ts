@@ -118,6 +118,14 @@ export const mappingDemoDb = {
     }
   },
 
+  /** Grafo de navegación completo del campus para el motor unificado multi-facultad. */
+  allNavSnapshot(): NavGraphRows {
+    return {
+      nodes: navNodes.map((n) => ({ ...n })),
+      edges: navEdges.map((e) => ({ ...e })),
+    }
+  },
+
   createNavNode(input: NavNodeInput): NavNodeRow {
     const node: NavNodeRow = { ...input, id: input.id ?? crypto.randomUUID() }
     navNodes.push(node)

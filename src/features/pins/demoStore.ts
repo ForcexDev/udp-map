@@ -7,7 +7,11 @@ import type {
   PinType,
 } from '@/shared/types/database'
 import { FACULTIES } from '@/shared/data/campusData'
-import { sampleRows } from '@/shared/utils/indoor/sampleBuilding'
+import {
+  SAMPLE_BUILDING_ID,
+  sampleRows,
+  sampleToLngLat,
+} from '@/shared/utils/indoor/sampleBuilding'
 
 // ─────────────────────────────────────────────────────────────────
 // MODO DEMO: base de datos en memoria para desarrollar/mostrar la UI
@@ -98,6 +102,10 @@ const demoIndoorPin = (
     room_code?: string
     permanent?: boolean
     type?: PinType
+    floorTo?: number | null
+    isOfficial?: boolean
+    facultyId?: string | null
+    buildingId?: string | null
     startsInHours?: number
     endsInHours?: number
     photos?: string[]
@@ -109,11 +117,12 @@ const demoIndoorPin = (
   title,
   description: opts?.description ?? null,
   category_id,
-  faculty_id: 'ingenieria',
+  faculty_id: opts?.facultyId !== undefined ? opts.facultyId : 'ingenieria',
   lat,
   lng,
   floor,
-  building_id: null,
+  ...(opts?.floorTo !== undefined ? { floor_to: opts.floorTo } : {}),
+  building_id: opts?.buildingId ?? null,
   area_id: null,
   room_code: opts?.room_code ?? null,
   building: null,
@@ -125,7 +134,7 @@ const demoIndoorPin = (
   expires_at: opts?.permanent ? null : hours(expiresInHours),
   starts_at: opts?.startsInHours !== undefined ? hours(opts.startsInHours) : null,
   ends_at: opts?.endsInHours !== undefined ? hours(opts.endsInHours) : null,
-  is_official: false,
+  is_official: opts?.isOfficial ?? false,
   created_at: ago(Math.random() * 48),
   pin_photos: (opts?.photos ?? []).map((url, idx) => ({
     id: `${id}-photo-${idx}`,
@@ -256,7 +265,12 @@ export const demoDb = {
       FIC_LNG + 0.00025,
       1,
       720,
-      { description: 'Acceso con credencial UDP.' },
+      {
+        type: 'place',
+        permanent: true,
+        isOfficial: true,
+        description: 'Acceso con credencial UDP.',
+      },
     ),
     demoIndoorPin(
       'fic-rampa-1',
@@ -266,7 +280,39 @@ export const demoDb = {
       FIC_LNG + 0.00027,
       1,
       720,
-      { description: 'Rampa despejada.' },
+      { type: 'place', permanent: true, description: 'Rampa despejada.' },
+    ),
+    demoIndoorPin(
+      'fic-escalera-1',
+      'Escalera Principal FIC',
+      'escalera',
+      FIC_LAT - 0.00017,
+      FIC_LNG + 0.00004,
+      -3,
+      720,
+      {
+        type: 'place',
+        permanent: true,
+        floorTo: 5,
+        description: 'Conecta del subterráneo -3 al piso 5.',
+      },
+    ),
+    // Acceso real de Biblioteca Nicanor Parra (Vergara 324) para probar ruteo inter-facultad en demo.
+    demoIndoorPin(
+      'bib-entrada-1',
+      'Entrada Biblioteca Nicanor Parra',
+      'entrada',
+      -33.45129,
+      -70.66181,
+      null,
+      720,
+      {
+        type: 'place',
+        permanent: true,
+        isOfficial: true,
+        facultyId: 'biblioteca',
+        description: 'Acceso principal por Vergara 324.',
+      },
     ),
     demoIndoorPin(
       'fic-enchufe-1',
@@ -624,13 +670,19 @@ export const demoDb = {
     // 📍 SUBTERRÁNEO -1 (6 pines)
     demoIndoorPin(
       'fic-ascensor-s1',
-      'Ascensor Principal Sub -1',
+      'Ascensor Principal FIC',
       'ascensor',
       FIC_LAT - 0.00021,
       FIC_LNG + 0.0001,
-      -1,
+      -3,
       720,
-      { description: 'Conecta del -3 al 5.', creatorId: 'demo-student' },
+      {
+        type: 'place',
+        permanent: true,
+        floorTo: 5,
+        description: 'Conecta del -3 al 5.',
+        creatorId: 'demo-student',
+      },
     ),
     demoIndoorPin(
       'fic-agua-s1',
@@ -685,6 +737,24 @@ export const demoDb = {
 
     // 📍 VERGARA 432 del prototipo de navegación: salas con nodo en el grafo
     // demo, para probar "Cómo llegar" giro a giro sin base.
+    (() => {
+      const [lng, lat] = sampleToLngLat({ x: -1.5, y: 15.5 })
+      return demoIndoorPin(
+        'v432-rampa-vergara',
+        'Rampa Vergara 432',
+        'rampa',
+        lat,
+        lng,
+        1,
+        720,
+        {
+          type: 'place',
+          permanent: true,
+          buildingId: SAMPLE_BUILDING_ID,
+          description: 'Acceso con rampa junto a puerta principal de Vergara 432.',
+        },
+      )
+    })(),
     demoNavRoom('v432-s413', 'Sala 413', 'V432.4.S413'),
     demoNavRoom('v432-au', 'Auditorio V432', 'V432.3.AU'),
     demoNavRoom('v432-s515', 'Sala 515', 'V432.5.S515'),
