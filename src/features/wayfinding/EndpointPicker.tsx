@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react'
 import { useMapping } from '@/features/mapping/useMapping'
+import { categoryById } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import type { Pin } from '@/shared/types/database'
 import { IconButton } from '@/shared/ui/Button'
@@ -58,19 +59,53 @@ function formatMeters(m: number | null): string | null {
   return `${Math.max(1, Math.round(m))} m`
 }
 
-function ResultIcon({ kind }: { kind: EndpointSearchKind }) {
+function ResultBadge({
+  kind,
+  categoryId,
+}: {
+  kind: EndpointSearchKind
+  categoryId?: string | null
+}) {
+  // Entradas conservan su puerta reconocible; el resto de pines/salas muestran
+  // el ícono real de su categoría (Casino, Comida, Biblioteca, Feria, Ping Pong, etc.).
+  const cat = kind !== 'entrance' && categoryId ? categoryById(categoryId) : undefined
+  if (cat?.svgPath) {
+    return (
+      <span
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+        style={{ backgroundColor: `${cat.color}20`, color: cat.color }}
+      >
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
+          <path d={cat.svgPath} />
+        </svg>
+      </span>
+    )
+  }
+
+  let icon: React.ReactNode
   switch (kind) {
     case 'room':
-      return <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
+      icon = <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
+      break
     case 'building':
-      return <Building2 size={16} strokeWidth={2} aria-hidden="true" />
+      icon = <Building2 size={16} strokeWidth={2} aria-hidden="true" />
+      break
     case 'faculty':
-      return <Landmark size={16} strokeWidth={2} aria-hidden="true" />
+      icon = <Landmark size={16} strokeWidth={2} aria-hidden="true" />
+      break
     case 'entrance':
-      return <DoorOpen size={16} strokeWidth={2} aria-hidden="true" />
+      icon = <DoorOpen size={16} strokeWidth={2} aria-hidden="true" />
+      break
     default:
-      return <MapPin size={16} strokeWidth={2} aria-hidden="true" />
+      icon = <MapPin size={16} strokeWidth={2} aria-hidden="true" />
+      break
   }
+
+  return (
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-ink)]">
+      {icon}
+    </span>
+  )
 }
 
 export function EndpointPicker({
@@ -129,10 +164,12 @@ export function EndpointPicker({
   }, [query])
 
   useEffect(() => {
-    // Enfoque suave tras el primer frame para evitar saltos de scroll en iOS.
+    // En escritorio enfocar al abrir; en móvil no abrir el teclado de golpe para
+    // dejar visibles «Elegir en el mapa», entradas cercanas, favoritos y recientes.
+    if (!isDesktop) return
     const id = requestAnimationFrame(() => inputRef.current?.focus())
     return () => cancelAnimationFrame(id)
-  }, [field])
+  }, [field, isDesktop])
 
   const commitEndpoint = (ep: NavEndpoint) => {
     if (ep.kind !== 'gps') {
@@ -405,9 +442,7 @@ export function EndpointPicker({
                     isActive ? 'bg-[var(--nav-wash)]' : ''
                   }`}
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-ink)]">
-                    <ResultIcon kind={item.kind} />
-                  </span>
+                  <ResultBadge kind={item.kind} categoryId={item.categoryId} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                       {item.title}

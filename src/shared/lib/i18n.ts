@@ -1035,6 +1035,10 @@ const es = {
       diffElevator: 'usa ascensor',
       diffRamp: 'usa rampa',
       diffDetour: 'evita escalones',
+      sameLocationTitle: 'Ya estás en este lugar',
+      sameLocationBody: 'El origen y el destino son el mismo punto. Elige otro punto de partida o destino.',
+      chooseCampusOrigin: 'Elegir partida en el campus',
+      externalAppsSection: 'Cómo llegar hasta el campus',
       outOfCampusTitle: 'Estás fuera del campus UDP',
       crossCampusTitle: 'Viaje entre campus UDP',
       externalHandoffBody:
@@ -2239,6 +2243,10 @@ const en = {
       diffElevator: 'uses elevator',
       diffRamp: 'uses ramp',
       diffDetour: 'avoids steps',
+      sameLocationTitle: 'You are already here',
+      sameLocationBody: 'Origin and destination are the same spot. Pick a different starting point or destination.',
+      chooseCampusOrigin: 'Pick a campus starting point',
+      externalAppsSection: 'Getting to campus',
       outOfCampusTitle: 'You are outside UDP campus',
       crossCampusTitle: 'Cross-campus trip',
       externalHandoffBody:

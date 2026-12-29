@@ -117,6 +117,58 @@ describe('useEndpointSearch, navigationStore y extensiones de datos demo', () =>
     }
     expect(nearby[0].hasRamp).toBe(true)
     expect(nearby.every((item) => item.id !== 'entrance:place-ingenieria')).toBe(true)
+    // No duplica rampas pertenecientes a una entrada cercana (ej. Rampa V432 a 19 m)
+    const entV432: Pin = {
+      ...demoDb.pins[0],
+      id: 'ent-v432-test',
+      type: 'place',
+      category_id: 'entrada',
+      title: 'Entrada Vergara 432',
+      faculty_id: 'ingenieria',
+      building_id: 'V432',
+      floor: 1,
+      lat: -33.45268,
+      lng: -70.66154,
+      is_permanent: true,
+      expires_at: null,
+    }
+    const rampV432: Pin = {
+      ...entV432,
+      id: 'ramp-v432-test',
+      category_id: 'rampa',
+      title: 'Rampa V432',
+      lat: -33.45263,
+      lng: -70.66135,
+    }
+    const mergedNearby = findNearbyEntrances([entV432, rampV432], FACULTIES, mapping, { lat: -33.45268, lng: -70.66154 }, 'es', 4)
+    expect(mergedNearby).toHaveLength(1)
+    expect(mergedNearby[0].title).toBe('Entrada Vergara 432')
+    expect(mergedNearby[0].hasRamp).toBe(true)
+    expect(mergedNearby[0].subtitle).toContain('Ingeniería')
+  })
+
+  it('deduplica facultad y edificio base con el mismo nombre (ej. Biblioteca Nicanor Parra)', () => {
+    const bibBldg = {
+      id: 'biblioteca-base',
+      faculty_id: 'biblioteca',
+      name: 'Biblioteca Nicanor Parra',
+      short_name: null,
+      aliases: [],
+      footprint: mapping.buildings[0].footprint,
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    const res = searchNavEndpoints({
+      query: 'Biblioteca Nicanor Parra',
+      faculties: FACULTIES,
+      mapping: { ...mapping, buildings: [...mapping.buildings, bibBldg] },
+      pins: [],
+    })
+    const exactMatches = res.filter((r) => r.title === 'Biblioteca Nicanor Parra')
+    expect(exactMatches).toHaveLength(1)
+    expect(exactMatches[0].kind).toBe('faculty')
   })
 
   it('guarda y deduplica endpoints recientes en localStorage', () => {

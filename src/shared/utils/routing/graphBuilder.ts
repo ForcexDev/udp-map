@@ -673,17 +673,163 @@ function pickSingleCampusDoorForBuilding(
   return best ? { wallPt: best.wallPt, outsidePt: best.outsidePt } : null
 }
 
-/** Comprueba si un segmento queda dentro (o rozando el borde ≤ 0,8 m) de un polígono. */
+/** Comprueba si un segmento queda dentro (o rozando el borde ≤ 0,25 m) de un polígono. */
 function segmentInsidePolygon(a: [number, number], b: [number, number], polygon: Polygon): boolean {
-  const SAMPLES = 6
-  for (let i = 1; i <= SAMPLES; i++) {
-    const t = i / (SAMPLES + 1)
+  const len = metersBetween(a, b)
+  const samples = Math.max(6, Math.min(40, Math.ceil(len / 2.0)))
+  for (let i = 1; i <= samples; i++) {
+    const t = i / (samples + 1)
     const pt: [number, number] = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
     if (isPointInPolygon({ lat: pt[1], lng: pt[0] }, polygon)) continue
     const hit = closestPointOnPolygon(polygon, pt)
-    if (!hit || hit.distanceM > 0.8) return false
+    if (!hit || hit.distanceM > 0.25) return false
   }
   return true
+}
+
+/**
+ * Genera puntos interiores junto a cada esquina cóncava (vértice reflejo) de un edificio
+ * en L/U (ej. Biblioteca Nicanor Parra o E441), para que las rutas interiores doblen por
+ * dentro de la huella sin salirse nunca por el borde exterior.
+ */
+function inwardReflexWaypoints(polygon: Polygon): [number, number][] {
+  const ring = openRing(polygon.coordinates[0] ?? [])
+  if (ring.length < 4) return []
+  const center = polygonCentroid(polygon)
+  const plane = makeLocalPlaneAt(center[1], center[0])
+  const pts = ring.map(([lo, la]) => plane.toLocal(lo, la))
+  const m = pts.length
+
+  // Área con signo para conocer la orientación del anillo en el plano local (y hacia el sur).
+  let signedArea2 = 0
+  for (let i = 0; i < m; i++) {
+    const a = pts[i]
+    const b = pts[(i + 1) % m]
+    signedArea2 += a.x * b.y - b.x * a.y
+  }
+  if (Math.abs(signedArea2) < 1e-4) return []
+  const orientSign = signedArea2 > 0 ? 1 : -1
+
+  const out: [number, number][] = []
+  for (let i = 0; i < m; i++) {
+    const prev = pts[(i - 1 + m) % m]
+    const curr = pts[i]
+    const next = pts[(i + 1) % m]
+
+    const e1x = curr.x - prev.x
+    const e1y = curr.y - prev.y
+    const e2x = next.x - curr.x
+    const e2y = next.y - curr.y
+    const l1 = Math.hypot(e1x, e1y)
+    const l2 = Math.hypot(e2x, e2y)
+    if (l1 < 0.5 || l2 < 0.5) continue
+
+    const cross = (e1x * e2y - e1y * e2x) / (l1 * l2)
+    // Esquina cóncava: el giro tiene signo contrario a la orientación global del polígono.
+    if (cross * orientSign >= -0.08) continue
+
+    // Vectores unitarios desde `curr` hacia ambos bordes adyacentes; en una esquina refleja,
+    // la bisectriz interior apunta en dirección opuesta a su suma.
+    const u1x = -e1x / l1
+    const u1y = -e1y / l1
+    const u2x = e2x / l2
+    const u2y = e2y / l2
+    let bx = -(u1x + u2x)
+    let by = -(u1y + u2y)
+    const blen = Math.hypot(bx, by)
+    if (blen < 1e-4) continue
+    bx /= blen
+    by /= blen
+
+    for (const off of [2.2, 1.4, 0.8]) {
+      const cand = plane.toLngLat({ x: curr.x + bx * off, y: curr.y + by * off })
+      if (!isPointInPolygon({ lat: cand[1], lng: cand[0] }, polygon)) continue
+      const dup = out.some((p) => metersBetween(p, cand) < 1.5)
+      if (!dup) out.push(cand)
+      break
+    }
+  }
+  return out
+}
+
+/**
+ * Detecta si dos huellas de edificios de la misma facultad comparten una pared común
+ * (separación <= 0,65 m a lo largo de >= 1,5 m) y devuelve un par de puntos interiores
+ * enfrentados a cada lado del muro para conectar plantas altas / subterráneos compartidos
+ * (ej. E441 P2 ↔ CK P2 en FIC).
+ */
+function sharedWallPassage(
+  polyA: Polygon,
+  polyB: Polygon,
+): { inA: [number, number]; inB: [number, number]; spanM: number } | null {
+  const rA = openRing(polyA.coordinates[0] ?? [])
+  const rB = openRing(polyB.coordinates[0] ?? [])
+  if (rA.length < 3 || rB.length < 3) return null
+
+  const cA = polygonCentroid(polyA)
+  const plane = makeLocalPlaneAt(cA[1], cA[0])
+  const pA = rA.map(([lo, la]) => plane.toLocal(lo, la))
+  const pB = rB.map(([lo, la]) => plane.toLocal(lo, la))
+
+  let best: { inA: [number, number]; inB: [number, number]; spanM: number } | null = null
+
+  for (let i = 0; i < pA.length; i++) {
+    const a0 = pA[i]
+    const a1 = pA[(i + 1) % pA.length]
+    const adx = a1.x - a0.x
+    const ady = a1.y - a0.y
+    const lenA = Math.hypot(adx, ady)
+    if (lenA < 1.5) continue
+    const ux = adx / lenA
+    const uy = ady / lenA
+    // Normal unitaria de la arista A
+    const nx = -uy
+    const ny = ux
+
+    for (let j = 0; j < pB.length; j++) {
+      const b0 = pB[j]
+      const b1 = pB[(j + 1) % pB.length]
+      const bdx = b1.x - b0.x
+      const bdy = b1.y - b0.y
+      const lenB = Math.hypot(bdx, bdy)
+      if (lenB < 1.5) continue
+      const bx = bdx / lenB
+      const by = bdy / lenB
+      // Exigir paredes aproximadamente paralelas (~<= 20°)
+      if (Math.abs(ux * bx + uy * by) < 0.94) continue
+
+      const d0 = Math.abs((b0.x - a0.x) * nx + (b0.y - a0.y) * ny)
+      const d1 = Math.abs((b1.x - a0.x) * nx + (b1.y - a0.y) * ny)
+      if (Math.max(d0, d1) > 0.65) continue
+
+      const t0 = (b0.x - a0.x) * ux + (b0.y - a0.y) * uy
+      const t1 = (b1.x - a0.x) * ux + (b1.y - a0.y) * uy
+      const lo = Math.max(0, Math.min(t0, t1))
+      const hi = Math.min(lenA, Math.max(t0, t1))
+      const spanM = hi - lo
+      if (spanM < 1.5) continue
+      if (best && spanM <= best.spanM) continue
+
+      const tm = (lo + hi) / 2
+      const wallXY = { x: a0.x + ux * tm, y: a0.y + uy * tm }
+
+      // Empujar levemente hacia el interior de cada huella perpendicular al muro compartido.
+      const probeIn = (poly: Polygon, sign: 1 | -1): [number, number] | null => {
+        for (const off of [0.9, 0.5, 0.25]) {
+          const cand = plane.toLngLat({ x: wallXY.x + nx * sign * off, y: wallXY.y + ny * sign * off })
+          if (isPointInPolygon({ lat: cand[1], lng: cand[0] }, poly)) return cand
+        }
+        return null
+      }
+
+      const inA = probeIn(polyA, 1) ?? probeIn(polyA, -1)
+      const inB = probeIn(polyB, -1) ?? probeIn(polyB, 1)
+      if (inA && inB) {
+        best = { inA, inB, spanM }
+      }
+    }
+  }
+  return best
 }
 
 /**
@@ -2774,7 +2920,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
               highway: null,
               streetFlags: 0,
               inclinePct: 0,
-              areaName: null,
+              areaName: bldg.short_name || bldg.name,
               coords: null,
             })
             floorAnchorId = landing.id
@@ -2889,6 +3035,88 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     }
   }
 
+  // ── 8E. Pasos interiores compartidos en plantas altas / subterráneos entre edificios adyacentes ──
+  // En facultades compuestas por cuerpos contiguos (p. ej. E441 ↔ CK ↔ Edificio ↔ V432-SE ↔ V432
+  // en FIC), los pisos superiores y subterráneos compartidos conectan por pasillo interior a través
+  // de la pared común: así un cuerpo sin ascensor propio (como Casino FIC en CK P2) hereda acceso
+  // libre de escaleras desde el ascensor del edificio adyacente (Ascensor E441 en P2).
+  // No se aplica a Piso 1 para no abrir túneles de paso indebidos en planta baja (p. ej. V432-ASTRO).
+  const buildingsByFacForWall = new Map<string, Building[]>()
+  for (const b of buildings) {
+    const arr = buildingsByFacForWall.get(b.faculty_id)
+    if (arr) arr.push(b)
+    else buildingsByFacForWall.set(b.faculty_id, [b])
+  }
+  for (const [facId, facBldgs] of buildingsByFacForWall) {
+    if (facBldgs.length < 2) continue
+    for (let i = 0; i < facBldgs.length; i++) {
+      for (let j = i + 1; j < facBldgs.length; j++) {
+        const bA = facBldgs[i]
+        const bB = facBldgs[j]
+        const fA = declaredLevelsOf(bA.id)
+        const fBSet = new Set(declaredLevelsOf(bB.id))
+        const commonNonGround = fA.filter(
+          (lv) =>
+            lv !== GROUND_LEVEL &&
+            fBSet.has(lv) &&
+            !explicitFloorKeys.has(floorKey(bA.id, lv)) &&
+            !explicitFloorKeys.has(floorKey(bB.id, lv)),
+        )
+        if (commonNonGround.length === 0) continue
+
+        const passage = sharedWallPassage(bA.footprint, bB.footprint)
+        if (!passage) continue
+
+        for (const lv of commonNonGround) {
+          const nA = addNode({
+            kind: 'waypoint',
+            source: 'synthetic',
+            lng: passage.inA[0],
+            lat: passage.inA[1],
+            facultyId: facId,
+            buildingId: bA.id,
+            floor: lv,
+            label: `Paso ${bA.short_name || bA.name} – ${bB.short_name || bB.name}`,
+            areaId: null,
+            areaName: bA.short_name || bA.name,
+            verified: true,
+          })
+          const nB = addNode({
+            kind: 'waypoint',
+            source: 'synthetic',
+            lng: passage.inB[0],
+            lat: passage.inB[1],
+            facultyId: facId,
+            buildingId: bB.id,
+            floor: lv,
+            label: `Paso ${bB.short_name || bB.name} – ${bA.short_name || bA.name}`,
+            areaId: null,
+            areaName: bB.short_name || bB.name,
+            verified: true,
+          })
+          addUndirectedEdge(nA.id, nB.id, {
+            environment: 'indoor',
+            mode: 'walk',
+            layerSource: 'synthetic',
+            stepFree: true,
+            approximate: false,
+            verified: true,
+            facultyId: facId,
+            buildingId: bB.id,
+            floor: lv,
+            toFloor: null,
+            streetName: null,
+            highway: null,
+            streetFlags: 0,
+            inclinePct: 0,
+            areaName: bB.short_name || bB.name,
+            coords: [passage.inA, passage.inB],
+          })
+        }
+      }
+    }
+  }
+
   // ── 9. Circulación horizontal sintética por cada `(buildingId, floor)` no explícito ──
 
   const connectFloorSynthetic = (bldg: Building | null, bId: string, floor: number) => {
@@ -2896,7 +3124,9 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     if (explicitFloorKeys.has(key)) return
 
     const floorNodeIds = [...(nodesByBuildingFloor.get(key) ?? [])]
-    if (floorNodeIds.length < 2) return
+    if (floorNodeIds.length === 0) return
+    const reflexPts = bldg ? inwardReflexWaypoints(bldg.footprint) : []
+    if (floorNodeIds.length < 2 && reflexPts.length === 0) return
 
     // ¿Hay áreas `corridor` o `hall` trazadas en este `(bId, floor)`?
     const circAreas = bldg
@@ -3055,24 +3285,28 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
       return
     }
 
-    // Sin pasillos/halls dibujados: visibilidad intra-huella con waypoint interior para formas en L/U.
+    // Sin pasillos/halls dibujados: visibilidad intra-huella con punto interior + esquinas cóncavas
+    // para que edificios en L/U (Biblioteca Nicanor Parra, E441) nunca recorten por fuera de su borde.
     const waypoints: number[] = []
     if (bldg) {
       const center = safeInteriorPoint(bldg.footprint)
-      const cNode = addNode({
-        kind: 'waypoint',
-        source: 'synthetic',
-        lng: center[0],
-        lat: center[1],
-        facultyId: bldg.faculty_id,
-        buildingId: bId,
-        floor,
-        label: bldg.short_name || bldg.name,
-        areaId: null,
-        areaName: bldg.short_name || bldg.name,
-        verified: true,
-      })
-      waypoints.push(cNode.id)
+      const interiorPts: [number, number][] = [center, ...inwardReflexWaypoints(bldg.footprint)]
+      for (const pt of interiorPts) {
+        const wNode = addNode({
+          kind: 'waypoint',
+          source: 'synthetic',
+          lng: pt[0],
+          lat: pt[1],
+          facultyId: bldg.faculty_id,
+          buildingId: bId,
+          floor,
+          label: bldg.short_name || bldg.name,
+          areaId: null,
+          areaName: bldg.short_name || bldg.name,
+          verified: true,
+        })
+        waypoints.push(wNode.id)
+      }
     }
 
     const pool = [...floorNodeIds, ...waypoints]
@@ -3116,14 +3350,17 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
       }
     }
 
-    // Garantizar conectividad en edificios muy cóncavos uniendo componentes al waypoint más cercano.
+    // Garantizar conectividad si algún nodo quedó aislado (ej. pin justo en el borde de un muro)
+    // conectándolo al waypoint interior más cercano de la huella.
     if (bldg && waypoints.length > 0) {
-      const hub = waypoints[0]
       for (const nid of floorNodeIds) {
         if ((extraAdj[nid] ?? []).some((e) => e.buildingId === bId && e.floor === floor && e.mode === 'walk')) {
           continue
         }
-        addUndirectedEdge(nid, hub, {
+        const n = overlayNodes[nid - streetNodeCount]
+        const nearestWp = closestNodeInList(waypoints, n.lng, n.lat, getNode)
+        const targetWp = nearestWp >= 0 ? nearestWp : waypoints[0]
+        addUndirectedEdge(nid, targetWp, {
           environment: 'indoor',
           mode: 'walk',
           layerSource: 'synthetic',
@@ -3711,7 +3948,7 @@ export function createQueryOverlay(
         coords: null,
       })
       linked++
-      if (linked >= 4) break
+      if (linked >= 8) break
     }
 
     // Fallback si el edificio es muy cóncavo o el pin quedó justo en el borde: conectar al más cercano.
@@ -3838,6 +4075,31 @@ export function createQueryOverlay(
     label: string,
   ): number | null => attachToCampusGround(lng, lat, area.faculty_id, area, label)
 
+  /**
+   * Conecta cualquier punto exterior dentro del perímetro de una facultad (GPS, pin o
+   * «Elegir en el mapa») a su red peatonal interior de campus sin saltar a calles lejanas.
+   */
+  const tryAttachToFacultyGround = (
+    lng: number,
+    lat: number,
+    hintFacultyId: string | null,
+    label: string,
+  ): number | null => {
+    let facId = hintFacultyId
+    if (!facId) {
+      const containing = merged.faculties.find(
+        (f) => f.polygon && isPointInPolygon({ lat, lng }, f.polygon),
+      )
+      facId = containing?.id ?? null
+    }
+    if (!facId) return null
+    if ((merged.campusGroundNodesByFaculty.get(facId)?.length ?? 0) === 0) return null
+    const facPoly = merged.facultyById.get(facId)?.polygon ?? null
+    if (facPoly && !isPointInPolygon({ lat, lng }, facPoly)) return null
+    const primaryArea = merged.courtyardAreas.find((c) => c.faculty_id === facId) ?? null
+    return attachToCampusGround(lng, lat, facId, primaryArea, label)
+  }
+
   /** Encuentra el edificio (real o pseudo-edificio) de un punto interior. */
   const resolveEndpointBuilding = (
     lng: number,
@@ -3956,12 +4218,14 @@ export function createQueryOverlay(
         }
       }
 
-      // ¿Dentro de un patio mapeado?
+      // ¿Dentro de un patio mapeado o del suelo interior de una facultad?
       const insideCourtyard = smallestContaining(merged.courtyardAreas, lng, lat)
       if (insideCourtyard) {
         const nid = attachToCourtyard(lng, lat, insideCourtyard, label)
         if (nid !== null) return [{ nodeId: nid, initialCostSec: 0, label }]
       }
+      const gpsCampusNid = tryAttachToFacultyGround(lng, lat, null, label)
+      if (gpsCampusNid !== null) return [{ nodeId: gpsCampusNid, initialCostSec: 0, label }]
 
       const qNode = addQueryNode({
         kind: 'query',
@@ -4035,14 +4299,9 @@ export function createQueryOverlay(
         const nid = attachToCourtyard(ep.lng, ep.lat, insideCourtyard, ep.label)
         if (nid !== null) return [{ nodeId: nid, initialCostSec: 0, label: ep.label }]
       }
-      if (ep.facultyId && ep.floor === null && (merged.campusGroundNodesByFaculty.get(ep.facultyId)?.length ?? 0) > 0) {
-        const facPoly = merged.facultyById.get(ep.facultyId)?.polygon ?? null
-        if (!facPoly || isPointInPolygon({ lat: ep.lat, lng: ep.lng }, facPoly)) {
-          const primaryArea =
-            merged.courtyardAreas.find((c) => c.faculty_id === ep.facultyId) ?? null
-          const nid = attachToCampusGround(ep.lng, ep.lat, ep.facultyId, primaryArea, ep.label)
-          if (nid !== null) return [{ nodeId: nid, initialCostSec: 0, label: ep.label }]
-        }
+      if (ep.floor === null) {
+        const campusNid = tryAttachToFacultyGround(ep.lng, ep.lat, ep.facultyId, ep.label)
+        if (campusNid !== null) return [{ nodeId: campusNid, initialCostSec: 0, label: ep.label }]
       }
 
       // Pin en facultad/lugar sin interior mapeado:
@@ -4260,6 +4519,10 @@ export function createQueryOverlay(
       const nid = attachToCourtyard(ep.lng, ep.lat, insideCourtyard, ep.label)
       if (nid !== null) return [{ nodeId: nid, initialCostSec: 0, label: ep.label }]
     }
+    if (ep.floor === null) {
+      const campusNid = tryAttachToFacultyGround(ep.lng, ep.lat, ep.facultyId, ep.label)
+      if (campusNid !== null) return [{ nodeId: campusNid, initialCostSec: 0, label: ep.label }]
+    }
     const qNode = addQueryNode({
       kind: 'query',
       source: 'connector',
@@ -4287,6 +4550,54 @@ export function createQueryOverlay(
 
   const originEntries = resolveEndpointNodes(origin, 'origin')
   const targetEntries = resolveEndpointNodes(destination, 'destination')
+
+  // Si origen y destino son ambos puntos exteriores dentro de la misma facultad con línea de vista
+  // despejada (sin cruzar edificios), conectarlos directo para evitar desvíos por esquinas vecinas.
+  if (originEntries.length === 1 && targetEntries.length === 1) {
+    const oId = originEntries[0].nodeId
+    const tId = targetEntries[0].nodeId
+    if (oId >= baseNodeCount && tId >= baseNodeCount && oId !== tId) {
+      const on = queryNodes[oId - baseNodeCount]
+      const tn = queryNodes[tId - baseNodeCount]
+      if (
+        on.facultyId &&
+        on.facultyId === tn.facultyId &&
+        on.buildingId === null &&
+        tn.buildingId === null &&
+        on.floor === null &&
+        tn.floor === null
+      ) {
+        const facBuildings = merged.buildings.filter((b) => b.faculty_id === on.facultyId)
+        const dist = fastDistM(on.lat, on.lng, tn.lat, tn.lng)
+        if (
+          dist >= 0.5 &&
+          dist <= 110 &&
+          !segmentCrossesBuildings([on.lng, on.lat], [tn.lng, tn.lat], facBuildings, new Set())
+        ) {
+          addQueryEdge(oId, tId, {
+            distanceM: dist,
+            environment: 'outdoor',
+            mode: 'walk',
+            layerSource: 'synthetic',
+            stepFree: true,
+            approximate: false,
+            verified: true,
+            facultyId: on.facultyId,
+            buildingId: null,
+            floor: null,
+            toFloor: null,
+            streetName: null,
+            highway: null,
+            streetFlags: 0,
+            inclinePct: 0,
+            areaName: on.areaName ?? tn.areaName ?? 'Patio',
+            coords: null,
+            isCourtyard: true,
+          })
+        }
+      }
+    }
+  }
 
   // Materializar splits efímeros de Capa C sobre aristas OSM (reemplazando tanto la
   // arista base como cualquier sub-arista de Capa B en esa misma arista OSM).

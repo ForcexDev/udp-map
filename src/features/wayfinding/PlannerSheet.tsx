@@ -287,50 +287,59 @@ function PlannerBody({
   // 3. Handoff externo (fuera del campus o viaje inter-campus Centro ↔ Huechuraba)
   if (externalHandoff) {
     return (
-      <div className="flex flex-col gap-3.5 px-4 pb-5 pt-2">
-        <div className="rounded-2xl border border-amber-500/35 bg-amber-500/10 p-3.5">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle
-              size={17}
-              aria-hidden="true"
-              className="mt-0.5 shrink-0 text-amber-700 dark:text-amber-300"
-            />
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="text-sm font-bold text-stone-900 dark:text-stone-100">
-                  {externalHandoff.reason === 'cross-campus'
-                    ? t('wayfinder.crossCampusTitle', 'Viaje entre campus UDP')
-                    : t('wayfinder.outOfCampusTitle', 'Estás fuera del campus UDP')}
-                </span>
-                <span className="rounded-md bg-amber-600/15 px-1.5 py-0.5 text-[11px] font-bold tabular-nums text-amber-900 dark:bg-amber-400/20 dark:text-amber-200">
-                  {formatDistance(externalHandoff.straightLineMeters)} ·{' '}
-                  {externalHandoff.travelMode === 'transit'
-                    ? t('wayfinder.transitSuggested', 'En transporte público')
-                    : t('wayfinder.walkingSuggested', 'A pie')}
-                </span>
-              </div>
-              <p className="mt-1 text-xs leading-relaxed text-stone-700 dark:text-stone-300">
-                {t(
-                  'wayfinder.externalHandoffBody',
-                  'Abre Google Maps o Apple Maps hasta la entrada y sigue aquí con la guía interior.',
-                )}
-              </p>
+      <div className="flex flex-col gap-3.5 px-4 pb-5 pt-1">
+        {/* Cabecera sobria + acción directa para planear desde dentro del campus */}
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
+                {externalHandoff.reason === 'cross-campus'
+                  ? t('wayfinder.crossCampusTitle', 'Viaje entre campus UDP')
+                  : t('wayfinder.outOfCampusTitle', 'Estás fuera del campus UDP')}
+              </span>
             </div>
+            <p className="mt-1 text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
+              {formatDistance(externalHandoff.straightLineMeters)} ·{' '}
+              {externalHandoff.travelMode === 'transit'
+                ? t('wayfinder.transitSuggested', 'En transporte público')
+                : t('wayfinder.walkingSuggested', 'A pie')}
+            </p>
           </div>
+          <button
+            type="button"
+            onClick={onPickOrigin}
+            className="nav-btn-primary inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 text-xs"
+          >
+            <MapPin size={14} aria-hidden="true" />
+            <span>{t('wayfinder.chooseCampusOrigin', 'Elegir partida en el campus')}</span>
+          </button>
+        </div>
+
+        {/* Sección aparte: apps externas (Google Maps / Apple Maps) y acceso al campus */}
+        <div className="flex flex-col gap-2.5 border-t border-[var(--nav-line)] pt-3">
+          <p className="text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
+            {t('wayfinder.externalAppsSection', 'Cómo llegar hasta el campus')}
+          </p>
+          <p className="text-xs leading-relaxed text-[var(--nav-quiet)]">
+            {t(
+              'wayfinder.externalHandoffBody',
+              'Abre Google Maps o Apple Maps hasta la entrada y sigue aquí con la guía interior.',
+            )}
+          </p>
 
           {/* Entrada óptima del destino */}
-          <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-warm bg-card px-3 py-2">
+          <div className="nav-surface flex items-center justify-between gap-2 rounded-xl px-3 py-2">
             <div className="min-w-0">
-              <div className="truncate text-xs font-bold text-stone-900 dark:text-stone-100">
+              <div className="truncate text-xs font-semibold text-[var(--nav-ink)]">
                 {externalHandoff.entranceTitle}
               </div>
-              <div className="truncate text-[11px] text-stone-500 dark:text-stone-400">
+              <div className="truncate text-[11px] text-[var(--nav-quiet)]">
                 {externalHandoff.entranceAddress ??
                   t('wayfinder.suggestedEntrance', 'Entrada sugerida')}
               </div>
             </div>
             {externalHandoff.entranceHasRamp && (
-              <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-teal-600/12 px-2 py-0.5 text-[11px] font-bold text-teal-800 dark:bg-teal-400/15 dark:text-teal-300">
+              <span className="inline-flex shrink-0 items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                 <Accessibility size={12} aria-hidden="true" />
                 <span>{t('wayfinder.rampBadge', 'Rampa')}</span>
               </span>
@@ -339,18 +348,18 @@ function PlannerBody({
 
           {/* Metro cercano sugerido */}
           {externalHandoff.nearestMetro && (
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-warm bg-card px-3 py-2">
+            <div className="nav-surface flex items-center justify-between gap-2 rounded-xl px-3 py-2">
               <div className="flex min-w-0 items-center gap-2">
                 <TrainFront
                   size={15}
                   aria-hidden="true"
-                  className="shrink-0 text-stone-600 dark:text-stone-300"
+                  className="shrink-0 text-[var(--nav-quiet)]"
                 />
                 <div className="min-w-0">
-                  <div className="truncate text-xs font-semibold text-stone-900 dark:text-stone-100">
+                  <div className="truncate text-xs font-semibold text-[var(--nav-ink)]">
                     {externalHandoff.nearestMetro.station.name}
                   </div>
-                  <div className="text-[11px] tabular-nums text-stone-500 dark:text-stone-400">
+                  <div className="text-[11px] tabular-nums text-[var(--nav-quiet)]">
                     {t('wayfinder.metroWalkMeters', 'a {{m}} m de la entrada', {
                       m: externalHandoff.nearestMetro.distanceMeters,
                     })}
@@ -371,51 +380,46 @@ function PlannerBody({
           )}
 
           {/* Enlaces externos + explorar guía interior */}
-          <div className="mt-3 flex flex-col gap-2">
+          <div className="grid grid-cols-2 gap-2 pt-0.5">
             <a
               href={externalHandoff.googleMapsUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="ui-press flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-brand px-4 text-sm font-semibold text-white hover:bg-brand-dark"
+              className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
             >
-              <ExternalLink size={16} aria-hidden="true" />
+              <ExternalLink size={14} aria-hidden="true" />
               <span>{t('wayfinder.openGoogleMaps', 'Abrir en Google Maps')}</span>
             </a>
 
-            <div className="grid grid-cols-2 gap-2">
-              <a
-                href={externalHandoff.appleMapsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="ui-press flex h-10 items-center justify-center gap-1.5 rounded-xl border border-warm bg-card px-3 text-xs font-semibold text-stone-800 hover:bg-subtle dark:text-stone-100"
-              >
-                <ExternalLink size={14} aria-hidden="true" />
-                <span>{t('wayfinder.openAppleMaps', 'Apple Maps')}</span>
-              </a>
-
-              <Button
-                variant="secondary"
-                size="md"
-                onClick={() => onUseIndoorTail(externalHandoff)}
-                className="w-full px-3 text-xs"
-              >
-                <Navigation size={14} aria-hidden="true" />
-                <span className="truncate">
-                  {t('wayfinder.viewIndoorGuide', 'Ver guía interior')}
-                </span>
-              </Button>
-            </div>
+            <a
+              href={externalHandoff.appleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
+            >
+              <ExternalLink size={14} aria-hidden="true" />
+              <span>{t('wayfinder.openAppleMaps', 'Apple Maps')}</span>
+            </a>
           </div>
+
+          <button
+            type="button"
+            onClick={() => onUseIndoorTail(externalHandoff)}
+            className="nav-surface flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
+          >
+            <Navigation size={14} aria-hidden="true" />
+            <span>{t('wayfinder.viewIndoorGuide', 'Ver guía interior')}</span>
+          </button>
         </div>
 
         {/* Vista previa de la guía interior al llegar */}
         {indoorTailRoute && indoorTailRoute.steps.length > 0 && (
-          <div className="border-t border-warm/70 pt-3">
+          <div className="border-t border-[var(--nav-line)] pt-3">
             <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-xs font-bold text-stone-800 dark:text-stone-200">
+              <span className="text-xs font-semibold text-[var(--nav-ink)]">
                 {t('wayfinder.indoorGuideAfterArrival', 'Guía interior al llegar')}
               </span>
-              <span className="text-[11px] font-semibold tabular-nums text-stone-500 dark:text-stone-400">
+              <span className="text-[11px] font-medium tabular-nums text-[var(--nav-quiet)]">
                 {formatEtaMinutes(indoorTailRoute.durationSeconds)} ·{' '}
                 {formatDistance(indoorTailRoute.distanceMeters)}
               </span>
@@ -428,6 +432,35 @@ function PlannerBody({
             />
           </div>
         )}
+      </div>
+    )
+  }
+
+  // 3B. Mismo origen y destino
+  if (comparison?.sameLocation) {
+    return (
+      <div className="px-4 pb-5 pt-1">
+        <div role="status" className="nav-surface rounded-2xl p-3.5 text-xs">
+          <p className="text-sm font-semibold text-[var(--nav-ink)]">
+            {t('wayfinder.sameLocationTitle', 'Ya estás en este lugar')}
+          </p>
+          <p className="mt-1 leading-relaxed text-[var(--nav-quiet)]">
+            {t(
+              'wayfinder.sameLocationBody',
+              'El origen y el destino son el mismo punto. Elige otro punto de partida o destino.',
+            )}
+          </p>
+          <div className="mt-3 flex gap-2">
+            <button
+              type="button"
+              onClick={onPickOrigin}
+              className="nav-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 px-4 text-xs"
+            >
+              <MapPin size={14} aria-hidden="true" />
+              <span>{t('wayfinder.chooseOrigin', 'Elegir punto de partida')}</span>
+            </button>
+          </div>
+        </div>
       </div>
     )
   }
@@ -472,7 +505,6 @@ function PlannerBody({
   const showDemoNote = activeRoute.segments.some((s) =>
     s.explicitNodeIds?.some((id) => id.startsWith('demo-')),
   )
-  const showExpandedDetails = isDesktop || !sheet.isPeek
 
   const summaryMeta = [
     activeRoute.shortcutLabel,
@@ -481,7 +513,7 @@ function PlannerBody({
   ].filter(Boolean)
 
   return (
-    <div className="flex flex-col gap-3 px-4 pb-5 pt-2">
+    <div className="flex flex-col gap-3 px-4 pb-5 pt-1">
       {/* Fila hero editorial: ETA + distancia + llegada (+ CTA Iniciar en móvil) */}
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
@@ -612,39 +644,37 @@ function PlannerBody({
         </button>
       )}
 
-      {/* Contenido completo (expanded en móvil o siempre visible en escritorio) */}
-      {showExpandedDetails && (
-        <div className="flex flex-col gap-3 border-t border-[var(--nav-line)] pt-2">
-          {activeRoute.microaddress && (
-            <div className="rounded-2xl border border-warm bg-card px-3.5 py-2.5 text-xs">
-              <div className="font-semibold text-stone-900 dark:text-stone-100">
-                {activeRoute.microaddress.line1}
-              </div>
-              {activeRoute.microaddress.line2 && (
-                <div className="mt-0.5 text-stone-600 dark:text-stone-400">
-                  {activeRoute.microaddress.line2}
-                </div>
-              )}
+      {/* Contenido completo siempre montado para revelar los pasos al arrastrar */}
+      <div className="flex flex-col gap-3 border-t border-[var(--nav-line)] pt-2">
+        {activeRoute.microaddress && (
+          <div className="nav-surface rounded-2xl px-3.5 py-2.5 text-xs">
+            <div className="font-semibold text-[var(--nav-ink)]">
+              {activeRoute.microaddress.line1}
             </div>
-          )}
+            {activeRoute.microaddress.line2 && (
+              <div className="mt-0.5 text-[var(--nav-quiet)]">
+                {activeRoute.microaddress.line2}
+              </div>
+            )}
+          </div>
+        )}
 
-          <StepList
-            steps={activeRoute.steps}
-            selectedStepIndex={selectedStepIndex}
-            onSelectStep={onSelectStep}
-            profile={profile}
-          />
+        <StepList
+          steps={activeRoute.steps}
+          selectedStepIndex={selectedStepIndex}
+          onSelectStep={onSelectStep}
+          profile={profile}
+        />
 
-          {showDemoNote && (
-            <p className="px-1 text-[11px] text-stone-500 dark:text-stone-400">
-              {t(
-                'wayfinder.indoor.supposed',
-                'Plano de prueba: la posición de las salas es supuesta.',
-              )}
-            </p>
-          )}
-        </div>
-      )}
+        {showDemoNote && (
+          <p className="px-1 text-[11px] text-[var(--nav-quiet)]">
+            {t(
+              'wayfinder.indoor.supposed',
+              'Plano de prueba: la posición de las salas es supuesta.',
+            )}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
@@ -694,17 +724,20 @@ export function PlannerSheet(props: PlannerSheetProps) {
     )
   }
 
-  // Móvil: hoja arrastrable no descartable (bajar asienta en `peek`, mapa >= 58% libre).
-  // En handoff externo (fuera del campus) o sin ruta abrimos expandida para que los
-  // botones de Google/Apple Maps y acciones nunca queden cortados.
-  const mobileInitialStop = hasExternalHandoff || !activeRoute ? 'expanded' : 'peek'
+  // Móvil: hoja arrastrable no descartable (`peek` muestra ETA + Iniciar + aviso;
+  // arrastrar hacia arriba revela el detalle de pasos o apps externas sin cortar el mapa).
+  const mobileInitialStop = hasExternalHandoff
+    ? 'compact'
+    : !activeRoute
+      ? 'expanded'
+      : 'peek'
 
   return (
     <DraggableBottomSheet
       isOpen
       dismissible={false}
       onClose={() => {}}
-      peekRatio={0.4}
+      peekRatio={0.28}
       initialStop={mobileInitialStop}
       topOffset={headerTopOffset}
       sheetRef={sheetRef}

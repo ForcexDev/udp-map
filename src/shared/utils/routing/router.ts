@@ -109,6 +109,14 @@ export class UnifiedCampusRouter {
       return emptyComparison(nowMs() - t0)
     }
 
+    // 0. Detectar mismo origen y destino antes de trazar una ruta degenerada.
+    if (isSameLocation(origin, destination, origCoords, destCoords)) {
+      return {
+        ...emptyComparison(nowMs() - t0),
+        sameLocation: true,
+      }
+    }
+
     // 1. Verificar cobertura de red OSM y viajes inter-campus (`centro ↔ huechuraba`).
     const coverage = this.assessCoverage(origCoords, destCoords)
     if (coverage.outOfCoverage || coverage.crossCampus) {
@@ -558,6 +566,29 @@ function computeComparisonDiff(
     usesRamp,
     summaryKey,
   }
+}
+
+function isSameLocation(
+  a: NavEndpoint,
+  b: NavEndpoint,
+  ca: ResolvedCoords,
+  cb: ResolvedCoords,
+): boolean {
+  if (a.kind === 'pin' && b.kind === 'pin' && a.pinId === b.pinId) return true
+  if (a.kind === 'building' && b.kind === 'building' && a.buildingId === b.buildingId) return true
+  if (a.kind === 'faculty' && b.kind === 'faculty' && a.facultyId === b.facultyId) return true
+  if (a.kind === 'area' && b.kind === 'area' && a.areaId === b.areaId) return true
+
+  const distM = haversineMeters({ lat: ca.lat, lng: ca.lng }, { lat: cb.lat, lng: cb.lng })
+  if (distM >= 2.5) return false
+
+  // Puntos distintos en el mismo edificio pero en distinta planta (ej. S3 → P5 o Kiosko P1 → Casino P2)
+  // NO son el mismo lugar aunque compartan (lat, lng).
+  const flA = ca.floor ?? GROUND_LEVEL
+  const flB = cb.floor ?? GROUND_LEVEL
+  if (flA !== flB) return false
+
+  return ca.buildingId === cb.buildingId || ca.buildingId === null || cb.buildingId === null
 }
 
 function emptyComparison(computeTimeMs: number): RouteComparison {

@@ -727,4 +727,33 @@ describe('NavigationShell, PlannerSheet y ActiveManeuverBanner', () => {
     expect(aside.style.transform).not.toContain('600px')
     expect(onClose).not.toHaveBeenCalled()
   })
+
+  it('muestra aviso de mismo lugar cuando comparison.sameLocation es true', () => {
+    mockComputeComparison.mockReturnValue({
+      fastest: null,
+      accessible: null,
+      accessibleFallback: null,
+      externalHandoff: null,
+      indoorTailRoute: null,
+      outOfCoverage: false,
+      crossCampus: false,
+      sameLocation: true,
+      diff: {
+        samePath: false,
+        extraSeconds: 0,
+        extraMeters: 0,
+        usesElevator: false,
+        usesRamp: false,
+        summaryKey: 'blocked',
+      },
+      computeTimeMs: 0.2,
+    })
+
+    act(() => {
+      useNavigationStore.getState().openDirectionsTo(DEST_EP, { origin: DEST_EP })
+    })
+
+    renderWithQuery(<NavigationShell />)
+    expect(screen.getByText('Ya estás en este lugar')).toBeInTheDocument()
+  })
 })

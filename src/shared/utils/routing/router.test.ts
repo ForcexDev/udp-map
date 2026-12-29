@@ -1612,4 +1612,199 @@ describe('UnifiedCampusRouter — Regresiones P1/P2 (offline, handoff interior, 
     expect(cmpCasino.fastest!.touchedBuildingIds).toEqual(['CK'])
     expect(cmpCasino.accessible).toBeNull()
   })
+
+  it('(h) mismo origen y destino devuelve sameLocation: true sin ruta rebote; coord interior del campus no sale a la calle', () => {
+    const { router, pins } = buildFicProductionFixture()
+    const pp = pins.find((p) => p.id === 'fic-prod-pingpong')!
+
+    const same = router.computeComparison(pinEp(pp), pinEp(pp))
+    expect(same.sameLocation).toBe(true)
+    expect(same.fastest).toBeNull()
+    expect(same.accessible).toBeNull()
+
+    // Punto `coord` elegido en el pasillo abierto entre V432-ASTRO y C-IEEE (fuera de edificios)
+    const coordToPp = router.computeComparison(
+      {
+        kind: 'coord',
+        label: 'Facultad de Ingeniería y Ciencias',
+        lat: -33.45276,
+        lng: -70.66131,
+        facultyId: 'ingenieria',
+        buildingId: null,
+        floor: null,
+      },
+      pinEp(pp),
+    )
+    expect(coordToPp.fastest).not.toBeNull()
+    expect(coordToPp.fastest!.touchedBuildingIds).toEqual([])
+    expect(coordToPp.fastest!.distanceMeters).toBeLessThan(35)
+  })
+
+  it('(i) cuerpos contiguos con muro compartido en P2 (E441 ↔ CK) heredan el ascensor en Sin escaleras y edificio en L dobla por dentro', () => {
+    const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+    // E441 al este y CK contiguo pegado 0,00 m al oeste compartiendo pared en P1 y P2
+    const bE441: Building = {
+      id: 'ADJ-E441',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Ejército 441',
+      short_name: 'E441',
+      aliases: [],
+      footprint: rectangleFrom([-70.66095, -33.45295], 18, 30),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    // Borde oeste de E441 es lng -70.66095: colocar CK pegado exactamente a ese borde
+    const mPerDegLng = 111_320 * Math.cos((-33.4528 * Math.PI) / 180)
+    const ckW = 16 / mPerDegLng
+    const bCK: Building = {
+      id: 'ADJ-CK',
+      faculty_id: 'ingenieria',
+      name: 'Casino y Kiosco',
+      short_name: 'CK',
+      aliases: [],
+      footprint: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-70.66095 - ckW, -33.45295],
+            [-70.66095, -33.45295],
+            [-70.66095, -33.45275],
+            [-70.66095 - ckW, -33.45275],
+            [-70.66095 - ckW, -33.45295],
+          ],
+        ],
+      },
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 1,
+    }
+    // Edificio cóncavo en L (como Biblioteca Nicanor Parra): bloque oeste + brazo estrecho al noreste
+    const bLShape: Building = {
+      id: 'L-BIB',
+      faculty_id: 'biblioteca',
+      name: 'Biblioteca Nicanor Parra',
+      short_name: 'Biblioteca',
+      aliases: [],
+      footprint: {
+        type: 'Polygon',
+        coordinates: [
+          [
+            [-70.66170, -33.45150],
+            [-70.66120, -33.45150],
+            [-70.66120, -33.45132],
+            [-70.66080, -33.45132],
+            [-70.66080, -33.45120],
+            [-70.66170, -33.45120],
+            [-70.66170, -33.45150],
+          ],
+        ],
+      },
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+
+    const floors: BuildingFloor[] = [
+      { building_id: 'ADJ-E441', level: 1, label: null },
+      { building_id: 'ADJ-E441', level: 2, label: null },
+      { building_id: 'ADJ-CK', level: 1, label: null },
+      { building_id: 'ADJ-CK', level: 2, label: null },
+      { building_id: 'L-BIB', level: 1, label: null },
+    ]
+    const entE441 = makeProdPin({
+      id: 'adj-ent-441',
+      title: 'Entrada Ej. 441',
+      category_id: 'entrada',
+      building_id: 'ADJ-E441',
+      floor: 1,
+      lng: -70.66076,
+      lat: -33.45282,
+    })
+    const rampE441 = makeProdPin({
+      id: 'adj-ramp-441',
+      title: 'Rampa E441',
+      category_id: 'rampa',
+      building_id: 'ADJ-E441',
+      floor: 1,
+      lng: -70.66075,
+      lat: -33.45282,
+    })
+    const ascE441 = makeProdPin({
+      id: 'adj-asc-441',
+      title: 'Ascensor E441',
+      category_id: 'ascensor',
+      building_id: 'ADJ-E441',
+      floor: 1,
+      floor_to: 2,
+      lng: -70.66086,
+      lat: -33.45284,
+    })
+    const entBib = makeProdPin({
+      id: 'l-bib-ent',
+      title: 'Entrada Ej. 333',
+      category_id: 'entrada',
+      faculty_id: 'biblioteca',
+      building_id: 'L-BIB',
+      floor: 1,
+      lng: -70.66081,
+      lat: -33.45126,
+    })
+
+    const router = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bE441, bCK, bLShape],
+      floors,
+      areas: [],
+      navNodes: [],
+      navEdges: [],
+      infraPins: [entE441, rampE441, ascE441, entBib],
+    })
+
+    // 1. Entrada 441 → Casino FIC (ADJ-CK P2) debe funcionar en Sin escaleras usando Ascensor E441 + paso P2
+    const cmpCasino = router.computeComparison(pinEp(entE441), {
+      kind: 'pin',
+      pinId: 'adj-casino',
+      label: 'Casino FIC',
+      lat: -33.45285,
+      lng: -70.66095 - ckW / 2,
+      facultyId: 'ingenieria',
+      buildingId: 'ADJ-CK',
+      floor: 2,
+    })
+    expect(cmpCasino.accessible).not.toBeNull()
+    expect(cmpCasino.accessible!.accessibility.usesElevator).toBe(true)
+    expect(cmpCasino.accessible!.accessibility.fullyStepFree).toBe(true)
+    expect(cmpCasino.accessible!.touchedBuildingIds).toContain('ADJ-E441')
+    expect(cmpCasino.accessible!.touchedBuildingIds).toContain('ADJ-CK')
+
+    // 2. Entrada Ej. 333 → Feria en el bloque suroeste del edificio en L no debe salirse por la muesca exterior
+    const cmpL = router.computeComparison(pinEp(entBib), {
+      kind: 'pin',
+      pinId: 'l-bib-feria',
+      label: 'Feria',
+      lat: -33.45144,
+      lng: -70.66145,
+      facultyId: 'biblioteca',
+      buildingId: 'L-BIB',
+      floor: 1,
+    })
+    expect(cmpL.fastest).not.toBeNull()
+    for (const seg of cmpL.fastest!.segments) {
+      if (seg.buildingId !== 'L-BIB') continue
+      for (let i = 0; i < seg.coordinates.length - 1; i++) {
+        const [aLng, aLat] = seg.coordinates[i]
+        const [bLng, bLat] = seg.coordinates[i + 1]
+        for (const t of [0.25, 0.5, 0.75]) {
+          const lng = aLng + (bLng - aLng) * t
+          const lat = aLat + (bLat - aLat) * t
+          expect(isPointInPolygon({ lat, lng }, bLShape.footprint)).toBe(true)
+        }
+      }
+    }
+  })
 })

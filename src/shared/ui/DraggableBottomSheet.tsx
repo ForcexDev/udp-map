@@ -63,19 +63,21 @@ export function DraggableBottomSheet({
 
   useEffect(() => {
     const updateDimensions = () => {
-      const parent = containerRef.current?.parentElement
-      const h = parent ? parent.clientHeight : window.innerHeight
-      setMaxSheetHeight(Math.max(120, h - topOffset))
-      setCompactSheetHeight(h * 0.35)
+      // Saltar ancestros sin caja propia (p. ej. `display: contents` con clientHeight === 0).
+      let el = containerRef.current?.parentElement ?? null
+      while (el && el.clientHeight === 0) el = el.parentElement
+      const h = el && el.clientHeight > 0 ? el.clientHeight : window.innerHeight
+      setMaxSheetHeight(Math.max(180, h - topOffset))
+      setCompactSheetHeight(h * 0.36)
       if (peekRatio) setPeekSheetHeight(h * peekRatio)
     }
 
     updateDimensions()
 
     const parentObserver = new ResizeObserver(updateDimensions)
-    if (containerRef.current?.parentElement) {
-      parentObserver.observe(containerRef.current.parentElement)
-    }
+    let obsTarget = containerRef.current?.parentElement ?? null
+    while (obsTarget && obsTarget.clientHeight === 0) obsTarget = obsTarget.parentElement
+    if (obsTarget) parentObserver.observe(obsTarget)
     window.addEventListener('resize', updateDimensions)
 
     return () => {
@@ -133,13 +135,25 @@ export function DraggableBottomSheet({
     setStop(stops[Math.min(next, stops.length - 1)])
   }
 
-  const VELOCITY_THRESHOLD = 200 // px/s
-  const OFFSET_THRESHOLD = 80 // px
+  const VELOCITY_THRESHOLD = 180 // px/s
+  const OFFSET_THRESHOLD = 56 // px
 
   const handleDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
     e.currentTarget.setPointerCapture(e.pointerId)
     dragRef.current = { startY: e.clientY, samples: [{ y: e.clientY, t: e.timeStamp }] }
     setDragOffset(0)
+  }
+
+  const handleBodyDragStart = (e: React.PointerEvent<HTMLDivElement>) => {
+    // Cuando la hoja está plegada en móvil, permitir arrastrar desde cualquier
+    // zona libre del cuerpo (sin interferir con botones, enlaces o inputs).
+    if (isExpanded || isDesktop) {
+      e.stopPropagation()
+      return
+    }
+    const target = e.target as HTMLElement | null
+    if (target?.closest('button, a, input, select, textarea, [role="button"]')) return
+    handleDragStart(e)
   }
 
   const handleDragMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -221,7 +235,7 @@ export function DraggableBottomSheet({
       >
         {/* Drag Handle */}
         <div
-          className="w-full flex justify-center pt-3 pb-2 flex-shrink-0 cursor-grab active:cursor-grabbing touch-none"
+          className="w-full flex justify-center pt-3 pb-3 flex-shrink-0 cursor-grab active:cursor-grabbing touch-none"
           onPointerDown={handleDragStart}
           onPointerMove={handleDragMove}
           onPointerUp={handleDragEnd}
@@ -232,13 +246,11 @@ export function DraggableBottomSheet({
 
         {/* Content wrapper */}
         <div
-          className={`flex-1 no-scrollbar ${!isExpanded && !isDesktop ? 'overflow-hidden' : 'overflow-y-auto overscroll-contain'}`}
-          onPointerDown={(e) => {
-            // Allow scrolling without dragging the sheet if expanded or on desktop
-            if (isExpanded || isDesktop) {
-              e.stopPropagation()
-            }
-          }}
+          className={`flex-1 no-scrollbar ${!isExpanded && !isDesktop ? 'overflow-hidden touch-pan-x' : 'overflow-y-auto overscroll-contain'}`}
+          onPointerDown={handleBodyDragStart}
+          onPointerMove={handleDragMove}
+          onPointerUp={handleDragEnd}
+          onPointerCancel={handleDragEnd}
         >
           <SheetStateContext.Provider
             value={{ isExpanded, isPeek, isDesktop, expand: () => setStop('expanded') }}

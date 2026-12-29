@@ -417,6 +417,7 @@ export interface RouteComparison {
   indoorTailRoute: ComputedRoute | null
   outOfCoverage: boolean
   crossCampus: boolean
+  sameLocation?: boolean
   diff: RouteComparisonDiff
   computeTimeMs: number
 }

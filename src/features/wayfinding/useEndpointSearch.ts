@@ -70,7 +70,20 @@ function pinSubtitle(
   if (pin.room_code) return roomSubtitle(pin, faculties, language)
   const parts: string[] = []
   const bldg = pin.building_id ? mapping.buildings.find((b) => b.id === pin.building_id) : undefined
-  if (bldg) parts.push(bldg.short_name || bldg.name)
+  const fac = pin.faculty_id ? faculties.find((f) => f.id === pin.faculty_id) : undefined
+  const bldgLabel = bldg ? bldg.short_name || bldg.name : null
+  const facLabel = fac ? localizedName(fac, language) : null
+
+  if (bldgLabel) parts.push(bldgLabel)
+  if (facLabel) {
+    // Mostrar siempre la facultad salvo cuando el edificio ya lleva exactamente ese mismo nombre
+    // (ej. «Biblioteca Nicanor Parra» creada con Pisos rápidos).
+    const dup =
+      bldgLabel !== null &&
+      (foldText(bldgLabel) === foldText(facLabel) ||
+        foldText(facLabel).includes(foldText(bldgLabel)))
+    if (!dup) parts.push(facLabel)
+  }
   if (pin.floor !== null) {
     const fl = formatFloorRange(pin.floor, pin.floor_to, (lv) => {
       const bf = mapping.floors.find((f) => f.building_id === pin.building_id && f.level === lv)
@@ -78,11 +91,19 @@ function pinSubtitle(
     })
     if (fl) parts.push(fl)
   }
-  const fac = pin.faculty_id ? faculties.find((f) => f.id === pin.faculty_id) : undefined
-  if (fac && !bldg) parts.push(localizedName(fac, language))
   const cat = pin.category_id ? categoryById(pin.category_id) : undefined
   if (parts.length === 0 && cat) parts.push(localizedName(cat, language))
   return parts.join(' · ')
+}
+
+/** Determina si una rampa corresponde a una entrada física (mismo edificio <= 40 m o misma facultad <= 30 m). */
+function rampBelongsToEntrance(ramp: Pin, entrance: Pin): boolean {
+  const dist = haversineMeters({ lat: ramp.lat, lng: ramp.lng }, { lat: entrance.lat, lng: entrance.lng })
+  if (ramp.building_id && entrance.building_id && ramp.building_id === entrance.building_id) {
+    return dist <= 40
+  }
+  const sameFac = !ramp.faculty_id || !entrance.faculty_id || ramp.faculty_id === entrance.faculty_id
+  return sameFac && dist <= 30
 }
 
 export function pinToNavEndpoint(
@@ -131,23 +152,13 @@ export function findNearbyEntrances(
 
   const ramps = live.filter((p) => p.category_id === 'rampa')
   const entrances = live.filter((p) => p.category_id === 'entrada')
-  // Incluir rampas independientes que no tengan una entrada a <= 15 m.
-  const standaloneRamps = ramps.filter(
-    (r) =>
-      !entrances.some(
-        (e) => haversineMeters({ lat: r.lat, lng: r.lng }, { lat: e.lat, lng: e.lng }) <= 15,
-      ),
-  )
+  // Incluir rampas independientes solo cuando no pertenecen ya a una entrada cercana.
+  const standaloneRamps = ramps.filter((r) => !entrances.some((e) => rampBelongsToEntrance(r, e)))
 
   const pool = [...entrances, ...standaloneRamps]
   const items: EndpointSearchItem[] = pool.map((pin) => {
     const hasRamp =
-      pin.category_id === 'rampa' ||
-      ramps.some(
-        (r) =>
-          (!r.faculty_id || !pin.faculty_id || r.faculty_id === pin.faculty_id) &&
-          haversineMeters({ lat: r.lat, lng: r.lng }, { lat: pin.lat, lng: pin.lng }) <= 15,
-      )
+      pin.category_id === 'rampa' || ramps.some((r) => rampBelongsToEntrance(r, pin))
     const dist = referenceLocation
       ? Math.round(haversineMeters(referenceLocation, { lat: pin.lat, lng: pin.lng }))
       : null
@@ -236,8 +247,17 @@ export function searchNavEndpoints(input: SearchNavEndpointsInput): EndpointSear
 
   // 2. Facultades, edificios y direcciones UDP (`placeSearch`)
   const matchedPlaces = searchPlaces(faculties, mapping.buildings, trimmed, language, 'map')
+  const matchedFacultyNames = new Set(
+    matchedPlaces
+      .filter((p) => p.faculty && !p.building)
+      .map((p) => `${p.faculty!.id}::${foldText(p.title)}`),
+  )
   for (const place of matchedPlaces) {
     if (place.building) {
+      // Evitar duplicar edificios base cuyo nombre es idéntico al de su facultad (ej. «Biblioteca Nicanor Parra»).
+      if (matchedFacultyNames.has(`${place.building.faculty_id}::${foldText(place.title)}`)) {
+        continue
+      }
       const [lng, lat] = polygonCentroid(place.building.footprint)
       results.push({
         id: `building:${place.building.id}`,
@@ -300,10 +320,7 @@ export function searchNavEndpoints(input: SearchNavEndpointsInput): EndpointSear
       const isEnt = pin.category_id === 'entrada' || pin.category_id === 'rampa'
       const hasRamp =
         pin.category_id === 'rampa' ||
-        (pin.category_id === 'entrada' &&
-          liveRamps.some(
-            (r) => haversineMeters({ lat: r.lat, lng: r.lng }, { lat: pin.lat, lng: pin.lng }) <= 15,
-          ))
+        (pin.category_id === 'entrada' && liveRamps.some((r) => rampBelongsToEntrance(r, pin)))
 
       const floor = preferredPinFloor(pin)
       results.push({

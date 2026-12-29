@@ -732,7 +732,7 @@ export function NavigationShell({
     const field = pickingField ?? 'destination'
     if (pickingSubMode === 'map') {
       return (
-        <div className="nav-shell contents">
+        <div className="nav-shell pointer-events-none absolute inset-0 z-30">
           <MapEndpointReticle
             field={field}
             onConfirm={(ep) => useNavigationStore.getState().setEndpoint(field, ep)}
@@ -744,7 +744,7 @@ export function NavigationShell({
 
     const otherEnd = field === 'origin' ? destination : origin
     return (
-      <div className="nav-shell contents">
+      <div className="nav-shell pointer-events-none absolute inset-0 z-30">
         <EndpointPicker
           field={field}
           isDesktop={isDesktop}
@@ -764,7 +764,7 @@ export function NavigationShell({
   // ── Estado: Planificador / Vista previa (`planning`) ──
   if (mode === 'planning') {
     return (
-      <div className="nav-shell contents">
+      <div className="nav-shell pointer-events-none absolute inset-0 z-30">
         {!isDesktop && (
           <PlannerHeader {...headerProps} variant="floating" headerRef={mobileHeaderRef} />
         )}
@@ -795,7 +795,7 @@ export function NavigationShell({
   // ── Estado: Navegación Activa (`active`) ──
   if (!activeRoute || !currentActiveStep) {
     return (
-      <div className="nav-shell contents">
+      <div className="nav-shell pointer-events-none absolute inset-0 z-30">
         {!isDesktop && (
           <PlannerHeader {...headerProps} variant="floating" headerRef={mobileHeaderRef} />
         )}
@@ -826,7 +826,7 @@ export function NavigationShell({
   const nextStep = activeRoute.steps[safeActiveStepIndex + 1] ?? null
 
   return (
-    <div className="nav-shell contents">
+    <div className="nav-shell pointer-events-none absolute inset-0 z-30">
       <ActiveManeuverBanner
         step={currentActiveStep}
         nextStep={nextStep}
