@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { MapView } from './MapView'
 import '@/shared/lib/i18n'
 import { useAuthStore } from '@/features/auth/authStore'
+import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 
 // Mock maplibre-gl
@@ -108,7 +109,7 @@ function renderMap(pins: Pin[] = []) {
   })
   return render(
     <QueryClientProvider client={client}>
-      <MapView pins={pins} route={null} userLocation={null} />
+      <MapView pins={pins} userLocation={null} />
     </QueryClientProvider>,
   )
 }
@@ -136,6 +137,7 @@ describe('MapView', () => {
     mockMapInstance.getLayer.mockImplementation((id: string) => ({ id }))
     mockMapInstance.queryRenderedFeatures.mockReturnValue([])
     useAuthStore.setState({ role: 'guest' })
+    useNavigationStore.getState().exitNavigation(false)
     useUIStore.setState({
       devUnlockMap: false,
       selectedFacultyId: null,
@@ -360,5 +362,24 @@ describe('MapView', () => {
     })
 
     expect(mockMapInstance.setFilter).toHaveBeenCalledWith('building-3d', ['==', ['literal', 1], 0])
+  })
+
+  it('bloquea la selección de facultades o edificios al hacer clic durante navegación', () => {
+    useNavigationStore.getState().openEmptyDirections()
+    renderMap()
+
+    clickMapOver([{ layer: 'faculty-perimeter-fill', properties: { faculty_id: 'ingenieria' } }])
+
+    const ui = useUIStore.getState()
+    expect(ui.selectedFacultyId).toBeNull()
+    expect(ui.placeFocus).toBeNull()
+  })
+
+  it('oculta ubicación y brújula propias durante navegación activa para evitar duplicados', () => {
+    useNavigationStore.setState({ mode: 'active' })
+    renderMap()
+
+    expect(screen.queryByLabelText('Centrar en mi ubicación')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText('Restaurar orientación al Norte')).not.toBeInTheDocument()
   })
 })

@@ -9,6 +9,7 @@ import { NotificationUrlHandler } from '@/features/notifications/NotificationUrl
 import { NotificationBanner } from '@/features/notifications/NotificationBanner'
 import { AboutModal } from '@/features/about/AboutModal'
 import { useGuard } from '@/features/auth/useGuard'
+import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 
 export function Layout() {
@@ -16,6 +17,8 @@ export function Layout() {
   const location = useLocation()
   const guard = useGuard()
   const startPickingLocation = useUIStore((s) => s.startPickingLocation)
+  const navMode = useNavigationStore((s) => s.mode)
+  const hideBottomNav = location.pathname === '/mapa' && navMode !== 'idle'
 
   const handleGlobalCreateClick = () => {
     if (!guard('pin.create.report')) return
@@ -45,8 +48,8 @@ export function Layout() {
         <Outlet />
       </main>
 
-      {/* Bottom Navigation — unified fixed bar on all pages */}
-      <BottomNav onCreate={handleGlobalCreateClick} />
+      {/* Bottom Navigation — oculta durante «Cómo llegar» en `/mapa` para liberar altura en móvil */}
+      {!hideBottomNav && <BottomNav onCreate={handleGlobalCreateClick} />}
 
       <Sidebar />
       <NotificationUrlHandler />

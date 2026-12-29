@@ -47,7 +47,8 @@ su entrada en `App`. Mapeo se presenta como herramienta de escritorio.
 | `shared/lib/i18n.ts` y `shared/utils/localized.ts` | Catálogos ES/EN y elección de textos                         |
 | `shared/lib/useReducedMotion.ts`                   | Preferencia reactiva de reducir movimiento                   |
 | `shared/lib/useLingeringValue.ts`                  | Mantiene montada una ficha mientras anima su salida          |
-| `shared/stores/uiStore.ts`                         | Selección, modales, planta, orientación y rutas              |
+| `shared/stores/uiStore.ts`                         | Selección, modales, planta, orientación y vista 2D/3D        |
+| `shared/stores/navigationStore.ts`                 | Estado global de «Cómo llegar» Pin-a-Pin (`idle`/`planning`/`picking-endpoint`/`active`) |
 | `filterStore`                                      | Filtros de contenido; no es autorización                     |
 | `sidebarStore`                                     | Apertura y sección de la barra lateral                       |
 | `shared/data/campusData.ts`                        | Semilla del catálogo activo                                  |
@@ -217,6 +218,8 @@ handlers independientes ya abrió dos fichas con el mismo toque.
 
 `MapPage` admite `/mapa?faculty=<id>` si el ID existe en el catálogo: selecciona
 su ficha y, al resolver un destino, limpia la query con `navigate(..., { replace: true })`.
+También admite `/mapa?pin=<id>` (y `/mapa?pin=<id>&ir=1`, que abre directamente
+«Cómo llegar» hacia ese pin tras resolverlo).
 Escucha `location.search` para que «Ver en el mapa» desde Avisos funcione también
 estando ya en `/mapa`: si `?pin=` no aparece por filtros activos, limpia los
 filtros una vez antes de resolver; si el pin ya venció o fue eliminado, abre la
@@ -283,59 +286,78 @@ configurable (`Toca aquí` o `etiquetaPuntero` propia) y tarjeta editorial
 
 ## Rutas y orientación
 
-`routing.ts::getWalkingRoute` pide ORS con perfil `foot-walking` o `wheelchair`.
-Sin clave o ante fallo intenta el servidor OSRM con ruta `foot`; si tampoco
-responde, devuelve línea recta y una duración geométrica aproximada. Los
-respaldos no acreditan accesibilidad ni un recorrido interior.
+«Cómo llegar» funciona **100 % en el dispositivo ($0 APIs externas)** mediante
+el motor multi-capa `shared/utils/routing/` (`UnifiedCampusRouter`), eliminando
+por completo `routing.ts` (OpenRouteService / OSRM), `WayfinderSheet` y
+`IndoorRouteSheet`.
 
-`MapPage` usa ubicación disponible o el origen de campus y evita recalcular por
-cada actualización GPS. La ruta apunta a las coordenadas finales del pin.
-`WayfinderSheet` aporta pasos y cambios de planta: elige el primer acceso/rampa
-y conector que encuentra con sus filtros. No busca el más cercano, no comprueba
-todas las paradas de un ascensor y no redirige la polilínea hasta el acceso.
-Es guía contextual, no grafo indoor ni verificación física de un itinerario.
-Brújula, permisos de orientación e instalación dependen del dispositivo.
+El motor fusiona en un solo grafo de búsqueda A* (perfiles `fastest` y
+`accessible` calculados en paralelo en milisegundos):
+
+1. **Red peatonal de calles locales** (`public/data/campus-walk-graph.json`,
+   generado con `npm run gen:walk-graph` desde OpenStreetMap para Centro/República
+   y Huechuraba; excluido del precache inicial y servido vía `StaleWhileRevalidate`
+   en Workbox para operar offline tras el primer uso).
+2. **Grafos interiores explícitos** (`nav_nodes` / `nav_edges` de Supabase o
+   demo) por facultad y planta.
+3. **Infraestructura de pines reales** (`entrada`, `rampa`, `ascensor`,
+   `escalera`, filtrando pines ancla de facultad) y **polígonos de áreas
+   exteriores transitables** (`Patio`), lo que habilita rutas Pin-a-Pin y atajos
+   por patios incluso en edificios sin grafo interior completo.
+
+Cuando el origen GPS está fuera del campus o el viaje cruza campus (p. ej.
+Centro ↔ Huechuraba), `googleMapsLink.ts` entrega un `externalHandoff` honesto
+con enlaces profundos `$0` a Google Maps y Apple Maps apuntando a la **entrada
+óptima** del destino, la estación de Metro más cercana y el botón «Ver guía
+interior» para revisar el recorrido desde el acceso al llegar. Si un edificio no
+tiene ascensor o rampa verificada hacia la planta pedida en modo «Sin escaleras»,
+se informa la barrera en lugar de simular una ruta accesible.
 
 ## Navegación interior
 
-Cuando el destino tiene grafo (`nav_nodes`/`nav_edges`, ver
-[base de datos](base-de-datos.md#navegacion-interior)), «Cómo llegar» muestra
-`wayfinding/IndoorRouteSheet` giro a giro hasta la puerta; sin grafo, o si la
-consulta falla porque la migración no está aplicada, sigue `WayfinderSheet`.
-Nunca las dos. `MapPage` no pide ubicación ni ruta de calle hasta saber cuál
-corresponde: hacerlo y descartarlo gastaría cupo de ORS.
+La experiencia unificada Pin-a-Pin se monta de forma diferida (`React.lazy` en
+`MapPage`, solo cuando `navigationStore.mode !== 'idle'`) a través de
+`wayfinding/NavigationShell`, con puntos de entrada desde `PinDetail` («Cómo
+llegar» y «Partir desde aquí»), `FacultyDetail` («Cómo llegar» hacia facultad,
+edificio o área enfocada), `MapSearch` (acceso directo en blanco) y la query
+`/mapa?pin=<id>&ir=1`.
 
-La guía interior permite partir de puntos nombrados del grafo; la guía sin grafo
-permite elegir una facultad como origen de calle. Ambas ofrecen ubicación propia.
-Durante la navegación interior se ocultan las extrusiones de edificios del mapa;
-al salir se restaura la visibilidad según el modo 2D/3D.
-Los marcadores sociales y las etiquetas de áreas se apartan durante la navegación;
-las plantas superiores se ocultan para no tapar la ruta. La vista de conjunto
-aplica encuadre y elevación juntos para evitar que la altura cancele el zoom.
-La reproducción actualiza figura y cámara como máximo a 30 FPS y se pausa al
-ocultar la pestaña. El paso se explica en la hoja, sin un globo duplicado sobre
-la figura; la dirección detallada del destino queda desplegable.
-El buscador y los filtros del mapa se ocultan en esta sesión para dejar espacio
-al recorrido. La hoja observa su tamaño para mantener visible la figura al
-rotar la pantalla o desplegar detalles, sin un bucle de redibujado permanente.
+Durante `planning`, `picking-endpoint` y `active`:
 
-| Pieza                         | Responsabilidad                                                                                                                                                                          |
-| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `shared/utils/indoor/`        | Lógica pura en metros y geometría 3D compartida: proyección, grafo, instrucciones, microdirección, línea de tiempo, pasillo generado, `floorLayout` (cotas y `basementLift`), `coreShapes` (escaleras/ascensores/puertas/`safeCutHoles`), `wallSegments` y `suggestRoomBox` (borradores acotados desde pines) |
-| `wayfinding/useNavGraph`      | Grafo de una facultad (`['navGraph', facultyId]`), proyectado y con nombres de sala del área o del código                                                                                |
-| `wayfinding/resolveTarget`    | Pin → nodo: código normalizado, área, o nodo de paso más cercano en cualquier planta cubierta por `pinCoversFloor` (30 m, priorizando cercanía a planta baja). Elige entrada por cercanía + tiempo interior y ofrece orígenes sin GPS |
-| `wayfinding/IndoorRouteSheet` | Origen, sin escaleras, pasos, reproducción, cámara, voz y planta automática                                                                                                              |
-| `wayfinding/IndoorScene`      | Losas 3D (`SLAB_DEPTH = 0.35 m`, translucidez `0.78`, `slabAboveSurface: true`), muros bajos, núcleos 3D (`coreShapes`), salas y pines elevados a la cota de su planta mediante `LabelOverlay` |
-| `wayfinding/LabelOverlay`     | Etiquetas y marcadores HTML a la altura de su planta con la matriz de MapLibre                                                                                                          |
-| `shared/lib/mapInstance`      | Instancia del mapa y época de estilo publicadas por `MapView`                                                                                                                            |
+- `Layout` oculta `<BottomNav />` en `/mapa` y `MapPage` oculta buscador,
+  filtros, selector de sede, `FloorSelector`, `IndoorTopBar` y fichas abiertas
+  para despejar el mapa.
+- `MapView` bloquea la selección por clic normal, pausa la histéresis automática
+  de facultad por zoom y oculta marcadores sociales (salvo al elegir punto con
+  retícula) y sus controles `Locate`/`Compass` en `active` (reemplazados por
+  `ActiveMapControls`).
+- No se fuerza `viewMode = '3d'` al navegar: el usuario mantiene libertad `2D ↔ 3D`
+  en todo momento. Al salir o desmontar `MapPage`, se limpian capas `nav-route-*`,
+  `indoor-route*`, etiquetas `nav:`, síntesis de voz y `centerClampedToGround`.
 
-`wayfinding` lee de `mapping` y `shared`; no importa de `map`. La ruta de calle
-(`routing.ts`) se le inyecta desde `MapPage`. Por eso el mapa se publica en
-`shared/lib/mapInstance`: pasar la pose por props re-renderizaría la pantalla
-en cada frame.
+| Pieza                              | Responsabilidad                                                                                                                                                                          |
+| ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shared/utils/routing/`            | Motor on-device multi-capa: `streetGraph`, `graphBuilder`, `astar`, `instructions`, `track`, `geojson`, `googleMapsLink`, `router` (`UnifiedCampusRouter`) y constructores livianos `endpoints` |
+| `shared/stores/navigationStore.ts` | Estado global Pin-a-Pin (`mode`, `origin`, `destination`, `profile`, `activeStepIndex`, voz y retorno a `PinDetail`)                                                                     |
+| `shared/utils/indoor/`             | Lógica pura en metros y geometría 3D compartida: proyección, grafo, microdirección, línea de tiempo, pasillo generado, `floorLayout`, `coreShapes`, `wallSegments` y `suggestRoomBox`    |
+| `wayfinding/NavigationShell`       | Orquestador lazy (`PlannerHeader`, `PlannerSheet`, `EndpointPicker`, `MapEndpointReticle`, `ActiveManeuverBanner`, `ActiveBottomBar`, `ActiveMapControls`, `ManeuverIcon`), voz y simulación |
+| `wayfinding/useUnifiedRouter`      | Carga lazy de `/data/campus-walk-graph.json` (con timeout y sin envenenar caché offline), `nav_nodes`/`nav_edges` globales y pines infra (`entrada`, `rampa`, `ascensor`, `escalera`)     |
+| `wayfinding/useEndpointSearch`     | Buscador Pin-a-Pin unificado (`placeSearch` + `roomSearch` + pines vivos + entradas cercanas con rampa + favoritos/recientes)                                                            |
+| `wayfinding/routeLayers` / `indoorLayers` | Capas 2D cápsula (casing + fill por perfil, pisos inactivos punteados, aproximados con puntos, chevrons procedurales, hitos en `LabelOverlay`) y cinta/figura 3D multi-facultad        |
+| `wayfinding/navSceneStore`         | Store liviano (`touchedFacultyIds`) que conecta `NavigationShell` con `IndoorScene` sin arrastrar el motor de ruteo al bundle inicial                                                    |
+| `wayfinding/useNavGraph` / `resolveTarget` / `RoomMicroaddress` | Grafo por facultad y microdirección de sala mostrada en `PinDetail` antes de pedir ruta                                                                             |
+| `wayfinding/IndoorScene`           | Losas 3D (`SLAB_DEPTH = 0.35 m`, translucidez `0.78`, `slabAboveSurface: true`), muros bajos, núcleos 3D (`coreShapes`), salas y pines elevados; en navegación renderiza `touchedFacultyIds` |
+| `wayfinding/LabelOverlay`          | Etiquetas, hitos `nav:` y marcadores HTML a la altura de su planta con la matriz de MapLibre                                                                                             |
+| `shared/lib/mapInstance`           | Instancia del mapa y época de estilo publicadas por `MapView`                                                                                                                            |
 
-`uiStore.indoorNavFacultyId` marca la navegación: `MapView` deja de entrar o
-salir de facultades por zoom y no apaga las capas `indoor-*` en 2D.
+`wayfinding` lee de `mapping` y `shared`; no importa componentes de `map` (solo
+utilidades puras de búsqueda en `useEndpointSearch`). El mapa se publica en
+`shared/lib/mapInstance` para actualizar la simulación y la cámara sin re-renderizar
+la pantalla en cada frame.
+
+`uiStore.indoorNavFacultyId` y `navigationStore.mode` pausan la entrada/salida
+automática por zoom y mantienen visibles las losas 3D de las facultades tocadas
+(`touchedFacultyIds`) cuando `viewMode === '3d'`.
 En modo `3d`, `IndoorScene` renderiza a TODOS los zooms las losas coloreadas
 (`buildings.color ?? BUILDING_COLOR`, opacidad `0.78` y acabado plano sin
 degradado, idéntico a `/admin/mapeo`), los huecos reales de escaleras/ascensores
@@ -354,11 +376,12 @@ devuelve `false` sobre polígonos). Al entrar en la facultad activa (`indoor3dFa
 `LabelOverlay` mediante `resolveElevatedPinBuildingId`, eleva subterráneos
 (`-1`, `-2`) hasta `z = 0` (`useIndoorLift`), destaca el edificio enfocado
 atenuando los vecinos y ocultando sus etiquetas y núcleos, y filtra áreas
-`Sin definir`. Mientras se navega se apaga `centerClampedToGround` para
-centrar plantas altas.
+`Sin definir`. Mientras se navega en 3D se apaga `centerClampedToGround` para
+centrar plantas altas y se restaura al volver a 2D o salir.
 
-El enlace directo `/sala/<código>?ir=1` que proponía el plan no existe: las
-salas se abren con `/mapa?pin=<id>`.
+El enlace directo `/sala/<código>?ir=1` que proponía el plan sigue pendiente; las
+salas y pines se abren con `/mapa?pin=<id>` y arrancan indicaciones con
+`/mapa?pin=<id>&ir=1`.
 
 ## Editor de mapeo
 
@@ -652,6 +675,7 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 | `CLAUDE.md`                        | Origen de instrucciones; `scripts/gen_agents.mjs` produce los derivados              |
 | `docs/referencia/base-de-datos.md` | Ruta que comprueba el hook de esquema                                                |
 | `scripts/gen_seed_full.ts`         | Seed público; no provisiona admins, perímetros ni interior                           |
+| `scripts/build-walk-graph.mjs`     | Genera `public/data/campus-walk-graph.json` desde OSM (`npm run gen:walk-graph`)     |
 | `supabase/schema/baseline.sql`     | Reconstrucción del esquema; cron y configuración externa requieren pasos adicionales |
 | `supabase/config.toml`             | JWT de gateway desactivado para las funciones con autorización propia                |
 | `vercel.json`                      | Reescritura SPA                                                                      |
@@ -682,6 +706,7 @@ archivos indicados; no se presentan como discrepancias corregidas por mover docs
 | Cambio                       | Leer y tocar primero                                                                |
 | ---------------------------- | ----------------------------------------------------------------------------------- |
 | Marcador, planta, selección  | `MapView`, `pinMarker`, `floorVisibility` y `mappingLayers`                         |
+| Rutas y «Cómo llegar»        | `shared/utils/routing/`, `navigationStore`, `wayfinding/NavigationShell` y `routeLayers` |
 | Tutorial o práctica guiada   | `map/tutorial/etapas`, `MapTutorialPage` y `shared/ui/Guia`                         |
 | Código o importación de sala | [Salas](salas.md), `roomCode`, `roomCatalog`, `RoomImportPanel`                     |
 | Crear/editar/mover pin       | `pins/api`, formulario y contrato SQL; también demo                                 |

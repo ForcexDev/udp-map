@@ -43,7 +43,7 @@ import {
   type SceneBuilding,
 } from './explodedView'
 import { hasLabelOverlay, labelOverlay } from './LabelOverlay'
-import { useNavSceneStore } from './routeLayers'
+import { useNavSceneStore } from './navSceneStore'
 import { collection, escapeHtml } from './shapes'
 import { useNavGraph } from './useNavGraph'
 

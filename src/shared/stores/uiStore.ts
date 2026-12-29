@@ -75,12 +75,6 @@ interface UIState {
   selectedFacultyId: string | null
   selectFaculty: (id: string | null) => void
 
-  /** Destino activo de ruteo ("cómo llegar") */
-  routeTargetPinId: string | null
-  setRouteTarget: (id: string | null) => void
-  accessibleRoute: boolean
-  setAccessibleRoute: (v: boolean) => void
-
   /**
    * Planta que se está mirando, y en qué FACULTAD.
    *
@@ -262,11 +256,6 @@ export const useUIStore = create<UIState>((set) => {
         focusCommentsPinId: null,
         ...(id === null ? { placeFocus: null } : {}),
       }),
-
-    routeTargetPinId: null,
-    setRouteTarget: (id) => set({ routeTargetPinId: id }),
-    accessibleRoute: false,
-    setAccessibleRoute: (v) => set({ accessibleRoute: v }),
 
     activeFacultyId: null,
     activeFloor: null,

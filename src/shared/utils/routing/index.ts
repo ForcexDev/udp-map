@@ -99,3 +99,10 @@ export {
 } from './googleMapsLink'
 
 export { UnifiedCampusRouter, createUnifiedCampusRouter } from './router'
+
+export {
+  endpointFromArea,
+  endpointFromBuilding,
+  endpointFromFaculty,
+  endpointFromPin,
+} from './endpoints'

@@ -172,19 +172,19 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
 - [x] Lugares encuentra una sola ficha por facultad mediante cualquiera de sus
       direcciones confirmadas y permite copiar la que se buscó (FIC por Ejército
       441, Vergara 432 o Vergara 460).
-- [ ] **Prioridad alta · Revisar «Cómo llegar» de extremo a extremo.** Probar
-      desde la ubicación real y otra sede hasta la entrada correcta, el edificio
-      y la sala. Comprobar cambios de piso, rutas accesibles, desvíos y destinos
-      sin trazado. Verificar en terreno que el recorrido llegue al acceso elegido.
-      *Diagnóstico (24 dic 2026):* no hace falta cambiar la API exterior ni
-      escribir un algoritmo de calles propio (`NavGraph` ya resuelve el interior
-      con costo en segundos); el cuello de botella son los **datos reales** que
-      ninguna API externa conoce (pasillos, patios, puertas y accesos UDP). El
-      plan realista es avanzar por facultad con ayuda de estudiantes/colaboradores
-      usando sugerencias de `Lugar` y priorizar primero el eje Ejército 441 ↔
-      Vergara 432; en código, apuntar la ruta de calle a la `entrance` real y
-      avisar si el respaldo cayó a `osrm` (sin garantía `wheelchair`) o línea
-      recta.
+- [ ] **Prioridad alta · Verificar en terreno el nuevo «Cómo llegar» unificado.**
+      La arquitectura de código ya quedó reemplazada por el motor on-device
+      multi-capa (`shared/utils/routing/`, `public/data/campus-walk-graph.json`,
+      `navigationStore.ts` y `wayfinding/NavigationShell`, con costo $0 en APIs
+      externas al retirar ORS/OSRM/`WayfinderSheet`/`IndoorRouteSheet`).
+      Soporta rutas Pin-a-Pin (desde `PinDetail`, `FacultyDetail`, `MapSearch`
+      y `/mapa?pin=<id>&ir=1`), entradas reales (`entrada`/`rampa`), conectores
+      verticales (`ascensor`/`escalera`), atajos por áreas `Patio`, perfiles
+      paralelos «A pie» / «Sin escaleras» y `externalHandoff` (Google/Apple Maps
+      + Metro + guía interior) fuera del campus. **Queda pendiente la
+      verificación física en terreno** desde ubicación real y entre facultades
+      (especialmente eje Ejército 441 ↔ Vergara 432), comprobando accesos,
+      cambios de piso, barreras y desvíos.
 - [ ] Completar el inventario de accesos y edificios por facultad. Revisar
       coincidencias, orden y duplicados del buscador general con Vergara 432,
       sus ascensores, rampas, Salas de Estudio y Núcleo de Astronomía. Confirmar
@@ -195,10 +195,14 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       preview y al abrir la ficha (y si ese edificio aún no tiene plano, dejar
       clara la calle/entrada). Completar las huellas de las direcciones que aún
       solo se pueden copiar.
-- [ ] Ruteo accesible fino donde no haya grafo: la guía de tres pasos toma
-      primeros candidatos; no comprueba cercanía, conectividad ni todas las
-      paradas, y los respaldos OSRM/recta no heredan garantía wheelchair. Con grafo
-      interior lo resuelve la navegación de abajo.
+- [ ] **Validación en terreno de ruteo accesible fino:** el nuevo motor
+      on-device ya integra `entrada`/`rampa`, `ascensor`/`escalera`, rangos
+      multipiso (`floor`..`floor_to`), áreas `Patio` y el grafo peatonal local
+      sin depender de ORS/OSRM, y reporta honestamente cuando falta ascensor o
+      rampa confirmada en lugar de inventar una ruta libre de escaleras. Queda
+      pendiente completar el catastro verificado de rampas, peldaños de acceso y
+      paradas reales de ascensores por edificio y validarlos físicamente en
+      campus.
 
 <a id="navegacion-interior"></a>
 
@@ -226,8 +230,9 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       local lo comprueba en escritorio) y FPS de la animación y de separar pisos.
 - [ ] Mobiliario decorativo derivado del tipo de área (pizarra y mesas en
       salas, graderías, cubículos, torniquetes). Es lo último: no orienta solo.
-- [ ] Enlace directo a una sala con arranque de la ruta (el plan proponía
-      `/sala/<código>?ir=1`); hoy solo existe `/mapa?pin=<id>`.
+- [ ] Enlace directo a una sala por código con arranque de la ruta (el plan
+      proponía `/sala/<código>?ir=1`); hoy ya existe `/mapa?pin=<id>&ir=1` para
+      arrancar «Cómo llegar» por pin.
 - [ ] Revisar en dispositivo la hoja a la derecha en escritorio: el plan la
       quería a la izquierda, pero ahí está el buscador y la lente de plantas.
 - [ ] Sidebar como índice desplegable de edificios, conservando estado útil

@@ -45,7 +45,6 @@ La plantilla es [`.env.example`](../../.env.example).
 | `VITE_SUPABASE_ANON_KEY`        | Clave pública; tiene precedencia sobre el alias     |
 | `VITE_SUPABASE_PUBLISHABLE_KEY` | Alias si falta `ANON_KEY`                           |
 | `VITE_GOOGLE_CLIENT_ID`         | Cliente del botón `GoogleLogin` activo              |
-| `VITE_ORS_API_KEY`              | Rutas ORS; sin ella se intenta OSRM y después recta |
 | `VITE_VAPID_PUBLIC_KEY`         | Suscripción push; debe concordar con el par Edge    |
 
 `shared/lib/supabase.ts` crea el cliente solo si existen URL y una clave
@@ -131,6 +130,9 @@ de Copilot se adaptan a su ubicación en .github desde el generador.
 
 `scripts/gen_seed_full.ts` genera el seed público desde el catálogo. No se
 ejecuta al arrancar ni en CI, no siembra perímetros ni correos admin.
+`npm run gen:walk-graph` (`scripts/build-walk-graph.mjs`) regenera el grafo
+peatonal local `public/data/campus-walk-graph.json` desde OpenStreetMap para el
+ruteo on-device (no requiere `VITE_ORS_API_KEY` ni APIs externas en producción).
 `scripts/generate-icons.mjs` puede sobrescribir iconos: revisa sus destinos.
 
 Antes de una PR ejecuta las comprobaciones obligatorias, revisa el diff y actualiza

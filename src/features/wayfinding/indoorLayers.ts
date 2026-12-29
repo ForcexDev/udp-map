@@ -1,9 +1,6 @@
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { FilterSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
-import type { NavGraph } from '@/shared/utils/indoor/graph'
-import { makeProjection, zMeters, type LocalPlane } from '@/shared/utils/indoor/projection'
-import type { Pose, ShaftRect } from '@/shared/utils/indoor/track'
-import type { Route } from '@/shared/utils/indoor/types'
+import { makeProjection, zMeters } from '@/shared/utils/indoor/projection'
 import type { ComputedRoute, NavProfile, UnifiedPose } from '@/shared/utils/routing'
 import {
   arrowHead,
@@ -151,89 +148,6 @@ export function setRouteActiveLevel(map: MapLibreMap, level: number | null): voi
   if (map.getLayer(ROUTE_CASING_DIM_LAYER)) map.setFilter(ROUTE_CASING_DIM_LAYER, dimFilter)
 }
 
-export interface RouteDrawing {
-  route: Route
-  graph: NavGraph
-  plane: LocalPlane
-  gap: number
-  shaftRect: (nodeId: string) => ShaftRect | null
-}
-
-/** API heredada para `IndoorRouteSheet` (se retirará al cablear `MapPage`). */
-export function setRouteData(
-  map: MapLibreMap,
-  { route, graph, plane, gap, shaftRect }: RouteDrawing,
-): void {
-  const prisms: Prism[] = []
-  const casingPrisms: Prism[] = []
-  const node = (i: number) => graph.node(route.nodes[i])
-
-  let i = 0
-  while (i < route.kinds.length) {
-    const kind = route.kinds[i]
-    if (kind === 'walk') {
-      const a = node(i)
-      const b = node(i + 1)
-      const level = a.floor ?? 1
-      const z = zMeters(level, gap)
-      const casingRing = band(a.p, b.p, CASING_WIDTH, RIBBON_EXTEND)
-      if (casingRing) {
-        casingPrisms.push({
-          rings: [casingRing],
-          base: z + 0.1,
-          height: z + 0.14,
-          color: '#FFFFFF',
-          props: { level, part: 'ribbon' },
-        })
-      }
-      const ring = band(a.p, b.p, RIBBON_WIDTH, RIBBON_EXTEND)
-      if (ring) {
-        prisms.push({
-          rings: [ring],
-          base: z + 0.14,
-          height: z + 0.2,
-          color: RED_LIGHT,
-          props: { level, part: 'ribbon' },
-        })
-      }
-      i += 1
-      continue
-    }
-    let j = i
-    while (j < route.kinds.length && route.kinds[j] === kind) j += 1
-    const from = node(i)
-    const to = node(j)
-    const low = Math.min(zMeters(from.floor ?? 1, gap), zMeters(to.floor ?? 1, gap))
-    const high = Math.max(zMeters(from.floor ?? 1, gap), zMeters(to.floor ?? 1, gap))
-    const axis = shaftRect(from.id)?.center ?? from.p
-    prisms.push({
-      rings: [circle(axis, POLE_RADIUS, 10)],
-      base: low + 0.14,
-      height: high + 0.2,
-      color: kind === 'elevator' ? ELEVATOR_POLE : STAIRS_POLE,
-      props: { level: from.floor ?? 1, part: 'pole' },
-    })
-    i = j
-  }
-
-  ;(map.getSource(ROUTE_CASING_SOURCE) as GeoJSONSource | undefined)?.setData(
-    collection(casingPrisms, plane),
-  )
-  ;(map.getSource(ROUTE_SOURCE) as GeoJSONSource | undefined)?.setData(collection(prisms, plane))
-
-  const target = node(route.nodes.length - 1)
-  const zt = zMeters(target.floor ?? 1, gap)
-  ;(map.getSource(TARGET_SOURCE) as GeoJSONSource | undefined)?.setData(
-    collection(
-      [
-        { rings: [circle(target.p, 0.5)], base: zt, height: zt + 2.4, color: RED_LIGHT },
-        { rings: [circle(target.p, 0.85)], base: zt + 2.4, height: zt + 2.55, color: '#FAF8F5' },
-      ],
-      plane,
-    ),
-  )
-}
-
 /**
  * Carga la cinta 3D (con contorno cápsula) y los postes verticales para todos
  * los tramos interiores/transición de una `ComputedRoute` multi-facultad.
@@ -355,39 +269,6 @@ export function setUnifiedIndoorRouteData(
   }
 
   setRouteActiveLevel(map, activeFloor)
-}
-
-/** Figura heredada para `IndoorRouteSheet`. */
-export function setFigure(map: MapLibreMap, pose: Pose, plane: LocalPlane, gap: number): void {
-  const z = zMeters(pose.z, gap)
-  const prisms: Prism[] = [
-    { rings: [circle(pose.p, 0.85, 18)], base: z + 0.02, height: z + 0.06, color: '#F4C2C6' },
-    {
-      rings: [arrowHead(pose.p, pose.heading, 1.25, 0.38)],
-      base: z + 0.02,
-      height: z + 0.09,
-      color: RED_LIGHT,
-    },
-    { rings: [circle(pose.p, 0.3)], base: z + 0.08, height: z + 1.1, color: RED_LIGHT },
-    { rings: [circle(pose.p, 0.22)], base: z + 1.15, height: z + 1.55, color: '#FAF8F5' },
-  ]
-  if (pose.kind === 'elevator') {
-    const half = 0.8
-    prisms.push({
-      rings: [
-        [
-          { x: pose.p.x - half, y: pose.p.y - half },
-          { x: pose.p.x + half, y: pose.p.y - half },
-          { x: pose.p.x + half, y: pose.p.y + half },
-          { x: pose.p.x - half, y: pose.p.y + half },
-        ],
-      ],
-      base: z - 0.12,
-      height: z,
-      color: '#F5C542',
-    })
-  }
-  ;(map.getSource(FIGURE_SOURCE) as GeoJSONSource | undefined)?.setData(collection(prisms, plane))
 }
 
 /** Figura 3D unificada a partir de `UnifiedPose` (usa color del perfil activo). */

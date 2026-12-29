@@ -1,6 +1,5 @@
 import type { FeatureCollection, Point } from 'geojson'
 import type { GeoJSONSource, Map as MapLibreMap, PaddingOptions } from 'maplibre-gl'
-import { create } from 'zustand'
 import { zMeters } from '@/shared/utils/indoor/projection'
 import {
   splitRouteGeoJSONByFloor,
@@ -49,17 +48,7 @@ export const ROUTE_LAYER_IDS = {
   figureDot: 'nav-route-figure-2d-dot',
 } as const
 
-/**
- * Estado liviano de las facultades tocadas por la ruta activa para que
- * `IndoorScene` renderice losas 3D multi-facultad sin acoplar `uiStore`.
- */
-export const useNavSceneStore = create<{
-  touchedFacultyIds: string[]
-  setTouchedFacultyIds: (ids: string[]) => void
-}>((set) => ({
-  touchedFacultyIds: [],
-  setTouchedFacultyIds: (ids) => set({ touchedFacultyIds: ids }),
-}))
+export { useNavSceneStore } from './navSceneStore'
 
 export interface RoutePalette {
   fill: string

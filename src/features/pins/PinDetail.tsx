@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   Navigation,
+  CornerUpRight,
   MapPin,
   Star,
   ThumbsDown,
@@ -22,6 +23,8 @@ import { useQuery } from '@tanstack/react-query'
 import type { Pin } from '@/shared/types/database'
 import { supabase } from '@/shared/lib/supabase'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { useNavigationStore } from '@/shared/stores/navigationStore'
+import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useGuard } from '@/features/auth/useGuard'
 import { can } from '@/features/auth/permissions'
@@ -39,7 +42,6 @@ import { useNowTick } from '@/shared/lib/useNowTick'
 import { usePinActions } from './usePinActions'
 import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
 import { PhotoCarousel } from '@/shared/ui/PhotoCarousel'
-import { BOUNDARY_RECT } from '@/features/map/campusBoundary'
 import { ReportContentDialog, type ReportTarget } from '@/features/moderation/ReportContentDialog'
 import { RoomMicroaddress } from '@/features/wayfinding/RoomMicroaddress'
 import { IconButton } from '@/shared/ui/Button'
@@ -48,7 +50,6 @@ import { ReasonReviewDialog, VerifyPlaceDialog } from './PlaceReviewDialogs'
 interface PinDetailProps {
   pin: Pin
   isFavorite: boolean
-  userLocation?: { lat: number; lng: number } | null
   /** `false` mientras la ficha anima su salida tras deseleccionar el pin. */
   isOpen?: boolean
 }
@@ -84,13 +85,12 @@ function formatEventDate(startsAt: string, endsAt: string) {
   }
 }
 
-export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinDetailProps) {
+export function PinDetail({ pin, isFavorite, isOpen = true }: PinDetailProps) {
   const { t, i18n } = useTranslation()
   const guard = useGuard()
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.role)
   const selectPin = useUIStore((s) => s.selectPin)
-  const setRouteTarget = useUIStore((s) => s.setRouteTarget)
   const startMovingPin = useUIStore((s) => s.startMovingPin)
   const openCreateModal = useUIStore((s) => s.openCreateModal)
   const {
@@ -198,27 +198,18 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
     }
   }
 
-  const devUnlockMap = useUIStore((s) => s.devUnlockMap)
-  const adminMapUnlocked = role === 'admin' && devUnlockMap
-  const isOutOfArea =
-    !adminMapUnlocked && userLocation
-      ? userLocation.lat < BOUNDARY_RECT.south ||
-        userLocation.lat > BOUNDARY_RECT.north ||
-        userLocation.lng < BOUNDARY_RECT.west ||
-        userLocation.lng > BOUNDARY_RECT.east
-      : false
+  const endpointSubtitle = [facultyDisplayName, ...indoorParts].filter(Boolean).join(' · ')
 
   const onDirectionsClick = () => {
-    if (isOutOfArea) {
-      useUIStore
-        .getState()
-        .showToast(
-          t('map.outOfBounds', 'Estás demasiado lejos del campus para trazar una ruta a pie.'),
-        )
-    } else {
-      setRouteTarget(pin.id)
-      selectPin(null)
-    }
+    const dest = endpointFromPin(pin, endpointSubtitle)
+    selectPin(null)
+    useNavigationStore.getState().openDirectionsTo(dest, { returnToPinId: pin.id })
+  }
+
+  const onStartFromHereClick = () => {
+    const origin = endpointFromPin(pin, endpointSubtitle)
+    selectPin(null)
+    useNavigationStore.getState().openDirectionsFrom(origin)
   }
 
   const handleShare = async () => {
@@ -413,19 +404,25 @@ export function PinDetail({ pin, isFavorite, userLocation, isOpen = true }: PinD
             )}
           </div>
 
-          {/* Botón CTA Prominente: "Cómo llegar" */}
-          <button
-            type="button"
-            onClick={onDirectionsClick}
-            className={`mt-3 flex w-full cursor-pointer items-center justify-center gap-2 rounded-2xl px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all active:scale-[0.98] ${
-              isOutOfArea
-                ? 'cursor-not-allowed bg-stone-300 text-stone-500 dark:bg-stone-800 dark:text-stone-500'
-                : 'bg-brand hover:opacity-95'
-            }`}
-          >
-            <Navigation size={15} strokeWidth={2.2} />
-            <span>{t('pin.directions', 'Cómo llegar')}</span>
-          </button>
+          {/* CTAs Pin-a-Pin: «Cómo llegar» (primario) + «Partir desde aquí» (secundario compacto) */}
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onDirectionsClick}
+              className="ui-press flex flex-1 cursor-pointer items-center justify-center gap-2 rounded-2xl bg-brand px-4 py-2.5 text-xs font-semibold text-white shadow-xs transition-all hover:opacity-95"
+            >
+              <Navigation size={15} strokeWidth={2.2} aria-hidden="true" />
+              <span>{t('pin.directions', 'Cómo llegar')}</span>
+            </button>
+            <button
+              type="button"
+              onClick={onStartFromHereClick}
+              className="ui-press flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-2xl border border-[#E6E0D5] bg-card px-3.5 py-2.5 text-xs font-semibold text-stone-700 shadow-xs transition-colors hover:bg-[#F4F0E8] dark:border-white/[0.07] dark:text-stone-200 dark:hover:bg-[#252A37]"
+            >
+              <CornerUpRight size={14} strokeWidth={2.2} aria-hidden="true" />
+              <span>{t('pin.startFromHere', 'Partir desde aquí')}</span>
+            </button>
+          </div>
 
           {(canDelete ||
             canPromote ||

@@ -37,6 +37,7 @@ import { hasLabelOverlay, labelOverlay } from './LabelOverlay'
 import { MapEndpointReticle } from './MapEndpointReticle'
 import { PlannerHeader } from './PlannerHeader'
 import { PlannerSheet } from './PlannerSheet'
+import { useNavSceneStore } from './navSceneStore'
 import {
   fitRouteBounds,
   NAV_LABEL_PREFIX,
@@ -44,7 +45,6 @@ import {
   setNav2dFigure,
   setNavRouteData,
   syncRouteMilestoneOverlay,
-  useNavSceneStore,
 } from './routeLayers'
 import { usePlayback } from './usePlayback'
 import { useUnifiedRouter } from './useUnifiedRouter'
@@ -869,3 +869,5 @@ export function NavigationShell({
     </>
   )
 }
+
+export default NavigationShell

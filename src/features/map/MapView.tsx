@@ -3,6 +3,7 @@ import { Locate, LocateFixed } from 'lucide-react'
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Pin } from '@/shared/types/database'
+import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { indoor3dFacultyId, useUIStore, type PlaceFocus } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { CAMPUSES, FACULTIES, isFixedInfraCategory } from '@/shared/data/campusData'
@@ -66,12 +67,10 @@ import {
   BOUNDARY_MIN_ZOOM,
   isLocationOutOfBounds,
 } from './campusBoundary'
-import type { WalkingRoute } from './routing'
 import { markerColor, markerSvgContent, shortRoomCode } from './pinMarker'
 
 interface MapViewProps {
   pins: Pin[]
-  route: WalkingRoute | null
   userLocation?: { lat: number; lng: number } | null
   userHeading?: number | null
   isTrackingLocation?: boolean
@@ -117,7 +116,6 @@ export function getMapCenter(): { lat: number; lng: number } | null {
 
 export function MapView({
   pins,
-  route,
   userLocation,
   userHeading,
   isTrackingLocation,
@@ -173,6 +171,7 @@ export function MapView({
   const osmContextMode = useUIStore((s) => s.osmContextMode)
   const interior3dFaculty = useUIStore(indoor3dFacultyId)
   const indoorNavigating = useUIStore((s) => s.indoorNavFacultyId !== null)
+  const navMode = useNavigationStore((s) => s.mode)
   const pinsRef = useRef(pins)
   pinsRef.current = pins
   const mappingRef = useRef(mapping)
@@ -310,6 +309,7 @@ export function MapView({
     map.on('zoom', applyPinScale)
 
     map.on('mouseenter', 'faculty-perimeter-fill', () => {
+      if (useNavigationStore.getState().mode !== 'idle') return
       map.getCanvas().style.cursor = 'pointer'
     })
 
@@ -517,7 +517,8 @@ export function MapView({
     const elevatedBuildings = new Set(
       interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
     )
-    const visiblePins = indoorNavigating
+    const hidePinsForNav = indoorNavigating || navMode === 'planning' || navMode === 'active'
+    const visiblePins = hidePinsForNav
       ? []
       : interior3dFaculty
         ? pins.filter(
@@ -557,6 +558,7 @@ export function MapView({
         el.className = 'pin-marker'
         el.addEventListener('click', (ev) => {
           ev.stopPropagation()
+          if (useNavigationStore.getState().mode !== 'idle') return
           useUIStore.getState().selectPin(pin.id)
         })
         marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([
@@ -611,7 +613,16 @@ export function MapView({
       el.classList.toggle('pin-marker--fixed', !isRoom && isFixedInfraCategory(pin.category_id))
       marker.setLngLat([pin.lng, pin.lat])
     }
-  }, [pins, selectedPinId, activeFacultyId, activeFloor, indoorNavigating, interior3dFaculty, mapping])
+  }, [
+    pins,
+    selectedPinId,
+    activeFacultyId,
+    activeFloor,
+    indoorNavigating,
+    navMode,
+    interior3dFaculty,
+    mapping,
+  ])
 
   // ── Estado temporal del marcador (en vivo / por vencer) ──
   //
@@ -820,55 +831,6 @@ export function MapView({
     }
   }, [userLocation, userHeading, mapStyleUrl])
 
-  // ── Capa de ruta ("cómo llegar") ──
-  useEffect(() => {
-    const map = mapRef.current
-    if (!map || styleEpoch === 0) return
-    const apply = () => {
-      if (map.getLayer('route-line')) map.removeLayer('route-line')
-      if (map.getSource('route')) map.removeSource('route')
-      if (!route) return
-
-      if (route.coordinates.length > 0) {
-        const bounds = route.coordinates.reduce(
-          (b, coord) => {
-            return b.extend([coord[0], coord[1]])
-          },
-          new maplibregl.LngLatBounds(
-            route.coordinates[0] as [number, number],
-            route.coordinates[0] as [number, number],
-          ),
-        )
-        map.fitBounds(bounds, {
-          padding: { top: 120, bottom: 180, left: 50, right: 50 },
-          duration: 1000,
-        })
-      }
-
-      map.addSource('route', {
-        type: 'geojson',
-        data: {
-          type: 'Feature',
-          properties: {},
-          geometry: { type: 'LineString', coordinates: route.coordinates },
-        },
-      })
-      map.addLayer({
-        id: 'route-line',
-        type: 'line',
-        source: 'route',
-        layout: { 'line-cap': 'round', 'line-join': 'round' },
-        paint: {
-          'line-color': '#9d2235',
-          'line-width': 5,
-          'line-opacity': 0.85,
-          ...(route.source === 'fallback' ? { 'line-dasharray': [1.5, 1.5] } : {}),
-        },
-      })
-    }
-    apply()
-  }, [route, styleEpoch])
-
   // ── Mapeo interior: edificios y áreas de la planta activa ──
   useEffect(() => {
     const map = mapRef.current
@@ -966,9 +928,16 @@ export function MapView({
       const ui = useUIStore.getState()
       // Durante la colocación de un pin no se cambia de contexto solo: el mapa
       // se está moviendo a propósito y cambiar de planta debajo desconcierta.
-      // Navegando por dentro, tampoco: la cámara sigue a la figura, y es la
-      // navegación la que fija facultad y planta.
-      if (ui.pickingLocation || ui.movingPinId || ui.indoorNavFacultyId) return
+      // Durante «Cómo llegar» tampoco: la cámara sigue los pasos de la ruta y
+      // es `NavigationShell` quien fija facultad y planta.
+      if (
+        ui.pickingLocation ||
+        ui.movingPinId ||
+        ui.indoorNavFacultyId ||
+        useNavigationStore.getState().mode !== 'idle'
+      ) {
+        return
+      }
 
       const inside = ui.activeFacultyId !== null
       const zoom = map.getZoom()
@@ -1040,6 +1009,7 @@ export function MapView({
     const onClick = (e: maplibregl.MapMouseEvent) => {
       const ui = useUIStore.getState()
       if (ui.pickingLocation || ui.movingPinId) return
+      if (useNavigationStore.getState().mode !== 'idle') return
 
       let hits: maplibregl.MapGeoJSONFeature[] = []
       let indoorHits: maplibregl.MapGeoJSONFeature[] = []
@@ -1190,6 +1160,25 @@ export function MapView({
     }
   }
 
+  const hideNavControls = navMode === 'active'
+  const locateTopClass =
+    placementMode || navMode === 'picking-endpoint'
+      ? 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
+      : navMode === 'planning'
+        ? 'top-[calc(156px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
+        : compact3dHud
+          ? 'top-[calc(68px+env(safe-area-inset-top,0px))] sm:top-[calc(76px+env(safe-area-inset-top,0px))]'
+          : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
+
+  const compassTopClass =
+    placementMode || navMode === 'picking-endpoint'
+      ? 'top-[calc(64px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
+      : navMode === 'planning'
+        ? 'top-[calc(208px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
+        : compact3dHud
+          ? 'top-[calc(120px+env(safe-area-inset-top,0px))] sm:top-[calc(128px+env(safe-area-inset-top,0px))]'
+          : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'
+
   return (
     <div className="relative h-full w-full">
       <div
@@ -1198,92 +1187,86 @@ export function MapView({
         aria-label={i18n.t('map.aria', 'Mapa del campus')}
       />
 
-      {/* Location button */}
-      <button
-        type="button"
-        onClick={async () => {
-          if (onRequestLocation) {
-            try {
-              const loc = await onRequestLocation()
-              if (loc) {
-                if (!devUnlockMap && isLocationOutOfBounds(loc.lat, loc.lng)) {
-                  useUIStore
-                    .getState()
-                    .showToast(i18n.t('map.locationOutOfBounds', 'Estás fuera del área del mapa'))
-                } else {
-                  mapRef.current?.flyTo({ center: [loc.lng, loc.lat], zoom: 18, duration: 1000 })
+      {/* Location & Compass buttons (ocultos en `active`, donde `ActiveMapControls` toma el riel derecho) */}
+      {!hideNavControls && (
+        <>
+          <button
+            type="button"
+            onClick={async () => {
+              if (onRequestLocation) {
+                try {
+                  const loc = await onRequestLocation()
+                  if (loc) {
+                    if (!devUnlockMap && isLocationOutOfBounds(loc.lat, loc.lng)) {
+                      useUIStore
+                        .getState()
+                        .showToast(
+                          i18n.t('map.locationOutOfBounds', 'Estás fuera del área del mapa'),
+                        )
+                    } else {
+                      mapRef.current?.flyTo({ center: [loc.lng, loc.lat], zoom: 18, duration: 1000 })
+                    }
+                  }
+                } catch (err) {
+                  const error = err as Error
+                  if (error.message === 'PERMISSION_DENIED') {
+                    useUIStore
+                      .getState()
+                      .showToast(
+                        i18n.t(
+                          'map.locationDeniedCenter',
+                          'Debes activar la ubicación en tu navegador para centrar el mapa.',
+                        ),
+                      )
+                  } else {
+                    useUIStore
+                      .getState()
+                      .showToast(i18n.t('map.locationFailed', 'No se pudo obtener tu ubicación.'))
+                  }
                 }
               }
-            } catch (err) {
-              const error = err as Error
-              if (error.message === 'PERMISSION_DENIED') {
-                useUIStore
-                  .getState()
-                  .showToast(
-                    i18n.t(
-                      'map.locationDeniedCenter',
-                      'Debes activar la ubicación en tu navegador para centrar el mapa.',
-                    ),
-                  )
-              } else {
-                useUIStore
-                  .getState()
-                  .showToast(i18n.t('map.locationFailed', 'No se pudo obtener tu ubicación.'))
-              }
-            }
-          }
-        }}
-        aria-label={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
-        aria-pressed={Boolean(isTrackingLocation)}
-        title={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
-        // Igual que la cabecera (.pt-safe-hud), baja con el área segura superior.
-        // En modo colocación sube a la esquina porque la barra superior se oculta.
-        className={`absolute right-3 sm:right-5 z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press pointer-events-auto cursor-pointer transition-[top,box-shadow,color] duration-200 ${
-          placementMode
-            ? 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
-            : compact3dHud
-              ? 'top-[calc(68px+env(safe-area-inset-top,0px))] sm:top-[calc(76px+env(safe-area-inset-top,0px))]'
-              : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
-        } ${isTrackingLocation ? 'ring-1 ring-brand/30 text-brand' : 'text-stone-700 dark:text-stone-200'}`}
-      >
-        {isTrackingLocation ? (
-          <LocateFixed size={19} strokeWidth={2.2} aria-hidden />
-        ) : (
-          <Locate size={19} strokeWidth={2} aria-hidden />
-        )}
-      </button>
+            }}
+            aria-label={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
+            aria-pressed={Boolean(isTrackingLocation)}
+            title={i18n.t('map.centerOnMe', 'Centrar en mi ubicación')}
+            // Igual que la cabecera (.pt-safe-hud), baja con el área segura superior.
+            // En modo colocación sube a la esquina porque la barra superior se oculta.
+            className={`absolute right-3 sm:right-5 z-30 w-11 h-11 rounded-2xl glass-hud premium-shadow flex items-center justify-center ui-press pointer-events-auto cursor-pointer transition-[top,box-shadow,color] duration-200 ${locateTopClass} ${isTrackingLocation ? 'ring-1 ring-brand/30 text-brand' : 'text-stone-700 dark:text-stone-200'}`}
+          >
+            {isTrackingLocation ? (
+              <LocateFixed size={19} strokeWidth={2.2} aria-hidden />
+            ) : (
+              <Locate size={19} strokeWidth={2} aria-hidden />
+            )}
+          </button>
 
-      {/* Compass button (centrado bajo el botón de ubicación de 44 px) */}
-      <button
-        type="button"
-        onClick={handleResetOrientation}
-        aria-label={i18n.t('map.resetNorth', 'Restaurar orientación al Norte')}
-        aria-hidden={isDefaultOrientation || undefined}
-        tabIndex={isDefaultOrientation ? -1 : undefined}
-        className={`absolute right-[14px] sm:right-[22px] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-[top,opacity,transform] duration-200 pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 ${
-          placementMode
-            ? 'top-[calc(64px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
-            : compact3dHud
-              ? 'top-[calc(120px+env(safe-area-inset-top,0px))] sm:top-[calc(128px+env(safe-area-inset-top,0px))]'
-              : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'
-        } ${isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          width="24"
-          height="24"
-          style={{
-            transform: `rotate(${-bearing}deg)`,
-            transition: 'transform 100ms ease-out',
-          }}
-          className="w-6.5 h-6.5 select-none pointer-events-none"
-        >
-          {/* North needle (Red) */}
-          <path d="M12 3L16 12H8L12 3Z" fill="#C22B38" />
-          {/* South needle (Grey/Light Grey) */}
-          <path d="M12 21L8 12H16L12 21Z" fill="#A3A3A3" className="dark:fill-neutral-400" />
-        </svg>
-      </button>
+          {/* Compass button (centrado bajo el botón de ubicación de 44 px) */}
+          <button
+            type="button"
+            onClick={handleResetOrientation}
+            aria-label={i18n.t('map.resetNorth', 'Restaurar orientación al Norte')}
+            aria-hidden={isDefaultOrientation || undefined}
+            tabIndex={isDefaultOrientation ? -1 : undefined}
+            className={`absolute right-[14px] sm:right-[22px] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-[top,opacity,transform] duration-200 pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 ${compassTopClass} ${isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="24"
+              height="24"
+              style={{
+                transform: `rotate(${-bearing}deg)`,
+                transition: 'transform 100ms ease-out',
+              }}
+              className="w-6.5 h-6.5 select-none pointer-events-none"
+            >
+              {/* North needle (Red) */}
+              <path d="M12 3L16 12H8L12 3Z" fill="#C22B38" />
+              {/* South needle (Grey/Light Grey) */}
+              <path d="M12 21L8 12H16L12 21Z" fill="#A3A3A3" className="dark:fill-neutral-400" />
+            </svg>
+          </button>
+        </>
+      )}
     </div>
   )
 }

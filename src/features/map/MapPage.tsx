@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useRef, useCallback } from 'react'
+import { lazy, Suspense, useEffect, useState, useRef, useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import i18n from '@/shared/lib/i18n'
@@ -6,6 +6,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
 import { MapSearch } from './MapSearch'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { useFilterStore } from '@/shared/stores/filterStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
@@ -15,7 +16,6 @@ import { PinUnavailableNotice } from '@/features/pins/PlaceReviewDialogs'
 import { CreatePinModal } from '@/features/pins/CreatePinModal'
 import { TutorialModal } from './TutorialModal'
 import { updatePinLocation } from '@/features/pins/api'
-import { useAuthStore } from '@/features/auth/authStore'
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { type LatLng } from '@/shared/utils/geo'
@@ -25,17 +25,16 @@ import { FiltersPanel } from './FiltersPanel'
 import { FloorSelector } from './FloorSelector'
 import { IndoorTopBar } from './IndoorTopBar'
 import { Beta3dNotice } from './Beta3dNotice'
-import { WayfinderSheet } from './WayfinderSheet'
-import { getWalkingRoute, type WalkingRoute } from './routing'
-import { isLocationOutOfBounds } from './campusBoundary'
 import { isPinLocationOccupied } from '@/shared/utils/pinLocation'
 import { dbErrorMessage, isUserFacingDbError } from '@/shared/utils/dbError'
 import { floorRejectionKey } from '@/shared/utils/floorValidation'
-import { IndoorRouteSheet, type StreetRoute } from '@/features/wayfinding/IndoorRouteSheet'
 import { IndoorScene } from '@/features/wayfinding/IndoorScene'
-import { resolveTarget } from '@/features/wayfinding/resolveTarget'
-import { useNavGraph } from '@/features/wayfinding/useNavGraph'
 import { useLingeringValue } from '@/shared/lib/useLingeringValue'
+import { endpointFromPin } from '@/shared/utils/routing/endpoints'
+
+// Carga diferida del orquestador de «Cómo llegar» y el motor multi-capa para no
+// sumar su peso al bundle inicial cuando la persona solo explora `/mapa`.
+const NavigationShell = lazy(() => import('@/features/wayfinding/NavigationShell'))
 
 function useUserLocation() {
   const [loc, setLoc] = useState<LatLng | null>(null)
@@ -206,15 +205,14 @@ export function MapPage() {
   const { pins, favoriteIds, isLoading: pinsLoading, isFetching: pinsFetching } = usePins()
   const clearedFilterForPinRef = useRef<string | null>(null)
   const [showPinUnavailable, setShowPinUnavailable] = useState(false)
-  const role = useAuthStore((s) => s.role)
   const pickingLocation = useUIStore((s) => s.pickingLocation)
   const cancelPickingLocation = useUIStore((s) => s.cancelPickingLocation)
   const movingPinId = useUIStore((s) => s.movingPinId)
   const cancelMovingPin = useUIStore((s) => s.cancelMovingPin)
   const selectedPinId = useUIStore((s) => s.selectedPinId)
   const selectPin = useUIStore((s) => s.selectPin)
-  const routeTargetPinId = useUIStore((s) => s.routeTargetPinId)
-  const accessibleRoute = useUIStore((s) => s.accessibleRoute)
+  const navMode = useNavigationStore((s) => s.mode)
+  const isNavigating = navMode !== 'idle'
 
   const campusId = useUIStore((s) => s.campusId)
   const setCampusId = useUIStore((s) => s.setCampusId)
@@ -241,16 +239,34 @@ export function MapPage() {
   }
 
   const { loc: userLocation, heading: userHeading, isTracking, requestLocation } = useUserLocation()
-  const [route, setRoute] = useState<WalkingRoute | null>(null)
-  const [routeOrigin, setRouteOrigin] = useState('gps')
-  const [locationAttempt, setLocationAttempt] = useState(0)
-  // Ref to the initial origin used when the route was first calculated.
-  // We do NOT recalculate on GPS updates (industry standard: route is shown
-  // once and the user follows it; recalc only on explicit user action).
-  const routeOriginRef = useRef<LatLng | null>(null)
 
   const [campusDropdownOpen, setCampusDropdownOpen] = useState(false)
   const [show3dBetaNotice, setShow3dBetaNotice] = useState(false)
+
+  // Al salir de `/mapa` (unmount) cerramos cualquier sesión de indicaciones.
+  useEffect(() => {
+    return () => {
+      if (useNavigationStore.getState().mode !== 'idle') {
+        useNavigationStore.getState().exitNavigation(false)
+      }
+    }
+  }, [])
+
+  // Iniciar colocación o reubicación de pin cancela cualquier navegación activa.
+  useEffect(() => {
+    if ((pickingLocation || movingPinId) && useNavigationStore.getState().mode !== 'idle') {
+      useNavigationStore.getState().exitNavigation(false)
+    }
+  }, [pickingLocation, movingPinId])
+
+  // Al entrar en «Cómo llegar», cerramos fichas y menús flotantes abiertos.
+  useEffect(() => {
+    if (!isNavigating) return
+    setCampusDropdownOpen(false)
+    const ui = useUIStore.getState()
+    if (ui.selectedPinId !== null) ui.selectPin(null)
+    if (ui.selectedFacultyId !== null) ui.selectFaculty(null)
+  }, [isNavigating])
 
   useEffect(() => {
     if (viewMode !== '3d') {
@@ -278,19 +294,6 @@ export function MapPage() {
   const selectedPin = pins.find((p) => p.id === selectedPinId) ?? null
   // La ficha sigue montada lo que dura su animación de salida (0,4 s en la hoja).
   const shownPin = useLingeringValue(selectedPin, 400)
-  const routeTarget = pins.find((p) => p.id === routeTargetPinId) ?? null
-
-  // Con grafo interior, "cómo llegar" es giro a giro hasta la puerta; sin él,
-  // la guía de tres pasos de siempre. Nunca las dos a la vez.
-  const { model: navModel, isLoading: navLoading } = useNavGraph(routeTarget?.faculty_id ?? null)
-  const indoorTargetId = useMemo(
-    () => (routeTarget && navModel ? resolveTarget(routeTarget, navModel) : null),
-    [routeTarget, navModel],
-  )
-  const handleStreetRoute = useCallback((street: StreetRoute | null) => {
-    // Sale de `getWalkingRoute`, que es quien se le inyecta a la hoja.
-    setRoute(street as WalkingRoute | null)
-  }, [])
 
   const faculties = useFaculties()
 
@@ -311,12 +314,14 @@ export function MapPage() {
     }
   }, [])
 
-  // Deep link handler para ?pin= y ?faculty=.
+  // Deep link handler para ?pin= (con soporte opcional &ir=1) y ?faculty=.
   // Escucha `location.search` (no solo `window.location.search` al montar) para
   // que «Ver en el mapa» desde Avisos funcione también cuando ya estamos en `/mapa`.
   useEffect(() => {
     const params = new URLSearchParams(location.search)
     const pinParam = params.get('pin')
+    const irParam = params.get('ir')
+    const wantsDirections = irParam === '1' || irParam === 'true'
     const facultyParam = params.get('faculty')
 
     if (!pinParam) {
@@ -325,9 +330,17 @@ export function MapPage() {
       if (pinsLoading) return
       const exists = pins.find((p) => p.id === pinParam)
       if (exists) {
-        selectPin(pinParam)
+        if (wantsDirections) {
+          selectPin(null)
+          useNavigationStore.getState().openDirectionsTo(endpointFromPin(exists), {
+            returnToPinId: exists.id,
+          })
+        } else {
+          selectPin(pinParam)
+        }
         clearedFilterForPinRef.current = null
         params.delete('pin')
+        params.delete('ir')
         const qs = params.toString()
         navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true })
         return
@@ -346,6 +359,7 @@ export function MapPage() {
       clearedFilterForPinRef.current = null
       setShowPinUnavailable(true)
       params.delete('pin')
+      params.delete('ir')
       const qs = params.toString()
       navigate(qs ? `${location.pathname}?${qs}` : location.pathname, { replace: true })
       return
@@ -370,86 +384,6 @@ export function MapPage() {
     pinsLoading,
     selectPin,
   ])
-
-  // ── Calcular ruta (una sola vez al activar / cambiar modo accesible) ─────
-  // Industry standard: calcular ruta al inicio, no recalcular en cada update
-  // de GPS. El usuario sigue la ruta visualmente; recalculamos sólo si el
-  // destino cambia o el usuario pulsa explícitamente el botón de recalcular.
-  useEffect(() => {
-    let cancelled = false
-
-    if (!routeTarget) {
-      setRoute(null)
-      setRouteOrigin('gps')
-      routeOriginRef.current = null
-      return
-    }
-
-    // Mientras no se sepa si hay grafo, no se pide nada: pedir ubicación y
-    // ruta de calle para luego descartarlas gastaría cupo de ORS. Con grafo,
-    // la hoja interior elige origen y entrada y pide la calle ella misma.
-    if (navLoading || indoorTargetId) return
-
-    const calculate = async () => {
-      setRoute(null)
-      let currentLoc: LatLng | null = null
-      if (routeOrigin === 'gps') {
-        try {
-          currentLoc = await requestLocation()
-        } catch {
-          if (!cancelled) showToast(t('map.locationFailed', 'No se pudo obtener tu ubicación.'))
-          return
-        }
-        if (!currentLoc) return
-      } else {
-        const faculty = faculties.find((f) => f.id === routeOrigin)
-        if (!faculty) return
-        currentLoc = { lat: faculty.lat, lng: faculty.lng }
-      }
-
-      if (cancelled) return
-
-      const campus = CAMPUSES.find((c) => c.id === campusId) ?? CAMPUSES[0]
-      let origin = { lat: campus.lat, lng: campus.lng }
-
-      if (currentLoc) {
-        const adminMapUnlocked = role === 'admin' && useUIStore.getState().devUnlockMap
-        if (!adminMapUnlocked && isLocationOutOfBounds(currentLoc.lat, currentLoc.lng)) {
-          showToast(
-            t('map.outOfBounds', 'Estás demasiado lejos del campus para trazar una ruta a pie.'),
-          )
-          return
-        }
-        origin = currentLoc
-      }
-
-      routeOriginRef.current = origin
-
-      try {
-        const r = await getWalkingRoute(
-          origin,
-          { lat: routeTarget.lat, lng: routeTarget.lng },
-          accessibleRoute,
-        )
-        if (!cancelled) setRoute(r)
-      } catch {
-        if (!cancelled) {
-          setRoute(null)
-          showToast(t('pin.routeError'))
-        }
-      }
-    }
-
-    calculate()
-
-    return () => {
-      cancelled = true
-    }
-    // IMPORTANT: Only recalculate when the TARGET or accessible mode changes.
-    // Do NOT include userLocation/requestLocation here — that would re-fire on
-    // every GPS update and burn the ORS quota (the original bug).
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [routeTarget?.id, accessibleRoute, navLoading, indoorTargetId, routeOrigin, locationAttempt])
 
   const movePin = useMutation({
     mutationFn: ({ lat, lng }: { lat: number; lng: number }) => {
@@ -515,10 +449,9 @@ export function MapPage() {
     activeFacultyId !== null &&
     !pickingLocation &&
     !movingPinId &&
-    !indoorTargetId &&
+    !isNavigating &&
     !selectedPin &&
-    (!selectedFacultyId || selectedFacultyId === activeFacultyId) &&
-    !routeTarget
+    (!selectedFacultyId || selectedFacultyId === activeFacultyId)
 
   const handleExitIndoor3d = () => {
     setActiveMappingFaculty(null)
@@ -534,7 +467,6 @@ export function MapPage() {
     <div className="relative h-full w-full overflow-hidden">
       <MapView
         pins={pins}
-        route={route}
         userLocation={userLocation}
         userHeading={userHeading}
         isTrackingLocation={isTracking}
@@ -544,7 +476,7 @@ export function MapPage() {
       />
 
       {/* ── TOP HUD ─────────────────────────────────────── */}
-      {!pickingLocation && !movingPinId && !indoorTargetId && (
+      {!pickingLocation && !movingPinId && !isNavigating && (
         <div className="absolute top-0 left-0 right-0 z-30 pointer-events-none px-3 pb-3 pt-safe-hud sm:px-5 sm:pb-5 flex flex-col gap-2.5">
           {compact3dHud ? (
             <IndoorTopBar onExit={handleExitIndoor3d} />
@@ -606,7 +538,7 @@ export function MapPage() {
       {viewMode === '2d' &&
         !pickingLocation &&
         !movingPinId &&
-        !indoorTargetId &&
+        !isNavigating &&
         !selectedPin &&
         !selectedFacultyId && <FloorSelector />}
 
@@ -691,40 +623,28 @@ export function MapPage() {
         </>
       )}
 
-      {/* ── ROUTE INFO BAR ──────────────────────────────── */}
-      {routeTarget && navModel && indoorTargetId ? (
-        <IndoorRouteSheet
-          key={`${routeTarget.id}|${indoorTargetId}`}
-          model={navModel}
-          targetPin={routeTarget}
-          targetNodeId={indoorTargetId}
-          userLocation={userLocation}
-          requestLocation={requestLocation}
-          getStreetRoute={getWalkingRoute}
-          onStreetRoute={handleStreetRoute}
-        />
-      ) : (
-        routeTarget && (
-          <WayfinderSheet
-            targetPin={routeTarget}
-            allPins={pins}
-            durationSeconds={route?.durationSeconds}
-            distanceMeters={route?.distanceMeters}
-            origin={routeOrigin}
-            onOriginChange={setRouteOrigin}
-            originOptions={faculties.map((f) => ({ value: f.id, label: f.name }))}
-            onRetryLocation={() => setLocationAttempt((n) => n + 1)}
-            hasRoute={!!route}
+      {/* ── NAVEGACIÓN UNIFICADA («Cómo llegar» Pin-a-Pin) ─── */}
+      {isNavigating && (
+        <Suspense fallback={null}>
+          <NavigationShell
+            pins={pins}
+            favoriteIds={favoriteIds}
+            userLocation={userLocation}
+            requestLocation={requestLocation}
           />
-        )
+        </Suspense>
       )}
       <IndoorScene pins={pins} />
 
       {/* ── HUD Controls (Campus + 2D/3D Selectors) ───────────────────────────── */}
-      {!pickingLocation && !movingPinId && !selectedPin && !selectedFacultyId && !routeTarget && (
-        <>
-          {/* Campus Selector Dropdown (Left) — se oculta suavemente al explorar una facultad en 3D */}
-          {!compact3dHud && (
+      {!pickingLocation &&
+        !movingPinId &&
+        !selectedPin &&
+        !selectedFacultyId &&
+        (!isNavigating || navMode === 'planning') && (
+          <>
+            {/* Campus Selector Dropdown (Left) — oculto en navegación y al explorar en 3D */}
+            {!compact3dHud && !isNavigating && (
             <div className="absolute bottom-5 left-3 sm:left-4 z-30 transition-all duration-300 animate-fade-in">
               <div className="relative">
                 <button
@@ -793,8 +713,12 @@ export function MapPage() {
             </div>
           )}
 
-          {/* 2D / 3D Selector (Right) */}
-          <div className="absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300">
+          {/* 2D / 3D Selector (Right) — en `planning` queda solo en escritorio para no chocar con la hoja móvil */}
+          <div
+            className={`absolute bottom-5 right-3 sm:right-4 z-30 transition-all duration-300 ${
+              navMode === 'planning' ? 'hidden sm:block' : ''
+            }`}
+          >
             <div className="flex items-center gap-1 glass-hud p-1 rounded-2xl premium-shadow border border-warm">
               <button
                 type="button"
@@ -835,16 +759,15 @@ export function MapPage() {
         />
       )}
 
-      {shownPin && (
+      {!isNavigating && shownPin && (
         <PinDetail
           key="pin-detail"
           pin={shownPin}
           isFavorite={favoriteIds.has(shownPin.id)}
-          userLocation={userLocation}
           isOpen={selectedPin !== null}
         />
       )}
-      <FacultyDetail key="faculty-detail" />
+      {!isNavigating && <FacultyDetail key="faculty-detail" />}
       <CreatePinModal />
       <TutorialModal />
       <PinUnavailableNotice
