@@ -49,6 +49,17 @@ interface ResolvedCoords {
   floor: number | null
 }
 
+interface HandoffEntranceSelection {
+  title: string
+  address: string | null
+  lngLat: [number, number]
+  hasRamp: boolean
+  buildingId: string | null
+  facultyId: string | null
+  floor: number
+  pinId: string | null
+}
+
 export class UnifiedCampusRouter {
   readonly merged: MergedCampusGraph
 
@@ -101,12 +112,13 @@ export class UnifiedCampusRouter {
     // 1. Verificar cobertura de red OSM y viajes inter-campus (`centro ↔ huechuraba`).
     const coverage = this.assessCoverage(origCoords, destCoords)
     if (coverage.outOfCoverage || coverage.crossCampus) {
+      const entrance = this.selectHandoffEntrance(destCoords, true)
       const handoff = this.buildHandoff(
         coverage.crossCampus ? 'cross-campus' : 'out-of-coverage',
         origCoords,
-        destCoords,
+        entrance,
       )
-      const indoorTailRoute = this.computeIndoorTail(handoff, destination, opts)
+      const indoorTailRoute = this.computeIndoorTail(handoff, entrance, destination, opts)
       return {
         fastest: null,
         accessible: null,
@@ -282,19 +294,34 @@ export class UnifiedCampusRouter {
   private selectHandoffEntrance(
     dest: ResolvedCoords,
     preferWheelchair: boolean,
-  ): { title: string; address: string | null; lngLat: [number, number]; hasRamp: boolean } {
-    const candidates: PortalRecord[] = []
-    if (dest.buildingId) {
-      candidates.push(...(this.merged.portalsByBuilding.get(dest.buildingId) ?? []))
-    }
-    if (candidates.length === 0 && dest.facultyId) {
-      candidates.push(...(this.merged.portalsByFaculty.get(dest.facultyId) ?? []))
-    }
+  ): HandoffEntranceSelection {
+    const bldgPortals = dest.buildingId
+      ? (this.merged.portalsByBuilding.get(dest.buildingId) ?? [])
+      : []
+    const facPortals = dest.facultyId
+      ? (this.merged.portalsByFaculty.get(dest.facultyId) ?? [])
+      : []
 
-    const streetPortals = candidates.filter(
-      (p) => (p.portalKind === 'entrance' || p.portalKind === 'ramp') && p.streetConnected,
-    )
-    const pool = streetPortals.length > 0 ? streetPortals : candidates
+    const isStreetEntrance = (p: PortalRecord) =>
+      (p.portalKind === 'entrance' || p.portalKind === 'ramp') && p.streetConnected
+    const isAnyStreetPortal = (p: PortalRecord) => p.streetConnected
+    const isRealEntrance = (p: PortalRecord) =>
+      p.portalKind === 'entrance' || p.portalKind === 'ramp'
+
+    // Priorizar portales conectados a calle del edificio; si es un edificio interior
+    // (como CK, V432-SE o V432-ASTRO) ampliar a los portales a calle de la facultad.
+    // Sin grafo OSM (offline) conserva el mismo orden sobre entradas/rampas reales.
+    const pool =
+      firstNonEmpty(
+        bldgPortals.filter(isStreetEntrance),
+        facPortals.filter(isStreetEntrance),
+        bldgPortals.filter(isAnyStreetPortal),
+        facPortals.filter(isAnyStreetPortal),
+        bldgPortals.filter(isRealEntrance),
+        facPortals.filter(isRealEntrance),
+        bldgPortals,
+        facPortals,
+      ) ?? []
 
     if (pool.length > 0) {
       const sorted = [...pool].sort((a, b) => {
@@ -304,14 +331,19 @@ export class UnifiedCampusRouter {
         return da - db
       })
       const best = sorted[0]
-      const addr = dest.facultyId
-        ? (udpAddresses.find((a) => a.faculty === dest.facultyId)?.street ?? null)
+      const facId = best.facultyId ?? dest.facultyId
+      const addr = facId
+        ? (udpAddresses.find((a) => a.faculty === facId)?.street ?? null)
         : null
       return {
         title: best.label,
         address: addr,
         lngLat: [best.lng, best.lat],
         hasRamp: best.wheelchair,
+        buildingId: best.buildingId,
+        facultyId: facId,
+        floor: best.floor,
+        pinId: best.pinId,
       }
     }
 
@@ -323,15 +355,18 @@ export class UnifiedCampusRouter {
       address: addrEntry?.street ?? null,
       lngLat: [dest.lng, dest.lat],
       hasRamp: false,
+      buildingId: dest.buildingId,
+      facultyId: dest.facultyId,
+      floor: dest.floor ?? GROUND_LEVEL,
+      pinId: null,
     }
   }
 
   private buildHandoff(
     reason: 'out-of-coverage' | 'cross-campus',
     orig: ResolvedCoords,
-    dest: ResolvedCoords,
+    entrance: HandoffEntranceSelection,
   ): ExternalHandoff {
-    const entrance = this.selectHandoffEntrance(dest, true)
     return buildExternalHandoff({
       reason,
       originLat: orig.lat,
@@ -346,31 +381,41 @@ export class UnifiedCampusRouter {
   /** Precalcula la guía interior desde la `handoffEntrance` hasta el destino final. */
   private computeIndoorTail(
     handoff: ExternalHandoff,
+    entrance: HandoffEntranceSelection,
     destination: NavEndpoint,
     opts: ComputeRouteOptions,
   ): ComputedRoute | null {
-    const entranceEp: NavEndpoint = {
-      kind: 'coord',
-      label: handoff.entranceTitle,
-      lat: handoff.entranceLngLat[1],
-      lng: handoff.entranceLngLat[0],
-      facultyId:
-        destination.kind === 'pin' ||
-        destination.kind === 'building' ||
-        destination.kind === 'area' ||
-        destination.kind === 'faculty' ||
-        destination.kind === 'coord'
-          ? destination.facultyId
-          : null,
-      buildingId:
-        destination.kind === 'pin' ||
-        destination.kind === 'building' ||
-        destination.kind === 'area' ||
-        destination.kind === 'coord'
-          ? destination.buildingId
-          : null,
-      floor: GROUND_LEVEL,
-    }
+    const destFacultyId =
+      destination.kind === 'pin' ||
+      destination.kind === 'building' ||
+      destination.kind === 'area' ||
+      destination.kind === 'faculty' ||
+      destination.kind === 'coord'
+        ? destination.facultyId
+        : null
+
+    // Propagar el `buildingId` real del portal de entrada elegido (ej. `E441`/`V432`),
+    // nunca el del destino interior (`CK`), para no saltarse el tramo por el Patio.
+    const entranceEp: NavEndpoint = entrance.pinId
+      ? {
+          kind: 'pin',
+          pinId: entrance.pinId,
+          label: handoff.entranceTitle,
+          lat: handoff.entranceLngLat[1],
+          lng: handoff.entranceLngLat[0],
+          facultyId: entrance.facultyId ?? destFacultyId,
+          buildingId: entrance.buildingId,
+          floor: entrance.floor,
+        }
+      : {
+          kind: 'coord',
+          label: handoff.entranceTitle,
+          lat: handoff.entranceLngLat[1],
+          lng: handoff.entranceLngLat[0],
+          facultyId: entrance.facultyId ?? destFacultyId,
+          buildingId: entrance.buildingId,
+          floor: entrance.floor,
+        }
 
     const overlay = createQueryOverlay(this.merged, entranceEp, destination, null)
     const res = runAStar(overlay, 'fastest')
@@ -534,6 +579,13 @@ function emptyComparison(computeTimeMs: number): RouteComparison {
     },
     computeTimeMs,
   }
+}
+
+function firstNonEmpty<T>(...lists: T[][]): T[] | null {
+  for (const list of lists) {
+    if (list.length > 0) return list
+  }
+  return null
 }
 
 function nowMs(): number {

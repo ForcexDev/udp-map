@@ -536,6 +536,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
   const nodesByBuildingFloor = new Map<string, number[]>()
   const nodesByCourtyardArea = new Map<string, number[]>()
   const portals: PortalRecord[] = []
+  const portalByNodeId = new Map<number, PortalRecord>()
   const portalsByBuilding = new Map<string, PortalRecord[]>()
   const portalsByFaculty = new Map<string, PortalRecord[]>()
   const pseudoBuildings: PseudoBuilding[] = []
@@ -759,6 +760,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
 
   const registerPortal = (portal: PortalRecord) => {
     portals.push(portal)
+    portalByNodeId.set(portal.nodeId, portal)
     if (portal.buildingId) {
       const list = portalsByBuilding.get(portal.buildingId)
       if (list) list.push(portal)
@@ -1532,15 +1534,36 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           preferAccessibleStreet: portal.wheelchair,
         },
       )
-    } else if (pNode.source === 'explicit' && portal.wheelchair) {
-      // Enriquecer la costura exterior de entradas explícitas con metadata de rampa
-      // sin sobreescribir `stepFree = false` en tramos interiores marcados por moderador.
-      for (const edge of extraAdj[portal.nodeId] ?? []) {
-        if (edge.isEntranceTransition) {
+    } else if (pNode.source === 'explicit') {
+      // Aplicar calificación de rampa / barrera / aviso en ambos sentidos de
+      // toda transición exterior de entradas explícitas (sin pisar un `stepFree = false`
+      // ya marcado manualmente por un moderador).
+      const applyPortalMeta = (edge: UnifiedEdge) => {
+        if (portal.wheelchair) {
           edge.rampTitle = portal.rampTitle
           edge.rampPinId = portal.rampPinId
           edge.rampVerified = portal.rampVerified
           edge.unconfirmedRamp = false
+          if (portal.rampPinId && !portal.rampVerified) {
+            edge.verified = false
+          }
+        } else if (portal.portalKind === 'entrance') {
+          if (!portal.stepFree) {
+            edge.stepFree = false
+            edge.unconfirmedRamp = false
+          } else if (portal.unconfirmedRamp && edge.stepFree) {
+            edge.unconfirmedRamp = true
+          }
+        }
+      }
+
+      for (const edge of extraAdj[portal.nodeId] ?? []) {
+        if (!edge.isEntranceTransition) continue
+        applyPortalMeta(edge)
+        for (const rev of extraAdj[edge.to] ?? []) {
+          if (rev.to === portal.nodeId && rev.isEntranceTransition) {
+            applyPortalMeta(rev)
+          }
         }
       }
     }
@@ -1601,47 +1624,46 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
         unconfirmedCourtyardAccess: true,
       })
 
-      // Si el contacto está separado unos metros, añadir ancla del lado del patio.
-      let courtyardAnchorId = bNode.id
-      if (contact.distanceM > 0.5) {
-        const cNode = addNode({
-          kind: 'courtyard',
-          source: 'synthetic',
-          lng: contact.courtyardPt[0],
-          lat: contact.courtyardPt[1],
-          facultyId: b.faculty_id,
-          buildingId: null,
-          floor: null,
-          label: c.name,
-          areaId: c.id,
-          areaName: c.name,
-          verified: true,
-        })
-        addUndirectedEdge(bNode.id, cNode.id, {
-          environment: 'transition',
-          mode: 'walk',
-          layerSource: 'synthetic',
-          stepFree: true,
-          approximate: false,
-          verified: true,
-          facultyId: b.faculty_id,
-          buildingId: null,
-          floor: null,
-          toFloor: null,
-          streetName: null,
-          highway: null,
-          streetFlags: 0,
-          inclinePct: 0,
-          areaName: c.name,
-          coords: null,
-          isEntranceTransition: true,
-          isCourtyard: true,
-          portalKind: 'courtyard-access',
-          unconfirmedCourtyardAccess: true,
-        })
-        courtyardAnchorId = cNode.id
-      }
-      addToCourtyard(c.id, courtyardAnchorId)
+      // Crear siempre el nodo ancla del lado del patio (`cNode`, `buildingId: null`)
+      // incluso cuando `contact.distanceM <= 0.5`: así toda travesía Edificio → Patio → Edificio
+      // pasa por un tramo explícito de patio y `instructions.ts` narra «Sal de…», «Cruza Patio»
+      // y «Ingresa a…» sin saltarse ninguna transición.
+      const cNode = addNode({
+        kind: 'courtyard',
+        source: 'synthetic',
+        lng: contact.courtyardPt[0],
+        lat: contact.courtyardPt[1],
+        facultyId: b.faculty_id,
+        buildingId: null,
+        floor: null,
+        label: c.name,
+        areaId: c.id,
+        areaName: c.name,
+        verified: true,
+      })
+      addUndirectedEdge(bNode.id, cNode.id, {
+        environment: 'transition',
+        mode: 'walk',
+        layerSource: 'synthetic',
+        stepFree: true,
+        approximate: false,
+        verified: true,
+        facultyId: b.faculty_id,
+        buildingId: null,
+        floor: null,
+        toFloor: null,
+        streetName: null,
+        highway: null,
+        streetFlags: 0,
+        inclinePct: 0,
+        areaName: c.name,
+        coords: null,
+        isEntranceTransition: true,
+        isCourtyard: true,
+        portalKind: 'courtyard-access',
+        unconfirmedCourtyardAccess: true,
+      })
+      addToCourtyard(c.id, cNode.id)
 
       // Si este piso es explícito en Capa 2, coser el portal de patio al nodo explícito más cercano.
       if (explicitFloorKeys.has(floorKey(b.id, portalFloor))) {
@@ -1795,6 +1817,8 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     lng: number
     lat: number
     floors: number[]
+    /** Pisos físicamente observados por pines/rango confirmado, para no perder `unconfirmedRange`. */
+    observedFloors?: number[]
     label: string
     pinId: string | null
     areaId: string | null
@@ -1919,7 +1943,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           (c) =>
             c.kind === kind &&
             c.areaId === null &&
-            fastDistM(pin.lat, pin.lng, c.lng ? c.lat : pin.lat, c.lng) <= CORE_STACK_MERGE_M,
+            fastDistM(pin.lat, pin.lng, c.lat, c.lng) <= CORE_STACK_MERGE_M,
         )
         if (stacked) {
           const allLevels = new Set([...stacked.floors, norm.floor])
@@ -1928,9 +1952,24 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           const hi = sorted[sorted.length - 1]
           stacked.floors =
             declared.length > 0
-              ? declared.filter((lv) => levelIndex(lv) >= levelIndex(lo) && levelIndex(lv) <= levelIndex(hi))
+              ? declared.filter(
+                  (lv) => levelIndex(lv) >= levelIndex(lo) && levelIndex(lv) <= levelIndex(hi),
+                )
               : sorted
-          stacked.unconfirmedRange = false
+          const observedSet = new Set([...(stacked.observedFloors ?? []), norm.floor])
+          const observedSorted = [...observedSet].sort((a, b) => levelIndex(a) - levelIndex(b))
+          stacked.observedFloors = observedSorted
+          stacked.verified = stacked.verified || pin.is_permanent
+          // Solo confirmar el rango si los pines observados cubren ambos extremos
+          // del rango resultante; si el extremo fue inferido, conservar `unconfirmedRange`.
+          if (stacked.unconfirmedRange) {
+            const coversBothEnds =
+              observedSorted.length >= 2 &&
+              stacked.floors.length >= 2 &&
+              observedSorted[0] === stacked.floors[0] &&
+              observedSorted[observedSorted.length - 1] === stacked.floors[stacked.floors.length - 1]
+            if (coversBothEnds) stacked.unconfirmedRange = false
+          }
           continue
         }
 
@@ -1996,12 +2035,14 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
       }
 
       if (matchedCore) {
-        // Conservar el rango explícito `floor..floor_to` del pin y su título/verificación.
+        // Conservar el rango explícito `floor..floor_to` del pin y su título,
+        // sin degradar la verificación de un área núcleo ya trazada por admin.
         matchedCore.pinId = pin.id
         matchedCore.label = pin.title
-        matchedCore.verified = pin.is_permanent
+        matchedCore.verified = matchedCore.verified || pin.is_permanent
         if (norm.floor !== null && norm.floorTo !== null) {
           matchedCore.floors = pinFloors
+          matchedCore.observedFloors = pinFloors
           matchedCore.unconfirmedRange = false
         }
         if (nearCourtyard) matchedCore.connectToCourtyard = true
@@ -2013,6 +2054,12 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           lng: pin.lng,
           lat: pin.lat,
           floors: pinFloors.sort((a, b) => levelIndex(a) - levelIndex(b)),
+          observedFloors:
+            norm.floor !== null && norm.floorTo !== null
+              ? pinFloors
+              : norm.floor !== null
+                ? [norm.floor]
+                : [],
           label: pin.title,
           pinId: pin.id,
           areaId: pin.area_id,
@@ -2122,6 +2169,9 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
         // Si el núcleo quedó levemente fuera de la huella del edificio (ej. `Ascensor E441`),
         // creamos un descansillo sobre el borde de la huella para que la circulación interior
         // conecte limpio sin cortar por fuera del edificio.
+        let floorAnchorId = stopNode.id
+        let floorAnchorLng = core.lng
+        let floorAnchorLat = core.lat
         if (bldg && !isPointInPolygon({ lat: core.lat, lng: core.lng }, bldg.footprint)) {
           const hit = closestPointOnPolygon(bldg.footprint, [core.lng, core.lat])
           if (hit && hit.distanceM > 0.5) {
@@ -2146,6 +2196,58 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
               approximate: core.approximate,
               verified: core.verified,
               facultyId: bldg.faculty_id,
+              buildingId: bId,
+              floor: lv,
+              toFloor: null,
+              streetName: null,
+              highway: null,
+              streetFlags: 0,
+              inclinePct: 0,
+              areaName: null,
+              coords: null,
+            })
+            floorAnchorId = landing.id
+            floorAnchorLng = landing.lng
+            floorAnchorLat = landing.lat
+          }
+        }
+
+        // En edificios mixtos (Capa 2 en este piso y Capa 3 en otros pisos), Step 9
+        // omite los pisos explícitos: coser el núcleo sintético al nodo explícito
+        // caminable más cercano de `(bId, lv)` para que los pisos sintéticos sean alcanzables.
+        if (explicitFloorKeys.has(floorKey(bId, lv))) {
+          let bestWalkExp = -1
+          let bestWalkDist = Infinity
+          let bestAnyExp = -1
+          let bestAnyDist = Infinity
+          for (const nid of nodesByBuildingFloor.get(floorKey(bId, lv)) ?? []) {
+            const n = overlayNodes[nid - streetNodeCount]
+            if (n.source !== 'explicit') continue
+            const d = fastDistM(floorAnchorLat, floorAnchorLng, n.lat, n.lng)
+            if (d < bestAnyDist) {
+              bestAnyDist = d
+              bestAnyExp = nid
+            }
+            if (
+              (n.explicitKind === 'walk' ||
+                n.explicitKind === 'door' ||
+                n.explicitKind === 'entrance') &&
+              d < bestWalkDist
+            ) {
+              bestWalkDist = d
+              bestWalkExp = nid
+            }
+          }
+          const targetExp = bestWalkExp >= 0 ? bestWalkExp : bestAnyExp
+          if (targetExp >= 0) {
+            addUndirectedEdge(floorAnchorId, targetExp, {
+              environment: 'indoor',
+              mode: 'walk',
+              layerSource: 'connector',
+              stepFree: true,
+              approximate: core.approximate,
+              verified: core.verified,
+              facultyId: core.facultyId,
               buildingId: bId,
               floor: lv,
               toFloor: null,
@@ -2563,13 +2665,29 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
         }
         const aNode = overlayNodes[aId - streetNodeCount]
         const bNode = overlayNodes[bIdNode - streetNodeCount]
+        const aPortal = portalByNodeId.get(aId)
+        const bPortal = portalByNodeId.get(bIdNode)
+        const entrancePortal =
+          aPortal?.portalKind === 'entrance'
+            ? aPortal
+            : bPortal?.portalKind === 'entrance'
+              ? bPortal
+              : undefined
         const isPortalCross =
-          aNode.portalKind === 'courtyard-access' || bNode.portalKind === 'courtyard-access'
+          aNode.portalKind === 'courtyard-access' ||
+          bNode.portalKind === 'courtyard-access' ||
+          entrancePortal !== undefined
+        const stepFree =
+          (aPortal?.portalKind === 'entrance' ? aPortal.stepFree : true) &&
+          (bPortal?.portalKind === 'entrance' ? bPortal.stepFree : true)
+        const unconfirmedRamp =
+          (aPortal?.portalKind === 'entrance' && aPortal.unconfirmedRamp) ||
+          (bPortal?.portalKind === 'entrance' && bPortal.unconfirmedRamp)
         addUndirectedEdge(aId, bIdNode, {
           environment: isPortalCross ? 'transition' : 'outdoor',
           mode: 'walk',
           layerSource: 'synthetic',
-          stepFree: true,
+          stepFree,
           approximate: false,
           verified: true,
           facultyId: c.faculty_id,
@@ -2584,7 +2702,15 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           coords: null,
           isCourtyard: true,
           isEntranceTransition: isPortalCross,
-          portalKind: isPortalCross ? 'courtyard-access' : undefined,
+          portalKind: entrancePortal
+            ? 'entrance'
+            : isPortalCross
+              ? 'courtyard-access'
+              : undefined,
+          rampTitle: entrancePortal?.rampTitle ?? null,
+          rampPinId: entrancePortal?.rampPinId ?? null,
+          rampVerified: entrancePortal?.rampVerified,
+          unconfirmedRamp: unconfirmedRamp || undefined,
           unconfirmedCourtyardAccess:
             aNode.unconfirmedCourtyardAccess || bNode.unconfirmedCourtyardAccess,
         })

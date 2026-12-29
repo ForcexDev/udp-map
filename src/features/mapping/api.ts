@@ -264,23 +264,38 @@ export async function fetchNavGraph(facultyId: string): Promise<NavGraphRows> {
   }
 }
 
+const NAV_GRAPH_PAGE_SIZE = 1000
+
+async function fetchAllNavRowsPaginated<T>(table: 'nav_nodes' | 'nav_edges'): Promise<T[]> {
+  if (!supabase) return []
+  const all: T[] = []
+  for (let offset = 0; ; offset += NAV_GRAPH_PAGE_SIZE) {
+    const { data, error } = await supabase
+      .from(table)
+      .select('*')
+      .order('id', { ascending: true })
+      .range(offset, offset + NAV_GRAPH_PAGE_SIZE - 1)
+    if (error) throw error
+    const rows = (data ?? []) as T[]
+    all.push(...rows)
+    if (rows.length < NAV_GRAPH_PAGE_SIZE) break
+  }
+  return all
+}
+
 /**
  * Carga los grafos de navegación de todas las facultades en una pasada.
- * Permite que el ruteo Pin-a-Pin cruce múltiples edificios mapeados sin cascada de consultas.
+ * Pagina en bloques de 1.000 para evitar el truncamiento silencioso de PostgREST
+ * al crecer el mapeo en múltiples facultades.
  */
 export async function fetchAllNavGraphs(): Promise<NavGraphRows> {
   if (!supabase) return mappingDemoDb.allNavSnapshot()
 
-  const [nodesRes, edgesRes] = await Promise.all([
-    supabase.from('nav_nodes').select('*'),
-    supabase.from('nav_edges').select('*'),
+  const [nodes, edges] = await Promise.all([
+    fetchAllNavRowsPaginated<NavNodeRow>('nav_nodes'),
+    fetchAllNavRowsPaginated<NavEdgeRow>('nav_edges'),
   ])
-  if (nodesRes.error) throw nodesRes.error
-  if (edgesRes.error) throw edgesRes.error
-  return {
-    nodes: (nodesRes.data ?? []) as NavNodeRow[],
-    edges: (edgesRes.data ?? []) as NavEdgeRow[],
-  }
+  return { nodes, edges }
 }
 
 export async function createNavNodes(inputs: NavNodeInput[]): Promise<NavNodeRow[]> {

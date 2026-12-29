@@ -156,7 +156,9 @@ function makeProdPin(overrides: Partial<Pin> & Pick<Pin, 'id' | 'title' | 'lat' 
 }
 
 /** Construye el fixture completo de FIC producción (#43 + #44 + #47). */
-function buildFicProductionFixture() {
+function buildFicProductionFixture(options?: {
+  streetGraph?: ReturnType<typeof hydrateStreetGraph> | null
+}) {
   // Manzana FIC entre Calle Vergara (-70.6619) y Av. Ejército (-70.6606), lat -33.4531..-33.4525
   // Ancho total ~115 m (lng), alto ~66 m (lat).
   const bE441: Building = {
@@ -480,7 +482,10 @@ function buildFicProductionFixture() {
     step_free: true,
   }))
 
-  const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+  const streetGraph =
+    options && 'streetGraph' in options
+      ? (options.streetGraph ?? null)
+      : hydrateStreetGraph(makeStreetGridForCampus())
   const router = new UnifiedCampusRouter({
     streetGraph,
     faculties: FACULTIES,
@@ -799,5 +804,575 @@ describe('UnifiedCampusRouter — Los 6 escenarios del Modo Demo', () => {
     expect(cmpCross.externalHandoff).not.toBeNull()
     expect(cmpCross.externalHandoff!.travelMode).toBe('transit')
     expect(cmpCross.externalHandoff!.googleMapsUrl).toContain('travelmode=transit')
+  })
+})
+
+describe('UnifiedCampusRouter — Regresiones P1/P2 (offline, handoff interior, mixto Capa 2+3 y rampas explícitas)', () => {
+  it('(a) degrada limpiamente con streetGraph: null manteniendo ruteo interior y narrando Patio → CK', () => {
+    const { router, pins } = buildFicProductionFixture({ streetGraph: null })
+    const byId = (id: string) => pins.find((p) => p.id === id)!
+
+    expect(router.merged.streetGraph).toBeNull()
+
+    // E441 → Casino FIC (CK P2) vía Patio sin grafo de calles
+    const cmpCasino = router.computeComparison(
+      pinEp(byId('fic-prod-ent-e441')),
+      pinEp(byId('fic-prod-casino')),
+    )
+    expect(cmpCasino.outOfCoverage).toBe(false)
+    expect(cmpCasino.fastest).not.toBeNull()
+    expect(cmpCasino.fastest!.touchedBuildingIds).toContain('E441')
+    expect(cmpCasino.fastest!.touchedBuildingIds).toContain('CK')
+    expect(cmpCasino.fastest!.segments.some((s) => s.areaName === 'Patio')).toBe(true)
+    // Aunque contact.distanceM <= 0.5, debe narrar «Cruza Patio» e «Ingresa a CK»
+    expect(
+      cmpCasino.fastest!.steps.some((s) => s.icon === 'courtyard' && /Patio/.test(s.text)),
+    ).toBe(true)
+    expect(
+      cmpCasino.fastest!.steps.some(
+        (s) => s.icon === 'entrance' && s.buildingId === 'CK' && /CK/.test(s.text),
+      ),
+    ).toBe(true)
+    expect(cmpCasino.accessible).toBeNull()
+    expect(cmpCasino.accessibleFallback).not.toBeNull()
+
+    // Kiosko FIC (CK P1) accesible sin streetGraph
+    const cmpKiosko = router.computeComparison(
+      pinEp(byId('fic-prod-ent-e441')),
+      pinEp(byId('fic-prod-kiosko')),
+    )
+    expect(cmpKiosko.accessible).not.toBeNull()
+    expect(cmpKiosko.accessible!.accessibility.fullyStepFree).toBe(true)
+
+    // Handoff externo offline para edificio interior CK sigue apuntando a entrada a calle real
+    const cmpOfflineOutside = router.computeComparison(
+      { kind: 'gps', lat: -33.425, lng: -70.61 },
+      pinEp(byId('fic-prod-casino')),
+    )
+    expect(cmpOfflineOutside.crossCampus).toBe(true)
+    expect(cmpOfflineOutside.externalHandoff).not.toBeNull()
+    expect(cmpOfflineOutside.externalHandoff!.entranceTitle).toMatch(
+      /Entrada (Ej\. Libertador 441|Vergara 432)/,
+    )
+    expect(cmpOfflineOutside.indoorTailRoute).not.toBeNull()
+    expect(cmpOfflineOutside.indoorTailRoute!.segments.some((s) => s.areaName === 'Patio')).toBe(
+      true,
+    )
+  })
+
+  it('(b) externalHandoff + indoorTailRoute para CK · Casino FIC elige Entrada E441/V432 y cruza Patio hasta CK', () => {
+    const { router, pins } = buildFicProductionFixture()
+    const casino = pins.find((p) => p.id === 'fic-prod-casino')!
+
+    const cmp = router.computeComparison({ kind: 'gps', lat: -33.425, lng: -70.61 }, pinEp(casino))
+
+    expect(cmp.outOfCoverage).toBe(true)
+    expect(cmp.externalHandoff).not.toBeNull()
+    expect(cmp.externalHandoff!.entranceTitle).toMatch(/Entrada (Ej\. Libertador 441|Vergara 432)/)
+    expect(cmp.externalHandoff!.entranceTitle).not.toContain('Acceso CK')
+    expect(cmp.externalHandoff!.entranceHasRamp).toBe(true)
+
+    expect(cmp.indoorTailRoute).not.toBeNull()
+    const tail = cmp.indoorTailRoute!
+    // Debe entrar por el edificio perimetral elegido (E441 o V432), cruzar Patio y entrar a CK
+    expect(
+      tail.touchedBuildingIds.includes('E441') || tail.touchedBuildingIds.includes('V432'),
+    ).toBe(true)
+    expect(tail.touchedBuildingIds).toContain('CK')
+    expect(tail.segments.some((s) => s.areaName === 'Patio')).toBe(true)
+    expect(tail.steps.some((s) => s.icon === 'courtyard' && /Patio/.test(s.text))).toBe(true)
+    expect(
+      tail.steps.some((s) => s.icon === 'entrance' && s.buildingId === 'CK' && /CK/.test(s.text)),
+    ).toBe(true)
+  })
+
+  it('(c) edificio mixto Capa 2 (P1 explícito) + Capa 3 (P2 sintético) cose el núcleo vertical y alcanza P2', () => {
+    const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+    const bMix: Building = {
+      id: 'MIX',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Mixto',
+      short_name: 'MIX',
+      aliases: [],
+      footprint: rectangleFrom([-70.66095, -33.45305], 20, 40),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    const floors: BuildingFloor[] = [
+      { building_id: 'MIX', level: 1, label: null },
+      { building_id: 'MIX', level: 2, label: null },
+    ]
+    // Capa 2 explícita SOLO en P1, sin ningún shaft explícito
+    const navNodes: NavNodeRow[] = [
+      {
+        id: 'mix-ent',
+        faculty_id: 'ingenieria',
+        building_id: 'MIX',
+        floor: 1,
+        kind: 'entrance',
+        lng: -70.66074,
+        lat: -33.45285,
+        landmark: 'Entrada MIX',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 2,
+      },
+      {
+        id: 'mix-hall',
+        faculty_id: 'ingenieria',
+        building_id: 'MIX',
+        floor: 1,
+        kind: 'walk',
+        lng: -70.66084,
+        lat: -33.45285,
+        landmark: 'Hall MIX',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 2,
+      },
+      {
+        id: 'mix-r101',
+        faculty_id: 'ingenieria',
+        building_id: 'MIX',
+        floor: 1,
+        kind: 'room',
+        lng: -70.66090,
+        lat: -33.45285,
+        landmark: 'Sala M101',
+        via: null,
+        area_id: null,
+        room_code: 'MIX.1.M101',
+        shaft: null,
+        width_m: null,
+      },
+    ]
+    const navEdges: NavEdgeRow[] = [
+      {
+        id: 'mix-e1',
+        faculty_id: 'ingenieria',
+        a: 'mix-ent',
+        b: 'mix-hall',
+        kind: 'walk',
+        step_free: true,
+      },
+      {
+        id: 'mix-e2',
+        faculty_id: 'ingenieria',
+        a: 'mix-hall',
+        b: 'mix-r101',
+        kind: 'walk',
+        step_free: true,
+      },
+    ]
+    const elevPin = makeProdPin({
+      id: 'mix-asc',
+      title: 'Ascensor MIX',
+      category_id: 'ascensor',
+      building_id: 'MIX',
+      floor: 1,
+      floor_to: 2,
+      lng: -70.66084,
+      lat: -33.45274,
+    })
+    const rampPin = makeProdPin({
+      id: 'mix-ramp',
+      title: 'Rampa MIX',
+      category_id: 'rampa',
+      building_id: 'MIX',
+      floor: 1,
+      lng: -70.66073,
+      lat: -33.45285,
+    })
+
+    const routerWithElev = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bMix],
+      floors,
+      areas: [],
+      navNodes,
+      navEdges,
+      infraPins: [elevPin, rampPin],
+    })
+    expect(routerWithElev.merged.explicitFloorKeys.has('MIX::1')).toBe(true)
+    expect(routerWithElev.merged.explicitFloorKeys.has('MIX::2')).toBe(false)
+
+    const p2Dest: NavEndpoint = {
+      kind: 'pin',
+      pinId: 'mix-p2-lab',
+      label: 'Laboratorio P2',
+      lat: -33.45280,
+      lng: -70.66085,
+      facultyId: 'ingenieria',
+      buildingId: 'MIX',
+      floor: 2,
+    }
+    const streetOrig: NavEndpoint = {
+      kind: 'coord',
+      label: 'Av. Ejército',
+      lat: -33.45285,
+      lng: -70.6606,
+      facultyId: null,
+      buildingId: null,
+      floor: null,
+    }
+
+    const cmpElev = routerWithElev.computeComparison(streetOrig, p2Dest)
+    expect(cmpElev.fastest).not.toBeNull()
+    expect(cmpElev.accessible).not.toBeNull()
+    expect(cmpElev.accessible!.accessibility.usesElevator).toBe(true)
+    expect(cmpElev.accessible!.accessibility.fullyStepFree).toBe(true)
+    expect(cmpElev.accessible!.floorsTraversed).toBe(1)
+
+    // Sin ascensor ni escalera mapeada: escalera inferida (Step 8C) cosida a P1 explícito
+    // permite fastest a P2 y bloquea honestamente accessible.
+    const routerNoCore = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bMix],
+      floors,
+      areas: [],
+      navNodes,
+      navEdges,
+      infraPins: [rampPin],
+    })
+    const cmpNoCore = routerNoCore.computeComparison(streetOrig, p2Dest)
+    expect(cmpNoCore.fastest).not.toBeNull()
+    expect(cmpNoCore.fastest!.floorsTraversed).toBe(1)
+    expect(cmpNoCore.accessible).toBeNull()
+    expect(cmpNoCore.accessibleFallback).not.toBeNull()
+    expect(
+      cmpNoCore.accessibleFallback!.accessibility.issues.some(
+        (i) => i.code === 'no-elevator-for-floor' && i.buildingId === 'MIX' && i.floor === 2,
+      ),
+    ).toBe(true)
+  })
+
+  it('(d) entrada explícita (Capa 2) sin rampa bloquea en accesible si existe otra con rampa, o advierte si es la única', () => {
+    const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+    const bExp: Building = {
+      id: 'EXP2',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Explícito',
+      short_name: 'EXP2',
+      aliases: [],
+      footprint: rectangleFrom([-70.66095, -33.45305], 20, 52),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    const floors: BuildingFloor[] = [{ building_id: 'EXP2', level: 1, label: null }]
+    const navNodesTwoEnt: NavNodeRow[] = [
+      {
+        id: 'exp-out-n',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'outdoor',
+        lng: -70.66065,
+        lat: -33.45265,
+        landmark: 'Vereda Norte',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: null,
+      },
+      {
+        id: 'exp-ent-noramp',
+        faculty_id: 'ingenieria',
+        building_id: 'EXP2',
+        floor: 1,
+        kind: 'entrance',
+        lng: -70.66074,
+        lat: -33.45265,
+        landmark: 'Entrada Norte (peldaños)',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 2,
+      },
+      {
+        id: 'exp-hall-n',
+        faculty_id: 'ingenieria',
+        building_id: 'EXP2',
+        floor: 1,
+        kind: 'walk',
+        lng: -70.66084,
+        lat: -33.45265,
+        landmark: null,
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 2,
+      },
+      {
+        id: 'exp-hall-s',
+        faculty_id: 'ingenieria',
+        building_id: 'EXP2',
+        floor: 1,
+        kind: 'walk',
+        lng: -70.66084,
+        lat: -33.45300,
+        landmark: null,
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 2,
+      },
+      {
+        id: 'exp-ent-ramp',
+        faculty_id: 'ingenieria',
+        building_id: 'EXP2',
+        floor: 1,
+        kind: 'entrance',
+        lng: -70.66074,
+        lat: -33.45300,
+        landmark: 'Entrada Sur con Rampa',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 2,
+      },
+      {
+        id: 'exp-out-s',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'outdoor',
+        lng: -70.66065,
+        lat: -33.45300,
+        landmark: 'Vereda Sur',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: null,
+      },
+      {
+        id: 'exp-room',
+        faculty_id: 'ingenieria',
+        building_id: 'EXP2',
+        floor: 1,
+        kind: 'room',
+        lng: -70.66090,
+        lat: -33.45265,
+        landmark: 'Sala Norte',
+        via: null,
+        area_id: null,
+        room_code: 'EXP2.1.S101',
+        shaft: null,
+        width_m: null,
+      },
+    ]
+    const navEdgesTwoEnt: NavEdgeRow[] = [
+      { id: 'ee1', faculty_id: 'ingenieria', a: 'exp-out-n', b: 'exp-ent-noramp', kind: 'walk', step_free: true },
+      { id: 'ee2', faculty_id: 'ingenieria', a: 'exp-ent-noramp', b: 'exp-hall-n', kind: 'walk', step_free: true },
+      { id: 'ee3', faculty_id: 'ingenieria', a: 'exp-hall-n', b: 'exp-room', kind: 'walk', step_free: true },
+      { id: 'ee4', faculty_id: 'ingenieria', a: 'exp-hall-n', b: 'exp-hall-s', kind: 'walk', step_free: true },
+      { id: 'ee5', faculty_id: 'ingenieria', a: 'exp-hall-s', b: 'exp-ent-ramp', kind: 'walk', step_free: true },
+      { id: 'ee6', faculty_id: 'ingenieria', a: 'exp-ent-ramp', b: 'exp-out-s', kind: 'walk', step_free: true },
+    ]
+    const southRamp = makeProdPin({
+      id: 'exp-rampa-sur',
+      title: 'Rampa Sur EXP2',
+      category_id: 'rampa',
+      building_id: 'EXP2',
+      floor: 1,
+      lng: -70.66071,
+      lat: -33.45300,
+    })
+
+    // 1. Con otra entrada provista de rampa: accessible desvía por Entrada Sur en ambos sentidos
+    const routerTwoEnt = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bExp],
+      floors,
+      areas: [],
+      navNodes: navNodesTwoEnt,
+      navEdges: navEdgesTwoEnt,
+      infraPins: [southRamp],
+    })
+    const northStreet: NavEndpoint = {
+      kind: 'coord',
+      label: 'Av. Ejército Norte',
+      lat: -33.45265,
+      lng: -70.66060,
+      facultyId: null,
+      buildingId: null,
+      floor: null,
+    }
+    const roomDest: NavEndpoint = {
+      kind: 'pin',
+      pinId: 'exp-room-pin',
+      label: 'Sala Norte',
+      lat: -33.45265,
+      lng: -70.66090,
+      facultyId: 'ingenieria',
+      buildingId: 'EXP2',
+      floor: 1,
+      roomCode: 'EXP2.1.S101',
+    }
+
+    const cmpEnter = routerTwoEnt.computeComparison(northStreet, roomDest)
+    expect(cmpEnter.fastest).not.toBeNull()
+    expect(cmpEnter.accessible).not.toBeNull()
+    expect(cmpEnter.accessible!.distanceMeters).toBeGreaterThan(cmpEnter.fastest!.distanceMeters + 25)
+    expect(cmpEnter.accessible!.accessibility.usesRamp).toBe(true)
+    expect(cmpEnter.accessible!.accessibility.fullyStepFree).toBe(true)
+
+    const cmpExit = routerTwoEnt.computeComparison(roomDest, northStreet)
+    expect(cmpExit.fastest).not.toBeNull()
+    expect(cmpExit.accessible).not.toBeNull()
+    expect(cmpExit.accessible!.distanceMeters).toBeGreaterThan(cmpExit.fastest!.distanceMeters + 25)
+    expect(cmpExit.accessible!.accessibility.usesRamp).toBe(true)
+
+    // 2. Sin ninguna rampa registrada en el edificio: permite pasar con aviso `unconfirmed-entrance-ramp`
+    const routerNoRamp = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bExp],
+      floors,
+      areas: [],
+      navNodes: navNodesTwoEnt.slice(0, 3).concat(navNodesTwoEnt[6]),
+      navEdges: navEdgesTwoEnt.slice(0, 3),
+      infraPins: [],
+    })
+    const cmpWarn = routerNoRamp.computeComparison(northStreet, roomDest)
+    expect(cmpWarn.accessible).not.toBeNull()
+    expect(
+      cmpWarn.accessible!.accessibility.issues.some((i) => i.code === 'unconfirmed-entrance-ramp'),
+    ).toBe(true)
+  })
+
+  it('preserva verified al deduplicar área núcleo admin ↔ pin comunitario y conserva unconfirmedRange al apilar pines sin floor_to', () => {
+    const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+    const bCore: Building = {
+      id: 'CORE5',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Cinco Pisos',
+      short_name: 'CORE5',
+      aliases: [],
+      footprint: rectangleFrom([-70.66095, -33.45305], 20, 40),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    const floors: BuildingFloor[] = [1, 2, 3, 4, 5].map((level) => ({
+      building_id: 'CORE5',
+      level,
+      label: null,
+    }))
+    const adminElevArea: Area = {
+      id: 'core5-asc-area',
+      faculty_id: 'ingenieria',
+      building_id: 'CORE5',
+      floor: null,
+      kind: 'elevator',
+      custom_kind: 'e:5:0',
+      name: 'Ascensor Admin',
+      polygon: rectangleFrom([-70.66086, -33.45290], 3, 3),
+      color: null,
+      sort_order: 0,
+    }
+    // Sugerencia estudiantil (is_permanent: false) sobre el área verificada por admin
+    const studentElevPin = makeProdPin({
+      id: 'core5-asc-sug',
+      title: 'Ascensor Principal',
+      category_id: 'ascensor',
+      building_id: 'CORE5',
+      floor: 1,
+      floor_to: 5,
+      lng: -70.66085,
+      lat: -33.45289,
+      is_permanent: false,
+      expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+    })
+    const routerDedup = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bCore],
+      floors,
+      areas: [adminElevArea],
+      navNodes: [],
+      navEdges: [],
+      infraPins: [studentElevPin],
+    })
+    const p1: NavEndpoint = {
+      kind: 'pin',
+      pinId: 'c5-p1',
+      label: 'Hall P1',
+      lat: -33.45285,
+      lng: -70.66084,
+      facultyId: 'ingenieria',
+      buildingId: 'CORE5',
+      floor: 1,
+    }
+    const p5: NavEndpoint = {
+      kind: 'pin',
+      pinId: 'c5-p5',
+      label: 'Sala P5',
+      lat: -33.45285,
+      lng: -70.66084,
+      facultyId: 'ingenieria',
+      buildingId: 'CORE5',
+      floor: 5,
+    }
+    const cmpDedup = routerDedup.computeComparison(p1, p5)
+    expect(cmpDedup.accessible).not.toBeNull()
+    expect(cmpDedup.accessible!.accessibility.usesUnverifiedInfra).toBe(false)
+
+    // Pines verticales solitarios apilados (P1 y P3 sin floor_to) sobre edificio de 5 pisos:
+    // no debe perder `unconfirmedRange` al inferir hasta P5.
+    const stackPin1 = makeProdPin({
+      id: 'c5-stack-1',
+      title: 'Ascensor Norte',
+      category_id: 'ascensor',
+      building_id: 'CORE5',
+      floor: 1,
+      floor_to: null,
+      lng: -70.66084,
+      lat: -33.45282,
+    })
+    const stackPin3 = makeProdPin({
+      id: 'c5-stack-3',
+      title: 'Ascensor Norte',
+      category_id: 'ascensor',
+      building_id: 'CORE5',
+      floor: 3,
+      floor_to: null,
+      lng: -70.66084,
+      lat: -33.45282,
+    })
+    const routerStacked = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bCore],
+      floors,
+      areas: [],
+      navNodes: [],
+      navEdges: [],
+      infraPins: [stackPin1, stackPin3],
+    })
+    const cmpStacked = routerStacked.computeComparison(p1, p5)
+    expect(cmpStacked.accessible).not.toBeNull()
+    expect(
+      cmpStacked.accessible!.accessibility.issues.some(
+        (i) => i.code === 'unconfirmed-elevator-range',
+      ),
+    ).toBe(true)
   })
 })

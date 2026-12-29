@@ -156,26 +156,24 @@ const ROUTING_INFRA_SET: ReadonlySet<string> = new Set(ROUTING_INFRA_CATEGORIES)
 export async function fetchRoutingInfraPins(): Promise<Pin[]> {
   if (!supabase) {
     return demoDb.pins.filter(
-      (p) => isLivePin(p) && p.category_id !== null && ROUTING_INFRA_SET.has(p.category_id),
+      (p) =>
+        p.type === 'place' &&
+        isLivePin(p) &&
+        p.category_id !== null &&
+        ROUTING_INFRA_SET.has(p.category_id),
     )
   }
 
-  try {
-    const { data, error } = await supabase
-      .from('pins')
-      .select('*')
-      .in('category_id', [...ROUTING_INFRA_CATEGORIES])
-      .or(`is_permanent.eq.true,expires_at.gt.${nowIso()}`)
+  const { data, error } = await supabase
+    .from('pins')
+    .select('*')
+    .eq('type', 'place')
+    .in('category_id', [...ROUTING_INFRA_CATEGORIES])
+    .or(`is_permanent.eq.true,expires_at.gt.${nowIso()}`)
 
-    if (error) {
-      console.error('Error fetching routing infra pins:', error)
-      return []
-    }
-    return (data ?? []) as Pin[]
-  } catch (err) {
-    console.error('Unexpected error fetching routing infra pins:', err)
-    return []
-  }
+  // Propagar el error para que TanStack Query reintente en vez de cachear `[]` 5 min.
+  if (error) throw error
+  return (data ?? []) as Pin[]
 }
 
 // ── Subida de fotos: todo o nada ──

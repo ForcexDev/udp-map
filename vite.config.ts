@@ -145,6 +145,7 @@ export default defineConfig({
         // que nadie lo note.
         globIgnores: ['**/fic.png', '**/demo/**'],
         navigateFallback: '/index.html',
+        navigateFallbackDenylist: [/^\/api\//, /^\/sala\//, /^\/data\//],
         runtimeCaching: [
           {
             // Tiles y glyphs de OpenFreeMap: cache-first para shell offline del mapa
@@ -163,7 +164,8 @@ export default defineConfig({
             // Grafo peatonal OSM local: queda fuera del precache inicial (globPatterns
             // no incluye `.json`) para cargarse bajo demanda al rutear y quedar
             // disponible 100% offline tras la primera consulta.
-            urlPattern: /\/data\/campus-walk-graph\.json$/,
+            urlPattern: ({ sameOrigin, url }) =>
+              sameOrigin && url.pathname === '/data/campus-walk-graph.json',
             handler: 'StaleWhileRevalidate',
             options: {
               cacheName: 'campus-walk-graph',
@@ -171,7 +173,7 @@ export default defineConfig({
                 maxEntries: 2,
                 maxAgeSeconds: 60 * 60 * 24 * 30,
               },
-              cacheableResponse: { statuses: [0, 200] },
+              cacheableResponse: { statuses: [200] },
             },
           },
         ],

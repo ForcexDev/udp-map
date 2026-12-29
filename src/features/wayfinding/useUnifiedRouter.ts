@@ -23,26 +23,69 @@ import {
 // ─────────────────────────────────────────────────────────────────────────────
 
 const STREET_GRAPH_URL = '/data/campus-walk-graph.json'
+export const STREET_GRAPH_TIMEOUT_MS = 8_000
 const EMPTY_NAV: NavGraphRows = { nodes: [], edges: [] }
 const EMPTY_PINS: Pin[] = []
 
-let streetGraphPromise: Promise<HydratedStreetGraph | null> | null = null
+let streetGraphPromise: Promise<HydratedStreetGraph> | null = null
 
-export function loadStreetGraph(): Promise<HydratedStreetGraph | null> {
-  if (!streetGraphPromise) {
-    streetGraphPromise = (async () => {
-      try {
-        if (typeof fetch !== 'function') return null
-        const res = await fetch(STREET_GRAPH_URL)
-        if (!res.ok) return null
-        const json = (await res.json()) as StreetGraphAsset
-        return hydrateStreetGraph(json)
-      } catch {
-        return null
-      }
-    })()
+export function loadStreetGraph(signal?: AbortSignal): Promise<HydratedStreetGraph> {
+  if (streetGraphPromise) return streetGraphPromise
+
+  if (typeof fetch !== 'function') {
+    return Promise.reject(new Error('fetch no disponible para cargar el grafo peatonal'))
   }
-  return streetGraphPromise
+  if (signal?.aborted) {
+    const reason =
+      signal.reason instanceof Error
+        ? signal.reason
+        : new DOMException('Carga del grafo peatonal cancelada', 'AbortError')
+    return Promise.reject(reason)
+  }
+
+  let currentPromise: Promise<HydratedStreetGraph> | null = null
+  const clearIfCurrent = () => {
+    if (streetGraphPromise === currentPromise) {
+      streetGraphPromise = null
+    }
+  }
+
+  currentPromise = (async (): Promise<HydratedStreetGraph> => {
+    const controller = new AbortController()
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      controller.abort()
+    }, STREET_GRAPH_TIMEOUT_MS)
+
+    const onExternalAbort = () => {
+      controller.abort(signal?.reason)
+    }
+    signal?.addEventListener('abort', onExternalAbort, { once: true })
+
+    try {
+      const res = await fetch(STREET_GRAPH_URL, { signal: controller.signal })
+      if (!res.ok) {
+        throw new Error(`Error HTTP ${res.status} al cargar ${STREET_GRAPH_URL}`)
+      }
+      const json = (await res.json()) as StreetGraphAsset
+      return hydrateStreetGraph(json)
+    } catch (err) {
+      // Limpiar la caché de módulo ante cualquier fallo o aborto para evitar
+      // envenenar toda la sesión si el primer intento ocurrió sin señal.
+      clearIfCurrent()
+      if (timedOut) {
+        throw new Error(`Timeout (${STREET_GRAPH_TIMEOUT_MS} ms) cargando ${STREET_GRAPH_URL}`)
+      }
+      throw err
+    } finally {
+      clearTimeout(timer)
+      signal?.removeEventListener('abort', onExternalAbort)
+    }
+  })()
+
+  streetGraphPromise = currentPromise
+  return currentPromise
 }
 
 /** Limpia la caché de módulo del grafo peatonal (solo para pruebas). */
@@ -84,11 +127,12 @@ export function useUnifiedRouter(options: UseUnifiedRouterOptions = {}) {
 
   const streetQuery = useQuery({
     queryKey: ['streetWalkGraph'],
-    queryFn: loadStreetGraph,
+    queryFn: ({ signal }) => loadStreetGraph(signal),
     enabled,
     staleTime: Infinity,
     gcTime: Infinity,
     retry: 1,
+    refetchOnReconnect: true,
   })
 
   const navGraphs = navQuery.data ?? EMPTY_NAV

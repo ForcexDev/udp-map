@@ -318,13 +318,17 @@ export function runAStar(overlay: QueryOverlay, profile: SearchProfile): AStarRe
     return { lng: q.lng, lat: q.lat, floor: q.floor ?? 1 }
   }
 
+  // Si un extremo está en un piso alto sin interior mapeado, su arista aproximada
+  // no paga costo vertical por piso: omitir `floorSpan * 4` conserva admisibilidad estricta.
+  const useFloorHeuristic = overlay.unmappedUpperFloorTarget === null
+
   const heuristic = (nodeId: number): number => {
     const p = nodeCoordAndFloor(nodeId)
     let bestH = Infinity
     for (let i = 0; i < targetCoords.length; i++) {
       const tc = targetCoords[i]
       const d = fastDistM(p.lat, p.lng, tc.lat, tc.lng)
-      const fCost = floorSpan(p.floor, tc.floor) * ELEVATOR_PER_FLOOR_S
+      const fCost = useFloorHeuristic ? floorSpan(p.floor, tc.floor) * ELEVATOR_PER_FLOOR_S : 0
       const h = d / vMax + fCost
       if (h < bestH) bestH = h
     }
@@ -334,6 +338,7 @@ export function runAStar(overlay: QueryOverlay, profile: SearchProfile): AStarRe
   const stateCount = totalNodeCount * 2
   const gScore = new Float64Array(stateCount)
   gScore.fill(Infinity)
+  const closed = new Uint8Array(stateCount)
   const parentState = new Int32Array(stateCount)
   parentState.fill(-1)
   /**
@@ -377,6 +382,8 @@ export function runAStar(overlay: QueryOverlay, profile: SearchProfile): AStarRe
   while (heap.size > 0) {
     const fCur = heap.peekScore()
     const curState = heap.popState()
+    if (closed[curState] === 1) continue
+    closed[curState] = 1
     const curG = gScore[curState]
     const nodeId = curState >> 1
     const inElev = (curState & 1) === 1
