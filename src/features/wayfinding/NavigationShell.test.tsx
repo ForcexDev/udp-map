@@ -707,14 +707,24 @@ describe('NavigationShell, PlannerSheet y ActiveManeuverBanner', () => {
     expect(onNext).toHaveBeenCalledTimes(1)
   })
 
-  it('DraggableBottomSheet con dismissible=false no cierra al bajar', () => {
+  it('DraggableBottomSheet con dismissible=false no cierra al bajar ni cae fuera de pantalla', () => {
     const onClose = vi.fn()
     render(
-      <DraggableBottomSheet isOpen dismissible={false} peekRatio={0.34} initialStop="peek" onClose={onClose}>
+      <DraggableBottomSheet
+        isOpen
+        dismissible={false}
+        peekRatio={0.4}
+        initialStop="expanded"
+        onClose={onClose}
+        ariaLabel="Hoja prueba"
+      >
         <div>Contenido de prueba</div>
       </DraggableBottomSheet>,
     )
+    const aside = screen.getByLabelText('Hoja prueba')
     expect(screen.getByText('Contenido de prueba')).toBeInTheDocument()
+    // En modo expandido nunca debe empujar con el antiguo fallback de 600 px
+    expect(aside.style.transform).not.toContain('600px')
     expect(onClose).not.toHaveBeenCalled()
   })
 })

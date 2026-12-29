@@ -1375,4 +1375,198 @@ describe('UnifiedCampusRouter — Regresiones P1/P2 (offline, handoff interior, 
       ),
     ).toBe(true)
   })
+
+  it('(f) red interior de campus une edificios separados del polígono Patio y nodos nav_nodes parciales sin entrance/walk no bloquean E441', () => {
+    const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+    // E441 al este, CK al norte (separado del Patio sur por >25 m), V432 al oeste, Patio solo al sur
+    const e441: Building = {
+      id: 'E441-LIVE',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Ejército 441',
+      short_name: 'E441',
+      aliases: [],
+      footprint: rectangleFrom([-70.66080, -33.45295], 16, 36),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    const ck: Building = {
+      id: 'CK-LIVE',
+      faculty_id: 'ingenieria',
+      name: 'Casino y Kiosco',
+      short_name: 'CK',
+      aliases: [],
+      footprint: rectangleFrom([-70.66102, -33.45274], 14, 14),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 1,
+    }
+    const v432: Building = {
+      id: 'V432-LIVE',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Vergara 432',
+      short_name: 'V432',
+      aliases: [],
+      footprint: rectangleFrom([-70.66134, -33.45295], 16, 36),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 2,
+    }
+    const patioSur: Area = {
+      id: 'patio-sur',
+      faculty_id: 'ingenieria',
+      building_id: null,
+      floor: null,
+      name: 'Patio',
+      kind: 'courtyard',
+      custom_kind: null,
+      polygon: rectangleFrom([-70.66118, -33.45318], 20, 12),
+      color: null,
+      sort_order: 0,
+    }
+    const floors: BuildingFloor[] = [
+      { building_id: 'E441-LIVE', level: 1, label: null },
+      { building_id: 'CK-LIVE', level: 1, label: null },
+      { building_id: 'CK-LIVE', level: 2, label: null },
+      { building_id: 'V432-LIVE', level: 1, label: null },
+    ]
+    // Nodos parciales sin `entrance` ni `walk` (como el borrador incompleto de E441 en producción)
+    const stubNodes: NavNodeRow[] = [
+      {
+        id: 'stub-s1',
+        faculty_id: 'ingenieria',
+        building_id: 'E441-LIVE',
+        floor: 1,
+        kind: 'stairs',
+        lng: -70.66072,
+        lat: -33.45280,
+        landmark: 'Escalera borrador',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: 'ESC',
+        width_m: 1.5,
+      },
+      {
+        id: 'stub-d1',
+        faculty_id: 'ingenieria',
+        building_id: 'E441-LIVE',
+        floor: 1,
+        kind: 'door',
+        lng: -70.66074,
+        lat: -33.45282,
+        landmark: 'Puerta borrador',
+        via: null,
+        area_id: null,
+        room_code: null,
+        shaft: null,
+        width_m: 1,
+      },
+    ]
+    const stubEdges: NavEdgeRow[] = [
+      {
+        id: 'stub-e1',
+        faculty_id: 'ingenieria',
+        a: 'stub-s1',
+        b: 'stub-d1',
+        kind: 'walk',
+        step_free: true,
+      },
+    ]
+    const entE441 = makeProdPin({
+      id: 'ent-e441-live',
+      title: 'Entrada Ej. Libertador 441',
+      category_id: 'entrada',
+      building_id: 'E441-LIVE',
+      floor: 1,
+      lng: -70.66062,
+      lat: -33.45280,
+    })
+    const entV432 = makeProdPin({
+      id: 'ent-v432-live',
+      title: 'Entrada Vergara 432',
+      category_id: 'entrada',
+      building_id: 'V432-LIVE',
+      floor: 1,
+      lng: -70.66135,
+      lat: -33.45280,
+    })
+    const rampaE441 = makeProdPin({
+      id: 'rampa-e441-live',
+      title: 'Rampa E441',
+      category_id: 'rampa',
+      building_id: null,
+      floor: null,
+      lng: -70.66065,
+      lat: -33.45280,
+    })
+    const rampaV432 = makeProdPin({
+      id: 'rampa-v432-live',
+      title: 'Rampa V432',
+      category_id: 'rampa',
+      building_id: 'V432-LIVE',
+      floor: 1,
+      lng: -70.66132,
+      lat: -33.45280,
+    })
+
+    const router = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [e441, ck, v432],
+      floors,
+      areas: [patioSur],
+      navNodes: stubNodes,
+      navEdges: stubEdges,
+      infraPins: [entE441, entV432, rampaE441, rampaV432],
+    })
+
+    const epE441: NavEndpoint = {
+      kind: 'pin',
+      pinId: entE441.id,
+      label: entE441.title,
+      lat: entE441.lat,
+      lng: entE441.lng,
+      facultyId: 'ingenieria',
+      buildingId: 'E441-LIVE',
+      floor: 1,
+    }
+    const epV432: NavEndpoint = {
+      kind: 'pin',
+      pinId: entV432.id,
+      label: entV432.title,
+      lat: entV432.lat,
+      lng: entV432.lng,
+      facultyId: 'ingenieria',
+      buildingId: 'V432-LIVE',
+      floor: 1,
+    }
+    const epCasino: NavEndpoint = {
+      kind: 'pin',
+      pinId: 'casino-live',
+      label: 'Casino FIC',
+      lat: -33.45267,
+      lng: -70.66095,
+      facultyId: 'ingenieria',
+      buildingId: 'CK-LIVE',
+      floor: 2,
+    }
+
+    // Ruta A: E441 -> Casino FIC (CK P2) debe conectar por red interior y avisar falta de ascensor
+    const cmpA = router.computeComparison(epE441, epCasino)
+    expect(cmpA.fastest).not.toBeNull()
+    expect(cmpA.fastest!.touchedBuildingIds).toContain('CK-LIVE')
+    expect(cmpA.accessible).toBeNull()
+    expect(cmpA.accessibleFallback?.accessibility.warningKey).toBe('wayfinder.v2.barrierNoElevator')
+
+    // Ruta B: E441 -> V432 debe cortar por el campus interior (< 140 m) en vez de dar la vuelta exterior
+    const cmpB = router.computeComparison(epE441, epV432)
+    expect(cmpB.fastest).not.toBeNull()
+    expect(cmpB.fastest!.distanceMeters).toBeLessThan(140)
+    expect(cmpB.accessible).not.toBeNull()
+    expect(cmpB.accessible!.distanceMeters).toBeLessThan(140)
+  })
 })
