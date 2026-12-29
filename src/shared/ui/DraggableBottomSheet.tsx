@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, Ref } from 'react'
 import { SheetStateContext } from './sheetState'
 
 /** De más escondido a más abierto. El orden IMPORTA: arrastrar mueve un paso. */
@@ -17,6 +17,10 @@ interface DraggableBottomSheetProps {
   initialStop?: SheetStop
   /** Espacio mínimo libre arriba de la hoja (por defecto 72 px). */
   topOffset?: number
+  /** Si es `false`, arrastrar hacia abajo asienta en el punto más bajo sin cerrar. */
+  dismissible?: boolean
+  /** Ref opcional al contenedor visible de la hoja para medir su altura real. */
+  sheetRef?: Ref<HTMLDivElement>
 }
 
 export function DraggableBottomSheet({
@@ -28,6 +32,8 @@ export function DraggableBottomSheet({
   peekRatio,
   initialStop,
   topOffset = 72,
+  dismissible = true,
+  sheetRef,
 }: DraggableBottomSheetProps) {
   const isDesktop = typeof window !== 'undefined' ? window.innerWidth >= 640 : false
   const [stop, setStop] = useState<SheetStop>(initialStop ?? (isDesktop ? 'expanded' : 'compact'))
@@ -103,12 +109,13 @@ export function DraggableBottomSheet({
   const isExpanded = stop === 'expanded'
   const isPeek = stop === 'peek'
 
-  /** Un paso hacia arriba o hacia abajo. Desde el más bajo, hacia abajo, cierra. */
+  /** Un paso hacia arriba o hacia abajo. Desde el más bajo, hacia abajo, cierra salvo si `!dismissible`. */
   const step = (direction: 1 | -1) => {
     const index = stops.indexOf(stop)
     const next = index + direction
     if (next < 0) {
-      onClose()
+      if (dismissible) onClose()
+      else setStop(stops[0])
       return
     }
     setStop(stops[Math.min(next, stops.length - 1)])
@@ -164,6 +171,16 @@ export function DraggableBottomSheet({
     y = restY + dragOffset
     // Por encima del expandido cede poco, como un tope elástico.
     if (y < expandedY) y = expandedY + (y - expandedY) * 0.15
+    // Si no se puede descartar arrastrando, también frena elásticamente bajo el punto mínimo.
+    const floorY = yOf[stops[0]]
+    if (!dismissible && y > floorY) y = floorY + (y - floorY) * 0.15
+  }
+
+  const assignInnerRef = (node: HTMLDivElement | null) => {
+    innerRef.current = node
+    if (!sheetRef) return
+    if (typeof sheetRef === 'function') sheetRef(node)
+    else (sheetRef as { current: HTMLDivElement | null }).current = node
   }
 
   return (
@@ -190,7 +207,7 @@ export function DraggableBottomSheet({
       }}
     >
       <div
-        ref={innerRef}
+        ref={assignInnerRef}
         className="pointer-events-auto w-full flex flex-col rounded-t-[32px] border-t border-warm bg-sheet shadow-[0_-14px_38px_rgba(28,25,23,0.10)] sm:rounded-[32px] sm:border overflow-hidden max-h-full"
       >
         {/* Drag Handle */}

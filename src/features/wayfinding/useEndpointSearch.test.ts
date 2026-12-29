@@ -1,4 +1,11 @@
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+
+vi.mock('@/shared/lib/supabase', () => ({
+  supabase: null,
+  isSupabaseConfigured: false,
+  PHOTOS_BUCKET: 'pin-photos',
+}))
+
 import { fetchAllNavGraphs } from '@/features/mapping/api'
 import { mappingDemoDb } from '@/features/mapping/demoStore'
 import { fetchRoutingInfraPins } from '@/features/pins/api'

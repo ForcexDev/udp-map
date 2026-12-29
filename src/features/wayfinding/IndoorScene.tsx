@@ -11,6 +11,7 @@ import type { Pin } from '@/shared/types/database'
 import { isFixedInfraCategory } from '@/shared/data/campusData'
 import { currentMap, useMapStyleEpoch } from '@/shared/lib/mapInstance'
 import { useNowTick } from '@/shared/lib/useNowTick'
+import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { indoor3dFacultyId, useUIStore } from '@/shared/stores/uiStore'
 import { eventPhase } from '@/shared/utils/eventState'
 import { expiryState, FADE_WINDOW_MS } from '@/shared/utils/expiry'
@@ -42,18 +43,18 @@ import {
   type SceneBuilding,
 } from './explodedView'
 import { hasLabelOverlay, labelOverlay } from './LabelOverlay'
+import { useNavSceneStore } from './routeLayers'
 import { collection, escapeHtml } from './shapes'
 import { useNavGraph } from './useNavGraph'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Escena 3D de edificios mapeados en `/mapa`.
 //
-// En modo `3d` pinta TODOS los edificios con interior mapeado (losas en sus
-// colores de `/admin/mapeo`, huecos reales de escaleras/ascensores y núcleos
-// 3D) incluso al alejar el zoom, para que el mapa público se vea coherente con
-// el editor. Al entrar en una facultad (`interactiveFacultyId`), activa además
-// el corte por planta, la elevación de subterráneos, el foco de edificio y las
-// etiquetas/pines elevados en `LabelOverlay`.
+// En modo `3d` pinta los edificios con interior mapeado (losas en sus colores
+// de `/admin/mapeo`, huecos reales de escaleras/ascensores y núcleos 3D).
+// Durante la navegación unificada (`planning` / `active`), renderiza todas las
+// facultades en `touchedFacultyIds` SIN forzar jamás `viewMode = '3d'`: si el
+// usuario prefiere 2D, las losas 3D permanecen apagadas.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const FLOOR_LABELS = 'floor:'
@@ -61,11 +62,21 @@ const SLAB_DEPTH = 0.35
 const prefersReducedMotion = () =>
   window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
 
-export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
+export function IndoorScene({
+  pins = [],
+  touchedFacultyIds: touchedProp,
+}: {
+  pins?: Pin[]
+  touchedFacultyIds?: string[]
+}) {
   const interactiveFacultyId = useUIStore(indoor3dFacultyId)
   const viewMode = useUIStore((s) => s.viewMode)
   const navFacultyId = useUIStore((s) => s.indoorNavFacultyId)
-  const navigating = navFacultyId !== null
+  const navMode = useNavigationStore((s) => s.mode)
+  const storeTouchedFacultyIds = useNavSceneStore((s) => s.touchedFacultyIds)
+  const touchedFacultyIds = touchedProp ?? storeTouchedFacultyIds
+  const unifiedNavigating = navMode === 'planning' || navMode === 'active'
+  const navigating = navFacultyId !== null || unifiedNavigating
   const exploded = useUIStore((s) => s.explodedFloors)
   const activeFloor = useUIStore((s) => s.activeFloor)
   const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
@@ -82,11 +93,19 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
     theme === 'dark' || (theme === 'system' && document.documentElement.classList.contains('dark'))
 
   const renderedFacultyIds = useMemo(() => {
+    if (unifiedNavigating) {
+      // Nunca forzamos 3D al navegar: si la persona eligió 2D, no levantamos losas 3D.
+      if (viewMode !== '3d') return []
+      const merged = new Set<string>(touchedFacultyIds)
+      if (navFacultyId) merged.add(navFacultyId)
+      if (merged.size > 0) return [...merged]
+      return allInteriorFacultyIds(mapping)
+    }
     if (navFacultyId) return [navFacultyId]
     if (viewMode === '3d') return allInteriorFacultyIds(mapping)
     if (interactiveFacultyId) return [interactiveFacultyId]
     return []
-  }, [navFacultyId, viewMode, mapping, interactiveFacultyId])
+  }, [unifiedNavigating, viewMode, touchedFacultyIds, navFacultyId, mapping, interactiveFacultyId])
 
   const scenes = useMemo(() => {
     return renderedFacultyIds
@@ -138,7 +157,7 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
   }, [renderedFacultyIds, mapping, interactiveFacultyId, model])
 
   const activeScene = useMemo(
-    () => scenes.find((s) => s.facultyId === interactiveFacultyId) ?? null,
+    () => scenes.find((s) => s.facultyId === interactiveFacultyId) ?? scenes[0] ?? null,
     [scenes, interactiveFacultyId],
   )
 
@@ -172,7 +191,7 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
   // En modo «Todo» (`activeFloor === null`) sin navegación se muestran todas las
   // plantas apiladas; al navegar siempre hay una planta activa concreta.
   const active: number | null =
-    interactiveFacultyId === null
+    interactiveFacultyId === null && !unifiedNavigating
       ? null
       : (activeFloor ??
         (navigating
@@ -214,7 +233,7 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
   }, [targetLift])
 
   // Geometría 3D: losas coloreadas con huecos reales de escaleras/ascensores,
-  // muros bajos y núcleos 3D completos en todas las facultades mapeadas.
+  // muros bajos y núcleos 3D completos en todas las facultades renderizadas.
   useEffect(() => {
     const map = currentMap()
     if (!map || epoch === 0) return
@@ -225,7 +244,9 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
     const floorFeatures: Feature[] = []
     const coreFeatures: Feature[] = []
     for (const sc of scenes) {
-      const isInteractive = sc.facultyId === interactiveFacultyId
+      const isInteractive =
+        sc.facultyId === interactiveFacultyId ||
+        (unifiedNavigating && touchedFacultyIds.includes(sc.facultyId))
       const prisms = buildFloorPrisms({
         buildings: sc.buildings,
         areas: sc.areas,
@@ -233,7 +254,7 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
         gap: isInteractive ? gap : 0,
         dark,
         liftM: isInteractive ? lift : 0,
-        focusedBuildingId: isInteractive ? focusedBuildingId : null,
+        focusedBuildingId: sc.facultyId === interactiveFacultyId ? focusedBuildingId : null,
         corePolygons: sc.cores.map((c) => c.polygon),
         plane: sc.plane,
       })
@@ -247,7 +268,7 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
         activeLevel: isInteractive ? active : null,
         gap: isInteractive ? gap : 0,
         liftM: isInteractive ? lift : 0,
-        focusedBuildingId: isInteractive ? focusedBuildingId : null,
+        focusedBuildingId: sc.facultyId === interactiveFacultyId ? focusedBuildingId : null,
         dark,
       })
       coreFeatures.push(...coreData.features)
@@ -258,7 +279,20 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
       allLevels,
       { type: 'FeatureCollection', features: coreFeatures } as FeatureCollection,
     )
-  }, [scenes, allLevels, interactiveFacultyId, gap, lift, dark, epoch, focusedBuildingId, active, mapping.floors])
+  }, [
+    scenes,
+    allLevels,
+    interactiveFacultyId,
+    unifiedNavigating,
+    touchedFacultyIds,
+    gap,
+    lift,
+    dark,
+    epoch,
+    focusedBuildingId,
+    active,
+    mapping.floors,
+  ])
 
   useEffect(() => {
     const map = currentMap()
@@ -267,16 +301,16 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
   }, [scenes.length, allLevels, active, navigating, gap, epoch])
 
   useEffect(() => {
-    if (activeScene) return
+    if (activeScene && !navigating) return
     const map = currentMap()
     if (map && hasLabelOverlay(map)) labelOverlay(map).clear(FLOOR_LABELS)
-  }, [activeScene])
+  }, [activeScene, navigating])
 
   // Etiquetas en altura solo dentro de la facultad activa (`activeScene`):
-  // nombres de edificio sobre su losa superior, salas nombradas y pines en altura.
+  // nombres de salas y pines elevados en `LabelOverlay` (ocultos durante navegación).
   useEffect(() => {
     const map = currentMap()
-    if (!map || epoch === 0 || !activeScene || !interactiveFacultyId) return
+    if (!map || epoch === 0 || !activeScene || !interactiveFacultyId || navigating) return
     const overlay = labelOverlay(map)
     const wanted = new Set<string>()
 
@@ -297,18 +331,11 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
       return elev ? Math.max(SLAB_DEPTH, elev.top) : SLAB_DEPTH
     }
 
-    // Los nombres de edificios los pinta `mapping-buildings-label` (texto
-    // limpio con halo, sin cajas blancas, igual que `/admin/mapeo`, montado por
-    // encima de las losas 3D). `LabelOverlay` proyecta en altura solo nombres
-    // de salas y pines interiores.
-
-    // 1) Nombres de salas de la planta activa (excluye "Sin definir"), con halo limpio.
     const labelFloor = active ?? GROUND_LEVEL
     const haloShadow = dark
       ? '0 0 3px #18181b, 0 0 3px #18181b, 0 1px 2px #18181b'
       : '0 0 3px #ffffff, 0 0 3px #ffffff, 0 1px 2px #ffffff'
     for (const area of activeScene.sourceAreas) {
-      if (navigating) continue
       if (
         area.floor !== labelFloor ||
         area.kind === 'corridor' ||
@@ -335,73 +362,67 @@ export function IndoorScene({ pins = [] }: { pins?: Pin[] }) {
       })
     }
 
-    // 2) Pines interiores elevados a la altura real de su planta (ej. Casino en piso 2).
-    if (!navigating) {
-      for (const pin of pins) {
-        const buildingId = resolveElevatedPinBuildingId(
-          pin,
-          mapping,
-          interactiveFacultyId,
-          activeScene.buildingIds,
-        )
-        if (!buildingId) continue
-        const expiry = expiryState(pin.expires_at, pin.is_permanent, now)
-        if (expiry.status === 'expired') continue
-        if (!pinVisibleOnFloor(pin, interactiveFacultyId, activeFloor)) continue
+    for (const pin of pins) {
+      const buildingId = resolveElevatedPinBuildingId(
+        pin,
+        mapping,
+        interactiveFacultyId,
+        activeScene.buildingIds,
+      )
+      if (!buildingId) continue
+      const expiry = expiryState(pin.expires_at, pin.is_permanent, now)
+      if (expiry.status === 'expired') continue
+      if (!pinVisibleOnFloor(pin, interactiveFacultyId, activeFloor)) continue
 
-        // Para pines multipiso, si hay una planta activa cubierta por su rango
-        // el pin se apoya en esa losa (acompañando también la elevación de
-        // subterráneos); en «Todo» se posa en la losa visible más alta del rango.
-        const bldgElevs = elevationsOf(buildingId)
-        const targetElev =
-          activeFloor !== null && pinCoversFloor(pin, activeFloor)
-            ? bldgElevs.find((e) => e.level === activeFloor)
-            : [...bldgElevs]
-                .reverse()
-                .find((e) => e.visible && pinCoversFloor(pin, e.level)) ??
-              bldgElevs.find((e) => e.level === (preferredPinFloor(pin) ?? GROUND_LEVEL))
-        if (targetElev && !targetElev.visible) continue
-        const altitude = (targetElev ? Math.max(SLAB_DEPTH, targetElev.top) : SLAB_DEPTH) + 0.35
+      const bldgElevs = elevationsOf(buildingId)
+      const targetElev =
+        activeFloor !== null && pinCoversFloor(pin, activeFloor)
+          ? bldgElevs.find((e) => e.level === activeFloor)
+          : [...bldgElevs]
+              .reverse()
+              .find((e) => e.visible && pinCoversFloor(pin, e.level)) ??
+            bldgElevs.find((e) => e.level === (preferredPinFloor(pin) ?? GROUND_LEVEL))
+      if (targetElev && !targetElev.visible) continue
+      const altitude = (targetElev ? Math.max(SLAB_DEPTH, targetElev.top) : SLAB_DEPTH) + 0.35
 
-        const isRoom = pin.category_id === 'sala' && Boolean(pin.room_code)
-        const isEvent = pin.type === 'event'
-        const isLive = isEvent && eventPhase(pin.starts_at, pin.ends_at, now) === 'live'
-        const isExpiring = !isEvent && expiry.status === 'fading'
-        const isSelected = pin.id === selectedPinId
-        const isFixed = !isRoom && isFixedInfraCategory(pin.category_id)
-        const remaining =
-          isExpiring && expiry.remainingMs !== null
-            ? Math.max(0, Math.min(1, expiry.remainingMs / FADE_WINDOW_MS))
-            : 1
+      const isRoom = pin.category_id === 'sala' && Boolean(pin.room_code)
+      const isEvent = pin.type === 'event'
+      const isLive = isEvent && eventPhase(pin.starts_at, pin.ends_at, now) === 'live'
+      const isExpiring = !isEvent && expiry.status === 'fading'
+      const isSelected = pin.id === selectedPinId
+      const isFixed = !isRoom && isFixedInfraCategory(pin.category_id)
+      const remaining =
+        isExpiring && expiry.remainingMs !== null
+          ? Math.max(0, Math.min(1, expiry.remainingMs / FADE_WINDOW_MS))
+          : 1
 
-        const classes = [
-          'pin-marker',
-          'pin-marker--elevated',
-          isRoom ? 'pin-marker--room' : '',
-          isFixed ? 'pin-marker--fixed' : '',
-          isSelected ? 'pin-marker--selected' : '',
-          isExpiring ? 'pin-marker--expiring' : '',
-          isLive ? 'pin-marker--live' : '',
-        ]
-          .filter(Boolean)
-          .join(' ')
+      const classes = [
+        'pin-marker',
+        'pin-marker--elevated',
+        isRoom ? 'pin-marker--room' : '',
+        isFixed ? 'pin-marker--fixed' : '',
+        isSelected ? 'pin-marker--selected' : '',
+        isExpiring ? 'pin-marker--expiring' : '',
+        isLive ? 'pin-marker--live' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')
 
-        const styleAttr = `--pin-color:${markerColor(pin)};--pin-fade:${isExpiring ? expiry.opacity : 1};--pin-remaining:${remaining}`
-        const inner =
-          isRoom && pin.room_code
-            ? `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${escapeHtml(shortRoomCode(pin.room_code))}</span>`
-            : markerSvgContent(pin)
+      const styleAttr = `--pin-color:${markerColor(pin)};--pin-fade:${isExpiring ? expiry.opacity : 1};--pin-remaining:${remaining}`
+      const inner =
+        isRoom && pin.room_code
+          ? `<span class="w-2 h-2 rounded-full bg-sky-500 shrink-0"></span><span class="text-xs font-bold tabular-nums text-stone-900 dark:text-stone-100 whitespace-nowrap">${escapeHtml(shortRoomCode(pin.room_code))}</span>`
+          : markerSvgContent(pin)
 
-        const id = `${FLOOR_LABELS}pin:${pin.id}`
-        wanted.add(id)
-        overlay.set(id, {
-          lngLat: [pin.lng, pin.lat],
-          altitude,
-          anchor: 'bottom',
-          html: `<button type="button" class="${classes}" style="${styleAttr}" aria-label="${escapeHtml(pin.title)}" title="${escapeHtml(pin.title)}">${inner}</button>`,
-          onClick: () => useUIStore.getState().selectPin(pin.id),
-        })
-      }
+      const id = `${FLOOR_LABELS}pin:${pin.id}`
+      wanted.add(id)
+      overlay.set(id, {
+        lngLat: [pin.lng, pin.lat],
+        altitude,
+        anchor: 'bottom',
+        html: `<button type="button" class="${classes}" style="${styleAttr}" aria-label="${escapeHtml(pin.title)}" title="${escapeHtml(pin.title)}">${inner}</button>`,
+        onClick: () => useUIStore.getState().selectPin(pin.id),
+      })
     }
 
     for (const id of overlay.ids(FLOOR_LABELS)) if (!wanted.has(id)) overlay.remove(id)
