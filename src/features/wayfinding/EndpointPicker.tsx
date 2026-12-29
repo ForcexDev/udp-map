@@ -166,7 +166,7 @@ export function EndpointPicker({
   }
 
   const containerClass = isDesktop
-    ? 'pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-40 flex w-[388px] flex-col overflow-hidden rounded-[28px] border border-warm glass-hud premium-shadow animate-fade-in'
+    ? 'pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-40 flex w-[388px] flex-col overflow-hidden rounded-[28px] border border-warm bg-sheet/[0.97] backdrop-blur-md premium-shadow animate-fade-in'
     : 'pointer-events-auto fixed inset-0 z-40 flex flex-col bg-sheet pt-safe animate-fade-in'
 
   return (

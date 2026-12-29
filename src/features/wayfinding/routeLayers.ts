@@ -128,13 +128,15 @@ function ensureChevronImage(map: MapLibreMap): boolean {
 
 /**
  * Encuentra el primer layer sobre el que debe ir la ruta 2D: debajo de las
- * losas 3D (`indoor-floor-*`) y de las etiquetas de edificios para que los
- * rótulos del campus sigan leyéndose intactos.
+ * losas 3D (`indoor-floor-*`) y de las etiquetas de áreas/edificios para que
+ * los rótulos del campus sigan leyéndose intactos y al alternar 2D → 3D la
+ * cinta 2D no quede flotando sobre las losas 3D.
  */
 function findInsertionBeforeId(map: MapLibreMap): string | undefined {
   const layers = map.getStyle?.()?.layers ?? []
   const firstIndoor = layers.find((l) => l.id.startsWith(INDOOR_FLOOR_LAYER_PREFIX))
   if (firstIndoor) return firstIndoor.id
+  if (map.getLayer('mapping-areas-label')) return 'mapping-areas-label'
   if (map.getLayer('mapping-buildings-label')) return 'mapping-buildings-label'
   return undefined
 }
@@ -439,9 +441,19 @@ export function syncRouteMilestoneOverlay(
     })
   }
 
-  // 3. Píldoras de transferencia clave (máx. 5 para evitar ruido visual).
+  // 3. Píldoras de transferencia clave (máx. 5 para evitar ruido visual, omitiendo
+  //    las que caen justo encima del origen/destino para evitar doble etiqueta).
+  const nearEndpoint = (ms: RouteMilestone): boolean => {
+    for (const end of [originMs, destMs]) {
+      if (!end) continue
+      const dLat = (ms.lngLat[1] - end.lngLat[1]) * 111_320
+      const dLng = (ms.lngLat[0] - end.lngLat[0]) * 92_900
+      if (Math.hypot(dLat, dLng) <= 14) return true
+    }
+    return false
+  }
   const transfers = route.milestones
-    .filter((m) => TRANSFER_KINDS.has(m.kind))
+    .filter((m) => TRANSFER_KINDS.has(m.kind) && !nearEndpoint(m))
     .slice(0, 5)
 
   const pillSurface = dark

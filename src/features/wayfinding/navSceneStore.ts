@@ -10,5 +10,11 @@ export const useNavSceneStore = create<{
   setTouchedFacultyIds: (ids: string[]) => void
 }>((set) => ({
   touchedFacultyIds: [],
-  setTouchedFacultyIds: (ids) => set({ touchedFacultyIds: ids }),
+  setTouchedFacultyIds: (ids) =>
+    set((prev) =>
+      prev.touchedFacultyIds.length === ids.length &&
+      prev.touchedFacultyIds.every((id, i) => id === ids[i])
+        ? prev
+        : { touchedFacultyIds: ids },
+    ),
 }))

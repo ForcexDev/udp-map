@@ -140,6 +140,7 @@ export function NavigationShell({
   const activeBottomRef = useRef<HTMLDivElement>(null)
 
   const [headerHeight, setHeaderHeight] = useState(132)
+  const [activeBannerBottom, setActiveBannerBottom] = useState<number | undefined>(undefined)
   const [bearing, setBearing] = useState(0)
   const [simSpeed, setSimSpeed] = useState<1 | 3>(1)
 
@@ -178,8 +179,9 @@ export function NavigationShell({
   }, [mode, origin, userLocation, requestLocation])
 
   // Medir cabecera flotante móvil para `topOffset` de `DraggableBottomSheet`
+  // (incluye el fallback cuando `active` pierde ruta temporalmente).
   useEffect(() => {
-    if (isDesktop || mode !== 'planning') return
+    if (isDesktop || (mode !== 'planning' && mode !== 'active')) return
     const el = mobileHeaderRef.current
     if (!el) return
     const sync = () => {
@@ -191,6 +193,25 @@ export function NavigationShell({
     obs.observe(el)
     return () => obs.disconnect()
   }, [isDesktop, mode])
+
+  // Medir altura real de `ActiveManeuverBanner` en móvil para que `ActiveMapControls`
+  // jamás choque con banners de 2 líneas + píldora «Luego».
+  useEffect(() => {
+    if (isDesktop || mode !== 'active') {
+      setActiveBannerBottom(undefined)
+      return
+    }
+    const el = activeBannerRef.current
+    if (!el) return
+    const sync = () => {
+      const rect = el.getBoundingClientRect()
+      if (rect.bottom > 0) setActiveBannerBottom(Math.round(rect.bottom + 12))
+    }
+    sync()
+    const obs = new ResizeObserver(sync)
+    obs.observe(el)
+    return () => obs.disconnect()
+  }, [isDesktop, mode, activeStepIndex])
 
   // Carga lazy del motor unificado solo cuando la navegación está activa
   const { router, isLoading: routerLoading } = useUnifiedRouter({ enabled: mode !== 'idle' })
@@ -467,7 +488,9 @@ export function NavigationShell({
     setIndoorRouteActiveLevel(map, activeFloor)
   }, [activeFloor, is3d, activeRoute, epoch])
 
-  // Auto-encuadre al entrar en `planning` o cambiar la ruta activa
+  // Auto-encuadre al entrar en `planning` o cambiar la ruta activa.
+  // Marcamos `lastFittedRouteKeyRef` solo dentro del rAF para que un re-render
+  // temprano que cancele el frame no deje la ruta nueva sin encuadrar.
   const lastFittedRouteKeyRef = useRef<string | null>(null)
   useEffect(() => {
     if (mode !== 'planning' || !activeRoute) {
@@ -476,11 +499,11 @@ export function NavigationShell({
     }
     const key = `${activeRoute.id}|${isDesktop ? 'd' : 'm'}`
     if (lastFittedRouteKeyRef.current === key) return
-    lastFittedRouteKeyRef.current = key
 
     const map = currentMap()
     if (!map) return
     const raf = requestAnimationFrame(() => {
+      lastFittedRouteKeyRef.current = key
       fitRouteBounds(map, activeRoute, currentPadding('planning'), {
         reduceMotion,
         is3d,
@@ -535,7 +558,11 @@ export function NavigationShell({
   }, [mode, epoch])
 
   // ── Síntesis de voz opcional en `active` ──
-  const currentActiveStep = activeRoute?.steps[activeStepIndex] ?? null
+  const safeActiveStepIndex =
+    activeRoute && activeRoute.steps.length > 0
+      ? Math.max(0, Math.min(activeRoute.steps.length - 1, activeStepIndex))
+      : 0
+  const currentActiveStep = activeRoute?.steps[safeActiveStepIndex] ?? null
   useEffect(() => {
     if (typeof window === 'undefined' || typeof window.speechSynthesis === 'undefined') return
     if (mode !== 'active' || !voiceEnabled || !currentActiveStep) {
@@ -665,10 +692,10 @@ export function NavigationShell({
     }
     const steps = activeRoute.steps
     const total = Math.max(1, steps.length)
-    const ratio = total <= 1 ? 1 : activeStepIndex / (total - 1)
+    const ratio = total <= 1 ? 1 : safeActiveStepIndex / (total - 1)
     let remSec = 0
     let remM = 0
-    for (let i = activeStepIndex; i < steps.length; i++) {
+    for (let i = safeActiveStepIndex; i < steps.length; i++) {
       remSec += steps[i].durationSeconds
       remM += steps[i].meters
     }
@@ -677,7 +704,7 @@ export function NavigationShell({
       remainingSeconds: Math.round(remSec),
       remainingMeters: Math.round(remM),
     }
-  }, [activeRoute, playback.playing, playback.t, activeStepIndex])
+  }, [activeRoute, playback.playing, playback.t, safeActiveStepIndex])
 
   if (mode === 'idle') return null
 
@@ -763,30 +790,35 @@ export function NavigationShell({
   // ── Estado: Navegación Activa (`active`) ──
   if (!activeRoute || !currentActiveStep) {
     return (
-      <PlannerSheet
-        isDesktop={isDesktop}
-        headerProps={headerProps}
-        headerTopOffset={headerHeight}
-        profile={profile}
-        comparison={comparison}
-        activeRoute={activeRoute}
-        isLoading={routerLoading}
-        hasGpsFix={stableGps !== null}
-        originIsGps={origin?.kind === 'gps'}
-        selectedStepIndex={selectedPreviewStepIndex}
-        sheetRef={mobileSheetRef}
-        leftPanelRef={leftPanelRef}
-        onStartNavigation={() => useNavigationStore.getState().startNavigation()}
-        onSelectStep={handleSelectPreviewStep}
-        onSelectProfile={(p) => useNavigationStore.getState().setProfile(p)}
-        onRequestLocation={handleRequestLocation}
-        onPickOrigin={() => useNavigationStore.getState().openEndpointPicker('origin', 'search')}
-        onUseIndoorTail={handleUseIndoorTail}
-      />
+      <>
+        {!isDesktop && (
+          <PlannerHeader {...headerProps} variant="floating" headerRef={mobileHeaderRef} />
+        )}
+        <PlannerSheet
+          isDesktop={isDesktop}
+          headerProps={headerProps}
+          headerTopOffset={headerHeight}
+          profile={profile}
+          comparison={comparison}
+          activeRoute={activeRoute}
+          isLoading={routerLoading}
+          hasGpsFix={stableGps !== null}
+          originIsGps={origin?.kind === 'gps'}
+          selectedStepIndex={selectedPreviewStepIndex}
+          sheetRef={mobileSheetRef}
+          leftPanelRef={leftPanelRef}
+          onStartNavigation={() => useNavigationStore.getState().startNavigation()}
+          onSelectStep={handleSelectPreviewStep}
+          onSelectProfile={(p) => useNavigationStore.getState().setProfile(p)}
+          onRequestLocation={handleRequestLocation}
+          onPickOrigin={() => useNavigationStore.getState().openEndpointPicker('origin', 'search')}
+          onUseIndoorTail={handleUseIndoorTail}
+        />
+      </>
     )
   }
 
-  const nextStep = activeRoute.steps[activeStepIndex + 1] ?? null
+  const nextStep = activeRoute.steps[safeActiveStepIndex + 1] ?? null
 
   return (
     <>
@@ -794,11 +826,11 @@ export function NavigationShell({
         step={currentActiveStep}
         nextStep={nextStep}
         profile={profile}
-        stepIndex={activeStepIndex}
+        stepIndex={safeActiveStepIndex}
         totalSteps={activeRoute.steps.length}
         bannerRef={activeBannerRef}
-        onPrevStep={() => goToActiveStep(activeStepIndex - 1)}
-        onNextStep={() => goToActiveStep(activeStepIndex + 1)}
+        onPrevStep={() => goToActiveStep(safeActiveStepIndex - 1)}
+        onNextStep={() => goToActiveStep(safeActiveStepIndex + 1)}
       />
 
       <ActiveMapControls
@@ -808,6 +840,7 @@ export function NavigationShell({
         activeFloor={activeFloor}
         availableFloors={availableFloors}
         bearing={bearing}
+        mobileTopOffset={activeBannerBottom}
         onToggleViewMode={() => useUIStore.getState().setViewMode(viewMode === '3d' ? '2d' : '3d')}
         onToggleVoice={() => useNavigationStore.getState().setVoiceEnabled(!voiceEnabled)}
         onRecenter={() => {
@@ -844,15 +877,15 @@ export function NavigationShell({
       <ActiveBottomBar
         profile={profile}
         steps={activeRoute.steps}
-        stepIndex={activeStepIndex}
+        stepIndex={safeActiveStepIndex}
         progressRatio={progressRatio}
         remainingSeconds={remainingSeconds}
         remainingMeters={remainingMeters}
         playing={playback.playing}
         speed={simSpeed}
         barRef={activeBottomRef}
-        onPrevStep={() => goToActiveStep(activeStepIndex - 1)}
-        onNextStep={() => goToActiveStep(activeStepIndex + 1)}
+        onPrevStep={() => goToActiveStep(safeActiveStepIndex - 1)}
+        onNextStep={() => goToActiveStep(safeActiveStepIndex + 1)}
         onSelectStep={goToActiveStep}
         onTogglePlay={() => {
           if (playback.playing) {

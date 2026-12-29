@@ -22,6 +22,8 @@ export interface ActiveMapControlsProps {
   activeFloor: number | null
   availableFloors: { level: number; label: string | null }[]
   bearing: number
+  /** Desplazamiento superior dinámico en móvil medido desde `ActiveManeuverBanner`. */
+  mobileTopOffset?: number
   onToggleViewMode: () => void
   onToggleVoice: () => void
   onRecenter: () => void
@@ -37,6 +39,7 @@ export function ActiveMapControls({
   activeFloor,
   availableFloors,
   bearing,
+  mobileTopOffset,
   onToggleViewMode,
   onToggleVoice,
   onRecenter,
@@ -58,7 +61,14 @@ export function ActiveMapControls({
       : 'P1'
 
   return (
-    <div className="pointer-events-none absolute right-3 top-[calc(154px+env(safe-area-inset-top))] z-30 flex flex-col items-end gap-2 sm:right-5 sm:top-4">
+    <div
+      style={
+        mobileTopOffset !== undefined
+          ? ({ '--nav-controls-top': `${mobileTopOffset}px` } as React.CSSProperties)
+          : undefined
+      }
+      className="pointer-events-none absolute right-3 top-[var(--nav-controls-top,calc(154px+env(safe-area-inset-top)))] z-30 flex flex-col items-end gap-2 sm:right-5 sm:top-4"
+    >
       {/* 1. Alternar 2D / 3D */}
       <button
         type="button"

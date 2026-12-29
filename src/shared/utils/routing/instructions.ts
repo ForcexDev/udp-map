@@ -1066,13 +1066,15 @@ export function buildRouteNarrative(params: {
         approximate: isApprox,
       })
 
-      pushStage({
-        kind: 'outdoor',
-        label: startStreet || t('wayfinder.v2.street', 'Calle'),
-        floor: null,
-        lngLat: [fromN.lng, fromN.lat],
-        stepIndex,
-      })
+      if (startStreet || dist >= 30 || steps.length === 1) {
+        pushStage({
+          kind: 'outdoor',
+          label: startStreet || t('wayfinder.v2.street', 'Calle'),
+          floor: null,
+          lngLat: [fromN.lng, fromN.lat],
+          stepIndex,
+        })
+      }
 
       prevHeading = blockHeading ?? prevHeading
       i = j

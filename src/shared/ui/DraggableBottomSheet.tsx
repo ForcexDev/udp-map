@@ -86,13 +86,25 @@ export function DraggableBottomSheet({
 
   // Measure the actual height of the sheet to avoid empty space
   useEffect(() => {
-    if (!innerRef.current) return
+    const el = innerRef.current
+    if (!el) return
+    const sync = () => {
+      const h = el.getBoundingClientRect().height
+      if (h > 0) setSheetHeight(h)
+    }
+    sync()
     const sheetObserver = new ResizeObserver((entries) => {
-      setSheetHeight(entries[0].borderBoxSize[0]?.blockSize || entries[0].contentRect.height)
+      const h = entries[0].borderBoxSize?.[0]?.blockSize || entries[0].contentRect.height
+      if (h > 0) setSheetHeight(h)
     })
-    sheetObserver.observe(innerRef.current)
+    sheetObserver.observe(el)
     return () => sheetObserver.disconnect()
   }, [])
+
+  // Sincronizar `stop` si el padre cambia `initialStop` (ej. cambio entre ruta y handoff externo).
+  useEffect(() => {
+    if (initialStop) setStop(initialStop)
+  }, [initialStop])
 
   useEffect(() => {
     const frame = requestAnimationFrame(() => setEntered(true))
@@ -160,12 +172,9 @@ export function DraggableBottomSheet({
   }
 
   const hiddenY = measured + 100
-  const fallbackY: Record<SheetStop, number> = { peek: 600, compact: 500, expanded: 0 }
-  // El respaldo es solo para antes de medir. Con `yOf[stop] || fallback`, una
-  // hoja más baja que el punto compacto (compactY = 0, cabe entera) caía en el
-  // respaldo y quedaba 500 px por debajo, fuera de la pantalla.
-  const restY =
-    !isOpen || !entered ? hiddenY : yOf[stop] || sheetHeight ? yOf[stop] : fallbackY[stop]
+  // Usar siempre `yOf[stop]` una vez montado: empujar con un fallback fijo de
+  // 500–600 px dejaba tarjetas bajas completamente fuera del viewport móvil.
+  const restY = !isOpen || !entered ? hiddenY : yOf[stop]
   let y = restY
   if (dragOffset !== null) {
     y = restY + dragOffset

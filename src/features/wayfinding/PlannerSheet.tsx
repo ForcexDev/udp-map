@@ -132,7 +132,7 @@ function StageChain({
 }) {
   if (stages.length === 0) return null
   return (
-    <div className="row-scroll -mx-1 flex items-center gap-1 px-1 py-1">
+    <div className="no-scrollbar -mx-1 flex items-center gap-1 overflow-x-auto px-1 py-1">
       {stages.map((st, idx) => {
         const active = selectedStepIndex === st.stepIndex
         const iconName =
@@ -750,11 +750,11 @@ export function PlannerSheet(props: PlannerSheetProps) {
       <aside
         ref={leftPanelRef}
         aria-label={t('wayfinder.howToGetThere', 'Cómo llegar')}
-        className="pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-30 flex w-[388px] flex-col overflow-hidden rounded-[28px] border border-warm glass-hud premium-shadow"
+        className="pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-30 flex w-[388px] flex-col overflow-hidden rounded-[28px] border border-warm bg-sheet/[0.97] backdrop-blur-md premium-shadow"
       >
         <PlannerHeader {...headerProps} variant="embedded" />
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2">
           <PlannerBody {...props} />
         </div>
 
@@ -775,14 +775,18 @@ export function PlannerSheet(props: PlannerSheetProps) {
     )
   }
 
-  // Móvil: hoja arrastrable no descartable (bajar asienta en `peek`, mapa >= 55% libre)
+  // Móvil: hoja arrastrable no descartable (bajar asienta en `peek`, mapa >= 58% libre).
+  // En handoff externo (fuera del campus) o sin ruta abrimos expandida para que los
+  // botones de Google/Apple Maps y acciones nunca queden cortados.
+  const mobileInitialStop = hasExternalHandoff || !activeRoute ? 'expanded' : 'peek'
+
   return (
     <DraggableBottomSheet
       isOpen
       dismissible={false}
       onClose={() => {}}
-      peekRatio={0.34}
-      initialStop="peek"
+      peekRatio={0.4}
+      initialStop={mobileInitialStop}
       topOffset={headerTopOffset}
       sheetRef={sheetRef}
       ariaLabel={t('wayfinder.howToGetThere', 'Cómo llegar')}

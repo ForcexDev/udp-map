@@ -133,19 +133,19 @@ export function ActiveBottomBar({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 px-3 py-2.5">
+        <div className="flex items-center justify-between gap-1.5 px-2.5 py-2.5 sm:gap-2 sm:px-3">
           {/* Telemetría restante */}
-          <div className="min-w-0">
-            <div className="text-[18px] font-bold leading-none tracking-tight tabular-nums text-stone-900 dark:text-stone-100">
+          <div className="shrink-0">
+            <div className="text-[17px] font-bold leading-none tracking-tight tabular-nums text-stone-900 dark:text-stone-100 sm:text-[18px]">
               {formatEta(remainingSeconds)}
             </div>
-            <div className="mt-1 truncate text-[11px] font-medium tabular-nums text-stone-500 dark:text-stone-400">
+            <div className="mt-1 whitespace-nowrap text-[11px] font-medium tabular-nums text-stone-500 dark:text-stone-400">
               {formatDistance(remainingMeters)} · {formatArrivalClock(remainingSeconds)}
             </div>
           </div>
 
           {/* Stepper + simulación */}
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
             <button
               type="button"
               onClick={onPrevStep}
