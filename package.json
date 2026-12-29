@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "gen:agents": "node scripts/gen_agents.mjs",
+    "gen:walk-graph": "node scripts/build-walk-graph.mjs",
     "deploy:push": "npx --yes supabase functions deploy send-push",
     "supabase:login": "npx --yes supabase login",
     "check:i18n": "node scripts/check_i18n.mjs"

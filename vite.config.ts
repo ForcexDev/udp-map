@@ -159,6 +159,21 @@ export default defineConfig({
               cacheableResponse: { statuses: [0, 200] },
             },
           },
+          {
+            // Grafo peatonal OSM local: queda fuera del precache inicial (globPatterns
+            // no incluye `.json`) para cargarse bajo demanda al rutear y quedar
+            // disponible 100% offline tras la primera consulta.
+            urlPattern: /\/data\/campus-walk-graph\.json$/,
+            handler: 'StaleWhileRevalidate',
+            options: {
+              cacheName: 'campus-walk-graph',
+              expiration: {
+                maxEntries: 2,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
         ],
       },
     }),
