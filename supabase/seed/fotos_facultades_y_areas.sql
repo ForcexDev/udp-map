@@ -205,7 +205,7 @@ seed_areas(faculty_id, area_name, url, width, height, rel_order) as (
     ('aulario', 'Patio Aulario', '/places/aulario-1-terraza.jpg', 1024, 684, 0),
     ('comunicacion', 'Patio y Casino Comunicación', '/places/comunicacion-patio.jpg', 1200, 800, 0),
     ('deportes', 'Acceso y Estacionamiento Deportes', '/places/deportes-fachada.jpg', 921, 511, 0),
-    ('dti', 'Antejardín y Estacionamiento DTI', '/places/dti.jpg', 798, 369, 0),
+    ('dti', 'Antejardín DTI', '/places/dti.jpg', 798, 369, 0),
     ('economia', 'Patio de Encuentro', '/places/fae-patio-encuentro.jpg', 1024, 684, 0),
     ('economia', 'Patio de Encuentro', '/places/fae-zocalo-escalera.jpg', 1024, 684, 1),
     ('economia', 'Plaza de Acceso FAE', '/places/fae-plaza-acceso.jpg', 1024, 683, 0),

@@ -276,6 +276,13 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       la atenuación de edificios OSM exteriores y la paleta sobria de los
       edificios mapeados en `/mapa` ya quedaron aplicadas, pero falta recorrer y
       completar el trazado de las demás facultades del campus.
+- [ ] **Modelado detallado de Biblioteca Nicanor Parra (`biblioteca`) y Ciencias Sociales y Humanidades (`ciencias-sociales`)**:
+      reemplazar el edificio único heredado de «Pisos rápidos» (hoy conservado
+      con limpieza mínima de metadatos en `supabase/seed/campus_centro_geometria_limpia.sql`
+      para no romper `libraryFacades.ts` ni pines activos) por planos interiores
+      reales (`-5` a `6` en BNP y `-3` a `6` en FCSH: hall, casino `-1/-2`,
+      auditorio, salas, terraza piso 6) y separación arquitectónica Vergara 324 ↔
+      casona Ejército 333 manteniendo sincronizadas las fachadas 3D.
 
 - [x] Integrar el acceso a `/mapa/tutorial` en la última lámina de bienvenida.
       Omitir lleva directo al mapa para evitar dos decisiones seguidas. Ajustes

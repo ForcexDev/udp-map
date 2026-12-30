@@ -309,21 +309,52 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
     const labelSingle = layers.get('faculty-perimeter-labels')!
     const labelMulti = layers.get('faculty-perimeter-labels-multi')!
 
-    // Todas las opacidades con `interpolate` deben ser expresiones PURAS de cámara
+    // Todas las expresiones `interpolate` en paint deben ser PURAS de cámara
     // (sin `get`), para que MapLibre evalúe exactamente los stops fraccionarios.
     const pureCameraExprs = [
       (tintMapped.paint as Record<string, unknown>)['fill-opacity'],
       (lineMapped.paint as Record<string, unknown>)['line-opacity'],
+      (lineMapped.paint as Record<string, unknown>)['line-color'],
       (labelSingle.paint as Record<string, unknown>)['text-opacity'],
+      (labelSingle.paint as Record<string, unknown>)['text-color'],
+      (labelSingle.paint as Record<string, unknown>)['text-halo-color'],
       (labelMulti.paint as Record<string, unknown>)['text-opacity'],
     ]
     for (const expr of pureCameraExprs) {
       expect(Array.isArray(expr) && expr[0] === 'interpolate').toBe(true)
       expect(JSON.stringify(expr)).not.toContain('"get"')
     }
-    expect((lineMapped.paint as Record<string, unknown>)['line-opacity']).toEqual(
+    const lineOpacityExpr = (lineMapped.paint as Record<string, unknown>)['line-opacity'] as unknown[]
+    expect(lineOpacityExpr).toEqual(
       expect.arrayContaining([MAP_LABELS.mappedLineFadeStart, MAP_LABELS.mappedLineFadeEnd]),
     )
+    // El contorno predial se mantiene visible a zoom cercano (> 0) para delimitar facultades en 2D.
+    expect(Number(lineOpacityExpr[lineOpacityExpr.length - 1])).toBeGreaterThan(0.3)
+
+    // Sedes 0–1 ed. transicionan su color hacia el tono arquitectónico de edificios (`#F4F4F5` en oscuro).
+    expect((labelSingle.paint as Record<string, unknown>)['text-color']).toEqual(
+      expect.arrayContaining([
+        MAP_LABELS.facultyLabelCloseColorStart,
+        MAP_LABELS.facultyLabelCloseColorEnd,
+        '#F4F4F5',
+      ]),
+    )
+
+    // Ambas capas de etiquetas usan `text-variable-anchor` iniciando en `center` para vecinos pegados.
+    expect((labelSingle.layout as Record<string, unknown>)['text-variable-anchor']).toEqual([
+      'center',
+      'bottom',
+      'top',
+      'left',
+      'right',
+    ])
+    expect((labelMulti.layout as Record<string, unknown>)['text-variable-anchor']).toEqual([
+      'center',
+      'bottom',
+      'top',
+      'left',
+      'right',
+    ])
 
     // Complejos multi-edificio viven en su propia subcapa con `maxzoom: 17` (sin caja fantasma).
     expect(labelMulti.maxzoom).toBe(MAP_LABELS.multiBuildingFacultyClearZoom)

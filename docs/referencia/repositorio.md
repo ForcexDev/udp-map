@@ -253,23 +253,34 @@ referencias del barrio fuera de los perímetros.
 `faculty-perimeter-fill` conserva opacidad cero como blanco de clic: no elimines
 esa capa por no verla. `faculty-perimeter-tint` / `faculty-perimeter-tint-mapped`
 aportan el tinte sutil por tema, `faculty-perimeter-line` /
-`faculty-perimeter-line-mapped` dibujan el contorno afinado y
+`faculty-perimeter-line-mapped` dibujan el contorno predial y
 `faculty-perimeter-labels` / `faculty-perimeter-labels-multi` nombran cada
 facultad con polígono derivando puntos, siglas compactas (`short_name` cuando el
 lote supera la densidad `compactLabelDensityThreshold`) y `symbol-sort-key` por
-área desde `FACULTIES` (`facultyLabelsGeoJSON`, sin índice paralelo).
-`raiseFacultyLabels` mantiene los contornos sobre huellas 2D (debajo de 3D) y
-las etiquetas de facultad por encima de edificios, áreas y extrusiones 3D (bajo
-la máscara de límite, con complejos multi-edificio sobre sedes de 0–1 edificio).
-`setMappedFacultiesStyle` separa por filtro disjunto las subcapas para usar
-expresiones puras de cámara (`interpolate` sin `get`, evitando el estirado a
-zooms enteros de MapLibre) según `MAP_LABELS` y conteo estructural de edificios:
-en todas las facultades mapeadas el tinte se atenúa en `15.8→16.4` y el contorno
-en `16.65→17.25`; en complejos multi-edificio (`≥ 2`), la etiqueta de facultad
-hace relevo hacia los edificios en `16.65→16.95` y se apaga por `maxzoom: 17`
-sin caja de colisión fantasma, mientras que las sedes de `0` o `1` edificio
-conservan su etiqueta de facultad como fuente única (expandiendo su sigla
-compacta al nombre completo en entero `18`). En el mapeo interior,
+área desde `FACULTIES` (`facultyLabelsGeoJSON`, sin índice paralelo), usando
+`text-variable-anchor` desde `center` para que facultades pegadas (`Medicina y
+Salud`, `FIL`, `CDC`) no desaparezcan al rozar un vecino.
+`raiseFacultyLabels` mantiene los contornos prediales sobre huellas y áreas 2D
+(debajo de extrusiones 3D) y las etiquetas de facultad por encima de edificios,
+áreas y extrusiones 3D (bajo la máscara de límite, con complejos multi-edificio
+sobre sedes de 0–1 edificio). `setMappedFacultiesStyle` separa por filtro
+disjunto las subcapas para usar expresiones puras de cámara (`interpolate` sin
+`get`, evitando el estirado a zooms enteros de MapLibre) según `MAP_LABELS` y
+conteo estructural de edificios: en todas las facultades mapeadas el tinte
+suaviza en `15.8→16.4` hacia un suelo predial muy sutil (`mappedTintCloseFactor`)
+y el contorno suaviza en `16.65→17.25` hacia un borde predial persistente
+(`mappedLineCloseFactor`, sin desaparecer) que delimita cada facultad en 2D; en
+complejos multi-edificio (`≥ 2`), la etiqueta de facultad hace relevo hacia los
+edificios en `16.65→16.95` y se apaga por `maxzoom: 17` sin caja de colisión
+fantasma, mientras que las sedes de `0` o `1` edificio conservan su etiqueta de
+facultad y transicionan su color/tamaño en `16.8→17.2` hacia la tipografía de
+edificios (expandiendo su sigla compacta al nombre completo en entero `18`). En
+el mapeo interior 2D, `mapping-buildings-fill`/`line` usan una paleta
+arquitectónica unificada por tema (`normal` piedra `#E2D9CE`/pizarra `#2E3545`,
+`highlighted` en planta activa y `dimmed` atenuado) desacoplada de
+`buildings.color` (que se conserva para 3D y `/admin/mapeo`), y las áreas
+exteriores distinguen patios pavimentados (`courtyard`, travertino/pizarra) de
+áreas verdes (`green`, salvia/bosque) salvo color manual.
 `mapping-buildings-label` entra desde `17.0` (`17.0→17.25` puro de cámara,
 atenuado por planta vía `text-color`, nombre completo en entero `19`,
 `text-allow-overlap: false`, prioridad por área y suprimido en sedes de 1
@@ -773,6 +784,7 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 | `docs/referencia/base-de-datos.md` | Ruta que comprueba el hook de esquema                                                |
 | `scripts/gen_seed_full.ts`         | Seed público; no provisiona admins, perímetros ni interior                           |
 | `public/places/` y `supabase/seed/fotos_facultades_y_areas.sql` | Galerías y portadas HD por defecto de facultades, edificios y áreas exteriores (no precacheadas por PWA) |
+| `supabase/seed/campus_centro_geometria_limpia.sql` (y `.down.sql`) | Ajuste geométrico/topológico reversible de las 3 manzanas de Campus Centro (sincronizado con `manzana_*.sql`), metadatos mínimos de BNP/FCSH y tonos sobrios de FIC (aplicación manual en SQL Editor) |
 | `scripts/build-walk-graph.mjs`     | Genera `public/data/campus-walk-graph.json` desde OSM (`npm run gen:walk-graph`)     |
 | `supabase/schema/baseline.sql`     | Reconstrucción del esquema; cron y configuración externa requieren pasos adicionales |
 | `supabase/config.toml`             | JWT de gateway desactivado para las funciones con autorización propia                |

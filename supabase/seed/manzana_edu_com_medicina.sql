@@ -21,13 +21,13 @@ begin;
 
 -- ── Perímetros 2D actualizados + nueva sede compartida `medicina-salud` ─────
 update public.faculties
-   set lat = -33.4498516, lng = -70.661699,
-       polygon = '{"type":"Polygon","coordinates":[[[-70.6619171,-33.4498194],[-70.6619032,-33.4497923],[-70.6615255,-33.4497174],[-70.6614829,-33.4499267],[-70.6618977,-33.4499679],[-70.6619171,-33.4498194]]]}'::jsonb
+   set lat = -33.4498551, lng = -70.6616981,
+       polygon = '{"type":"Polygon","coordinates":[[[-70.6619171,-33.4498194],[-70.6619032,-33.4497923],[-70.6615255,-33.4497174],[-70.661511,-33.4497884],[-70.6614908,-33.4498879],[-70.6614811,-33.4499356],[-70.6618978,-33.4499729],[-70.6619171,-33.4498194]]]}'::jsonb
  where id = 'educacion';
 
 update public.faculties
-   set lat = -33.4501354, lng = -70.6616467,
-       polygon = '{"type":"Polygon","coordinates":[[[-70.6618978,-33.4499729],[-70.6614572,-33.4499335],[-70.6614496,-33.4499976],[-70.6614089,-33.4502288],[-70.6613853,-33.4502272],[-70.6613756,-33.4502913],[-70.6618397,-33.4503357],[-70.6618978,-33.4499729]]]}'::jsonb
+   set lat = -33.4501355, lng = -70.6616468,
+       polygon = '{"type":"Polygon","coordinates":[[[-70.6618978,-33.4499729],[-70.6614811,-33.4499356],[-70.6614608,-33.4499338],[-70.6614497,-33.449997],[-70.6614137,-33.4502013],[-70.6614089,-33.4502288],[-70.6613853,-33.4502272],[-70.6613756,-33.4502913],[-70.6615959,-33.4503124],[-70.6616213,-33.4503148],[-70.6618397,-33.4503357],[-70.6618872,-33.450039],[-70.6618978,-33.4499729]]]}'::jsonb
  where id = 'comunicacion';
 
 update public.faculties
@@ -42,9 +42,9 @@ values (
   'Faculty of Medicine and Health',
   'MYS',
   'ejercito',
-  -33.4500076,
-  -70.6612277,
-  '{"type":"Polygon","coordinates":[[[-70.6613764,-33.4498375],[-70.6610794,-33.4498012],[-70.6610155,-33.4501506],[-70.6614166,-33.4501959],[-70.6614377,-33.4499741],[-70.6613688,-33.4499624],[-70.6613764,-33.4498375]]]}'::jsonb,
+  -33.4500087,
+  -70.6612349,
+  '{"type":"Polygon","coordinates":[[[-70.6613761,-33.449839],[-70.6611875,-33.449815],[-70.6610794,-33.4498012],[-70.6610595,-33.4499099],[-70.6610155,-33.4501506],[-70.6611236,-33.4501644],[-70.6614137,-33.4502013],[-70.6614608,-33.4499338],[-70.6613604,-33.4499248],[-70.6613761,-33.449839]]]}'::jsonb,
   'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=200&h=200&fit=crop&q=60'
 )
 on conflict (id) do update set
@@ -61,7 +61,7 @@ delete from public.pins
 insert into public.buildings
   (id, faculty_id, name, short_name, aliases, footprint, default_floor, height_m, color, roof_style, sort_order)
 values
-  ('educacion-v210', 'educacion', 'Facultad de Educación', 'Educación', array['V210', 'Educación 1', 'Biblioteca LEA']::text[], '{"type":"Polygon","coordinates":[[[-70.6619171,-33.4498194],[-70.6619032,-33.4497923],[-70.6615255,-33.4497174],[-70.66151,-33.4497883],[-70.6618247,-33.4498533],[-70.6618111,-33.4499175],[-70.6614906,-33.4498879],[-70.6614829,-33.4499267],[-70.6618977,-33.4499679],[-70.6619171,-33.4498194]]]}'::jsonb, 1, 11.5, '#594A43', 'mansard', 0)
+  ('educacion-v210', 'educacion', 'Facultad de Educación', 'Educación', array['V210', 'Educación 1', 'Biblioteca LEA']::text[], '{"type":"Polygon","coordinates":[[[-70.6619171,-33.4498194],[-70.6619032,-33.4497923],[-70.6615255,-33.4497174],[-70.661511,-33.4497884],[-70.6618247,-33.4498533],[-70.6618111,-33.4499175],[-70.6614908,-33.4498879],[-70.6614811,-33.4499356],[-70.6618978,-33.4499729],[-70.6619171,-33.4498194]]]}'::jsonb, 1, 11.5, '#594A43', 'mansard', 0)
 on conflict (id) do update set
   name = excluded.name, short_name = excluded.short_name, aliases = excluded.aliases,
   footprint = excluded.footprint, height_m = excluded.height_m, color = excluded.color,
@@ -73,11 +73,11 @@ on conflict do nothing;
 
 delete from public.areas where faculty_id = 'educacion' and building_id is null and name = 'Patio Educación';
 insert into public.areas (faculty_id, building_id, floor, kind, custom_kind, name, polygon, sort_order) values
-  ('educacion', null, null, 'courtyard', null, 'Patio Educación', '{"type":"Polygon","coordinates":[[[-70.6618247,-33.4498533],[-70.66151,-33.4497883],[-70.6614906,-33.4498879],[-70.6618111,-33.4499175],[-70.6618247,-33.4498533]]]}'::jsonb, 0);
+  ('educacion', null, null, 'courtyard', null, 'Patio Educación', '{"type":"Polygon","coordinates":[[[-70.6618247,-33.4498533],[-70.661511,-33.4497884],[-70.6614908,-33.4498879],[-70.6618111,-33.4499175],[-70.6618247,-33.4498533]]]}'::jsonb, 0);
 
 delete from public.outdoor_elements where faculty_id = 'educacion';
 insert into public.outdoor_elements (faculty_id, kind, geometry, base_m, height_m, size_m, color, sort_order) values
-  ('educacion', 'slab', '{"type":"Polygon","coordinates":[[[-70.6618247,-33.4498533],[-70.66151,-33.4497883],[-70.6614906,-33.4498879],[-70.6618111,-33.4499175],[-70.6618247,-33.4498533]]]}'::jsonb, 0, 0.04, null, '#DDD8CE', 0),
+  ('educacion', 'slab', '{"type":"Polygon","coordinates":[[[-70.6618247,-33.4498533],[-70.661511,-33.4497884],[-70.6614908,-33.4498879],[-70.6618111,-33.4499175],[-70.6618247,-33.4498533]]]}'::jsonb, 0, 0.04, null, '#DDD8CE', 0),
   ('educacion', 'canopy', '{"type":"Polygon","coordinates":[[[-70.6617224,-33.4498316],[-70.6615985,-33.44981],[-70.6615849,-33.4498927],[-70.6617069,-33.4499059],[-70.6617224,-33.4498316]]]}'::jsonb, 0, 4.6, null, '#E5E7EA', 1),
   ('educacion', 'tree', '{"type":"Point","coordinates":[-70.6615524,-33.4498455]}'::jsonb, 0, 7.5, 2.41, null, 2);
 
@@ -87,9 +87,9 @@ insert into public.outdoor_elements (faculty_id, kind, geometry, base_m, height_
 insert into public.buildings
   (id, faculty_id, name, short_name, aliases, footprint, default_floor, height_m, color, roof_style, sort_order)
 values
-  ('comunicacion-comunicacion-y-letras', 'comunicacion', 'Facultad de Comunicación y Letras', 'Comunicación y Letras', array['V240', 'FCL']::text[], '{"type":"Polygon","coordinates":[[[-70.6618841,-33.4500387],[-70.6616619,-33.4500174],[-70.6616214,-33.4503143],[-70.6618397,-33.4503357],[-70.6618841,-33.4500387]]]}'::jsonb, 1, 19.0, '#B36A4B', 'flat', 0),
-  ('comunicacion-ala-norte', 'comunicacion', 'Ala Norte · Comunicación', 'Ala Norte', array['V240']::text[], '{"type":"Polygon","coordinates":[[[-70.6618978,-33.4499729],[-70.6614572,-33.4499335],[-70.6614496,-33.4499976],[-70.6618841,-33.4500387],[-70.6618978,-33.4499729]]]}'::jsonb, 1, 8.5, '#B86E50', 'hip', 1),
-  ('comunicacion-ala-sur', 'comunicacion', 'Ala Sur · Comunicación', 'Ala Sur', array['V240']::text[], '{"type":"Polygon","coordinates":[[[-70.6616055,-33.4502486],[-70.6613853,-33.4502272],[-70.6613756,-33.4502913],[-70.6615959,-33.4503127],[-70.6616055,-33.4502486]]]}'::jsonb, 1, 8.0, '#A6664B', 'flat', 2)
+  ('comunicacion-comunicacion-y-letras', 'comunicacion', 'Facultad de Comunicación y Letras', 'Comunicación y Letras', array['V240', 'FCL']::text[], '{"type":"Polygon","coordinates":[[[-70.6618872,-33.450039],[-70.6616619,-33.4500174],[-70.6616213,-33.4503148],[-70.6618397,-33.4503357],[-70.6618872,-33.450039]]]}'::jsonb, 1, 19.0, '#B36A4B', 'flat', 0),
+  ('comunicacion-ala-norte', 'comunicacion', 'Ala Norte · Comunicación', 'Ala Norte', array['V240']::text[], '{"type":"Polygon","coordinates":[[[-70.6618978,-33.4499729],[-70.6614608,-33.4499338],[-70.6614497,-33.449997],[-70.6618872,-33.450039],[-70.6618978,-33.4499729]]]}'::jsonb, 1, 8.5, '#B86E50', 'hip', 1),
+  ('comunicacion-ala-sur', 'comunicacion', 'Ala Sur · Comunicación', 'Ala Sur', array['V240']::text[], '{"type":"Polygon","coordinates":[[[-70.6616065,-33.4502422],[-70.6613853,-33.4502272],[-70.6613756,-33.4502913],[-70.6615959,-33.4503124],[-70.6616065,-33.4502422]]]}'::jsonb, 1, 8.0, '#A6664B', 'flat', 2)
 on conflict (id) do update set
   name = excluded.name, short_name = excluded.short_name, aliases = excluded.aliases,
   footprint = excluded.footprint, height_m = excluded.height_m, color = excluded.color,
@@ -117,11 +117,11 @@ on conflict do nothing;
 
 delete from public.areas where faculty_id = 'comunicacion' and building_id is null and name = 'Patio y Casino Comunicación';
 insert into public.areas (faculty_id, building_id, floor, kind, custom_kind, name, polygon, sort_order) values
-  ('comunicacion', null, null, 'courtyard', null, 'Patio y Casino Comunicación', '{"type":"Polygon","coordinates":[[[-70.6616619,-33.4500174],[-70.6614496,-33.4499976],[-70.6614089,-33.4502288],[-70.6616055,-33.4502486],[-70.6615959,-33.4503127],[-70.6616214,-33.4503143],[-70.6616619,-33.4500174]]]}'::jsonb, 0);
+  ('comunicacion', null, null, 'courtyard', null, 'Patio y Casino Comunicación', '{"type":"Polygon","coordinates":[[[-70.6616619,-33.4500174],[-70.6614497,-33.449997],[-70.6614137,-33.4502013],[-70.6614089,-33.4502288],[-70.6616065,-33.4502422],[-70.6615959,-33.4503124],[-70.6616213,-33.4503148],[-70.6616619,-33.4500174]]]}'::jsonb, 0);
 
 delete from public.outdoor_elements where faculty_id = 'comunicacion';
 insert into public.outdoor_elements (faculty_id, kind, geometry, base_m, height_m, size_m, color, sort_order) values
-  ('comunicacion', 'slab', '{"type":"Polygon","coordinates":[[[-70.6616619,-33.4500174],[-70.6614496,-33.4499976],[-70.6614089,-33.4502288],[-70.6616055,-33.4502486],[-70.6615959,-33.4503127],[-70.6616214,-33.4503143],[-70.6616619,-33.4500174]]]}'::jsonb, 0, 0.04, null, '#D4D2CC', 0),
+  ('comunicacion', 'slab', '{"type":"Polygon","coordinates":[[[-70.6616619,-33.4500174],[-70.6614497,-33.449997],[-70.6614137,-33.4502013],[-70.6614089,-33.4502288],[-70.6616065,-33.4502422],[-70.6615959,-33.4503124],[-70.6616213,-33.4503148],[-70.6616619,-33.4500174]]]}'::jsonb, 0, 0.04, null, '#D4D2CC', 0),
   ('comunicacion', 'canopy', '{"type":"Polygon","coordinates":[[[-70.6616344,-33.4500326],[-70.6614595,-33.4500162],[-70.6614362,-33.4501799],[-70.6616132,-33.4501963],[-70.6616344,-33.4500326]]]}'::jsonb, 0, 12.0, null, '#434A52', 1),
   ('comunicacion', 'slab', '{"type":"Polygon","coordinates":[[[-70.6615942,-33.4500622],[-70.6615706,-33.4500606],[-70.6615687,-33.4500757],[-70.6615924,-33.4500774],[-70.6615942,-33.4500622]]]}'::jsonb, 0.65, 0.78, null, '#2E333A', 2),
   ('comunicacion', 'slab', '{"type":"Polygon","coordinates":[[[-70.6615353,-33.4500564],[-70.6615116,-33.4500548],[-70.6615097,-33.45007],[-70.6615334,-33.4500716],[-70.6615353,-33.4500564]]]}'::jsonb, 0.65, 0.78, null, '#2E333A', 3),
@@ -145,9 +145,9 @@ insert into public.outdoor_elements (faculty_id, kind, geometry, base_m, height_
 insert into public.buildings
   (id, faculty_id, name, short_name, aliases, footprint, default_floor, height_m, color, roof_style, sort_order)
 values
-  ('medicina-salud-clinica-odontologica', 'medicina-salud', 'Clínica Odontológica', 'Clínica Odontológica', array['E219', 'Clínica Odontológica UDP', 'Clínica Dental']::text[], '{"type":"Polygon","coordinates":[[[-70.6611876,-33.4498144],[-70.6610794,-33.4498012],[-70.6610601,-33.44991],[-70.6611673,-33.4499233],[-70.6611876,-33.4498144]]]}'::jsonb, 1, 13.0, '#F1EFEA', 'flat', 0),
-  ('medicina-salud-casona-e233', 'medicina-salud', 'Casona Ejército 233', 'Ejército 233', array['E233', 'Medicina 2', 'Sede 233']::text[], '{"type":"Polygon","coordinates":[[[-70.6611673,-33.4499233],[-70.6610601,-33.44991],[-70.6610155,-33.4501506],[-70.6611237,-33.4501638],[-70.6611673,-33.4499233]]]}'::jsonb, 1, 11.8, '#F2EFE9', 'flat', 1),
-  ('medicina-salud-edificio-e233', 'medicina-salud', 'Medicina y Salud (E233)', 'Medicina y Salud', array['E233', 'Terraza 6° Piso', 'Medicina', 'Salud y Odontología']::text[], '{"type":"Polygon","coordinates":[[[-70.6614377,-33.4499741],[-70.6613688,-33.4499624],[-70.6613764,-33.4498375],[-70.6611876,-33.4498144],[-70.6611237,-33.4501638],[-70.6614166,-33.4501959],[-70.6614377,-33.4499741]]]}'::jsonb, 1, 16.0, '#D7D3CB', 'flat', 2)
+  ('medicina-salud-clinica-odontologica', 'medicina-salud', 'Clínica Odontológica', 'Clínica Odontológica', array['E219', 'Clínica Odontológica UDP', 'Clínica Dental']::text[], '{"type":"Polygon","coordinates":[[[-70.6611875,-33.449815],[-70.6610794,-33.4498012],[-70.6610595,-33.4499099],[-70.6611676,-33.4499237],[-70.6611875,-33.449815]]]}'::jsonb, 1, 13.0, '#F1EFEA', 'flat', 0),
+  ('medicina-salud-casona-e233', 'medicina-salud', 'Casona Ejército 233', 'Ejército 233', array['E233', 'Medicina 2', 'Sede 233']::text[], '{"type":"Polygon","coordinates":[[[-70.6611676,-33.4499237],[-70.6610595,-33.4499099],[-70.6610155,-33.4501506],[-70.6611236,-33.4501644],[-70.6611676,-33.4499237]]]}'::jsonb, 1, 11.8, '#F2EFE9', 'flat', 1),
+  ('medicina-salud-edificio-e233', 'medicina-salud', 'Medicina y Salud (E233)', 'Medicina y Salud', array['E233', 'Terraza 6° Piso', 'Medicina', 'Salud y Odontología']::text[], '{"type":"Polygon","coordinates":[[[-70.6614608,-33.4499338],[-70.6613604,-33.4499248],[-70.6613761,-33.449839],[-70.6611875,-33.449815],[-70.6611236,-33.4501644],[-70.6614137,-33.4502013],[-70.6614608,-33.4499338]]]}'::jsonb, 1, 16.0, '#D7D3CB', 'flat', 2)
 on conflict (id) do update set
   name = excluded.name, short_name = excluded.short_name, aliases = excluded.aliases,
   footprint = excluded.footprint, height_m = excluded.height_m, color = excluded.color,

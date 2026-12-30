@@ -87,6 +87,8 @@ export function publicBuilding3dColor(dark: boolean): string {
   return dark ? '#384152' : '#E8EBF0'
 }
 
+type BuildingVisualState = 'hidden' | 'dimmed' | 'highlighted' | 'normal'
+
 function buildingFeature(
   building: Building,
   height: number,
@@ -97,6 +99,13 @@ function buildingFeature(
   hideLabel: boolean,
 ): Feature<Polygon> {
   const areaM2 = polygonAreaM2(building.footprint)
+  const visualState: BuildingVisualState = in3d
+    ? 'hidden'
+    : dimmed
+      ? 'dimmed'
+      : activeFloorSelected
+        ? 'highlighted'
+        : 'normal'
   return {
     type: 'Feature',
     id: building.id,
@@ -108,10 +117,11 @@ function buildingFeature(
       color: building.color ?? BUILDING_COLOR,
       height,
       in3d,
+      visualState,
       // Cuando `IndoorScene` dibuja este edificio en 3D, su huella 2D plana se
-      // oculta (opacidad 0). En 2D sin planta activa usa un tinte suave (0.09)
-      // para armonizar con facultades sin dividir; con planta activa resalta
-      // claramente (0.24) los edificios que la tienen y atenúa (0.03) el resto.
+      // oculta (opacidad 0). En 2D la paleta arquitectónica se gobierna por
+      // `visualState` en las capas de pintura; estas propiedades conservan la
+      // semántica de estado para compatibilidad de pruebas y diagnóstico.
       opacity: in3d ? 0 : dimmed ? 0.03 : activeFloorSelected ? 0.24 : 0.09,
       lineOpacity: in3d ? 0 : dimmed ? 0.14 : activeFloorSelected ? 0.95 : 0.72,
       lineWidth: activeFloorSelected && !dimmed ? 2 : 1.3,
@@ -157,6 +167,9 @@ function areaFeature(
     properties: {
       id: area.id,
       facultyId: area.faculty_id,
+      kind: area.kind,
+      isOutdoor: scope === 'outdoor',
+      hasCustomColor: area.color !== null,
       name: area.name,
       label,
       scope,
@@ -178,6 +191,197 @@ function areaFeature(
 }
 
 /**
+ * Paleta arquitectónica 2D unificada para edificios del mapa público.
+ * Desacopla el 2D de `buildings.color` (pensado para fachadas 3D claras y
+ * `/admin/mapeo`) para que ningún edificio desaparezca crema-sobre-crema ni
+ * salga en colores chillones al azar.
+ */
+function building2dPaint(dark: boolean): {
+  fillColor: ExpressionSpecification
+  fillOpacity: ExpressionSpecification
+  lineColor: ExpressionSpecification
+  lineWidth: ExpressionSpecification
+  lineOpacity: ExpressionSpecification
+} {
+  const p = dark
+    ? {
+        fillNormal: '#2E3545',
+        fillHighlight: '#384154',
+        fillDimmed: '#242935',
+        lineNormal: '#66738A',
+        lineHighlight: '#E0525E',
+        lineDimmed: '#475266',
+        lineDimmedOpacity: 0.3,
+      }
+    : {
+        fillNormal: '#E2D9CE',
+        fillHighlight: '#F0E4E1',
+        fillDimmed: '#EDE6DD',
+        lineNormal: '#8B8175',
+        lineHighlight: '#B82936',
+        lineDimmed: '#B8AEA2',
+        lineDimmedOpacity: 0.35,
+      }
+  return {
+    fillColor: [
+      'match',
+      ['get', 'visualState'],
+      'highlighted',
+      p.fillHighlight,
+      'dimmed',
+      p.fillDimmed,
+      p.fillNormal,
+    ],
+    fillOpacity: [
+      'match',
+      ['get', 'visualState'],
+      'hidden',
+      0,
+      'dimmed',
+      0.48,
+      'highlighted',
+      0.95,
+      0.92,
+    ],
+    lineColor: [
+      'match',
+      ['get', 'visualState'],
+      'highlighted',
+      p.lineHighlight,
+      'dimmed',
+      p.lineDimmed,
+      p.lineNormal,
+    ],
+    lineWidth: ['match', ['get', 'visualState'], 'highlighted', 1.9, 'dimmed', 1.1, 1.2],
+    lineOpacity: [
+      'match',
+      ['get', 'visualState'],
+      'hidden',
+      0,
+      'dimmed',
+      p.lineDimmedOpacity,
+      'highlighted',
+      0.95,
+      0.85,
+    ],
+  }
+}
+
+/**
+ * Paleta 2D sobria para áreas exteriores (`courtyard` travertino vs `green`
+ * salvia) respetando `areas.color` manual si fue definido en `/admin/mapeo`.
+ */
+function area2dPaint(dark: boolean): {
+  fillColor: ExpressionSpecification
+  fillOpacity: ExpressionSpecification
+  lineColor: ExpressionSpecification
+  lineWidth: ExpressionSpecification
+  lineOpacity: ExpressionSpecification
+} {
+  const p = dark
+    ? {
+        courtyardFill: '#282F3C',
+        courtyardOpacity: 0.52,
+        courtyardLine: '#475266',
+        greenFill: '#3F6248',
+        greenOpacity: 0.42,
+        greenLine: '#568061',
+        parkingFill: '#2C323E',
+        parkingOpacity: 0.45,
+        parkingLine: '#475266',
+        sportsFill: '#335C7A',
+        sportsOpacity: 0.35,
+        sportsLine: '#4B7C9E',
+      }
+    : {
+        courtyardFill: '#DDD4C6',
+        courtyardOpacity: 0.48,
+        courtyardLine: '#B5ABA0',
+        greenFill: '#8FB876',
+        greenOpacity: 0.3,
+        greenLine: '#6F9A58',
+        parkingFill: '#C4BCB0',
+        parkingOpacity: 0.32,
+        parkingLine: '#9F9689',
+        sportsFill: '#6FA6C9',
+        sportsOpacity: 0.24,
+        sportsLine: '#578CAE',
+      }
+  const useOutdoorDefault: ExpressionSpecification = [
+    'all',
+    ['boolean', ['get', 'isOutdoor'], false],
+    ['!', ['boolean', ['get', 'hasCustomColor'], false]],
+  ]
+  return {
+    fillColor: [
+      'case',
+      useOutdoorDefault,
+      [
+        'match',
+        ['get', 'kind'],
+        'courtyard',
+        p.courtyardFill,
+        'green',
+        p.greenFill,
+        'parking',
+        p.parkingFill,
+        'sports',
+        p.sportsFill,
+        ['get', 'color'],
+      ],
+      ['get', 'color'],
+    ],
+    fillOpacity: [
+      'case',
+      ['boolean', ['get', 'dimmed'], false],
+      0.08,
+      useOutdoorDefault,
+      [
+        'match',
+        ['get', 'kind'],
+        'courtyard',
+        p.courtyardOpacity,
+        'green',
+        p.greenOpacity,
+        'parking',
+        p.parkingOpacity,
+        'sports',
+        p.sportsOpacity,
+        ['coalesce', ['get', 'opacity'], 0.16],
+      ],
+      ['coalesce', ['get', 'opacity'], 0.16],
+    ],
+    lineColor: [
+      'case',
+      useOutdoorDefault,
+      [
+        'match',
+        ['get', 'kind'],
+        'courtyard',
+        p.courtyardLine,
+        'green',
+        p.greenLine,
+        'parking',
+        p.parkingLine,
+        'sports',
+        p.sportsLine,
+        ['get', 'color'],
+      ],
+      ['get', 'color'],
+    ],
+    lineWidth: ['case', ['boolean', ['get', 'isOutdoor'], false], 0.9, 1.1],
+    lineOpacity: [
+      'case',
+      ['boolean', ['get', 'dimmed'], false],
+      0.12,
+      ['boolean', ['get', 'isOutdoor'], false],
+      0.42,
+      ['coalesce', ['get', 'lineOpacity'], 0.6],
+    ],
+  }
+}
+
+/**
  * Colores del texto de áreas exteriores y salas (Tier 3/4), legibles sobre
  * patios en claro y oscuro pero subordinados a edificios y facultades.
  * El atenuado por planta inactiva va en `text-color` (expresión pura de datos)
@@ -187,8 +391,8 @@ function labelPaint(dark: boolean): {
   'text-color': ExpressionSpecification
   'text-halo-color': ExpressionSpecification
 } {
-  const normal = dark ? '#E2E8F0' : '#334155'
-  const dimmed = dark ? 'rgba(226, 232, 240, 0.26)' : 'rgba(51, 65, 85, 0.26)'
+  const normal = dark ? '#E2E8F0' : '#475569'
+  const dimmed = dark ? 'rgba(226, 232, 240, 0.26)' : 'rgba(71, 85, 105, 0.26)'
   const halo = dark ? 'rgba(18, 22, 30, 0.92)' : 'rgba(255, 255, 255, 0.94)'
   const dimmedHalo = dark ? 'rgba(18, 22, 30, 0.26)' : 'rgba(255, 255, 255, 0.35)'
   return {
@@ -219,6 +423,8 @@ function buildingLabelPaint(dark: boolean): {
 export function addMappingLayers(map: MapLibreMap, dark = false): void {
   const label = labelPaint(dark)
   const buildingLabel = buildingLabelPaint(dark)
+  const b2d = building2dPaint(dark)
+  const a2d = area2dPaint(dark)
   if (!map.getSource(BUILDINGS_SOURCE)) {
     map.addSource(BUILDINGS_SOURCE, { type: 'geojson', data: EMPTY })
   }
@@ -233,11 +439,14 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
       source: BUILDINGS_SOURCE,
       minzoom: MAPPING_MIN_ZOOM,
       paint: {
-        'fill-color': ['get', 'color'],
-        'fill-opacity': ['get', 'opacity'],
+        'fill-color': b2d.fillColor,
+        'fill-opacity': b2d.fillOpacity,
         'fill-opacity-transition': { duration: 220, delay: 0 },
       },
     })
+  } else {
+    map.setPaintProperty(BUILDING_FILL_LAYER, 'fill-color', b2d.fillColor)
+    map.setPaintProperty(BUILDING_FILL_LAYER, 'fill-opacity', b2d.fillOpacity)
   }
 
   if (!map.getLayer('mapping-buildings-line')) {
@@ -247,12 +456,16 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
       source: BUILDINGS_SOURCE,
       minzoom: MAPPING_MIN_ZOOM,
       paint: {
-        'line-color': ['get', 'color'],
-        'line-width': ['coalesce', ['get', 'lineWidth'], 1.3],
-        'line-opacity': ['get', 'lineOpacity'],
+        'line-color': b2d.lineColor,
+        'line-width': b2d.lineWidth,
+        'line-opacity': b2d.lineOpacity,
         'line-opacity-transition': { duration: 220, delay: 0 },
       },
     })
+  } else {
+    map.setPaintProperty('mapping-buildings-line', 'line-color', b2d.lineColor)
+    map.setPaintProperty('mapping-buildings-line', 'line-width', b2d.lineWidth)
+    map.setPaintProperty('mapping-buildings-line', 'line-opacity', b2d.lineOpacity)
   }
 
   if (!map.getLayer(AREA_FILL_LAYER)) {
@@ -262,11 +475,14 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
       source: AREAS_SOURCE,
       minzoom: MAPPING_MIN_ZOOM,
       paint: {
-        'fill-color': ['get', 'color'],
-        'fill-opacity': ['get', 'opacity'],
+        'fill-color': a2d.fillColor,
+        'fill-opacity': a2d.fillOpacity,
         'fill-opacity-transition': { duration: 220, delay: 0 },
       },
     })
+  } else {
+    map.setPaintProperty(AREA_FILL_LAYER, 'fill-color', a2d.fillColor)
+    map.setPaintProperty(AREA_FILL_LAYER, 'fill-opacity', a2d.fillOpacity)
   }
 
   if (!map.getLayer('mapping-areas-line')) {
@@ -276,12 +492,16 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
       source: AREAS_SOURCE,
       minzoom: MAPPING_MIN_ZOOM,
       paint: {
-        'line-color': ['get', 'color'],
-        'line-width': 1.2,
-        'line-opacity': ['coalesce', ['get', 'lineOpacity'], 0.75],
+        'line-color': a2d.lineColor,
+        'line-width': a2d.lineWidth,
+        'line-opacity': a2d.lineOpacity,
         'line-opacity-transition': { duration: 220, delay: 0 },
       },
     })
+  } else {
+    map.setPaintProperty('mapping-areas-line', 'line-color', a2d.lineColor)
+    map.setPaintProperty('mapping-areas-line', 'line-width', a2d.lineWidth)
+    map.setPaintProperty('mapping-areas-line', 'line-opacity', a2d.lineOpacity)
   }
 
   // Volumen 3D para edificios mapeados sin losas de IndoorScene (misma
@@ -389,7 +609,7 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
           MAP_LABELS.buildingFullNameZoom,
           ['get', 'name'],
         ],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 17, 10.5, 17.8, 11.5, 18.6, 12.5],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 17, 11.2, 17.8, 11.5, 18.6, 12.5],
         'text-font': ['Noto Sans Bold'],
         'text-max-width': 8.5,
         'text-line-height': 1.1,

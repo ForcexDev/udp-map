@@ -294,9 +294,25 @@ describe('updateMappingData', () => {
     } as unknown as StyleSpecification
     expect(validateStyleMin(style)).toEqual([])
 
-    // Edificios sin overlap forzado, minzoom escalonado y `text-opacity` puro de cámara (sin `get`).
+    // Edificios sin overlap forzado, minzoom escalonado, `text-opacity` puro de cámara (sin `get`)
+    // y paleta arquitectónica 2D unificada (desacoplada de `buildings.color`).
+    const bFill = layers.get('mapping-buildings-fill')!
+    const bLine = layers.get('mapping-buildings-line')!
+    const aFill = layers.get('mapping-areas-fill')!
     const bLabel = layers.get('mapping-buildings-label')!
     const aLabel = layers.get('mapping-areas-label')!
+    expect(JSON.stringify((bFill.paint as Record<string, unknown>)['fill-color'])).toContain(
+      '"visualState"',
+    )
+    expect(JSON.stringify((bLine.paint as Record<string, unknown>)['line-color'])).toContain(
+      '"visualState"',
+    )
+    expect(JSON.stringify((aFill.paint as Record<string, unknown>)['fill-color'])).toContain(
+      '"courtyard"',
+    )
+    expect(JSON.stringify((aFill.paint as Record<string, unknown>)['fill-color'])).toContain(
+      '"green"',
+    )
     expect(bLabel.minzoom).toBe(MAP_LABELS.buildingMinZoom)
     expect((bLabel.layout as Record<string, unknown>)['text-allow-overlap']).toBe(false)
     expect(JSON.stringify((bLabel.paint as Record<string, unknown>)['text-opacity'])).not.toContain(
@@ -307,6 +323,10 @@ describe('updateMappingData', () => {
     expect(JSON.stringify((aLabel.paint as Record<string, unknown>)['text-opacity'])).not.toContain(
       '"get"',
     )
+
+    // Verifica que también valida el style-spec tras actualizar al modo oscuro.
+    addMappingLayers(map, true)
+    expect(validateStyleMin(style)).toEqual([])
 
     // Facultad de 1 edificio → `hideLabel: true`; complejo de 2 edificios → `hideLabel: false`.
     const buildings: Building[] = [

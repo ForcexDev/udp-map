@@ -40,7 +40,7 @@ delete from public.buildings where id = 'auditoria-grajales-1736';
 delete from public.outdoor_elements where faculty_id = 'dti';
 
 delete from public.areas
-  where faculty_id = 'dti' and building_id is null and name = 'Antejardín y Estacionamiento DTI';
+  where faculty_id = 'dti' and building_id is null and name in ('Antejardín y Estacionamiento DTI', 'Antejardín DTI');
 
 delete from public.buildings where id = 'dti-m333';
 

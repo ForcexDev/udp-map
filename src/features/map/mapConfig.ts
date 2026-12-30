@@ -47,16 +47,23 @@ export const MAP_INDOOR = {
  * Mantener orden creciente entre pares `FadeStart < FadeEnd <= MinZoom`.
  */
 export const MAP_LABELS = {
-  // ── Perímetros de facultades mapeadas ──
-  /** Tinte rojo de fondo en mapeadas se atenúa entre estos zooms (evita doble tinte). */
+  // ── Perímetros y suelo predial de facultades mapeadas ──
+  /** Tinte rojo de fondo en mapeadas suaviza entre estos zooms (conserva tinte sutil de recinto). */
   mappedTintFadeStart: 15.8,
   mappedTintFadeEnd: 16.4,
-  /** Contorno rojo del perímetro en mapeadas se disuelve suavemente al entrar a edificios. */
+  /** Factor de opacidad del tinte predial a zoom cercano (`0.55 ≈ 0.025` claro / `0.05` oscuro). */
+  mappedTintCloseFactor: 0.55,
+  /** Contorno predial de mapeadas suaviza entre estos zooms sin desaparecer (delimita recintos en 2D). */
   mappedLineFadeStart: 16.65,
   mappedLineFadeEnd: 17.25,
+  /** Factor de opacidad del contorno predial a zoom cercano (`0.74 ≈ 0.50` claro / `0.55` oscuro). */
+  mappedLineCloseFactor: 0.74,
 
   // ── Tier 1: Facultades / Sedes (`faculty-perimeter-labels*`) ──
   facultyMinZoom: 14.0,
+  /** Transición de color de sedes 0–1 ed. desde rojo institucional hacia pizarra/blanco de edificio. */
+  facultyLabelCloseColorStart: 16.8,
+  facultyLabelCloseColorEnd: 17.2,
   /** En complejos multi-edificio (≥2 ed.), la etiqueta de facultad se atenúa aquí… */
   multiBuildingFacultyFadeStart: 16.65,
   multiBuildingFacultyFadeEnd: 16.95,
