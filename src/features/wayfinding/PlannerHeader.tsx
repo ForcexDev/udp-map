@@ -99,10 +99,10 @@ export function PlannerHeader({
     onSwap()
   }
 
-  const wrapperClass =
-    variant === 'floating'
-      ? 'nav-card pointer-events-auto absolute inset-x-3 top-[calc(8px+env(safe-area-inset-top))] z-30 rounded-[22px] px-3 pt-2.5 shadow-[0_12px_32px_rgba(25,26,32,0.12)]'
-      : 'shrink-0 bg-[var(--nav-paper)] px-4 pt-3.5'
+  const isFloating = variant === 'floating'
+  const wrapperClass = isFloating
+    ? 'nav-card pointer-events-auto absolute inset-x-3 top-[calc(8px+env(safe-area-inset-top))] z-30 rounded-[20px] px-2.5 pt-2 shadow-[0_12px_32px_rgba(25,26,32,0.12)]'
+    : 'shrink-0 bg-[var(--nav-paper)] px-4 pt-3.5'
 
   return (
     <header ref={headerRef} className={wrapperClass}>
@@ -118,13 +118,15 @@ export function PlannerHeader({
           <ArrowLeft size={17} strokeWidth={2.1} aria-hidden="true" />
         </IconButton>
 
-        <div className="nav-surface min-w-0 overflow-hidden rounded-2xl">
+        <div
+          className={`nav-surface min-w-0 overflow-hidden ${isFloating ? 'rounded-[14px]' : 'rounded-2xl'}`}
+        >
           {/* Campo Origen */}
           <button
             type="button"
             onClick={onPickOrigin}
             aria-label={t('wayfinder.originLabel', 'Origen')}
-            className="flex h-10 w-full cursor-pointer items-center gap-2.5 border-b border-[var(--nav-line)] px-3 text-left transition-colors hover:bg-[var(--nav-wash)]"
+            className={`flex ${isFloating ? 'h-9' : 'h-10'} w-full cursor-pointer items-center gap-2.5 border-b border-[var(--nav-line)] px-3 text-left transition-colors hover:bg-[var(--nav-wash)]`}
           >
             <span
               aria-hidden="true"
@@ -157,7 +159,7 @@ export function PlannerHeader({
             type="button"
             onClick={onPickDestination}
             aria-label={t('wayfinder.destinationLabel', 'Destino')}
-            className="flex h-10 w-full cursor-pointer items-center gap-2.5 px-3 text-left transition-colors hover:bg-[var(--nav-wash)]"
+            className={`flex ${isFloating ? 'h-9' : 'h-10'} w-full cursor-pointer items-center gap-2.5 px-3 text-left transition-colors hover:bg-[var(--nav-wash)]`}
           >
             <span
               aria-hidden="true"
@@ -204,7 +206,7 @@ export function PlannerHeader({
       <div
         role="group"
         aria-label={t('wayfinder.howToGetThere', 'Cómo llegar')}
-        className="nav-tabs mt-2 px-1"
+        className={`nav-tabs ${isFloating ? 'nav-tabs-compact mt-1' : 'mt-2'} px-1`}
       >
         <button
           type="button"

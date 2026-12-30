@@ -45,6 +45,10 @@
   border-bottom: 1px solid var(--nav-line);
 }
 
+.nav-tabs-compact .nav-tab {
+  height: 34px;
+}
+
 .nav-tab {
   position: relative;
   height: 38px;

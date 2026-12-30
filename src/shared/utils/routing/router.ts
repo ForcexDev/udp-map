@@ -1,7 +1,9 @@
 import { udpAddresses } from '@/shared/data/udpAddresses'
+import type { Building } from '@/shared/types/database'
 import { GROUND_LEVEL } from '@/shared/utils/floorVisibility'
 import { haversineMeters } from '@/shared/utils/geo'
 import { floorSpan } from '@/shared/utils/indoor/projection'
+import { foldText } from '@/shared/utils/text'
 import { runAStar, type AStarResult } from './astar'
 import { buildRouteGeoJSON } from './geojson'
 import { buildExternalHandoff } from './googleMapsLink'
@@ -340,9 +342,8 @@ export class UnifiedCampusRouter {
       })
       const best = sorted[0]
       const facId = best.facultyId ?? dest.facultyId
-      const addr = facId
-        ? (udpAddresses.find((a) => a.faculty === facId)?.street ?? null)
-        : null
+      const bldg = best.buildingId ? this.merged.buildingById.get(best.buildingId) : undefined
+      const addr = resolveEntranceAddress(best, bldg, facId)
       return {
         title: best.label,
         address: addr,
@@ -617,6 +618,67 @@ function firstNonEmpty<T>(...lists: T[][]): T[] | null {
     if (list.length > 0) return list
   }
   return null
+}
+
+/**
+ * Empareja la entrada elegida con la dirección exacta de su edificio (ej. `Vergara 432`
+ * para `Entrada Vergara 432` en FIC, en lugar de caer siempre a `Av. Ejército Libertador 441`).
+ */
+function resolveEntranceAddress(
+  portal: PortalRecord,
+  building: Building | undefined,
+  facultyId: string | null,
+): string | null {
+  const facEntries = facultyId
+    ? udpAddresses.filter((a) => a.faculty === facultyId || a.parent === facultyId)
+    : udpAddresses
+
+  const haystack = ` ${[
+    portal.label,
+    building?.short_name ?? '',
+    building?.name ?? '',
+    ...(building?.aliases ?? []),
+  ]
+    .filter(Boolean)
+    .map((s) => foldText(s).replace(/[^a-z0-9-]+/g, ' ').trim())
+    .join(' ')} `
+
+  const matchesStreet = (entry: (typeof udpAddresses)[number]): boolean => {
+    const streetFold = foldText(entry.street)
+      .replace(/^av\.\s*|^avenida\s*/i, '')
+      .replace(/[^a-z0-9-]+/g, ' ')
+      .trim()
+    if (streetFold.length >= 4 && haystack.includes(` ${streetFold} `)) return true
+    const streetNum = streetFold.match(/\b\d{2,4}\b/)?.[0]
+    if (streetNum && haystack.includes(` ${streetNum} `)) {
+      const words = streetFold.split(' ').filter((w) => w.length >= 4 && !/^\d+$/.test(w))
+      if (words.some((w) => haystack.includes(` ${w.slice(0, 4)}`))) return true
+    }
+    return false
+  }
+
+  const matchesAlias = (entry: (typeof udpAddresses)[number]): boolean =>
+    entry.aliases.some((alias) => {
+      const token = foldText(alias).replace(/[^a-z0-9-]+/g, ' ').trim()
+      return token.length >= 2 && haystack.includes(` ${token} `)
+    })
+
+  // 1. Coincidencia explícita de calle dentro de la facultad o sus sedes anexas (`parent`).
+  const streetInFac = facEntries.find(matchesStreet)
+  if (streetInFac) return streetInFac.street
+
+  // 2. Coincidencia de código/alias de edificio (anexos `parent` antes que siglas generales).
+  const unitAlias = facEntries.find((e) => e.parent === facultyId && matchesAlias(e))
+  if (unitAlias) return unitAlias.street
+  const facAlias = facEntries.find(matchesAlias)
+  if (facAlias) return facAlias.street
+
+  // 3. Si el título indica otra calle del catálogo (p. ej. acceso compartido por Ej. Libertador 333).
+  const streetAny = udpAddresses.find(matchesStreet)
+  if (streetAny) return streetAny.street
+
+  // 4. Respaldo: dirección principal de la facultad.
+  return facultyId ? (udpAddresses.find((a) => a.faculty === facultyId)?.street ?? null) : null
 }
 
 function nowMs(): number {

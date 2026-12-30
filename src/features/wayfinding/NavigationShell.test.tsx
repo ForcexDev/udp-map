@@ -756,4 +756,73 @@ describe('NavigationShell, PlannerSheet y ActiveManeuverBanner', () => {
     renderWithQuery(<NavigationShell />)
     expect(screen.getByText('Ya estás en este lugar')).toBeInTheDocument()
   })
+
+  it('oculta la barra deslizante en hojas no desplazables y la conserva en handoff externo con Google/Apple Maps primero', () => {
+    // 1. Hoja de resumen de ruta en móvil (no desplazable): sin handle
+    const { container, unmount } = render(
+      <DraggableBottomSheet
+        isOpen
+        dismissible={false}
+        draggable={false}
+        onClose={() => {}}
+        ariaLabel="Resumen fijo"
+      >
+        <div>Resumen compacto</div>
+      </DraggableBottomSheet>,
+    )
+    expect(container.querySelector('[data-sheet-handle]')).toBeNull()
+    unmount()
+
+    // 2. Handoff externo: muestra barra deslizante, omite el texto introductorio y ubica Google/Apple Maps antes de la entrada
+    mockComputeComparison.mockReturnValue({
+      fastest: null,
+      accessible: null,
+      accessibleFallback: null,
+      externalHandoff: {
+        reason: 'out-of-coverage',
+        straightLineMeters: 14_600,
+        travelMode: 'transit',
+        entranceTitle: 'Entrada Vergara 432',
+        entranceAddress: 'Vergara 432',
+        entranceLngLat: [-70.66154, -33.45268],
+        entranceHasRamp: true,
+        googleMapsUrl: 'https://www.google.com/maps/dir/?api=1',
+        appleMapsUrl: 'https://maps.apple.com/?daddr=-33.45268,-70.66154',
+        nearestMetro: {
+          station: { id: 'toesca', name: 'Metro Toesca', lat: -33.454, lng: -70.661, lines: ['L2'] },
+          distanceMeters: 276,
+        },
+      },
+      indoorTailRoute: null,
+      outOfCoverage: true,
+      crossCampus: false,
+      diff: {
+        samePath: false,
+        extraSeconds: 0,
+        extraMeters: 0,
+        usesElevator: false,
+        usesRamp: false,
+        summaryKey: 'blocked',
+      },
+      computeTimeMs: 0.3,
+    })
+
+    act(() => {
+      useNavigationStore.getState().openDirectionsTo(DEST_EP, { origin: { kind: 'gps', lat: -33.35, lng: -70.55 } })
+    })
+
+    const view = renderWithQuery(<NavigationShell />)
+    expect(view.container.querySelector('[data-sheet-handle]')).not.toBeNull()
+    expect(
+      screen.queryByText(/Abre Google Maps o Apple Maps para llegar hasta la entrada/i),
+    ).not.toBeInTheDocument()
+
+    const googleLink = screen.getByRole('link', { name: /Google Maps/i })
+    const entranceTitle = screen.getByText('Entrada Vergara 432')
+    // Google Maps debe aparecer ANTES que Entrada Vergara 432 en el orden visual del DOM
+    expect(
+      googleLink.compareDocumentPosition(entranceTitle) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(screen.getByText('Vergara 432')).toBeInTheDocument()
+  })
 })

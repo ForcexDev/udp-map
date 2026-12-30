@@ -175,11 +175,11 @@ function PlannerBody({
   // 3. Handoff externo (fuera del campus o viaje inter-campus Centro ↔ Huechuraba)
   if (externalHandoff) {
     return (
-      <div className="flex flex-col px-4 pb-5 pt-1">
-        {/* Bloque superior compacto visible en peek sin cortar la tarjeta de abajo */}
-        <div className="flex flex-col gap-2.5 pb-4">
+      <div className="flex flex-col px-4 pb-5 pt-0.5">
+        {/* Bloque superior compacto visible en peek sin cortar los botones de abajo */}
+        <div className="flex flex-col gap-2 pb-4">
           <div>
-            <p className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
+            <p className="text-[15px] font-semibold leading-snug tracking-tight text-[var(--nav-ink)]">
               {externalHandoff.reason === 'cross-campus'
                 ? t('wayfinder.crossCampusTitle', 'Viaje entre campus UDP')
                 : t('wayfinder.outOfCampusTitle', 'Estás fuera del campus UDP')}
@@ -202,14 +202,29 @@ function PlannerBody({
           </button>
         </div>
 
-        {/* Sección aparte: abrir ruta externa hasta la entrada (se despliega al subir la hoja) */}
+        {/* Al deslizar hacia arriba: primero Google/Apple Maps y debajo entrada sugerida y Metro */}
         <div className="flex flex-col gap-2.5 border-t border-[var(--nav-line)] pt-3.5">
-          <p className="text-xs leading-relaxed text-[var(--nav-quiet)]">
-            {t(
-              'wayfinder.externalHandoffBody',
-              'Abre Google Maps o Apple Maps para llegar hasta la entrada.',
-            )}
-          </p>
+          <div className="grid grid-cols-2 gap-2">
+            <a
+              href={externalHandoff.googleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
+            >
+              <ExternalLink size={14} aria-hidden="true" />
+              <span>{t('wayfinder.openGoogleMaps', 'Google Maps')}</span>
+            </a>
+
+            <a
+              href={externalHandoff.appleMapsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
+            >
+              <ExternalLink size={14} aria-hidden="true" />
+              <span>{t('wayfinder.openAppleMaps', 'Apple Maps')}</span>
+            </a>
+          </div>
 
           {/* Entrada óptima del destino */}
           <div className="nav-surface flex items-center justify-between gap-2 rounded-xl px-3 py-2">
@@ -262,29 +277,6 @@ function PlannerBody({
               </div>
             </div>
           )}
-
-          {/* Enlaces externos */}
-          <div className="grid grid-cols-2 gap-2 pt-0.5">
-            <a
-              href={externalHandoff.googleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-              <span>{t('wayfinder.openGoogleMaps', 'Google Maps')}</span>
-            </a>
-
-            <a
-              href={externalHandoff.appleMapsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
-            >
-              <ExternalLink size={14} aria-hidden="true" />
-              <span>{t('wayfinder.openAppleMaps', 'Apple Maps')}</span>
-            </a>
-          </div>
         </div>
       </div>
     )
@@ -534,18 +526,18 @@ export function PlannerSheet(props: PlannerSheetProps) {
     )
   }
 
-  // Móvil: en handoff externo arranca en `peek` compacto (~20% de pantalla, solo título +
-  // botón «Elegir partida en el campus») dejando el mapa despejado; deslizar hacia arriba
-  // despliega Google/Apple Maps, entrada sugerida y Metro cercano.
-  const mobileInitialStop = hasExternalHandoff ? 'peek' : 'expanded'
-
+  // Móvil: solo el handoff externo tiene contenido desplegable (Google/Apple Maps,
+  // entrada y Metro), por lo que arranca en `peek` con barra de arrastre. El resto de
+  // estados (resumen de ruta, mismo lugar, sin GPS) son tarjetas compactas fijas sin
+  // barra deslizante engañosa.
   return (
     <DraggableBottomSheet
       isOpen
       dismissible={false}
+      draggable={hasExternalHandoff}
       onClose={() => {}}
-      peekRatio={0.21}
-      initialStop={mobileInitialStop}
+      peekHeightPx={hasExternalHandoff ? 142 : undefined}
+      initialStop={hasExternalHandoff ? 'peek' : 'expanded'}
       topOffset={headerTopOffset}
       sheetRef={sheetRef}
       ariaLabel={t('wayfinder.howToGetThere', 'Cómo llegar')}

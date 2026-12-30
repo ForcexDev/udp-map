@@ -1195,7 +1195,7 @@ export function MapView({
     placementMode || navMode === 'picking-endpoint'
       ? 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
       : navMode === 'planning'
-        ? 'top-[calc(156px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
+        ? 'top-[calc(138px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
         : compact3dHud
           ? 'top-[calc(68px+env(safe-area-inset-top,0px))] sm:top-[calc(76px+env(safe-area-inset-top,0px))]'
           : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
@@ -1204,7 +1204,7 @@ export function MapView({
     placementMode || navMode === 'picking-endpoint'
       ? 'top-[calc(64px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
       : navMode === 'planning'
-        ? 'top-[calc(208px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
+        ? 'top-[calc(190px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
         : compact3dHud
           ? 'top-[calc(120px+env(safe-area-inset-top,0px))] sm:top-[calc(128px+env(safe-area-inset-top,0px))]'
           : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'
