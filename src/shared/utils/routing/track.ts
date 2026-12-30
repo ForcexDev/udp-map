@@ -44,8 +44,8 @@ export function buildUnifiedTrack(
   profile: NavProfile,
 ): UnifiedTrack {
   const walkSpeed = profile === 'accessible' ? WALK_SPEED_ACCESSIBLE : WALK_SPEED_FASTEST
-  const segStartTimes = new Array<number>(segments.length).fill(0)
-  const segEndTimes = new Array<number>(segments.length).fill(0)
+  const segStartTimes = Array.from<number>({ length: segments.length }).fill(0)
+  const segEndTimes = Array.from<number>({ length: segments.length }).fill(0)
 
   const keyframes: UnifiedKeyframe[] = []
   let t = 0

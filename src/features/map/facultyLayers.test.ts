@@ -95,7 +95,7 @@ describe('osmExclusionFilter', () => {
   it('oculta bloques OSM que solapan o quedan dentro de un edificio mapeado y conserva vecinos', () => {
     const exclusion = osmExclusionFilter([MAPPED_BUILDING])!
     const filter = ['all', ['!', ['has', 'hide_3d']], exclusion]
-    const compiled = expression.createExpression(filter, {
+    const compiled = expression.createExpression(filter, 'filter', {
       type: 'boolean',
       'property-type': 'data-driven',
       transition: false,
@@ -183,7 +183,7 @@ describe('poiPerimeterExclusionFilter', () => {
     } as unknown as StyleSpecification
     expect(validateStyleMin(style)).toEqual([])
 
-    const compiled = expression.createExpression(filter, {
+    const compiled = expression.createExpression(filter, 'filter', {
       type: 'boolean',
       'property-type': 'data-driven',
       transition: false,
@@ -367,7 +367,7 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
 
     // En `faculty-perimeter-labels`: expande `compactLabel → label` en el entero exacto `18`.
     const textFieldExpr = (labelSingle.layout as Record<string, unknown>)['text-field']
-    const compiledText = expression.createExpression(textFieldExpr, {
+    const compiledText = expression.createExpression(textFieldExpr, 'text-field', {
       type: 'string',
       'property-type': 'data-driven',
       transition: false,

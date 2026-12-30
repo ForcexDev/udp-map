@@ -11,11 +11,11 @@ Antes de cerrar un cambio:
 ```bash
 npm run typecheck
 npx vitest run
-npx eslint src
+npx oxlint src
 ```
 
 Los tres deben pasar. `npm run build` añade construcción y worker generado.
-`npm run lint` ejecuta `eslint .`, el alcance de CI, más amplio que `src`.
+`npm run lint` ejecuta `oxlint`, el alcance de CI, más amplio que `src`.
 `npm run format:check` verifica el formateo con Prettier (`npm run format` para aplicar).
 
 CI usa Node 24, instala con `npm ci` y ejecuta lint, typecheck, tests y build.
@@ -40,7 +40,7 @@ permisos de interfaz, APIs con dobles y ciclo push. Los módulos puros de
 criptografía y cola Edge tienen pruebas en `supabase/functions` sin desplegar.
 
 El typecheck incluye `src` y `vite.config.ts`: no es `deno check` de las Edge
-Functions. ESLint excluye `supabase/functions` y `scripts`. Las pruebas del
+Functions. `oxlint` excluye `supabase/functions` y `scripts`. Las pruebas del
 worker usan `self` simulado; no reproducen permisos Safari ni toques en una
 PWA instalada. No hay suite E2E o integración Supabase versionada que certifique
 esos recorridos.

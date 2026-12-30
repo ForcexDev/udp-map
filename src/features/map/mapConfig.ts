@@ -1,4 +1,17 @@
-import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
+import type {
+  DataDrivenPropertyValueSpecification,
+  FilterSpecification,
+  Map as MapLibreMap,
+} from 'maplibre-gl'
+import maplibreWorkerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url'
+
+// En MapLibre GL JS 6 el worker es un archivo externo (`maplibre-gl-worker.mjs`).
+// Vite 8 no lo copia dentro de `.vite/deps/` en dev ni lo detecta por la query
+// `?v=...` en build; registrarlo con `?url` asegura que funcione en dev, build y PWA.
+if (typeof maplibregl.setWorkerUrl === 'function') {
+  maplibregl.setWorkerUrl(maplibreWorkerUrl)
+}
 
 /** Estilo vectorial de OpenFreeMap; contrato en docs/referencia/repositorio.md. */
 export const MAP_STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
@@ -447,7 +460,14 @@ export function shrinkBaseMapLabels(map: MapLibreMap, factor = BASE_LABEL_SCALE)
       originals.set(layer.id, size)
     }
     try {
-      map.setLayoutProperty(layer.id, 'text-size', scaleTextSize(originals.get(layer.id), factor))
+      map.setLayoutProperty(
+        layer.id,
+        'text-size',
+        scaleTextSize(
+          originals.get(layer.id),
+          factor,
+        ) as DataDrivenPropertyValueSpecification<number>,
+      )
     } catch {
       // Una expresión no prevista conserva el tamaño del estilo.
     }
@@ -457,7 +477,7 @@ export function shrinkBaseMapLabels(map: MapLibreMap, factor = BASE_LABEL_SCALE)
 function safeSetPaint(map: MapLibreMap, layerId: string, prop: string, value: unknown) {
   try {
     if (map.getLayer(layerId)) {
-      map.setPaintProperty(layerId, prop, value)
+      map.setPaintProperty(layerId, prop as never, value as never)
     }
   } catch {
     // Ignorar si la capa no existe en el estilo cargado o durante tests unitarios

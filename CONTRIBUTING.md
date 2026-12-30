@@ -32,7 +32,7 @@ real.
 npm run check:i18n
 npm run typecheck
 npx vitest run
-npx eslint src
+npx oxlint src
 ```
 
 - Mantén los textos de interfaz en i18n (`t('clave', 'respaldo')`) con ES y EN

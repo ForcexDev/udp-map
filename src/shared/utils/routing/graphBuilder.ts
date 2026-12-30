@@ -969,7 +969,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
   )
 
   const overlayNodes: UnifiedNode[] = []
-  const extraAdj: (UnifiedEdge[] | undefined)[] = new Array(streetNodeCount)
+  const extraAdj: (UnifiedEdge[] | undefined)[] = Array.from({ length: streetNodeCount })
   const supersededStreetEdges = new Uint8Array(streetEdgeCount)
   const splitsByStreetEdge = new Map<number, StreetSplitRecord[]>()
   const splitOverlayEdgeIdsByStreetEdge = new Map<number, number[]>()

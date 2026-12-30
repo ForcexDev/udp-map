@@ -1,7 +1,7 @@
 import '@testing-library/jest-dom/vitest'
 
-// jsdom no implementa matchMedia (usado por el tema claro/oscuro)
-if (!window.matchMedia) {
+// jsdom < 31 no implementa matchMedia (usado por el tema claro/oscuro)
+if (typeof window !== 'undefined' && !window.matchMedia) {
   window.matchMedia = (query: string) =>
     ({
       matches: false,

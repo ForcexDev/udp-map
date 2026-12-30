@@ -11,7 +11,7 @@ import {
   formatAppVersion,
   isSemver,
   parseChangelog,
-} from './src/shared/utils/appVersion'
+} from './src/shared/utils/appVersion.ts'
 
 // ---------------------------------------------------------------------------
 // Versión: SemVer de package.json (1.0.0-alpha.1) más el commit del build como
@@ -20,7 +20,7 @@ import {
 // src/shared/utils/appVersion.ts.
 // ---------------------------------------------------------------------------
 const PKG_VERSION: string = JSON.parse(
-  readFileSync(path.resolve(__dirname, 'package.json'), 'utf8'),
+  readFileSync(path.resolve(import.meta.dirname, 'package.json'), 'utf8'),
 ).version
 
 if (!isSemver(PKG_VERSION)) {
@@ -52,7 +52,7 @@ const APP_VERSION = formatAppVersion(PKG_VERSION, COMMIT)
 const BUILD_ID = process.env.VERCEL_GIT_COMMIT_SHA ?? 'dev'
 
 function readChangelog(): string {
-  return readFileSync(path.resolve(__dirname, 'docs/CHANGELOG.md'), 'utf8')
+  return readFileSync(path.resolve(import.meta.dirname, 'docs/CHANGELOG.md'), 'utf8')
 }
 
 function updateInfoJson(improvements: string[]): string {
@@ -133,7 +133,7 @@ export default defineConfig({
       workbox: {
         importScripts: ['push-sw.js'],
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-        globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
         // Las portadas y galerías en `public/places/` y `public/portada-*.jpg`
         // quedan fuera del precache por extensión (`globPatterns` excluye `.jpg`)
         // para no inflar cada instalación/actualización de la PWA; se sirven bajo
@@ -176,15 +176,20 @@ export default defineConfig({
     }),
   ],
   resolve: {
-    alias: { '@': path.resolve(__dirname, 'src') },
+    alias: { '@': path.resolve(import.meta.dirname, 'src') },
   },
   build: {
-    rollupOptions: {
+    rolldownOptions: {
       output: {
-        manualChunks: {
-          maplibre: ['maplibre-gl'],
-          supabase: ['@supabase/supabase-js'],
-          vendor: ['react', 'react-dom', 'react-router-dom', '@tanstack/react-query'],
+        codeSplitting: {
+          groups: [
+            { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/]/ },
+            { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]supabase-js[\\/]/ },
+            {
+              name: 'vendor',
+              test: /node_modules[\\/](react|react-dom|react-router-dom|@tanstack[\\/]react-query)[\\/]/,
+            },
+          ],
         },
       },
     },

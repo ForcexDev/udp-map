@@ -88,7 +88,7 @@ export function IndoorTopBar({ onExit }: IndoorTopBarProps) {
   const accentColor = focusedBuilding ? (focusedBuilding.color ?? BUILDING_COLOR) : '#D41F2D'
 
   return (
-    <div className="glass-hud premium-shadow animate-fade-in pointer-events-auto flex h-11 w-full items-center gap-1.5 rounded-2xl border border-warm px-1.5 sm:max-w-lg">
+    <div className="glass-hud premium-shadow animate-fade-in pointer-events-auto flex h-11 w-full items-center gap-1.5 rounded-2xl border border-warm px-1.5 sm:max-w-xl">
       <button
         type="button"
         onClick={handleBack}

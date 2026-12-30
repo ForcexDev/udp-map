@@ -30,7 +30,7 @@ Antes de dar por terminado un cambio deben pasar:
 ```bash
 npm run typecheck
 npx vitest run
-npx eslint src
+npx oxlint src
 ```
 
 No lo marques terminado con pruebas fallidas, implementación incompleta o archivos

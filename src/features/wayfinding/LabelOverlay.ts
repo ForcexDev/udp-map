@@ -1,7 +1,8 @@
-import maplibregl, {
-  type CustomLayerInterface,
-  type CustomRenderMethodInput,
-  type Map as MapLibreMap,
+import * as maplibregl from 'maplibre-gl'
+import type {
+  CustomLayerInterface,
+  CustomRenderMethodInput,
+  Map as MapLibreMap,
 } from 'maplibre-gl'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -34,9 +35,13 @@ interface Item {
   el: HTMLDivElement
   m: maplibregl.MercatorCoordinate
   label: OverlayLabel
+  visible: boolean
+  lastTransform: string
 }
 
 const LAYER_ID = 'indoor-labels'
+const VIEWPORT_MARGIN_PX = 200
+const NEAR_CLIP_EPSILON = 1e-4
 
 export class LabelOverlay implements CustomLayerInterface {
   readonly id = LAYER_ID
@@ -76,6 +81,8 @@ export class LabelOverlay implements CustomLayerInterface {
         el,
         m: maplibregl.MercatorCoordinate.fromLngLat(label.lngLat, label.altitude),
         label,
+        visible: true,
+        lastTransform: '',
       }
       this.items.set(id, item)
       item.el.innerHTML = label.html
@@ -109,12 +116,14 @@ export class LabelOverlay implements CustomLayerInterface {
 
   /** Quita las etiquetas cuyo id empieza por `prefix` (todas si no se indica). */
   clear(prefix = ''): void {
+    let removed = false
     for (const [id, item] of this.items) {
       if (!id.startsWith(prefix)) continue
       item.el.remove()
       this.items.delete(id)
+      removed = true
     }
-    this.map?.triggerRepaint()
+    if (removed) this.map?.triggerRepaint()
   }
 
   ids(prefix = ''): string[] {
@@ -123,26 +132,49 @@ export class LabelOverlay implements CustomLayerInterface {
 
   render(_gl: WebGLRenderingContext | WebGL2RenderingContext, args: CustomRenderMethodInput): void {
     const map = this.map
-    if (!map) return
+    if (!map || this.items.size === 0) return
     const M = args.defaultProjectionData.mainMatrix
     const canvas = map.getCanvas()
     const w = canvas.clientWidth
     const h = canvas.clientHeight
-    for (const { el, m, label } of this.items.values()) {
+    for (const item of this.items.values()) {
+      const { el, m, label } = item
       // Matriz en orden de columnas, como la entrega MapLibre.
       const cx = M[0] * m.x + M[4] * m.y + M[8] * m.z + M[12]
       const cy = M[1] * m.x + M[5] * m.y + M[9] * m.z + M[13]
       const cw = M[3] * m.x + M[7] * m.y + M[11] * m.z + M[15]
-      if (cw <= 0) {
-        // Detrás de la cámara.
-        el.style.display = 'none'
+      if (cw <= NEAR_CLIP_EPSILON) {
+        // Detrás de la cámara o demasiado cerca del plano cercano (evita ±50000 px en zoom extremo).
+        if (item.visible) {
+          el.style.display = 'none'
+          item.visible = false
+        }
         continue
       }
-      const sx = ((cx / cw + 1) / 2) * w
-      const sy = ((1 - cy / cw) / 2) * h
+      const sx = Math.round((((cx / cw + 1) / 2) * w) * 2) / 2
+      const sy = Math.round((((1 - cy / cw) / 2) * h) * 2) / 2
+      if (
+        sx < -VIEWPORT_MARGIN_PX ||
+        sx > w + VIEWPORT_MARGIN_PX ||
+        sy < -VIEWPORT_MARGIN_PX ||
+        sy > h + VIEWPORT_MARGIN_PX
+      ) {
+        if (item.visible) {
+          el.style.display = 'none'
+          item.visible = false
+        }
+        continue
+      }
       const ay = label.anchor === 'bottom' ? 'calc(-100% - 6px)' : '-50%'
-      el.style.display = ''
-      el.style.transform = `translate(${sx}px, ${sy}px) translate(-50%, ${ay})`
+      const nextTransform = `translate(${sx}px, ${sy}px) translate(-50%, ${ay})`
+      if (!item.visible) {
+        el.style.display = ''
+        item.visible = true
+      }
+      if (nextTransform !== item.lastTransform) {
+        el.style.transform = nextTransform
+        item.lastTransform = nextTransform
+      }
     }
   }
 }

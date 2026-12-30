@@ -11,15 +11,12 @@ import { useFilterStore } from '@/shared/stores/filterStore'
 import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
 import { usePins } from '@/features/pins/usePins'
-import { PinDetail } from '@/features/pins/PinDetail'
 import { PinUnavailableNotice } from '@/features/pins/PlaceReviewDialogs'
-import { CreatePinModal } from '@/features/pins/CreatePinModal'
 import { TutorialModal } from './TutorialModal'
 import { updatePinLocation } from '@/features/pins/api'
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { MapView, getMapCenter } from './MapView'
-import { FacultyDetail } from './FacultyDetail'
 import { FiltersPanel } from './FiltersPanel'
 import { FloorSelector } from './FloorSelector'
 import { IndoorTopBar } from './IndoorTopBar'
@@ -31,9 +28,18 @@ import { IndoorScene } from '@/features/wayfinding/IndoorScene'
 import { useLingeringValue } from '@/shared/lib/useLingeringValue'
 import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 
-// Carga diferida del orquestador de «Cómo llegar» y el motor multi-capa para no
-// sumar su peso al bundle inicial cuando la persona solo explora `/mapa`.
+// Carga diferida del orquestador de «Cómo llegar» y de los paneles de detalle /
+// creación para mantener liviana la apertura inicial de `/mapa`.
 const NavigationShell = lazy(() => import('@/features/wayfinding/NavigationShell'))
+const PinDetail = lazy(() =>
+  import('@/features/pins/PinDetail').then((m) => ({ default: m.PinDetail })),
+)
+const FacultyDetail = lazy(() =>
+  import('./FacultyDetail').then((m) => ({ default: m.FacultyDetail })),
+)
+const CreatePinModal = lazy(() =>
+  import('@/features/pins/CreatePinModal').then((m) => ({ default: m.CreatePinModal })),
+)
 
 export function MapPage() {
   const { t } = useTranslation()
@@ -48,6 +54,7 @@ export function MapPage() {
   const cancelMovingPin = useUIStore((s) => s.cancelMovingPin)
   const selectedPinId = useUIStore((s) => s.selectedPinId)
   const selectPin = useUIStore((s) => s.selectPin)
+  const createModalOpen = useUIStore((s) => s.createModalOpen)
   const navMode = useNavigationStore((s) => s.mode)
   const navPickingSubMode = useNavigationStore((s) => s.pickingSubMode)
   const isNavigating = navMode !== 'idle'
@@ -600,16 +607,18 @@ export function MapPage() {
         />
       )}
 
-      {!isNavigating && shownPin && (
-        <PinDetail
-          key="pin-detail"
-          pin={shownPin}
-          isFavorite={favoriteIds.has(shownPin.id)}
-          isOpen={selectedPin !== null}
-        />
-      )}
-      {!isNavigating && <FacultyDetail key="faculty-detail" />}
-      <CreatePinModal />
+      <Suspense fallback={null}>
+        {!isNavigating && shownPin && (
+          <PinDetail
+            key="pin-detail"
+            pin={shownPin}
+            isFavorite={favoriteIds.has(shownPin.id)}
+            isOpen={selectedPin !== null}
+          />
+        )}
+        {!isNavigating && selectedFacultyId && <FacultyDetail key="faculty-detail" />}
+        {createModalOpen && <CreatePinModal />}
+      </Suspense>
       <TutorialModal />
       <PinUnavailableNotice
         open={showPinUnavailable}

@@ -4,7 +4,7 @@ Notas e ideas por evaluar **fuera del [roadmap](ROADMAP.md)**. Que algo esté
 aquí no significa que esté aprobado ni planificado: se mueve a `ROADMAP.md` solo
 después de revisarlo con calma y definir su alcance real.
 
-*(Los **links compartidos con preview útil** ya pasaron a [ROADMAP.md](ROADMAP.md); los **pines elevados en 3D según altura de planta** y el **anclaje/compactado de etiquetas de facultades adyacentes** ya quedaron implementados.)*
+*(Los **links compartidos con preview útil** ya pasaron a [ROADMAP.md](ROADMAP.md); los **pines elevados en 3D según altura de planta**, el **anclaje/compactado de etiquetas de facultades adyacentes** y la **actualización de `maplibre-gl` a `^6.23.1`** ya quedaron implementados.)*
 
 ## Ideas y riesgos por revisar antes de decidir
 
@@ -27,6 +27,3 @@ después de revisarlo con calma y definir su alcance real.
 - **Correos `@udp.cl`:** evaluar si conviene abrir el acceso a profesores o
   funcionarios con `@udp.cl` (hoy solo entra `@mail.udp.cl`) y su impacto en
   roles, RLS y moderación.
-- **Actualización de `maplibre-gl`:** evaluar subir desde `^5.24.1` en una rama
-  separada para no mezclar cambios del motor con la iteración visual 3D,
-  re-validando filtros de estilo, `fill-extrusion` y rendimiento en móvil.

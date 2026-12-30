@@ -406,7 +406,9 @@ function PlannerBody({
                   key={`${issue.code}-${issue.buildingId ?? ''}-${issue.floor ?? ''}`}
                   className="font-semibold leading-snug text-[var(--nav-ink)]"
                 >
-                  {t(issue.messageKey, issue.fallbackText, issue.messageVars)}
+                  {issue.messageVars
+                    ? t(issue.messageKey, issue.fallbackText, issue.messageVars)
+                    : t(issue.messageKey, issue.fallbackText)}
                 </p>
               ))}
               <button
@@ -452,7 +454,11 @@ function PlannerBody({
                     aria-hidden="true"
                     className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400"
                   />
-                  <span>{t(issue.messageKey, issue.fallbackText, issue.messageVars)}</span>
+                  <span>
+                    {issue.messageVars
+                      ? t(issue.messageKey, issue.fallbackText, issue.messageVars)
+                      : t(issue.messageKey, issue.fallbackText)}
+                  </span>
                 </div>
               ))}
           </div>

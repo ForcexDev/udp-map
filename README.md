@@ -5,14 +5,14 @@
 <br />
 
 ![React 19](https://img.shields.io/badge/React-19-171719?style=flat-square&logo=react&logoColor=61DAFB)
-![TypeScript 5.7](https://img.shields.io/badge/TypeScript-5.7-171719?style=flat-square&logo=typescript&logoColor=3178C6)
-![Vite 6](https://img.shields.io/badge/Vite-6-171719?style=flat-square&logo=vite&logoColor=646CFF)
+![TypeScript 7.1](https://img.shields.io/badge/TypeScript-7.1-171719?style=flat-square&logo=typescript&logoColor=3178C6)
+![Vite 8](https://img.shields.io/badge/Vite-8-171719?style=flat-square&logo=vite&logoColor=646CFF)
 ![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-171719?style=flat-square&logo=tailwindcss&logoColor=06B6D4)
-![MapLibre GL 5](https://img.shields.io/badge/MapLibre_GL-5-171719?style=flat-square&logo=maplibre&logoColor=white)
+![MapLibre GL 6](https://img.shields.io/badge/MapLibre_GL-6-171719?style=flat-square&logo=maplibre&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-171719?style=flat-square&logo=supabase&logoColor=3ECF8E)
 ![TanStack Query 5](https://img.shields.io/badge/TanStack_Query-5-171719?style=flat-square&logo=reactquery&logoColor=FF4154)
 ![Zustand 5](https://img.shields.io/badge/Zustand-5-171719?style=flat-square)
-![Vitest 3](https://img.shields.io/badge/Vitest-3-171719?style=flat-square&logo=vitest&logoColor=6E9F18)
+![Vitest 5](https://img.shields.io/badge/Vitest-5-171719?style=flat-square&logo=vitest&logoColor=6E9F18)
 ![Node.js 24](https://img.shields.io/badge/Node.js-24-171719?style=flat-square&logo=nodedotjs&logoColor=5FA04E)
 ![PWA](https://img.shields.io/badge/PWA-Instalable-d1232a?style=flat-square)
 ![Idiomas](https://img.shields.io/badge/i18n-ES_%2F_EN-374151?style=flat-square)
@@ -135,7 +135,7 @@ Los mismos chequeos que corren en [CI](.github/workflows/ci.yml) y antes de cerr
 
 ```bash
 npm run check:i18n   # Catálogos ES/EN sincronizados
-npm run lint         # ESLint en todo el repositorio
+npm run lint         # oxlint en todo el repositorio
 npm run typecheck    # TypeScript estricto
 npm test             # Suite de pruebas en Vitest
 npm run build        # Build de producción + PWA

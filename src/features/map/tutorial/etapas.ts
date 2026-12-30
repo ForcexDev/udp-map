@@ -8,7 +8,10 @@ import type { ObjetivoGuia } from '@/shared/ui/Guia'
 // que nadie quede trabado. Es una función pura para probarla sin DOM ni mapa.
 // ─────────────────────────────────────────────────────────────────────────────
 
-type T = (clave: string, respaldo: string, opciones?: Record<string, unknown>) => string
+type T = {
+  (clave: string, respaldo: string): string
+  (clave: string, respaldo: string, opciones: Record<string, unknown>): string
+}
 
 export interface EstadoPractica {
   buscadorAbierto: boolean

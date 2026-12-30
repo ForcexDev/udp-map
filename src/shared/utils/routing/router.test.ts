@@ -1,3 +1,4 @@
+// @vitest-environment node
 import { describe, expect, it } from 'vitest'
 import { FACULTIES } from '@/shared/data/campusData'
 import { mappingDemoDb } from '@/features/mapping/demoStore'
@@ -520,6 +521,9 @@ function pinEp(pin: Pin): NavEndpoint {
 describe('UnifiedCampusRouter — Fixture real FIC Producción', () => {
   const { router, pins } = buildFicProductionFixture()
   const byId = (id: string) => pins.find((p) => p.id === id)!
+  // Warm-up de JIT para que `computeTimeMs < 25` mida el algoritmo y no la
+  // compilación inicial bajo carga paralela de workers.
+  router.computeComparison(pinEp(byId('fic-prod-ent-e441')), pinEp(byId('fic-prod-casino')))
 
   it('descarta los 58 nav_nodes huérfanos y mantiene activos los 7 edificios', () => {
     expect(router.merged.explicitFloorKeys.size).toBe(0)

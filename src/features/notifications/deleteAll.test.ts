@@ -16,19 +16,21 @@ import { describe, expect, it, vi, beforeEach } from 'vitest'
 
 const filtros: Array<[string, unknown]> = []
 
-const query = {
-  delete: () => query,
-  update: () => query,
-  is: () => query,
-  eq: (columna: string, valor: unknown) => {
-    filtros.push([columna, valor])
-    return query
-  },
-  then: (resolve: (r: { error: null }) => void) => resolve({ error: null }),
+function makeQuery() {
+  const q = Object.assign(Promise.resolve({ error: null }), {
+    delete: () => q,
+    update: () => q,
+    is: () => q,
+    eq: (columna: string, valor: unknown) => {
+      filtros.push([columna, valor])
+      return q
+    },
+  })
+  return q
 }
 
 vi.mock('@/shared/lib/supabase', () => ({
-  supabase: { from: () => query },
+  supabase: { from: () => makeQuery() },
 }))
 
 const { deleteAllNotifications, markAllNotificationsRead } = await import('./api')

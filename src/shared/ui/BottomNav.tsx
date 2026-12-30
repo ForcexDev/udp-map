@@ -20,6 +20,17 @@ const TABS: { to: string; key: string; icon: LucideIcon }[] = [
   { to: '/perfil', key: 'nav.profile', icon: UserRound },
 ]
 
+// Precarga silenciosa del chunk de ruta al pasar el puntero o enfocar la pestaña,
+// para que la navegación tras el code-splitting se sienta instantánea.
+const prefetched = new Set<string>()
+function prefetchTab(to: string) {
+  if (prefetched.has(to)) return
+  prefetched.add(to)
+  if (to === '/eventos') void import('@/features/events/EventsPage')
+  else if (to === '/foro') void import('@/features/forum/ForumPage')
+  else if (to === '/perfil') void import('@/features/profile/pages/ProfilePage')
+}
+
 function tabClass(isActive: boolean) {
   return `flex flex-col items-center justify-center gap-1 rounded-xl py-1.5 text-xs transition-colors ${
     isActive
@@ -44,7 +55,13 @@ export function BottomNav({ onCreate, practice = false }: BottomNavProps) {
         {content}
       </span>
     ) : (
-      <NavLink key={to} to={to} className={({ isActive }) => tabClass(isActive)}>
+      <NavLink
+        key={to}
+        to={to}
+        onPointerEnter={() => prefetchTab(to)}
+        onFocus={() => prefetchTab(to)}
+        className={({ isActive }) => tabClass(isActive)}
+      >
         {content}
       </NavLink>
     )

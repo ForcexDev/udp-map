@@ -1,22 +1,35 @@
-import { useEffect } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
 import { Outlet, useNavigate, useLocation } from 'react-router-dom'
 import { BottomNav } from '@/shared/ui/BottomNav'
-import { Sidebar } from '@/shared/ui/Sidebar'
-import { LoginModal } from '@/features/auth/LoginModal'
-import { ProfileSetupModal } from '@/features/auth/ProfileSetupModal'
 import { Toast } from '@/shared/ui/Toast'
 import { NotificationUrlHandler } from '@/features/notifications/NotificationUrlHandler'
 import { NotificationBanner } from '@/features/notifications/NotificationBanner'
-import { AboutModal } from '@/features/about/AboutModal'
 import { useGuard } from '@/features/auth/useGuard'
 import { useNavigationStore } from '@/shared/stores/navigationStore'
+import { useSidebarStore } from '@/shared/stores/sidebarStore'
 import { useUIStore } from '@/shared/stores/uiStore'
+
+// Modales y cajón lateral cargados bajo demanda: ahorran `@react-oauth/google`,
+// bandeja de avisos, preferencias y arte SVG en la carga inicial de `/mapa`.
+const Sidebar = lazy(() => import('@/shared/ui/Sidebar').then((m) => ({ default: m.Sidebar })))
+const LoginModal = lazy(() =>
+  import('@/features/auth/LoginModal').then((m) => ({ default: m.LoginModal })),
+)
+const ProfileSetupModal = lazy(() =>
+  import('@/features/auth/ProfileSetupModal').then((m) => ({ default: m.ProfileSetupModal })),
+)
+const AboutModal = lazy(() =>
+  import('@/features/about/AboutModal').then((m) => ({ default: m.AboutModal })),
+)
 
 export function Layout() {
   const navigate = useNavigate()
   const location = useLocation()
   const guard = useGuard()
   const startPickingLocation = useUIStore((s) => s.startPickingLocation)
+  const loginModalOpen = useUIStore((s) => s.loginModalOpen)
+  const aboutOpen = useUIStore((s) => s.aboutOpen)
+  const sidebarOpen = useSidebarStore((s) => s.isOpen)
   const navMode = useNavigationStore((s) => s.mode)
   const hideBottomNav = location.pathname === '/mapa' && navMode !== 'idle'
 
@@ -51,11 +64,13 @@ export function Layout() {
       {/* Bottom Navigation — oculta durante «Cómo llegar» en `/mapa` para liberar altura en móvil */}
       {!hideBottomNav && <BottomNav onCreate={handleGlobalCreateClick} />}
 
-      <Sidebar />
+      <Suspense fallback={null}>
+        {sidebarOpen && <Sidebar />}
+        {loginModalOpen && <LoginModal />}
+        <ProfileSetupModal />
+        {aboutOpen && <AboutModal />}
+      </Suspense>
       <NotificationUrlHandler />
-      <LoginModal />
-      <ProfileSetupModal />
-      <AboutModal />
       <Toast />
     </div>
   )

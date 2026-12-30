@@ -10,10 +10,8 @@ vi.mock('@/shared/lib/supabase', () => ({
 }))
 
 vi.mock('maplibre-gl', () => ({
-  default: {
-    MercatorCoordinate: {
-      fromLngLat: ([lng, lat]: [number, number], altitude = 0) => ({ x: lng, y: lat, z: altitude }),
-    },
+  MercatorCoordinate: {
+    fromLngLat: ([lng, lat]: [number, number], altitude = 0) => ({ x: lng, y: lat, z: altitude }),
   },
 }))
 
@@ -807,22 +805,41 @@ describe('NavigationShell, PlannerSheet y ActiveManeuverBanner', () => {
       computeTimeMs: 0.3,
     })
 
-    act(() => {
-      useNavigationStore.getState().openDirectionsTo(DEST_EP, { origin: { kind: 'gps', lat: -33.35, lng: -70.55 } })
-    })
+    // Simular viewport móvil (`< 640px`): la hoja deslizable solo se monta en móvil
+    const matchMediaSpy = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: false,
+          media: query,
+          onchange: null,
+          addListener: vi.fn(),
+          removeListener: vi.fn(),
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
+          dispatchEvent: vi.fn(() => false),
+        }) as MediaQueryList,
+    )
 
-    const view = renderWithQuery(<NavigationShell />)
-    expect(view.container.querySelector('[data-sheet-handle]')).not.toBeNull()
-    expect(
-      screen.queryByText(/Abre Google Maps o Apple Maps para llegar hasta la entrada/i),
-    ).not.toBeInTheDocument()
+    try {
+      act(() => {
+        useNavigationStore.getState().openDirectionsTo(DEST_EP, { origin: { kind: 'gps', lat: -33.35, lng: -70.55 } })
+      })
 
-    const googleLink = screen.getByRole('link', { name: /Google Maps/i })
-    const entranceTitle = screen.getByText('Entrada Vergara 432')
-    // Google Maps debe aparecer ANTES que Entrada Vergara 432 en el orden visual del DOM
-    expect(
-      googleLink.compareDocumentPosition(entranceTitle) & Node.DOCUMENT_POSITION_FOLLOWING,
-    ).toBeTruthy()
-    expect(screen.getByText('Vergara 432')).toBeInTheDocument()
+      const view = renderWithQuery(<NavigationShell />)
+      expect(view.container.querySelector('[data-sheet-handle]')).not.toBeNull()
+      expect(
+        screen.queryByText(/Abre Google Maps o Apple Maps para llegar hasta la entrada/i),
+      ).not.toBeInTheDocument()
+
+      const googleLink = screen.getByRole('link', { name: /Google Maps/i })
+      const entranceTitle = screen.getByText('Entrada Vergara 432')
+      // Google Maps debe aparecer ANTES que Entrada Vergara 432 en el orden visual del DOM
+      expect(
+        googleLink.compareDocumentPosition(entranceTitle) & Node.DOCUMENT_POSITION_FOLLOWING,
+      ).toBeTruthy()
+      expect(screen.getByText('Vergara 432')).toBeInTheDocument()
+    } finally {
+      matchMediaSpy.mockRestore()
+    }
   })
 })

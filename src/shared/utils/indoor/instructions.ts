@@ -294,6 +294,8 @@ function mergeQuickTurns(steps: PlannedStep[]): PlannedStep[] {
         meters: a.meters + b.meters,
         crosses: [...a.crosses, ...b.crosses],
         passes: [...a.passes, ...b.passes],
+        // `then` es el giro siguiente de la instrucción de dominio, no un PromiseLike.
+        // oxlint-disable-next-line unicorn/no-thenable
         then: b.turn,
         target: b.target,
         // El lugar del primero se conserva: "en el lobby y enseguida…".
@@ -311,8 +313,11 @@ function mergeQuickTurns(steps: PlannedStep[]): PlannedStep[] {
 // ── Redacción ───────────────────────────────────────────────────────────────
 
 /** Traductor que solo interpola el respaldo. Para pruebas y usos sin i18next. */
-export const fallbackTranslate: Translate = (_key, fallback, vars) =>
-  fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? ''))
+export const fallbackTranslate: Translate = (
+  _key: string,
+  fallback: string,
+  vars?: Record<string, string | number>,
+) => fallback.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars?.[name] ?? ''))
 
 const CARDINAL_ES: Record<Cardinal, string> = {
   n: 'norte',

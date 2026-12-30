@@ -120,7 +120,9 @@ antes de aplicar la escala del zoom (`pinScaleForZoom`, hasta 28 px desde zoom 1
 Sala usa un birrete, Biblioteca una estantería con libros (solo como Lugar), Estudio un libro y Ayudantía una persona frente a una pizarra.
 `map/pinMarker.test.ts` comprueba las siluetas y su centrado.
 
-`MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` concentra
+`MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` registra el
+worker externo de MapLibre (`maplibre-gl/dist/maplibre-gl-worker.mjs?url` vía
+`maplibregl.setWorkerUrl(...)` para dev, build y PWA) y concentra
 los parámetros ajustables de cámara (`MAP_CAMERA`: `defaultZoom: 16.3`,
 `maxZoom: 20.5`, `defaultPitch3d: 45`, `maxPitch3d: 60` — respetados también por
 `PracticeMap`, mientras `devUnlockMap` solo amplía `maxZoom` a `22` para admin sin
@@ -777,7 +779,7 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 
 | Fuente                             | Consumidor o propósito                                                               |
 | ---------------------------------- | ------------------------------------------------------------------------------------ |
-| `vite.config.ts`                   | Versiones, PWA, `update-info.json`, alias y Vitest                                   |
+| `vite.config.ts`                   | Versiones, PWA, `update-info.json`, alias, code splitting (Rolldown) y Vitest       |
 | `docs/CHANGELOG.md`                | Solo la sección `## <versión de package.json>` llega al aviso de actualización       |
 | `package.json` (`version`)         | Única fuente SemVer; `shared/utils/appVersion.ts` la valida y le añade el commit     |
 | `CLAUDE.md`                        | Origen de instrucciones; `scripts/gen_agents.mjs` produce los derivados              |

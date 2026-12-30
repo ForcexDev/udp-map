@@ -52,7 +52,8 @@ el HTML. No se importa `virtual:pwa-register`. No edites el worker generado:
 `workbox.importScripts`. Su contrato está en
 [notificaciones](notificaciones.md#worker-y-toque).
 
-El precache incluye JS, CSS, HTML, SVG, PNG y fuentes con el límite de Vite.
+El precache incluye JS, MJS (incluido el worker externo de MapLibre
+`maplibre-gl-worker-*.mjs`), CSS, HTML, SVG, PNG y fuentes con el límite de Vite.
 Las fotos de `public/places/` y `public/portada-*.jpg` (que reemplazaron a la
 antigua `fic.png`) quedan fuera del precache porque `globPatterns` excluye
 `.jpg`; se sirven bajo demanda con caché HTTP del navegador para no inflar cada

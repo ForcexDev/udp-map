@@ -1,7 +1,7 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import maplibregl from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
 import { MapView } from './MapView'
 import { MAP_CAMERA } from './mapConfig'
 import '@/shared/lib/i18n'
@@ -81,23 +81,26 @@ const mockMapInstance = {
 
 vi.mock('maplibre-gl', () => {
   return {
-    default: {
-      Map: vi.fn(() => mockMapInstance),
-      AttributionControl: vi.fn(),
-      Marker: vi.fn((options?: { element?: HTMLElement }) => {
-        // El elemento es el MISMO en cada llamada a getElement(): MapView le
-        // guarda clases y variables CSS entre efectos, y devolver uno nuevo
-        // cada vez haría que nada de eso sobreviviera.
-        const element = options?.element ?? document.createElement('div')
-        const marker = {
-          setLngLat: vi.fn(() => marker),
-          addTo: vi.fn(() => marker),
-          remove: vi.fn(() => marker),
-          getElement: vi.fn(() => element),
-        }
-        return marker
-      }),
-    },
+    setWorkerUrl: vi.fn(),
+    Map: vi.fn(function () {
+      return mockMapInstance
+    }),
+    AttributionControl: vi.fn(function () {
+      return {}
+    }),
+    Marker: vi.fn(function (options?: { element?: HTMLElement }) {
+      // El elemento es el MISMO en cada llamada a getElement(): MapView le
+      // guarda clases y variables CSS entre efectos, y devolver uno nuevo
+      // cada vez haría que nada de eso sobreviviera.
+      const element = options?.element ?? document.createElement('div')
+      const marker = {
+        setLngLat: vi.fn(() => marker),
+        addTo: vi.fn(() => marker),
+        remove: vi.fn(() => marker),
+        getElement: vi.fn(() => element),
+      }
+      return marker
+    }),
   }
 })
 

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Locate, LocateFixed } from 'lucide-react'
-import maplibregl from 'maplibre-gl'
+import * as maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Pin } from '@/shared/types/database'
 import { useNavigationStore } from '@/shared/stores/navigationStore'
@@ -157,8 +157,11 @@ export function MapView({
       document.documentElement.classList.contains('dark'))
   const mapStyleUrl = isDarkMode ? MAP_STYLE_DARK : MAP_STYLE_LIGHT
 
-  const [bearing, setBearing] = useState(0)
-  const [pitch, setPitch] = useState(0)
+  // Solo se guarda el cruce del umbral de orientación para evitar 60–120 re-renders
+  // de React por segundo durante gestos de rotación/inclinación; la aguja de la
+  // brújula rota directamente vía DOM (`compassNeedleRef`).
+  const [isDefaultOrientation, setIsDefaultOrientation] = useState(true)
+  const compassNeedleRef = useRef<SVGSVGElement>(null)
 
   // Cuántas veces terminó de cargarse un estilo. 0 = todavía ninguno.
   //
@@ -175,6 +178,8 @@ export function MapView({
   // Como contador y no como booleano, porque `setStyle` —el cambio a modo
   // oscuro— vuelve a emitir 'style.load' y hay que repintarlo todo otra vez.
   const [styleEpoch, setStyleEpoch] = useState(0)
+  const styleEpochRef = useRef(0)
+  const appliedThemeRef = useRef<{ dark: boolean; epoch: number } | null>(null)
 
   const { mapping } = useMapping()
   const outdoorElements = useOutdoorElements()
@@ -190,9 +195,11 @@ export function MapView({
   const indoorNavigating = useUIStore((s) => s.indoorNavFacultyId !== null)
   const navMode = useNavigationStore((s) => s.mode)
   const pinsRef = useRef(pins)
-  pinsRef.current = pins
   const mappingRef = useRef(mapping)
-  mappingRef.current = mapping
+  useEffect(() => {
+    pinsRef.current = pins
+    mappingRef.current = mapping
+  }, [pins, mapping])
 
   // Un evento que empieza a las 14:00 debe ponerse en vivo a las 14:00, no la
   // próxima vez que el usuario mueva el mapa.
@@ -263,11 +270,21 @@ export function MapView({
         north: b.getNorth(),
       })
     }
+    let lastDefaultOrientation = true
+    let lastCompassDeg = ''
     const updateOrientation = () => {
       const currentBearing = map.getBearing()
       const currentPitch = map.getPitch()
-      setBearing(currentBearing)
-      setPitch(currentPitch)
+      const nextDefault = Math.abs(currentBearing) < 0.1 && Math.abs(currentPitch) < 0.1
+      if (nextDefault !== lastDefaultOrientation) {
+        lastDefaultOrientation = nextDefault
+        setIsDefaultOrientation(nextDefault)
+      }
+      const nextDeg = `${Math.round(-currentBearing * 10) / 10}deg`
+      if (nextDeg !== lastCompassDeg && compassNeedleRef.current) {
+        lastCompassDeg = nextDeg
+        compassNeedleRef.current.style.transform = `rotate(${nextDeg})`
+      }
 
       // Si estamos en modo 2D y la inclinación llegó a 0, bloqueamos los límites y ocultamos los edificios
       if (useUIStore.getState().viewMode === '2d' && currentPitch < PITCH_EPSILON) {
@@ -296,11 +313,14 @@ export function MapView({
           document.documentElement.classList.contains('dark'))
       sanitizeBaseMapStyle(map)
       applyMapThemePalette(map, isDark)
+      map.setLight(sunLight(isDark))
+      map.setSky(skyFor(isDark))
       shrinkBaseMapLabels(map)
       addFacultyLayers(map, isDark, i18n.language)
       addMappingLayers(map, isDark)
       raiseFacultyLabels(map)
       addBoundaryMask(map, isDark)
+      appliedThemeRef.current = { dark: isDark, epoch: styleEpochRef.current + 1 }
 
       // Apply initial 2D/3D visibility
       setBuildingsVisible(map, useUIStore.getState().viewMode === '3d')
@@ -318,7 +338,8 @@ export function MapView({
 
       // Despierta a los efectos que pintan sobre el estilo (mapeo interior y
       // ruta). Va al final: para entonces sus capas ya existen.
-      setStyleEpoch((n) => n + 1)
+      styleEpochRef.current += 1
+      setStyleEpoch(styleEpochRef.current)
       markMapStyleLoaded()
     })
 
@@ -326,8 +347,12 @@ export function MapView({
     // en el contenedor y no marcador a marcador: los marcadores cuelgan de él,
     // así que una sola escritura por frame les sirve a todos. Y va en `width`
     // y no en `transform`, que es de MapLibre.
+    let lastPinScale = ''
     const applyPinScale = () => {
-      map.getContainer().style.setProperty('--pin-scale', String(pinScaleForZoom(map.getZoom())))
+      const next = String(pinScaleForZoom(map.getZoom()))
+      if (next === lastPinScale) return
+      lastPinScale = next
+      map.getContainer().style.setProperty('--pin-scale', next)
     }
     applyPinScale()
     map.on('zoom', applyPinScale)
@@ -445,7 +470,17 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
+    // `style.load` ya aplicó paleta, luz, cielo y máscara para esta época y tema.
+    if (
+      appliedThemeRef.current?.epoch === styleEpoch &&
+      appliedThemeRef.current.dark === isDarkMode
+    ) {
+      return
+    }
+    appliedThemeRef.current = { dark: isDarkMode, epoch: styleEpoch }
     applyMapThemePalette(map, isDarkMode)
+    map.setLight(sunLight(isDarkMode))
+    map.setSky(skyFor(isDarkMode))
     addBoundaryMask(map, isDarkMode)
   }, [isDarkMode, styleEpoch])
 
@@ -558,6 +593,12 @@ export function MapView({
   const choosingPoint = useUIStore((s) => s.pickingLocation || s.movingPinId !== null)
   const showAllPins = filterActive || choosingPoint || navMode === 'picking-endpoint'
 
+  const multiFloorFaculties = useMemo(() => new Set(multiFloorFacultyIds(mapping)), [mapping])
+  const tracedFaculties = useMemo(
+    () => new Set(faculties.filter((f) => f.polygon !== null).map((f) => f.id)),
+    [faculties],
+  )
+
   // ── Marcadores: diff contra el estado actual ──
   useEffect(() => {
     const map = mapRef.current
@@ -574,8 +615,8 @@ export function MapView({
       activeFacultyId,
       activeFloor,
       selectedPinId,
-      multiFloorFaculties: new Set(multiFloorFacultyIds(mapping)),
-      tracedFaculties: new Set(faculties.filter((f) => f.polygon !== null).map((f) => f.id)),
+      multiFloorFaculties,
+      tracedFaculties,
       showAll: showAllPins || navMode === 'planning',
     }
     const shownPins = pins.filter((p) => pinShownAtDetail(p, detail))
@@ -689,7 +730,11 @@ export function MapView({
       // fija lo decide el catálogo, no una regla derivada — el porqué está en
       // `isFixedInfraCategory`.
       el.classList.toggle('pin-marker--fixed', !isRoom && isFixedInfraCategory(pin.category_id))
-      marker.setLngLat([pin.lng, pin.lat])
+      const lngLatKey = `${pin.lng},${pin.lat}`
+      if (el.dataset.lngLat !== lngLatKey) {
+        el.dataset.lngLat = lngLatKey
+        marker.setLngLat([pin.lng, pin.lat])
+      }
     }
   }, [
     pins,
@@ -700,7 +745,8 @@ export function MapView({
     navMode,
     interior3dFaculty,
     mapping,
-    faculties,
+    multiFloorFaculties,
+    tracedFaculties,
     lodState,
     showAllPins,
   ])
@@ -918,18 +964,41 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
+    // Con una planta elegida o en 2D los edificios están cortados y no tapan nada.
+    if (viewMode !== '3d' || activeFloor !== null) {
+      setOccludedKey('')
+      return
+    }
+    // Precalculados fuera de `moveend`: solo cambian con `mapping`, no con cada paneo.
+    const casters = mapping.buildings.map((b) => ({
+      id: b.id,
+      polygon: b.footprint,
+      heightM: building3dMassHeight(b, mapping.floors),
+    }))
+    const outdoor = mapping.areas.filter((a) => a.building_id === null && !isCoreKind(a.kind))
+    const labelTargets = [...casters, ...outdoor]
+
     const update = () => {
-      // Con una planta elegida los edificios están cortados y no tapan nada.
-      if (viewMode !== '3d' || activeFloor !== null) return setOccludedKey('')
-      const casters = mapping.buildings.map((b) => ({
-        id: b.id,
-        polygon: b.footprint,
-        heightM: building3dMassHeight(b, mapping.floors),
-      }))
-      const outdoor = mapping.areas.filter((a) => a.building_id === null && !isCoreKind(a.kind))
-      const { lng, lat } = map.transform.getCameraLngLat()
-      const camera = { lng, lat, altitudeM: map.transform.getCameraAltitude() }
-      setOccludedKey(occludedLabels([...casters, ...outdoor], casters, camera).join(' '))
+      const center = map.getCenter()
+      const cosLat = Math.cos((center.lat * Math.PI) / 180)
+      const fovRad =
+        ((typeof map.getVerticalFieldOfView === 'function'
+          ? map.getVerticalFieldOfView()
+          : 36.86989764584402) *
+          Math.PI) /
+        180
+      const heightPx = map.getContainer().clientHeight || 800
+      const pitchRad = (map.getPitch() * Math.PI) / 180
+      const bearingRad = (map.getBearing() * Math.PI) / 180
+      const metersPerPx = (40_075_016.68557849 * cosLat) / (512 * 2 ** map.getZoom())
+      const distM = ((0.5 * heightPx) / Math.tan(fovRad / 2)) * metersPerPx
+      const horizM = distM * Math.sin(pitchRad)
+      const camera = {
+        lng: center.lng - (horizM * Math.sin(bearingRad)) / (111_320 * cosLat),
+        lat: center.lat - (horizM * Math.cos(bearingRad)) / 111_320,
+        altitudeM: distM * Math.cos(pitchRad),
+      }
+      setOccludedKey(occludedLabels(labelTargets, casters, camera).join(' '))
     }
     update()
     map.on('moveend', update)
@@ -1005,8 +1074,6 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0 || !canPaint(map)) return
-    map.setLight(sunLight(isDarkMode))
-    map.setSky(skyFor(isDarkMode))
     const ui = useUIStore.getState()
     addOutdoorLayers(map, ui.viewMode === '3d' && !ui.indoorNavFacultyId, isDarkMode)
     updateOutdoorData(map, outdoorElements, activeFacultyId, activeFloor, {
@@ -1022,6 +1089,13 @@ export function MapView({
   // perímetro de las facultades que ya tienen interior 3D propio: los polígonos
   // conectados de OSM suelen ser más grandes que un edificio suelto y sin esto
   // se solapaban encima de Vergara 432, Núcleo de Astronomía y E441.
+  const mapped3dFootprints = useMemo(() => {
+    const interiorIds = new Set(allInteriorBuildingIds(mapping))
+    return mapping.buildings
+      .filter((b) => interiorIds.has(b.id) || building3dMassHeight(b, mapping.floors) > 0)
+      .map((b) => b.footprint)
+  }, [mapping])
+
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
@@ -1029,10 +1103,6 @@ export function MapView({
       setBaseBuildingsHidden(map, { mode: 'none' })
       return
     }
-    const interiorIds = new Set(allInteriorBuildingIds(mapping))
-    const mapped3dFootprints = mapping.buildings
-      .filter((b) => interiorIds.has(b.id) || building3dMassHeight(b, mapping.floors) > 0)
-      .map((b) => b.footprint)
 
     if (!interior3dFaculty || osmContextMode === 'show') {
       setBaseBuildingsHidden(map, {
@@ -1047,7 +1117,7 @@ export function MapView({
       facultyPolygon: facultyPerimeter(interior3dFaculty),
       excludedFootprints: mapped3dFootprints,
     })
-  }, [mapping, faculties, styleEpoch, interior3dFaculty, osmContextMode])
+  }, [mapped3dFootprints, faculties, styleEpoch, interior3dFaculty, osmContextMode])
 
   // ── Entrar y salir de una FACULTAD según el zoom y el centro ──
   //
@@ -1299,8 +1369,6 @@ export function MapView({
     }
   }, [])
 
-  const isDefaultOrientation = Math.abs(bearing) < 0.1 && Math.abs(pitch) < 0.1
-
   const handleResetOrientation = () => {
     const map = mapRef.current
     if (map) {
@@ -1335,7 +1403,7 @@ export function MapView({
     <div className="relative h-full w-full">
       <div
         ref={containerRef}
-        className="h-full w-full"
+        className="h-full w-full isolate"
         aria-label={i18n.t('map.aria', 'Mapa del campus')}
       />
 
@@ -1402,11 +1470,12 @@ export function MapView({
             className={`absolute right-[14px] sm:right-[22px] z-30 w-10 h-10 rounded-full glass-hud premium-shadow flex items-center justify-center transition-[top,opacity,transform] duration-200 pointer-events-auto cursor-pointer hover:scale-105 active:scale-95 ${compassTopClass} ${isDefaultOrientation ? 'opacity-0 pointer-events-none' : 'opacity-100'}`}
           >
             <svg
+              ref={compassNeedleRef}
               viewBox="0 0 24 24"
               width="24"
               height="24"
               style={{
-                transform: `rotate(${-bearing}deg)`,
+                transform: 'rotate(0deg)',
                 transition: 'transform 100ms ease-out',
               }}
               className="w-6.5 h-6.5 select-none pointer-events-none"
