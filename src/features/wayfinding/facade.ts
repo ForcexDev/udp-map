@@ -138,6 +138,13 @@ export function buildFacadePrisms(
   const eave = storeys * step
   const attic = above ? 2.6 : step
 
+  const tone = (color: string) => {
+    const base = dark ? mix(color, '#2B3341', 0.72) : color
+    return focused ? mix(base, own, 0.25) : muted ? mix(base, c.wall, 0.4) : base
+  }
+  const flatRoof = street?.roof ? tone(street.roof) : c.roof
+  const hasSlopedRoof = mansard || roof === 'hip'
+
   if (street?.blind) {
     // Medianera de hormigón: la junta de cada losa es lo único que se lee.
     for (const volume of buildingVolumes(building.id, ring, eave)) {
@@ -147,10 +154,14 @@ export function buildFacadePrisms(
         put([volume.ring], k * rise, (k + 1) * rise - 0.07, c.wall)
         put([volume.ring], (k + 1) * rise - 0.07, (k + 1) * rise, mix(c.wall, '#6F6A61', 0.45))
       }
-      const deck = insetRing(volume.ring, 0.3)
-      if (deck) {
-        put([volume.ring, deck], volume.height, volume.height + PARAPET * 0.6, c.trim)
-        put([deck], volume.height, volume.height + 0.04, c.roof)
+      // Si el edificio lleva mansarda o cubierta a cuatro aguas, el techo se
+      // arma abajo y no como azotea plana a nivel del alero.
+      if (!hasSlopedRoof) {
+        const deck = insetRing(volume.ring, 0.3)
+        if (deck) {
+          put([volume.ring, deck], volume.height, volume.height + PARAPET * 0.6, c.trim)
+          put([deck], volume.height, volume.height + 0.04, flatRoof)
+        }
       }
     }
   } else {
@@ -165,10 +176,6 @@ export function buildFacadePrisms(
       put([across(p, u, 0.55, 0.36)], 0, eave - 0.05, c.trim)
   }
 
-  const tone = (color: string) => {
-    const base = dark ? mix(color, '#2B3341', 0.72) : color
-    return focused ? mix(base, own, 0.25) : muted ? mix(base, c.wall, 0.4) : base
-  }
   for (const { face: spec, i } of fronts) {
     const a = ring[i]
     const b = ring[(i + 1) % ring.length]
@@ -180,38 +187,50 @@ export function buildFacadePrisms(
     }
     prisms.push(...face.prisms)
   }
-  if (street?.blind) return prisms
 
   if (mansard) {
+    const slope = street?.roof ? tone(street.roof) : c.slate
+    const cap = street?.roofCap ? tone(street.roofCap) : c.roof
     const slices = 6
+    let lastLayer: Vec2[] = ring
     for (let k = 0; k < slices; k++) {
-      const layer = insetRing(ring, 0.1 + (1.5 * k) / slices)
-      put([layer], eave + (attic * k) / slices, eave + (attic * (k + 1)) / slices, c.slate)
+      const layer = insetRing(ring, 0.1 + (1.5 * k) / slices) ?? lastLayer
+      lastLayer = layer
+      put([layer], eave + (attic * k) / slices, eave + (attic * (k + 1)) / slices, slope)
     }
-    put([insetRing(ring, 1.7)], eave + attic, eave + attic + 0.12, c.roof)
-    // Buhardillas al centro de cada paño, lejos de las esquinas.
-    for (const { p, u } of bays(insetRing(ring, 0.75) ?? ring, 0.5, skip)) {
-      put([across(p, u, 1.3, 1.2)], eave + attic * 0.12, eave + attic * 0.68, c.trim)
-      put([across(p, u, 0.8, 1.32)], eave + attic * 0.2, eave + attic * 0.56, c.glass)
+    put([insetRing(ring, 1.7) ?? lastLayer], eave + attic, eave + attic + 0.12, cap)
+    // En medianeras ciegas solo van las buhardillas modeladas en cada frontis.
+    if (!street?.blind) {
+      // Buhardillas al centro de cada paño, lejos de las esquinas.
+      for (const { p, u } of bays(insetRing(ring, 0.75) ?? ring, 0.5, skip)) {
+        put([across(p, u, 1.3, 1.2)], eave + attic * 0.12, eave + attic * 0.68, c.trim)
+        put([across(p, u, 0.8, 1.32)], eave + attic * 0.2, eave + attic * 0.56, c.glass)
+      }
     }
     return prisms
   }
 
   if (roof === 'hip') {
     const slices = 18
+    const hipBase = street?.roof ? tone(street.roof) : null
     for (let k = 0; k < slices; k++) {
       const layer = insetRing(ring, 0.05 + k * 0.42)
       if (!layer) break
-      put([layer], eave + k * 0.13, eave + (k + 1) * 0.13, mix(c.trim, c.roof, k / slices / 2))
+      const color = hipBase
+        ? mix(hipBase, dark ? '#1E2430' : '#FFFFFF', (k / slices) * 0.14)
+        : mix(c.trim, c.roof, k / slices / 2)
+      put([layer], eave + k * 0.13, eave + (k + 1) * 0.13, color)
     }
     return prisms
   }
+
+  if (street?.blind) return prisms
 
   // Azotea hundida tras el pretil: esa línea de borde es lo que la hace techo.
   const deck = insetRing(ring, 0.35)
   if (deck) {
     put([ring, deck], eave, eave + PARAPET, c.trim)
-    put([deck], eave, eave + 0.06, c.roof)
+    put([deck], eave, eave + 0.06, flatRoof)
   }
   return prisms
 }

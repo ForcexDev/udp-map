@@ -35,12 +35,18 @@ export const udpAddresses: CampusAddress[] = [
   },
   {
     faculty: 'medicina',
+    street: 'Av. Ejército Libertador 141',
+    aliases: ['E141', 'Medicina 1', 'Medicina 1A', 'Medicina 1B', 'E141A', 'E141B', 'Laboratorios de Medicina'],
+    access: { kind: 'single' },
+  },
+  {
+    faculty: 'medicina-salud',
     street: 'Av. Ejército Libertador 233',
-    aliases: ['E233', 'Medicina 2', 'Sede 233'],
+    aliases: ['E233', 'Medicina 2', 'Sede 233', 'Medicina y Salud'],
     access: {
       kind: 'connected',
       secondary: ['Av. Manuel Rodríguez Sur 253', 'Av. Ejército Libertador 219'],
-      note: 'Complejo conectado en manzana con Salud y Odontología (Manuel Rodríguez Sur 253)',
+      note: 'Sede compartida de Medicina y Salud y Odontología (incluye Clínica Odontológica en Ejército 219)',
     },
   },
   {
@@ -217,13 +223,6 @@ export const udpAddresses: CampusAddress[] = [
     },
   },
   {
-    unit: 'Laboratorios de Medicina',
-    parent: 'medicina',
-    street: 'Av. Ejército Libertador 141',
-    aliases: ['E141', 'Medicina 1', 'Medicina 1A', 'Medicina 1B', 'E141A', 'E141B'],
-    access: { kind: 'single' },
-  },
-  {
     unit: 'Decanato de Psicología',
     parent: 'psicologia',
     street: 'Grajales 1898',
@@ -232,12 +231,12 @@ export const udpAddresses: CampusAddress[] = [
   },
   {
     unit: 'Clínica Odontológica',
-    parent: 'salud',
+    parent: 'medicina-salud',
     street: 'Av. Ejército Libertador 219',
     aliases: ['E219', 'Clínica Odontológica UDP', 'Clínica Dental'],
     access: {
       kind: 'connected',
-      note: 'Acceso directo por Ejército dentro del complejo Salud/Medicina',
+      note: 'Acceso directo por Paseo Ejército dentro del complejo Medicina y Salud (Ejército 233)',
     },
   },
   {

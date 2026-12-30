@@ -634,6 +634,7 @@ export function MappingPage() {
         // NULL y una facultad sin nombre en inglés desaparecería de la interfaz
         // traducida.
         name_en: values.name_en.trim() || values.name.trim(),
+        short_name: values.short_name.trim() || null,
         campus_id: values.campus_id,
         lat: centre ? centre[1] : (existing?.lat ?? 0),
         lng: centre ? centre[0] : (existing?.lng ?? 0),

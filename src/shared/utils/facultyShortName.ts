@@ -20,10 +20,14 @@ const MAX_LETTERS = 4
  * `Biblioteca Nicanor Parra` → `BNP`
  * `Facultad de Arquitectura, Arte y Diseño` → `FAAD`
  *
- * Se corta en cuatro letras: más allá deja de leerse como sigla y vuelve a ser
- * un texto largo, que es el problema que resuelve.
+ * Si la facultad define `short_name` manual en la base, se usa tal cual (en
+ * mayúsculas si ya viene así, respetando la decisión editorial de `/admin`).
+ * En caso contrario se derivan hasta cuatro iniciales del nombre.
  */
-export function facultyShortName(name: string): string {
+export function facultyShortName(name: string, explicitShortName?: string | null): string {
+  const custom = explicitShortName?.trim()
+  if (custom) return custom
+
   // Las siglas ya entre paréntesis —como «(FAE)»— no deben sumar una letra
   // extra al acrónimo derivado de las palabras del nombre.
   const letters = name

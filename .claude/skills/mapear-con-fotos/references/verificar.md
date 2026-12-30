@@ -29,8 +29,9 @@ terminar. El usuario puede estar usando la misma pestaña.
 
 ## Qué mirar
 
-1. Cada fachada, con la foto al lado: cuenta pisos y vanos otra vez.
-2. El conjunto desde arriba (`pitch` 40): alturas relativas y azoteas.
+1. Cada fachada, con la foto y Google Maps Street View al lado: cuenta pisos y vanos otra vez.
+2. El conjunto desde arriba (`pitch` 40–55) comparado con Google Maps 3D: alturas relativas, encuentros sin
+   brechas falsas, azoteas y que ninguna mansarda, cubierta o `canopy` quede flotando.
 3. `setTheme('dark')`.
 4. `setActiveFloor(1)`: aparece el interior y se va la fachada. Vuelve con `null`.
 5. Zoom 16: que de lejos no quede ruido.

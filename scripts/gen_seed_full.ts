@@ -16,10 +16,10 @@ sql += `insert into campuses (id, name, lat, lng) values\n`
 sql += CAMPUSES.map((c) => `  ('${c.id}', '${c.name}', ${c.lat}, ${c.lng})`).join(',\n')
 sql += `\non conflict (id) do nothing;\n\n`
 
-sql += `insert into faculties (id, name, name_en, campus_id, lat, lng, image) values\n`
+sql += `insert into faculties (id, name, name_en, short_name, campus_id, lat, lng, image) values\n`
 sql += FACULTIES.map(
   (f) =>
-    `  ('${f.id}', '${f.name}', '${f.name_en}', '${f.campus_id}', ${f.lat}, ${f.lng}, ${f.image ? `'${f.image}'` : 'null'})`,
+    `  ('${f.id}', '${f.name}', '${f.name_en}', ${f.short_name ? `'${f.short_name}'` : 'null'}, '${f.campus_id}', ${f.lat}, ${f.lng}, ${f.image ? `'${f.image}'` : 'null'})`,
 ).join(',\n')
 sql += `\non conflict (id) do nothing;\n\n`
 

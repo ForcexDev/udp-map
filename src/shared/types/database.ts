@@ -37,6 +37,8 @@ export interface Faculty {
   id: string
   name: string
   name_en: string
+  /** Abreviación corta editable para el selector de pisos (ej. `FIC`, `AUD`, `CDC`). */
+  short_name?: string | null
   campus_id: string
   lat: number
   lng: number

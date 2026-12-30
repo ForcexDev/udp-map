@@ -38,7 +38,8 @@ describe('Directorio UDP', () => {
     ['República 112', 'postgrado-derecho'],
     ['FAAD', 'arquitectura'],
     ['DTI', 'dti'],
-    ['Ejército 233', 'medicina'],
+    ['Ejército 141', 'medicina'],
+    ['Ejército 233', 'medicina-salud'],
     ['V210', 'educacion'],
     ['Rodríguez Sur 361', 'deportes'],
     ['306', 'comercio'],
@@ -62,7 +63,7 @@ describe('Directorio UDP', () => {
   it('indexa los accesos adicionales y sedes anexas verificadas', () => {
     expect(search('Ejército 412')[0]?.title).toBe('Casa Central (Fachada Ejército)')
     expect(search('Manuel Rodríguez 278')[0]?.title).toBe('Salas de Estudio Subterráneas')
-    expect(search('Grajales 1736')[0]?.title).toBe('Escuela de Auditoría · Sede Centro FAE')
+    expect(search('Grajales 1736')[0]?.title).toBe('Escuela de Auditoría')
     expect(search('Auditorio SSF')[0]?.address).toBe('Salvador Sanfuentes 2221')
   })
   it('no confunde FIC con oficina ni edificio', () => {
@@ -79,7 +80,7 @@ describe('Directorio UDP', () => {
       [210, 240, 249, 275, 324, 432, 460].map((n) => 'Vergara ' + n),
     )
     expect(search('manuel rodriguez 333').map((r) => r.title)).toEqual([
-      'UDP Oficina DTI',
+      'Oficina DTI',
       'Admisión UDP',
     ])
     expect(search('vergara 999')).toEqual([])

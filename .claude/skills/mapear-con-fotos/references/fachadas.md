@@ -14,7 +14,9 @@ Un campus nuevo va en su propio archivo y se registra en `STREET_FACADES` con el
 ```ts
 'facultad-edificio': {
   wall: '#EFEBE2',            // muro de los otros lados
-  blind: true,                // medianeras sin ventanas
+  roof: '#BC5A43',            // opcional: color real de mansarda, hip o azotea plana
+  roofCap: '#A59E92',         // opcional: color del remate plano sobre una mansarda
+  blind: true,                // medianeras sin ventanas (conserva mansard e hip)
   tiers: { bearing: 99, steps: [{ depth: 3, height: 8 }, { depth: 19.5, height: 11.4 }] },
   faces: [
     { bearing: 262, draw: frontisVergara },
@@ -25,7 +27,9 @@ Un campus nuevo va en su propio archivo y se registra en `STREET_FACADES` con el
 
 `bearing` es hacia dónde **mira** la fachada (`leer_zona.mjs` da los lados; el rumbo es perpendicular). No se
 guardan coordenadas: el modelo sobrevive a que alguien retrace la huella. `tiers` mide el fondo desde esa calle
-y lo respeta también la sombra.
+y lo respeta también la sombra. Cuando `roof_style` es `mansard` o `hip`, `facade.ts` construye la cubierta
+completa aunque `blind: true` esté activo (en medianeras ciegas solo se dibujan las `dormers` declaradas en
+cada frontis).
 
 ## El lápiz
 
@@ -63,7 +67,11 @@ que dibujar cada ventana.
 - **Irregularidad**: patrón fijo por índice (`(i * 5 + k * 3) % 7`), nunca `Math.random`: cambiaría en cada
   render.
 - **Muro cortina**: paños grandes, juntas finas y tono levemente distinto por paño.
-- **Azotea**: mide en la satelital y pásalo a metros desde la calle y desde el extremo izquierdo.
+- **Azotea**: mide en la satelital y pásalo a metros desde la calle y desde el extremo izquierdo. Comprueba
+  siempre el sentido de `s`: parado en la calle mirando el frontis, `s = 0` es tu izquierda (p. ej., mirando al
+  oeste con `bearing ≈ 80°`, `s = 0` es el sur y `s = 1` el norte).
+- **Cubiertas a cuatro aguas (`hip`)**: la cumbrera sube hasta ~`2,3 m` sobre `eave`; apoya lucarnas y equipos
+  de clima sobre esa cota para que no queden enterrados ni flotando.
 
 ## Color
 

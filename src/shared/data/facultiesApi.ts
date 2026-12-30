@@ -17,6 +17,7 @@ export interface FacultyInput {
   id: string
   name: string
   name_en: string
+  short_name?: string | null
   campus_id: string
   lat: number
   lng: number

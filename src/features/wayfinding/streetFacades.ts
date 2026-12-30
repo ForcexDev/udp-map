@@ -13,6 +13,29 @@ import {
   dtiManuelRodriguez,
 } from './aularioFacades'
 import { bibliotecaVergara, ejercito333 } from './libraryFacades'
+import {
+  clinicaOdontologicaEjercito,
+  casonaE233Ejercito,
+  comunicacionPatio,
+  comunicacionVergara,
+  edificioE233East,
+  educacionSazie,
+  educacionVergara,
+  medicina141Ejercito,
+} from './oesteMedicinaFacades'
+import {
+  filosofiaEjercito,
+  saludAccesoE278West,
+  saludAnexoRojoRoof,
+  saludBloqueNorteEast,
+  saludCuerpoGrisPatio,
+  saludFederacionEast,
+  saludFederacionPatio,
+  saludG1727East,
+  saludG1727South,
+  saludM253East,
+  saludM253Patio,
+} from './saludFilosofiaFacades'
 import { mix, type Prism } from './shapes'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -41,6 +64,10 @@ export interface StreetFacade {
   faces: FaceSpec[]
   /** Color real del muro, para los otros lados del edificio. */
   wall: string
+  /** Color real de la cubierta (mansarda, techo a cuatro aguas o azotea plana). */
+  roof?: string
+  /** Color del remate superior plano de una mansarda si difiere del faldón. */
+  roofCap?: string
   /** Medianeras: los lados sin frontis van ciegos, sin ventanas. */
   blind?: boolean
   /**
@@ -454,6 +481,127 @@ export const STREET_FACADES: Record<string, StreetFacade> = {
     wall: '#F3F1EC',
     blind: true,
     faces: [{ bearing: 166, draw: clinicaPsicologicaGrajales }],
+  },
+  // ── Manzana Salud y Odontología + Instituto de Filosofía ──
+  'filosofia-casona-posgrado': {
+    wall: '#F2EFE8',
+    roof: '#BC5A43',
+    blind: true,
+    faces: [{ bearing: 259, draw: filosofiaEjercito }],
+  },
+  'salud-m253-central': {
+    wall: '#D4DCE0',
+    roof: '#BCC1C4',
+    blind: true,
+    faces: [
+      { bearing: 77, draw: saludM253East },
+      { bearing: 257, draw: saludM253Patio },
+    ],
+  },
+  'salud-g1727-sur': {
+    wall: '#444A4D',
+    roof: '#AEB3B7',
+    blind: true,
+    faces: [
+      { bearing: 167, draw: saludG1727South },
+      { bearing: 77, draw: saludG1727East },
+    ],
+  },
+  'salud-bloque-norte': {
+    wall: '#464C50',
+    roof: '#B5B9BC',
+    blind: true,
+    faces: [{ bearing: 77, draw: saludBloqueNorteEast }],
+  },
+  'salud-federacion': {
+    wall: '#E8E6E0',
+    roof: '#5A6067',
+    blind: true,
+    faces: [
+      { bearing: 167, draw: saludFederacionPatio },
+      { bearing: 77, draw: saludFederacionEast },
+    ],
+  },
+  'salud-cuerpo-gris': {
+    wall: '#C4BDB2',
+    roof: '#ABA59D',
+    blind: true,
+    faces: [{ bearing: 77, draw: saludCuerpoGrisPatio }],
+  },
+  'salud-anexo-rojo': {
+    wall: '#D7CEC2',
+    roof: '#BC5A43',
+    blind: true,
+    faces: [{ bearing: 167, draw: saludAnexoRojoRoof }],
+  },
+  'salud-acceso-e278': {
+    wall: '#EFEFED',
+    roof: '#ECEBE4',
+    blind: true,
+    faces: [{ bearing: 259, draw: saludAccesoE278West }],
+  },
+  // ── Manzana Oeste: Educación, Comunicación y Letras, Medicina y Salud E233/E219 ──
+  'educacion-v210': {
+    wall: '#574841',
+    roof: '#4B5056',
+    roofCap: '#A59E92',
+    blind: true,
+    faces: [
+      { bearing: 262, dormers: [0.15, 0.32, 0.68, 0.85], draw: educacionVergara },
+      {
+        bearing: 348,
+        dormers: [0.11, 0.21, 0.33, 0.43, 0.56, 0.66, 0.79, 0.89],
+        draw: educacionSazie,
+      },
+    ],
+  },
+  'comunicacion-comunicacion-y-letras': {
+    wall: '#B56B4B',
+    roof: '#7EA886',
+    blind: true,
+    faces: [
+      { bearing: 263, draw: comunicacionVergara },
+      { bearing: 83, draw: comunicacionPatio },
+    ],
+  },
+  'comunicacion-ala-norte': {
+    wall: '#B86E50',
+    roof: '#BC5A43',
+    blind: true,
+    faces: [],
+  },
+  'comunicacion-ala-sur': {
+    wall: '#A6664B',
+    roof: '#9AA38C',
+    blind: true,
+    faces: [],
+  },
+  'medicina-salud-clinica-odontologica': {
+    wall: '#F1EFEA',
+    roof: '#A9AEB2',
+    blind: true,
+    faces: [{ bearing: 80, draw: clinicaOdontologicaEjercito }],
+  },
+  'medicina-salud-casona-e233': {
+    wall: '#F2EFE9',
+    roof: '#ACA89F',
+    blind: true,
+    faces: [{ bearing: 81, draw: casonaE233Ejercito }],
+  },
+  'medicina-salud-edificio-e233': {
+    wall: '#D7D3CB',
+    roof: '#B5B7B8',
+    blind: true,
+    tiers: { bearing: 81, steps: [{ depth: 18.0, height: 12.2 }] },
+    faces: [{ bearing: 81, draw: edificioE233East }],
+  },
+  // ── Facultad de Medicina · Ejército 141 ──
+  'medicina-e141': {
+    wall: '#9D6852',
+    roof: '#765F50',
+    roofCap: '#C05543',
+    blind: true,
+    faces: [{ bearing: 80, draw: medicina141Ejercito }],
   },
 }
 

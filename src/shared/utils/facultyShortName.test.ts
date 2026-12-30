@@ -26,9 +26,16 @@ describe('facultyShortName', () => {
     expect(facultyShortName('Aulario')).toBe('Aulario')
   })
 
+  it('prioriza la abreviación manual si está definida', () => {
+    expect(facultyShortName('Escuela de Auditoría', 'AUD')).toBe('AUD')
+    expect(facultyShortName('Aulario 1', ' A1 ')).toBe('A1')
+    expect(facultyShortName('Facultad de Ingeniería y Ciencias', '')).toBe('FIC')
+    expect(facultyShortName('Facultad de Ingeniería y Ciencias', null)).toBe('FIC')
+  })
+
   it('ninguna facultad real se queda sin sigla legible', () => {
     for (const faculty of FACULTIES) {
-      const short = facultyShortName(faculty.name)
+      const short = facultyShortName(faculty.name, faculty.short_name)
       expect(short.length).toBeGreaterThan(0)
       expect(short.length).toBeLessThanOrEqual(faculty.name.length)
     }

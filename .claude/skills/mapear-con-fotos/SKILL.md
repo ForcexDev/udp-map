@@ -32,7 +32,9 @@ todo: mirando hacia el oeste, la izquierda es el **sur**. Dedúcela con dos cosa
 en la satelital (una torre vecina, una esquina), no con el nombre que alguien le puso.
 
 Cuenta en las fotos lo que no se ve desde arriba: pisos, vanos por piso, puertas, qué va retranqueado.
-Un conteo es un dato exacto aunque el ancho sea estimado.
+Un conteo es un dato exacto aunque el ancho sea estimado. Contrasta también directamente en **Google Maps
+(vista globo 3D inclinada en los 4 rumbos y Street View)**: detecta medianeras reales sin brecha, esquinas
+ajenas que en 2D parecen del mismo lote, colores de cubierta y alturas relativas entre edificios vecinos.
 
 Lo que dice el usuario sobre el lugar pesa más que tu lectura: conoce el sitio. Si contradice la imagen,
 vuelve a mirarla con su explicación. Un «suelo verde oscuro» resultó ser el techo de un edificio con un
@@ -124,8 +126,19 @@ Prueba también lo que no se ve: las rutas entre pines no deben cruzar edificios
 
 - **Un edificio, varias alturas.** Una huella en L puede ser una casona de tres pisos con una torre
   detrás. Usa `tiers`; si no, sale un bloque parejo.
+- **Pisos internos ≠ altura exterior.** Un «6° piso» con subterráneos o losas compactas (como Ejército 233)
+  puede quedar a ~12 m sobre la calle, a ras de una casona de 3 pisos. Contrasta contra los edificios vecinos
+  en Google Maps 3D o fotos aéreas antes de multiplicar `pisos × 3,8 m`.
 - **Un frontis, dos edificios.** Dos facultades pueden compartir fachada: usa `part` y dibújala una vez.
-- **La cubierta no es un techo.** Dibújala como entramado o taparás el patio que la gente busca.
+- **Medianeras ciegas con techo inclinado.** `StreetFacade` acepta `roof` y `roofCap`, y `facade.ts` arma
+  `mansard` e `hip` también cuando `blind: true`; no agregues losas de techo flotando a mano.
+- **La cubierta no es un techo, y `canopy` necesita patas.** `canopy` levanta pilares desde `base_m` hasta
+  `height_m`: si pones `base_m > 0` queda flotando sin columnas. Usa `base_m = 0` (o la cota real de apoyo).
+- **`planter` siempre pinta pasto arriba.** Para pilares, columnas exentas, mesas o cubiertas usa `slab` con
+  su color real; deja `planter` solo para jardineras con vegetación.
+- **Pórticos abiertos vs cajas cerradas.** Si un pabellón tiene mitad cerrada y mitad abierta con columnas y
+  vigas (como Sala Federación FACSYO), traza el `building` solo en la mitad cerrada y arma el pórtico con
+  `outdoor_elements` (`slab` de losa + columnas + `wall` de vigas) para que se vea a través.
 - **Lo suavizado desaparece.** Una fuente GeoJSON con piezas finas necesita `tolerance: 0`.
 - **Los nombres se pintan encima de los volúmenes.** `labelOcclusion.ts` oculta los tapados; revisa que
   uno nuevo no quede escrito sobre una fachada ajena.

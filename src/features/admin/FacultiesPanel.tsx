@@ -11,6 +11,8 @@ import { CAMPUSES } from '@/shared/data/campusData'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { Dialog } from '@/shared/ui/Dialog'
 import { CustomSelect } from '@/shared/ui/CustomSelect'
+import { localizedName } from '@/shared/utils/localized'
+import { facultyShortName } from '@/shared/utils/facultyShortName'
 import { AdminEmpty, AdminError, AdminLoading, AdminScreen } from './AdminScreen'
 
 const CAMPUS_OPTIONS = CAMPUSES.map((c) => ({ value: c.id, label: c.name }))
@@ -36,6 +38,7 @@ export function FacultiesPanel({ embedded = false }: { embedded?: boolean }) {
         id: values.id,
         name: values.name,
         name_en: values.name_en,
+        short_name: values.short_name?.trim() || null,
         campus_id: values.campus_id,
         image: values.image,
         // Preservar perímetro y centroide intactos: viven solo en la base.
@@ -98,8 +101,11 @@ export function FacultiesPanel({ embedded = false }: { embedded?: boolean }) {
                   </span>
                 )}
                 <div className="min-w-0 flex-1">
-                  <span className="block truncate text-[15px] font-semibold leading-snug tracking-[-0.015em]">
-                    {faculty.name}
+                  <span className="flex items-center gap-2 text-[15px] font-semibold leading-snug tracking-[-0.015em]">
+                    <span className="truncate">{faculty.name}</span>
+                    <span className="shrink-0 rounded-md bg-[var(--admin-subtle)] px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-[var(--admin-ink)]">
+                      {facultyShortName(faculty.name, faculty.short_name)}
+                    </span>
                   </span>
                   <span className="admin-muted mt-0.5 flex flex-wrap items-center gap-x-2 text-xs">
                     <span>{campusName(faculty.campus_id)}</span>
@@ -126,12 +132,15 @@ export function FacultiesPanel({ embedded = false }: { embedded?: boolean }) {
         </ul>
       )}
 
-      <FacultyDialog
-        faculty={editing}
-        saving={save.isPending}
-        onClose={() => setEditing(null)}
-        onSave={(values) => save.mutate(values)}
-      />
+      {editing && (
+        <FacultyDialog
+          key={editing.id}
+          faculty={editing}
+          saving={save.isPending}
+          onClose={() => setEditing(null)}
+          onSave={(values) => save.mutate(values)}
+        />
+      )}
     </>
   )
 
@@ -154,26 +163,19 @@ function FacultyDialog({
   onClose,
   onSave,
 }: {
-  faculty: Faculty | null
+  faculty: Faculty
   saving: boolean
   onClose: () => void
   onSave: (values: Faculty) => void
 }) {
   const { t } = useTranslation()
-  const [draft, setDraft] = useState<Faculty | null>(null)
-  const values = draft ?? faculty
-
-  if (!faculty || !values) return null
+  const [values, setDraft] = useState<Faculty>(faculty)
 
   return (
     <Dialog
-      key={faculty.id}
       open
       onOpenChange={(open) => {
-        if (!open) {
-          setDraft(null)
-          onClose()
-        }
+        if (!open) onClose()
       }}
       title={faculty.name}
       description={t('admin.facultyEditHint')}
@@ -204,6 +206,25 @@ function FacultyDialog({
             required
             className="admin-input h-11 px-3.5 text-sm font-medium"
           />
+        </label>
+
+        <label className="block">
+          <span className="admin-label mb-1.5 block">{t('admin.fieldShortName')}</span>
+          <input
+            value={values.short_name ?? ''}
+            onChange={(e) =>
+              setDraft({
+                ...values,
+                short_name: e.target.value.toLocaleUpperCase('es').slice(0, 12) || null,
+              })
+            }
+            maxLength={12}
+            placeholder={facultyShortName(localizedName(values, 'es'))}
+            className="admin-input h-11 px-3.5 text-sm font-medium uppercase"
+          />
+          <span className="admin-muted mt-1 block text-[11px]">
+            {t('admin.fieldShortNameHint')}
+          </span>
         </label>
 
         <div>
@@ -238,10 +259,7 @@ function FacultyDialog({
         <div className="admin-line flex justify-end gap-2 border-t pt-4">
           <button
             type="button"
-            onClick={() => {
-              setDraft(null)
-              onClose()
-            }}
+            onClick={onClose}
             className="admin-btn-ghost h-10 cursor-pointer px-5 text-xs ui-press"
           >
             Cancelar

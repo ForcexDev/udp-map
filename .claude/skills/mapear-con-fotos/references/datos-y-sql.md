@@ -47,9 +47,9 @@ Coordenadas en metros desde `zona.origen` (x este, y norte): puedes copiar las d
 | `bench` | línea | fondo, 0,55 | 0,9 m |
 | `fence` (barrotes), `wall` | línea | espesor del muro, 0,25 | 2–2,4 m |
 | `stairs`, `ramp` | línea **de abajo hacia arriba** | ancho | lo que sube |
-| `lawn`, `planter` | polígono | – | 0,08 / 0,3–0,6 m |
-| `slab` | polígono | – | pavimento 0,04 m; toldos con `base` |
-| `canopy` | polígono; con cuatro esquinas lleva vigas | – | la de la cubierta |
+| `lawn`, `planter` | polígono | – | 0,08 / 0,3–0,6 m (`planter` siempre remata con pasto verde) |
+| `slab` | polígono | – | pavimento 0,04 m; pilares, mesas, losas y toldos con `base` |
+| `canopy` | polígono; con cuatro esquinas lleva vigas | – | `base` en 0 (o apoyo real) hasta cota cubierta |
 
 Orden: primero pavimentos, luego césped y jardineras, después lo demás. Un pavimento bajo cada zona, con
 colores suaves y parecidos entre sí, es lo que más levanta el resultado.

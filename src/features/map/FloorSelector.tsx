@@ -78,7 +78,7 @@ export function FloorSelector() {
   const heading = focusedBuilding
     ? focusedBuilding.short_name || focusedBuilding.name
     : faculty
-      ? facultyShortName(localizedName(faculty, i18n.language))
+      ? facultyShortName(localizedName(faculty, i18n.language), faculty.short_name)
       : t('indoor.floorsTitle', 'Piso')
 
   const ARROW =

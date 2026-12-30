@@ -146,3 +146,68 @@ describe('Manzana Aulario 1 y 2 · Grajales · DTI · Deportes · Clínica Psico
     }
   })
 })
+
+describe('Manzanas Salud/Filosofía, Educación, Comunicación y Medicina (E233/E219/E141)', () => {
+  const block = [
+    { x: 0, y: 0 },
+    { x: 35, y: -6 },
+    { x: 40, y: 24 },
+    { x: 5, y: 30 },
+  ]
+
+  it.each([
+    ['filosofia-casona-posgrado', [1, 2], 9.5, 'hip', 'west'],
+    ['salud-m253-central', [-1, 1, 2, 3, 4], 15, 'flat', 'east-west'],
+    ['salud-g1727-sur', [-1, 1, 2, 3, 4, 5, 6], 21.5, 'flat', 'south-east'],
+    ['salud-bloque-norte', [-1, 1, 2, 3, 4], 15, 'flat', 'east'],
+    ['salud-federacion', [1], 4.2, 'flat', 'south-east'],
+    ['salud-acceso-e278', [1], 4.8, 'flat', 'west'],
+    ['educacion-v210', [1, 2, 3], 11.5, 'mansard', 'west-north'],
+    ['comunicacion-comunicacion-y-letras', [-2, -1, 1, 2, 3, 4, 5], 19, 'flat', 'west-east'],
+    ['medicina-salud-clinica-odontologica', [1, 2, 3], 13, 'flat', 'east'],
+    ['medicina-salud-casona-e233', [1, 2, 3], 11.8, 'flat', 'east'],
+    ['medicina-salud-edificio-e233', [1, 2, 3, 4, 5, 6], 16.0, 'flat', 'east'],
+    ['medicina-e141', [1, 2, 3], 11.4, 'mansard', 'east'],
+  ] as const)(
+    '%s proyecta sus frontis al lado correcto con presupuesto sano de prismas',
+    (id, levels, heightM, roof, side) => {
+      for (const footprint of [block, [...block].reverse()]) {
+        const prisms = buildFacadePrisms(
+          { id, footprint, levels: [...levels], heightM },
+          { dark: false, roof },
+        )
+        expect(prisms.length).toBeGreaterThan(20)
+        expect(prisms.length).toBeLessThan(800)
+        expect(prisms.every((p) => p.props?.buildingId === id)).toBe(true)
+        const verts = prisms.flatMap((p) => p.rings.flat())
+        if (side.includes('west')) expect(Math.min(...verts.map((v) => v.x))).toBeLessThan(-0.1)
+        if (side.includes('east')) expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(39.5)
+        if (side.includes('north')) expect(Math.min(...verts.map((v) => v.y))).toBeLessThan(-6.1)
+        if (side.includes('south')) expect(Math.max(...verts.map((v) => v.y))).toBeGreaterThan(30.1)
+      }
+    },
+  )
+
+  it('las medianeras ciegas con mansarda o techo a cuatro aguas construyen la cubierta sin dejarla flotando', () => {
+    const med = buildFacadePrisms(
+      { id: 'medicina-e141', footprint: block, levels: [1, 2, 3], heightM: 11.4 },
+      { dark: false, roof: 'mansard' },
+    )
+    // Eave = 7.6 m; debe existir masa de mansarda cubriendo desde ~7.6 m hasta 11.4 m.
+    const mansardBody = med.filter((p) => p.base >= 7.5 && p.height <= 11.6 && p.color === '#765F50')
+    expect(mansardBody.length).toBe(6)
+    expect(med.some((p) => p.base >= 11.3 && p.color === '#C05543')).toBe(true)
+
+    const filo = buildFacadePrisms(
+      { id: 'filosofia-casona-posgrado', footprint: block, levels: [1, 2], heightM: 9.5 },
+      { dark: false, roof: 'hip' },
+    )
+    const hipSlices = filo.filter((p) => p.base >= 9.49 && p.height <= 12.0)
+    expect(hipSlices.length).toBeGreaterThan(8)
+  })
+
+  it('Edificio E233 se escalona a 12.2 m en la plataforma de rejilla y 16 m atrás', () => {
+    const volumes = buildingVolumes('medicina-salud-edificio-e233', block, 16)
+    expect(volumes.map((v) => v.height)).toEqual([12.2, 16])
+  })
+})

@@ -72,7 +72,7 @@ export function IndoorTopBar({ onExit }: IndoorTopBarProps) {
   const title = focusedBuilding
     ? focusedBuilding.short_name || focusedBuilding.name
     : faculty
-      ? facultyShortName(localizedName(faculty, i18n.language))
+      ? facultyShortName(localizedName(faculty, i18n.language), faculty.short_name)
       : t('indoor.floorsTitle', 'Piso')
 
   const handleBack = () => {

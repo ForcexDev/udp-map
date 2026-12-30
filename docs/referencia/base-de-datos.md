@@ -58,7 +58,13 @@ oficiales de fichas existentes (`comercio` → Aulario 2 UDP, `aulario` → Aula
 1 UDP, `ciencias-sociales` → Facultad de Ciencias Sociales y Humanidades,
 `economia` → Facultad de Administración y Economía (FAE), `filosofia` →
 Instituto de Filosofía / Casona de Posgrado) y sincroniza sus pines ancla sin
-alterar IDs ni polígonos; aplicar manualmente en SQL Editor.
+alterar IDs ni polígonos; aplicar manualmente en SQL Editor. La migración
+`20261230010000_faculty_short_name.sql` añade `faculties.short_name` (`text`,
+1–12 caracteres al recortar) para editar desde `/admin` y `/admin/mapeo` la
+abreviación mostrada en `FloorSelector` e `IndoorTopBar`, limpia los nombres
+visibles de la manzana Aulario/Grajales conservando códigos de calle en
+`buildings.aliases` y normaliza la sede compartida `medicina-salud` (Ejército
+233 + Clínica Odontológica 219).
 
 ## Roles y capacidades
 

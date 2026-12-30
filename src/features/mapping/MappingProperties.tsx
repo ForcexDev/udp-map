@@ -88,6 +88,7 @@ export interface BuildingFormValues {
 export interface FacultyFormValues {
   name: string
   name_en: string
+  short_name: string
   campus_id: string
   image: string
 }
@@ -192,6 +193,7 @@ export function MappingProperties({
   const [facultyForm, setFacultyForm] = useState<FacultyFormValues>({
     name: '',
     name_en: '',
+    short_name: '',
     campus_id: CAMPUSES[0].id,
     image: '',
   })
@@ -302,11 +304,12 @@ export function MappingProperties({
       setFacultyForm({
         name: faculty.name,
         name_en: faculty.name_en,
+        short_name: faculty.short_name ?? '',
         campus_id: faculty.campus_id,
         image: faculty.image ?? '',
       })
     } else if (facultyEdit === 'new') {
-      setFacultyForm({ name: '', name_en: '', campus_id: CAMPUSES[0].id, image: '' })
+      setFacultyForm({ name: '', name_en: '', short_name: '', campus_id: CAMPUSES[0].id, image: '' })
     }
   }, [facultyEdit, faculty])
 
@@ -403,6 +406,24 @@ export function MappingProperties({
             value={facultyForm.name_en}
             onChange={(e) => setFacultyForm({ ...facultyForm, name_en: e.target.value })}
             placeholder="Faculty of Engineering and Sciences"
+          />
+        </Field>
+
+        <Field
+          label="Sigla / Abreviación"
+          hint="Se muestra en el selector de pisos (ej. FIC, AUD, CDC). Vacío = automática"
+        >
+          <input
+            className={`${INPUT} uppercase`}
+            maxLength={12}
+            value={facultyForm.short_name}
+            onChange={(e) =>
+              setFacultyForm({
+                ...facultyForm,
+                short_name: e.target.value.toLocaleUpperCase('es').slice(0, 12),
+              })
+            }
+            placeholder="FIC"
           />
         </Field>
 

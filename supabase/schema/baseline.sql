@@ -105,14 +105,15 @@ create table if not exists public.campuses (
 );
 
 create table if not exists public.faculties (
-  id         text              primary key,
-  name       text              not null,
-  name_en    text              not null,
-  campus_id  text              not null references public.campuses(id),
-  lat        double precision  not null,
-  lng        double precision  not null,
-  polygon    jsonb,
-  image      text
+  id          text              primary key,
+  name        text              not null,
+  name_en     text              not null,
+  short_name  text              check (short_name is null or char_length(btrim(short_name)) between 1 and 12),
+  campus_id   text              not null references public.campuses(id),
+  lat         double precision  not null,
+  lng         double precision  not null,
+  polygon     jsonb,
+  image       text
 );
 
 create table if not exists public.careers (
