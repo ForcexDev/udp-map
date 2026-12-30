@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ringArea } from '@/shared/utils/indoor/projection'
 import type { SceneBuilding } from './explodedView'
 import { buildFacadePrisms, insetRing } from './facade'
+import { buildingVolumes } from './streetFacades'
 
 const square = [
   { x: 0, y: 0 },
@@ -70,5 +71,41 @@ describe('buildFacadePrisms', () => {
   it('cada pieza lleva su edificio, que es lo que abre la ficha al tocarla', () => {
     const prisms = buildFacadePrisms(building, { dark: true, roof: 'mansard' })
     expect(prisms.every((p) => p.props?.buildingId === 'b')).toBe(true)
+  })
+})
+
+describe('Biblioteca Nicanor Parra', () => {
+  // Planta en L como la real: bloque a Vergara (oeste) y brazo a Ejército (este).
+  const l = [
+    { x: 0, y: 0 },
+    { x: 50, y: 0 },
+    { x: 50, y: 10 },
+    { x: 85, y: 10 },
+    { x: 85, y: 22 },
+    { x: 50, y: 22 },
+    { x: 50, y: 32 },
+    { x: 0, y: 32 },
+  ]
+  const id = 'biblioteca-biblioteca-nicanor-parra'
+
+  it('baja hacia Ejército y conserva toda la superficie', () => {
+    const volumes = buildingVolumes(id, l, 20)
+    expect(volumes.map((v) => v.height)).toEqual([8, 11.4, 20])
+    const total = volumes.reduce((sum, v) => sum + Math.abs(ringArea(v.ring)), 0)
+    expect(total).toBeCloseTo(Math.abs(ringArea(l)))
+  })
+
+  it('el frontis compartido no se sale del tramo de cada edificio', () => {
+    const library = { ...building, id, footprint: l, levels: [1, 2, 3, 4, 5, 6] }
+    const front = buildFacadePrisms(library, { dark: false })
+      .flatMap((p) => p.rings.flat())
+      .filter((v) => v.x > 85.1)
+    expect(front.length).toBeGreaterThan(0)
+    expect(Math.min(...front.map((v) => v.y))).toBeGreaterThanOrEqual(10 - 1e-6)
+    expect(Math.max(...front.map((v) => v.y))).toBeLessThanOrEqual(22 + 1e-6)
+  })
+
+  it('un edificio sin escalones es un solo volumen', () => {
+    expect(buildingVolumes('otro', l, 20)).toEqual([{ ring: l, height: 20 }])
   })
 })

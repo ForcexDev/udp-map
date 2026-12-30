@@ -14,9 +14,10 @@ describe('facultyShortName', () => {
     expect(facultyShortName('Facultad de Arquitectura, Arte y Diseño')).toBe('FAAD')
   })
 
-  it('corta en cuatro letras', () => {
+  it('corta en cuatro letras e ignora siglas entre paréntesis', () => {
     // Más allá deja de leerse como sigla y vuelve a ser un texto largo.
-    expect(facultyShortName('Facultad de Ciencias Sociales e Historia')).toBe('FCSH')
+    expect(facultyShortName('Facultad de Ciencias Sociales y Humanidades')).toBe('FCSH')
+    expect(facultyShortName('Facultad de Administración y Economía (FAE)')).toBe('FAE')
     expect(facultyShortName('Uno Dos Tres Cuatro Cinco Seis')).toBe('UDTC')
   })
 

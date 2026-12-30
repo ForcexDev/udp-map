@@ -24,7 +24,10 @@ const MAX_LETTERS = 4
  * un texto largo, que es el problema que resuelve.
  */
 export function facultyShortName(name: string): string {
+  // Las siglas ya entre paréntesis —como «(FAE)»— no deben sumar una letra
+  // extra al acrónimo derivado de las palabras del nombre.
   const letters = name
+    .replace(/\([^)]*\)/g, ' ')
     .split(/[\s,·/-]+/)
     .map((word) => word.replace(/[^\p{L}\p{N}]/gu, ''))
     .filter(Boolean)

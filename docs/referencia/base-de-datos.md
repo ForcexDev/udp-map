@@ -53,6 +53,12 @@ Los catálogos no son un recuento de producción. Facultades y perímetros se
 rehidratan desde la base en el arranque; el array activo conserva referencia.
 No existe una copia operativa de los perímetros en el seed. `polygon: null`
 significa sin trazar, no una geometría aproximada que pueda asignar pines.
+La migración `20261230000000_udp_official_catalog_fixes.sql` corrige nombres
+oficiales de fichas existentes (`comercio` → Aulario 2 UDP, `aulario` → Aulario
+1 UDP, `ciencias-sociales` → Facultad de Ciencias Sociales y Humanidades,
+`economia` → Facultad de Administración y Economía (FAE), `filosofia` →
+Instituto de Filosofía / Casona de Posgrado) y sincroniza sus pines ancla sin
+alterar IDs ni polígonos; aplicar manualmente en SQL Editor.
 
 ## Roles y capacidades
 

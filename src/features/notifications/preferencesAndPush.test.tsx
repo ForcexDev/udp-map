@@ -145,7 +145,7 @@ describe('NotificationPreferences con selector de facultades', () => {
       expect(scopeBtn).toHaveTextContent('Ingeniería y Ciencias, Biblioteca Nicanor Parra'),
     )
 
-    fireEvent.click(screen.getByRole('button', { name: 'Ciencias Sociales e Historia' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Ciencias Sociales y Humanidades' }))
     await waitFor(() =>
       expect(scopeBtn).toHaveTextContent('Ingeniería y Ciencias, Biblioteca Nicanor Parra y 1 más'),
     )

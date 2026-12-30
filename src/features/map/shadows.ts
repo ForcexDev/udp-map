@@ -3,6 +3,7 @@ import type { LightSpecification, SkySpecification } from 'maplibre-gl'
 import type { OutdoorElement } from '@/shared/types/database'
 import { add, makeProjection, scale } from '@/shared/utils/indoor/projection'
 import type { Vec2 } from '@/shared/utils/indoor/types'
+import { buildingVolumes } from '@/features/wayfinding/streetFacades'
 import { circle, prismFeature } from '@/features/wayfinding/shapes'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -70,10 +71,18 @@ function shadow(origin: number[], rings: (local: (c: number[]) => Vec2) => Vec2[
   )
 }
 
-export function buildingShadow(footprint: Polygon, heightM: number): Feature<Polygon>[] {
+export function buildingShadow(
+  id: string,
+  footprint: Polygon,
+  heightM: number,
+): Feature<Polygon>[] {
   const ring = footprint.coordinates[0] ?? []
   if (heightM <= 0 || ring.length < 4) return []
-  return shadow(ring[0], (local) => sweep(ring.slice(0, -1).map(local), 0, heightM))
+  return shadow(ring[0], (local) =>
+    buildingVolumes(id, ring.slice(0, -1).map(local), heightM).flatMap((v) =>
+      sweep(v.ring, 0, v.height),
+    ),
+  )
 }
 
 /** Solo lo que da sombra reconocible; la de una banca no se ve a este tamaño. */

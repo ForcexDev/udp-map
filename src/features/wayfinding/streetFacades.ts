@@ -1,5 +1,6 @@
-import { add, dist, scale, sub, unit } from '@/shared/utils/indoor/projection'
+import { add, dist, ringArea, scale, sub, unit } from '@/shared/utils/indoor/projection'
 import type { Vec2 } from '@/shared/utils/indoor/types'
+import { bibliotecaVergara, ejercito333 } from './libraryFacades'
 import { mix, type Prism } from './shapes'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -14,16 +15,29 @@ import { mix, type Prism } from './shapes'
 // izquierda a derecha visto desde la calle; `z` en metros; `out`, cuánto sale.
 // ─────────────────────────────────────────────────────────────────────────────
 
-export interface StreetFacade {
+export interface FaceSpec {
   /** Hacia dónde mira, en grados desde el norte. */
   bearing: number
-  /** Color real del muro, para los otros lados del edificio. */
-  wall: string
-  /** La mansarda va encima de la última planta en vez de ocuparla. */
-  atticAbove?: boolean
+  /** Tramo que le toca de un frontis compartido con el edificio vecino. */
+  part?: [number, number]
   /** Centro de cada buhardilla. */
   dormers?: number[]
   draw: (f: Face) => void
+}
+
+export interface StreetFacade {
+  faces: FaceSpec[]
+  /** Color real del muro, para los otros lados del edificio. */
+  wall: string
+  /** Medianeras: los lados sin frontis van ciegos, sin ventanas. */
+  blind?: boolean
+  /**
+   * Escalones de altura hacia el interior desde la calle que mira a `bearing`:
+   * hasta qué fondo (m) llega cada uno. Lo que queda detrás va a altura completa.
+   */
+  tiers?: { bearing: number; steps: { depth: number; height: number }[] }
+  /** La mansarda va encima de la última planta en vez de ocuparla. */
+  atticAbove?: boolean
 }
 
 export interface FaceColors {
@@ -47,9 +61,13 @@ export class Face {
     readonly eave: number,
     private readonly colors: FaceColors,
     private readonly props: Record<string, string | number>,
+    private readonly part: [number, number] = [0, 1],
   ) {}
 
-  private put(s0: number, s1: number, z0: number, z1: number, from: number, to: number, c: string) {
+  private put(a: number, b: number, z0: number, z1: number, from: number, to: number, c: string) {
+    const s0 = Math.max(a, this.part[0])
+    const s1 = Math.min(b, this.part[1])
+    if (s1 - s0 < 1e-4 || z1 <= z0) return
     const at = (s: number, o: number) =>
       add(this.origin, add(scale(this.right, s * this.length), scale(this.normal, o)))
     this.prisms.push({
@@ -65,8 +83,17 @@ export class Face {
     this.put(s0, s1, z0, z1, -0.2, out, this.colors.tone(color))
   }
 
+  /** Como `box`, pero eligiendo también dónde empieza: para piezas exentas. */
+  slab(s0: number, s1: number, z0: number, z1: number, from: number, to: number, color: string) {
+    this.put(s0, s1, z0, z1, from, to, this.colors.tone(color))
+  }
+
   /** Vidrio. Cada paño varía un poco, y de noche solo algunos tienen luz. */
   glass(s0: number, s1: number, z0: number, z1: number, out: number, color: string) {
+    this.pane(s0, s1, z0, z1, -0.2, out, color)
+  }
+
+  pane(s0: number, s1: number, z0: number, z1: number, from: number, to: number, color: string) {
     const n = this.panes++
     const seed = (n * 0.618034) % 1
     const c = this.colors.dark
@@ -74,13 +101,19 @@ export class Face {
         ? '#D9B777'
         : '#3B475A'
       : mix(color, seed < 0.5 ? '#FFFFFF' : '#2F4258', Math.abs(seed - 0.5) * 0.28)
-    this.put(s0, s1, z0, z1, -0.2, out, c)
+    this.put(s0, s1, z0, z1, from, to, c)
   }
 
   /** Centro ± mitad del ancho en metros, como tramo de `s`. */
   span(center: number, widthM: number): [number, number] {
     const half = widthM / 2 / this.length
     return [center - half, center + half]
+  }
+
+  /** Igual que `span`, sin pasarse de los extremos del frontis. */
+  clampSpan(center: number, widthM: number): [number, number] {
+    const [a, b] = this.span(center, widthM)
+    return [Math.max(0, a), Math.min(1, b)]
   }
 
   /** Buhardilla de techo curvo, metida en la mansarda. */
@@ -317,40 +350,71 @@ function astronomia(f: Face) {
   f.box(0, 1, eave - 0.25, eave + 0.45, 0.3, white)
 }
 
+/** La casona: terraza de tres metros, cuerpo de tres pisos y el alto detrás. */
+const EJERCITO_333 = [
+  { depth: 3, height: 8 },
+  { depth: 19.5, height: 11.4 },
+]
+
 export const STREET_FACADES: Record<string, StreetFacade> = {
   'ingenieria-e441-original': {
-    bearing: 100,
     wall: '#EFEBE2',
-    dormers: [0.13, 0.205, 0.28, 0.355, 0.42, 0.58, 0.645, 0.72, 0.795, 0.87],
-    draw: ejercito441,
+    faces: [
+      {
+        bearing: 100,
+        dormers: [0.13, 0.205, 0.28, 0.355, 0.42, 0.58, 0.645, 0.72, 0.795, 0.87],
+        draw: ejercito441,
+      },
+    ],
   },
   'ingenieria-v432': {
-    bearing: 262,
     wall: '#DFDAD0',
     atticAbove: true,
-    dormers: [0.0625, 0.1875, 0.3125, 0.4375, 0.5625, 0.6875, 0.8125, 0.9375],
-    draw: vergara432,
+    faces: [
+      {
+        bearing: 262,
+        dormers: [0.0625, 0.1875, 0.3125, 0.4375, 0.5625, 0.6875, 0.8125, 0.9375],
+        draw: vergara432,
+      },
+    ],
   },
   'ingenieria-nucleo-de-astronomia-y-caea': {
-    bearing: 262,
     wall: '#F1EEE7',
-    draw: astronomia,
+    faces: [{ bearing: 262, draw: astronomia }],
+  },
+  'biblioteca-biblioteca-nicanor-parra': {
+    wall: '#C3BCB0',
+    blind: true,
+    tiers: { bearing: 99, steps: EJERCITO_333 },
+    faces: [
+      { bearing: 262, draw: bibliotecaVergara },
+      { bearing: 99, part: [0, 0.525], draw: ejercito333 },
+    ],
+  },
+  'ciencias-sociales-ciencias-sociales-e-historia': {
+    wall: '#D5D1C9',
+    blind: true,
+    tiers: { bearing: 99, steps: EJERCITO_333 },
+    faces: [{ bearing: 99, part: [0.525, 1], draw: ejercito333 }],
   },
 }
 
-/** El lado más largo que mira hacia ese rumbo (±35°), o -1. */
+/**
+ * El lado que da a la calle de ese rumbo (±35°), o -1. Es el de más afuera y no
+ * el más largo: en una planta en L, un muro interior puede medir lo mismo.
+ */
 export function streetEdge(ring: Vec2[], bearing: number, outward: 1 | -1): number {
   const rad = (bearing * Math.PI) / 180
   const want = { x: Math.sin(rad), y: -Math.cos(rad) }
   let best = -1
-  let bestLength = 0
+  let bestOut = -Infinity
   ring.forEach((a, i) => {
     const b = ring[(i + 1) % ring.length]
     const n = edgeNormal(a, b, outward)
-    const length = dist(a, b)
-    if (n.x * want.x + n.y * want.y > 0.82 && length > bestLength) {
+    const out = ((a.x + b.x) * want.x + (a.y + b.y) * want.y) / 2
+    if (dist(a, b) > 5 && n.x * want.x + n.y * want.y > 0.82 && out > bestOut) {
       best = i
-      bestLength = length
+      bestOut = out
     }
   })
   return best
@@ -368,10 +432,60 @@ export function faceOf(
   size: { step: number; eave: number },
   colors: FaceColors,
   props: Record<string, string | number>,
+  part: [number, number] = [0, 1],
 ): Face {
   // Derecha de quien mira el frontis desde la calle, con y hacia el sur.
   const right = { x: normal.y, y: -normal.x }
   const d = sub(b, a)
-  const origin = d.x * right.x + d.y * right.y > 0 ? a : b
-  return new Face(origin, right, normal, dist(a, b), size.step, size.eave, colors, props)
+  const left = d.x * right.x + d.y * right.y > 0 ? a : b
+  // Con un tramo, el frontis entero mide más y empieza antes que este lado.
+  const length = dist(a, b) / (part[1] - part[0])
+  const origin = sub(left, scale(right, part[0] * length))
+  return new Face(origin, right, normal, length, size.step, size.eave, colors, props, part)
+}
+
+export interface Volume {
+  ring: Vec2[]
+  height: number
+}
+
+/** Recorta un anillo a la franja `from`..`to` de fondo desde una línea. */
+function slice(ring: Vec2[], origin: Vec2, inward: Vec2, from: number, to: number): Vec2[] {
+  const cut = (points: Vec2[], inside: (depth: number) => number): Vec2[] =>
+    points.flatMap((p, i) => {
+      const q = points[(i + 1) % points.length]
+      const depth = (v: Vec2) => (v.x - origin.x) * inward.x + (v.y - origin.y) * inward.y
+      const dp = inside(depth(p))
+      const dq = inside(depth(q))
+      const out = dp >= 0 ? [p] : []
+      if (dp >= 0 !== dq >= 0) out.push(add(p, scale(sub(q, p), dp / (dp - dq))))
+      return out
+    })
+  return cut(
+    cut(ring, (d) => d - from),
+    (d) => to - d,
+  )
+}
+
+/**
+ * Los cuerpos de un edificio con su altura. Casi todos son uno solo; la
+ * Biblioteca baja hacia Ejército. Lo usan la fachada y la sombra: si cada una
+ * lo dedujera por su lado, la casona daría sombra de edificio de seis pisos.
+ */
+export function buildingVolumes(id: string, ring: Vec2[], height: number): Volume[] {
+  const tiers = STREET_FACADES[id]?.tiers
+  if (!tiers) return [{ ring, height }]
+  const outward = ringArea(ring) > 0 ? 1 : -1
+  const i = streetEdge(ring, tiers.bearing, outward)
+  if (i < 0) return [{ ring, height }]
+  const a = ring[i]
+  const inward = scale(edgeNormal(a, ring[(i + 1) % ring.length], outward), -1)
+  let from = -1
+  return [...tiers.steps, { depth: Infinity, height }]
+    .map((step) => {
+      const part = slice(ring, a, inward, from, Math.min(step.depth, 1e4))
+      from = step.depth
+      return { ring: part, height: Math.min(step.height, height) }
+    })
+    .filter((v) => v.ring.length >= 3 && Math.abs(ringArea(v.ring)) > 1)
 }

@@ -83,13 +83,20 @@ no asignan facultad a pines y no modifican perímetros. La consulta se filtra
 localmente y la selección permanece en UDP Map.
 
 El directorio incluye las 27 direcciones del plano de la
-[Guía UDP 2026, págs. 44–45](https://estudiantes.udp.cl/cms/wp-content/uploads/2026/01/77272-GUIA-DEL-ESTUDIANTE-UDP-PLIEGOS_compressed.pdf#page=24).
-Se suman Ejército 306 (Comercio, según el [registro de terreno](salas.md#direcciones-y-fuentes-externas))
-y Manuel Rodríguez Sur 333 ([Admisión](https://admision.udp.cl/contactanos/) y
-Oficina DTI, consultada en el directorio cartográfico externo).
-La guía distingue Medicina en Ejército 233 de Salud en Manuel Rodríguez Sur 253.
+[Guía UDP 2026, págs. 44–45](https://estudiantes.udp.cl/cms/wp-content/uploads/2026/01/77272-GUIA-DEL-ESTUDIANTE-UDP-PLIEGOS_compressed.pdf#page=24),
+complementadas con la verificación de terreno: Ejército 306 (Aulario 2 UDP /
+Massi-Lab), Ejército 326 (Aulario 1 UDP, conectado interiormente con Biblioteca
+Nicanor Parra), Ejército 412 (fachada patrimonial de Casa Central), Manuel
+Rodríguez Sur 278 (Salas de Estudio Subterráneas), Manuel Rodríguez Sur 333
+([Admisión](https://admision.udp.cl/contactanos/) y Oficina DTI) y Grajales 1736
+(Escuela de Auditoría / Sede Centro FAE). Cada ficha registra además su tipo de
+acceso peatonal (`single`, `double` o `connected`) y accesos secundarios para
+mostrarlo en `FacultyDetail`. La guía distingue Medicina en Ejército 233 de
+Salud en Manuel Rodríguez Sur 253 (ambas conectadas en la misma manzana con
+Clínica Odontológica en Ejército 219).
 [Ingeniería](https://ingenieriayciencias.udp.cl/facultad/infraestructura/)
-tiene accesos por dos calles. Revisar estas fuentes al renovar la guía.
+tiene doble acceso entre Ejército 441 y Vergara 432. Revisar estas fuentes al
+renovar la guía.
 
 La dirección principal abre la ficha existente. Para las demás se busca una
 única huella por dirección o código exacto, respetando la facultad cuando se
@@ -391,7 +398,10 @@ En modo `3d` y sin planta elegida («Todo»), `IndoorScene` enseña los edificio
 por FUERA: `facade.ts` levanta fachada con ventanas y el techo de
 `buildings.roof_style`, y el color de `/admin/mapeo` queda como un tinte.
 `streetFacades.ts` guarda los frontis modelados a mano (Ejército 441, Vergara 432
-y Astronomía), por id de edificio y rumbo de la calle, no por coordenadas. Van en
+y Astronomía; la Biblioteca y Ciencias Sociales, en `libraryFacades.ts`), por id
+de edificio y rumbo de la calle, no por coordenadas. Un frontis puede repartirse
+entre dos edificios (`part`) y un edificio tener varias alturas (`tiers`), que
+`buildingVolumes` entrega igual a la fachada y a la sombra. Van en
 la capa `indoor-floor-facade`, que hereda clics y orden de las plantas. Al elegir
 piso o navegar vuelve el interior: `IndoorScene` renderiza las losas coloreadas
 (`buildings.color ?? BUILDING_COLOR`, opacidad `0.78` y acabado plano sin

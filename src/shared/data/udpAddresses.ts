@@ -1,5 +1,16 @@
-// Guía del estudiante UDP 2026, pp. 44–45. Fuentes adicionales en
-// docs/referencia/repositorio.md. Las direcciones nunca asignan pines ni perímetros.
+// Directorio maestro verificado de edificios y accesos peatonales UDP
+// (Guía del estudiante UDP 2026 + verificación en terreno).
+// Las direcciones nunca asignan pines ni perímetros.
+
+export interface AccessInfo {
+  /** 'single': acceso único por una calle; 'double': doble frente/salida; 'connected': conexión interna en manzana. */
+  kind: 'single' | 'double' | 'connected'
+  /** Accesos alternativos o calles conectadas interiormente. */
+  secondary?: string[]
+  /** Aclaración breve sobre el acceso o conexión interna. */
+  note?: string
+}
+
 export interface CampusAddress {
   street: string
   aliases: string[]
@@ -8,6 +19,7 @@ export interface CampusAddress {
   unit?: string
   parent?: string
   campus?: string
+  access?: AccessInfo
 }
 
 export const udpAddresses: CampusAddress[] = [
@@ -15,9 +27,28 @@ export const udpAddresses: CampusAddress[] = [
     faculty: 'ingenieria',
     street: 'Av. Ejército Libertador 441',
     aliases: ['E441', 'FIC', 'Ingeniería Vespertina'],
+    access: {
+      kind: 'double',
+      secondary: ['Vergara 432'],
+      note: 'Doble entrada/salida entre Av. Ejército Libertador 441 y Vergara 432',
+    },
   },
-  { faculty: 'medicina', street: 'Av. Ejército Libertador 233', aliases: ['E233', 'Medicina 2'] },
-  { faculty: 'psicologia', street: 'Vergara 275', aliases: ['V275'] },
+  {
+    faculty: 'medicina',
+    street: 'Av. Ejército Libertador 233',
+    aliases: ['E233', 'Medicina 2', 'Sede 233'],
+    access: {
+      kind: 'connected',
+      secondary: ['Av. Manuel Rodríguez Sur 253', 'Av. Ejército Libertador 219'],
+      note: 'Complejo conectado en manzana con Salud y Odontología (Manuel Rodríguez Sur 253)',
+    },
+  },
+  {
+    faculty: 'psicologia',
+    street: 'Vergara 275',
+    aliases: ['V275'],
+    access: { kind: 'single' },
+  },
   {
     faculty: 'salud',
     street: 'Av. Manuel Rodríguez Sur 253',
@@ -28,24 +59,62 @@ export const udpAddresses: CampusAddress[] = [
       'M253C',
       'M253E',
       'FSO',
+      'FACSyO',
+      'Decanato Salud y Odontología',
       'Escuela Vespertina de Administración y Negocios',
     ],
+    access: {
+      kind: 'connected',
+      secondary: ['Av. Ejército Libertador 233', 'Av. Ejército Libertador 219'],
+      note: 'Complejo conectado en manzana con Medicina (Ejército 233) y Clínica Odontológica (Ejército 219)',
+    },
   },
-  { faculty: 'derecho', street: 'República 105', aliases: ['R105'] },
+  {
+    faculty: 'derecho',
+    street: 'República 105',
+    aliases: ['R105', 'Derecho Pregrado'],
+    access: { kind: 'single' },
+  },
   {
     faculty: 'postgrado-derecho',
     street: 'República 112',
     aliases: ['R112', 'Decanato Derecho', 'Posgrado Derecho'],
+    access: { kind: 'single' },
   },
-  { faculty: 'arquitectura', street: 'República 180', aliases: ['R180', 'FAAD'] },
-  { faculty: 'comunicacion', street: 'Vergara 240', aliases: ['V240', 'FCL'] },
+  {
+    faculty: 'arquitectura',
+    street: 'República 180',
+    aliases: ['R180', 'FAAD'],
+    access: { kind: 'single' },
+  },
+  {
+    faculty: 'comunicacion',
+    street: 'Vergara 240',
+    aliases: ['V240', 'FCL'],
+    access: { kind: 'single' },
+  },
   {
     faculty: 'ciencias-sociales',
     street: 'Av. Ejército Libertador 333',
-    aliases: ['E333', 'FCSH', 'Ciencias Sociales y Humanidades'],
+    aliases: ['E333', 'FCSH', 'Ciencias Sociales y Humanidades', 'Ciencias Sociales e Historia'],
+    access: { kind: 'single' },
   },
-  { faculty: 'educacion', street: 'Vergara 210', aliases: ['V210', 'Educación 1'] },
-  { faculty: 'biblioteca', street: 'Vergara 324', aliases: ['V324', 'BNP', 'Biblioteca Central'] },
+  {
+    faculty: 'educacion',
+    street: 'Vergara 210',
+    aliases: ['V210', 'Educación 1', 'Biblioteca LEA'],
+    access: { kind: 'single' },
+  },
+  {
+    faculty: 'biblioteca',
+    street: 'Vergara 324',
+    aliases: ['V324', 'BNP', 'Biblioteca Central'],
+    access: {
+      kind: 'connected',
+      secondary: ['Av. Ejército Libertador 326'],
+      note: 'Acceso público por Vergara 324; paso interior con credencial UDP hacia Aulario 1 (Ejército 326)',
+    },
+  },
   {
     faculty: 'economia',
     street: 'Av. Santa Clara 797',
@@ -53,74 +122,182 @@ export const udpAddresses: CampusAddress[] = [
       'FAE',
       'FEE',
       'Administración y Economía',
+      'Economía y Empresa',
       'Ciudad Empresarial',
+      'Edificio Barra',
+      'Edificio Cubo',
       'Pregrado',
       'Posgrado',
       'Canchas',
+      'Parque deportivo',
     ],
+    access: {
+      kind: 'single',
+      note: 'Bulevar peatonal abierto (Edificio Barra, Edificio Cubo y parque deportivo)',
+    },
   },
-  { faculty: 'aulario', street: 'Av. Ejército Libertador 326', aliases: ['E326'] },
+  {
+    faculty: 'aulario',
+    street: 'Av. Ejército Libertador 326',
+    aliases: ['E326', 'Aulario 1', 'Edificio Aulario 1', 'Aulario UDP'],
+    access: {
+      kind: 'connected',
+      secondary: ['Vergara 324'],
+      note: 'Acceso por calle en Ejército 326; conexión interior controlada hacia Biblioteca Nicanor Parra',
+    },
+  },
   {
     faculty: 'filosofia',
     street: 'Av. Ejército Libertador 260',
-    aliases: ['E260', 'Casona Posgrados', 'Casona Postgrados'],
+    aliases: ['E260', 'Casona de Posgrado', 'Casona Posgrado', 'Casona Posgrados', 'Casona Postgrados'],
+    access: { kind: 'single' },
   },
   {
     faculty: 'deportes',
     street: 'Av. Manuel Rodríguez Sur 361',
-    aliases: ['M361', 'Centro Deportivo', 'Gimnasio'],
+    aliases: ['M361', 'Centro Deportivo', 'Centro de Deportes y Vida Universitaria', 'Vida Universitaria', 'Gimnasio'],
+    access: { kind: 'single' },
   },
   {
     faculty: 'dti',
     street: 'Av. Manuel Rodríguez Sur 333',
-    aliases: ['DTI', 'Tecnologías de Información'],
+    aliases: ['M333', 'DTI', 'Dirección de Tecnologías de Información', 'Tecnologías de Información', 'Oficina de Admisión y DTI'],
+    access: { kind: 'single' },
   },
-  { faculty: 'comercio', street: 'Av. Ejército Libertador 306', aliases: ['E306'] },
+  {
+    faculty: 'comercio',
+    street: 'Av. Ejército Libertador 306',
+    aliases: ['E306', 'Aulario 2', 'Edificio Aulario 2', 'Massi-Lab', 'Massi Lab', 'Salas de estudio'],
+    access: {
+      kind: 'single',
+      note: 'Edificio de aulas, salas de estudio y Massi-Lab',
+    },
+  },
   {
     unit: 'Edificio Vergara · FIC',
     parent: 'ingenieria',
     street: 'Vergara 432',
-    aliases: ['V432'],
+    aliases: ['V432', 'Acceso secundario FIC'],
+    access: {
+      kind: 'double',
+      secondary: ['Av. Ejército Libertador 441'],
+    },
   },
-  { unit: 'Casona · FIC', parent: 'ingenieria', street: 'Vergara 460', aliases: ['V460'] },
+  {
+    unit: 'Casona · FIC',
+    parent: 'ingenieria',
+    street: 'Vergara 460',
+    aliases: ['V460', 'Casona FIC', 'Plaza del Encuentro'],
+    access: {
+      kind: 'single',
+      note: 'Acceso único por Vergara; colindante a Plaza del Encuentro',
+    },
+  },
   {
     unit: 'Laboratorios de Medicina',
     parent: 'medicina',
     street: 'Av. Ejército Libertador 141',
-    aliases: ['E141', 'Medicina 1', 'E141A', 'E141B'],
+    aliases: ['E141', 'Medicina 1', 'Medicina 1A', 'Medicina 1B', 'E141A', 'E141B'],
+    access: { kind: 'single' },
   },
-  { unit: 'Decanato de Psicología', parent: 'psicologia', street: 'Grajales 1898', aliases: [] },
-  { unit: 'Clínica Psicológica', parent: 'psicologia', street: 'Grajales 1775', aliases: [] },
+  {
+    unit: 'Decanato de Psicología',
+    parent: 'psicologia',
+    street: 'Grajales 1898',
+    aliases: ['Decanato y Posgrado Psicología', 'Posgrado Psicología'],
+    access: { kind: 'single' },
+  },
+  {
+    unit: 'Clínica Psicológica',
+    parent: 'psicologia',
+    street: 'Grajales 1775',
+    aliases: ['Clínica Psicológica UDP'],
+    access: { kind: 'single' },
+  },
   {
     unit: 'Clínica Odontológica',
     parent: 'salud',
     street: 'Av. Ejército Libertador 219',
-    aliases: ['E219', 'Clínica Dental'],
+    aliases: ['E219', 'Clínica Odontológica UDP', 'Clínica Dental'],
+    access: {
+      kind: 'connected',
+      note: 'Acceso directo por Ejército dentro del complejo Salud/Medicina',
+    },
   },
   {
     unit: 'Laboratorios FAAD',
     parent: 'arquitectura',
     campus: 'republica',
     street: 'Salvador Sanfuentes 2221',
-    aliases: ['Pañol'],
+    aliases: ['SSF', 'SSF 2221', 'Talleres FAAD', 'Auditorio SSF', 'Pañol'],
+    access: { kind: 'single' },
   },
-  { unit: 'Educación 2', parent: 'educacion', street: 'Vergara 249', aliases: ['V249'] },
+  {
+    unit: 'Educación 2',
+    parent: 'educacion',
+    street: 'Vergara 249',
+    aliases: ['V249'],
+    access: { kind: 'single' },
+  },
   {
     unit: 'Centro de Desarrollo Cognitivo',
     parent: 'educacion',
     street: 'Grajales 1746',
     aliases: ['CDC'],
+    access: { kind: 'single' },
   },
-  { unit: 'Casa Central', street: 'Av. Manuel Rodríguez Sur 415', aliases: ['M415', 'Rectoría'] },
+  {
+    unit: 'Casa Central',
+    street: 'Av. Manuel Rodríguez Sur 415',
+    aliases: ['M415', 'Rectoría', 'Palacio Piwonka', 'Casa Central UDP'],
+    access: {
+      kind: 'double',
+      secondary: ['Av. Ejército Libertador 412'],
+      note: 'Doble frente entre Av. Manuel Rodríguez Sur 415 y Av. Ejército Libertador 412',
+    },
+  },
+  {
+    unit: 'Casa Central (Fachada Ejército)',
+    street: 'Av. Ejército Libertador 412',
+    aliases: ['E412', 'Palacio Piwonka', 'Casa Central UDP', 'Rectoría'],
+    access: {
+      kind: 'double',
+      secondary: ['Av. Manuel Rodríguez Sur 415'],
+    },
+  },
   {
     unit: 'Edificio Administrativo',
     street: 'Av. Manuel Rodríguez Sur 343',
-    aliases: ['M343', 'Bienestar Estudiantil', 'Servicio Atención Psicológica'],
+    aliases: ['M343', 'DAE', 'Bienestar Estudiantil', 'Salud Mental', 'Servicio Atención Psicológica'],
+    access: { kind: 'single' },
   },
   {
     unit: 'Estudios Generales',
     street: 'Av. Ejército Libertador 278',
-    aliases: ['E278', 'E278A', 'E278B'],
+    aliases: ['E278', 'E278A', 'E278B', 'Formación General', 'ex ED'],
+    access: { kind: 'single' },
   },
-  { unit: 'Admisión UDP', street: 'Av. Manuel Rodríguez Sur 333', aliases: ['Admisiones'] },
+  {
+    unit: 'Salas de Estudio Subterráneas',
+    street: 'Av. Manuel Rodríguez Sur 278',
+    aliases: ['M278', 'Salas de estudio', 'Subterráneo -1', 'Formación General'],
+    access: {
+      kind: 'single',
+      note: 'Salas de estudio subterráneas (-1), acceso único por Manuel Rodríguez Sur',
+    },
+  },
+  {
+    unit: 'Admisión UDP',
+    street: 'Av. Manuel Rodríguez Sur 333',
+    aliases: ['M333', 'Admisiones', 'Oficina de Admisión'],
+    access: { kind: 'single' },
+  },
+  {
+    unit: 'Escuela de Auditoría · Sede Centro FAE',
+    parent: 'economia',
+    campus: 'ejercito',
+    street: 'Grajales 1736',
+    aliases: ['G1736', 'Escuela de Auditoría', 'Auditoría', 'Sede Centro FAE', 'FAE Centro'],
+    access: { kind: 'single' },
+  },
 ]

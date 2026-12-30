@@ -115,7 +115,9 @@ export function updateOutdoorData(
   shadow.setData({
     type: 'FeatureCollection',
     features: [
-      ...casters.flatMap((b) => buildingShadow(b.footprint, building3dMassHeight(b, opts.floors))),
+      ...casters.flatMap((b) =>
+        buildingShadow(b.id, b.footprint, building3dMassHeight(b, opts.floors)),
+      ),
       ...visible.flatMap(elementShadow),
     ],
   })

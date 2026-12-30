@@ -7,8 +7,8 @@ import { searchPlaces } from './placeSearch'
 const search = (q: string) => searchPlaces(FACULTIES, [], q, 'es')
 
 describe('Directorio UDP', () => {
-  it('incluye las 27 direcciones de la guía, DTI y Comercio y cubre cada ficha inicial', () => {
-    expect(new Set(udpAddresses.map((a) => a.street)).size).toBe(29)
+  it('incluye el catálogo verificado de direcciones y cubre cada ficha inicial', () => {
+    expect(new Set(udpAddresses.map((a) => a.street)).size).toBe(32)
     expect(udpAddresses.flatMap((a) => (a.faculty ? [a.faculty] : [])).sort()).toEqual(
       FACULTIES.map((f) => f.id).sort(),
     )
@@ -42,8 +42,22 @@ describe('Directorio UDP', () => {
     ['V210', 'educacion'],
     ['Rodríguez Sur 361', 'deportes'],
     ['306', 'comercio'],
+    ['Aulario 2', 'comercio'],
+    ['Massi-Lab', 'comercio'],
+    ['Aulario 1', 'aulario'],
+    ['FACSyO', 'salud'],
+    ['Biblioteca LEA', 'educacion'],
+    ['FAE', 'economia'],
+    ['Ciencias Sociales y Humanidades', 'ciencias-sociales'],
+    ['Casona de Posgrado', 'filosofia'],
   ])('encuentra %s', (q, id) => {
     expect(search(q)[0]?.faculty?.id).toBe(id)
+  })
+  it('indexa los accesos adicionales y sedes anexas verificadas', () => {
+    expect(search('Ejército 412')[0]?.title).toBe('Casa Central (Fachada Ejército)')
+    expect(search('Manuel Rodríguez 278')[0]?.title).toBe('Salas de Estudio Subterráneas')
+    expect(search('Grajales 1736')[0]?.title).toBe('Escuela de Auditoría · Sede Centro FAE')
+    expect(search('Auditorio SSF')[0]?.address).toBe('Salvador Sanfuentes 2221')
   })
   it('no confunde FIC con oficina ni edificio', () => {
     for (const q of ['FIC', 'F.I.C.', 'fic udp']) {
