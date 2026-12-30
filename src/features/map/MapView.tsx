@@ -292,6 +292,9 @@ export function MapView({
           marker.addTo(map)
         }
       }
+      if (userMarkerRef.current && !userMarkerRef.current.getElement().parentNode) {
+        userMarkerRef.current.addTo(map)
+      }
 
       // Despierta a los efectos que pintan sobre el estilo (mapeo interior y
       // ruta). Va al final: para entonces sus capas ya existen.
@@ -364,6 +367,8 @@ export function MapView({
       window.removeEventListener('faculty-flyto', onFacultyFlyTo)
       map.off('rotate', updateOrientation)
       map.off('pitch', updateOrientation)
+      userMarkerRef.current?.remove()
+      userMarkerRef.current = null
       map.remove()
       mapRef.current = null
       _mapInstance = null
@@ -840,7 +845,7 @@ export function MapView({
     return () => {
       map.off('rotate', updateConeRotation)
     }
-  }, [userLocation, userHeading, mapStyleUrl])
+  }, [userLocation, userHeading, styleEpoch])
 
   // ── Mapeo interior: edificios y áreas de la planta activa ──
   useEffect(() => {

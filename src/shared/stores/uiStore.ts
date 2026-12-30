@@ -47,6 +47,11 @@ interface UIState {
   openAbout: () => void
   closeAbout: () => void
 
+  releaseNotesOpen: boolean
+  releaseNotesPending: { version: string | null; improvements: string[] } | null
+  openReleaseNotes: (pending?: { version: string | null; improvements: string[] } | null) => void
+  closeReleaseNotes: () => void
+
   createModalOpen: boolean
   pinToEdit: string | null
   openCreateModal: (pinId?: string) => void
@@ -197,6 +202,12 @@ export const useUIStore = create<UIState>((set) => {
     aboutOpen: false,
     openAbout: () => set({ aboutOpen: true }),
     closeAbout: () => set({ aboutOpen: false }),
+
+    releaseNotesOpen: false,
+    releaseNotesPending: null,
+    openReleaseNotes: (pending = null) =>
+      set({ releaseNotesOpen: true, releaseNotesPending: pending ?? null }),
+    closeReleaseNotes: () => set({ releaseNotesOpen: false, releaseNotesPending: null }),
 
     createModalOpen: false,
     pinToEdit: null,

@@ -185,7 +185,7 @@ export function NavigationShell({
         settled = true
         setIsRequestingGps(false)
       }
-      const timer = window.setTimeout(done, 3500)
+      const timer = window.setTimeout(done, 8500)
       void requestLocation()
         .catch(() => {})
         .finally(() => {
@@ -733,9 +733,13 @@ export function NavigationShell({
           favoriteIds={favoriteIds}
           userLocation={userLocation}
           referenceLocation={endpointLatLng(otherEnd, userLocation)}
-          onSelect={(ep) => useNavigationStore.getState().setEndpoint(field, ep)}
+          onSelect={(ep) => {
+            // Si la persona elige explícitamente «Tu ubicación (GPS)», permitimos un
+            // nuevo pedido rastreado al volver a `planning` en vez de duplicarlo aquí.
+            if (ep.kind === 'gps') requestedGpsRef.current = false
+            useNavigationStore.getState().setEndpoint(field, ep)
+          }}
           onPickOnMap={() => useNavigationStore.getState().openEndpointPicker(field, 'map')}
-          onRequestLocation={requestLocation}
           onClose={() => useNavigationStore.getState().closeEndpointPicker()}
         />
       </div>

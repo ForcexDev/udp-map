@@ -6,7 +6,12 @@ import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
 import path from 'node:path'
-import { changelogSection, formatAppVersion, isSemver } from './src/shared/utils/appVersion'
+import {
+  changelogSection,
+  formatAppVersion,
+  isSemver,
+  parseChangelog,
+} from './src/shared/utils/appVersion'
 
 // ---------------------------------------------------------------------------
 // Versión: SemVer de package.json (1.0.0-alpha.1) más el commit del build como
@@ -96,6 +101,7 @@ export default defineConfig({
     // Globales del bundle; tipos en src/vite-env.d.ts.
     __APP_VERSION__: JSON.stringify(APP_VERSION),
     __BUILD_ID__: JSON.stringify(BUILD_ID),
+    __CHANGELOG__: JSON.stringify(parseChangelog(readChangelog())),
   },
   plugins: [
     react(),

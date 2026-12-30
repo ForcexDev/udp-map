@@ -1,7 +1,14 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { changelogSection, formatAppVersion, headingVersion, isSemver } from './appVersion'
+import {
+  changelogSection,
+  formatAppVersion,
+  headingVersion,
+  isSemver,
+  parseChangelog,
+  shortAppVersion,
+} from './appVersion'
 
 const ROOT = path.resolve(__dirname, '../../..')
 
@@ -22,6 +29,38 @@ describe('formatAppVersion', () => {
 
   it('sin commit deja la versión sola', () => {
     expect(formatAppVersion('1.0.0', null)).toBe('1.0.0')
+  })
+
+  it('shortAppVersion quita el metadato de commit', () => {
+    expect(shortAppVersion('1.0.0-alpha.2+27566af')).toBe('1.0.0-alpha.2')
+    expect(shortAppVersion('1.0.0-alpha.2')).toBe('1.0.0-alpha.2')
+  })
+
+  it('parseChangelog extrae todas las secciones con fecha e ítems', () => {
+    const raw = [
+      '## 1.0.0-alpha.2 — 2026-12-26',
+      '',
+      '- Punto A',
+      '- Punto B',
+      '',
+      '## Anteriores a 0.8.0',
+      '',
+      '- Punto antiguo',
+    ].join('\n')
+    expect(parseChangelog(raw)).toEqual([
+      {
+        title: '1.0.0-alpha.2',
+        version: '1.0.0-alpha.2',
+        date: '2026-12-26',
+        items: ['Punto A', 'Punto B'],
+      },
+      {
+        title: 'Anteriores a 0.8.0',
+        version: null,
+        date: null,
+        items: ['Punto antiguo'],
+      },
+    ])
   })
 })
 

@@ -1,10 +1,10 @@
-import { lazy, Suspense, useEffect, useState, useRef, useCallback } from 'react'
+import { lazy, Suspense, useEffect, useState, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import i18n from '@/shared/lib/i18n'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Menu, Loader2, ChevronDown, Bell } from 'lucide-react'
 import { MapSearch } from './MapSearch'
+import { useUserLocation } from './useUserLocation'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { useFilterStore } from '@/shared/stores/filterStore'
@@ -18,7 +18,6 @@ import { TutorialModal } from './TutorialModal'
 import { updatePinLocation } from '@/features/pins/api'
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
-import { type LatLng } from '@/shared/utils/geo'
 import { MapView, getMapCenter } from './MapView'
 import { FacultyDetail } from './FacultyDetail'
 import { FiltersPanel } from './FiltersPanel'
@@ -35,168 +34,6 @@ import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 // Carga diferida del orquestador de «Cómo llegar» y el motor multi-capa para no
 // sumar su peso al bundle inicial cuando la persona solo explora `/mapa`.
 const NavigationShell = lazy(() => import('@/features/wayfinding/NavigationShell'))
-
-function useUserLocation() {
-  const [loc, setLoc] = useState<LatLng | null>(null)
-  const [heading, setHeading] = useState<number | null>(null)
-  const [isTracking, setIsTracking] = useState(false)
-  const watchIdRef = useRef<number | null>(null)
-  // Store the first-resolve callback so requestLocation doesn't recreate on every GPS update
-  const resolveRef = useRef<((v: LatLng | null) => void) | null>(null)
-  const locRef = useRef<LatLng | null>(null)
-  const compassHandlerRef = useRef<((e: DeviceOrientationEvent) => void) | null>(null)
-
-  const startCompass = useCallback(async () => {
-    if (compassHandlerRef.current) return // Ya está corriendo
-
-    // 1. Manejo de permisos obligatorio para iOS 13+
-    interface DeviceOrientationiOS {
-      requestPermission?: () => Promise<'granted' | 'denied'>
-    }
-    const DeviceOrientationAny = window.DeviceOrientationEvent as unknown as DeviceOrientationiOS
-    if (
-      typeof DeviceOrientationAny !== 'undefined' &&
-      typeof DeviceOrientationAny.requestPermission === 'function'
-    ) {
-      try {
-        const permission = await DeviceOrientationAny.requestPermission()
-        if (permission !== 'granted') return
-      } catch (err) {
-        console.error('Error pidiendo permiso de giroscopio', err)
-        return
-      }
-    }
-
-    let lastUpdate = 0
-    let hasAbsoluteData = false
-    let hasReceivedData = false
-    const THROTTLE_MS = 100
-
-    interface ExtendedDeviceOrientationEvent extends DeviceOrientationEvent {
-      webkitCompassHeading?: number
-    }
-
-    const handler = (e: DeviceOrientationEvent) => {
-      const extEv = e as ExtendedDeviceOrientationEvent
-      // Determinar si el evento trae info absoluta real (Norte)
-      const isAbsolute =
-        e.type === 'deviceorientationabsolute' ||
-        e.absolute === true ||
-        extEv.webkitCompassHeading !== undefined
-
-      if (isAbsolute) {
-        hasAbsoluteData = true
-      } else if (hasAbsoluteData) {
-        // ANTI-GLITCH: Ignoramos eventos relativos si ya tenemos fuente absoluta confiable
-        return
-      }
-
-      hasReceivedData = true
-      const now = Date.now()
-      if (now - lastUpdate < THROTTLE_MS) return
-      lastUpdate = now
-
-      const h = extEv.webkitCompassHeading ?? (e.alpha !== null ? (360 - e.alpha) % 360 : null)
-      setHeading(h)
-    }
-
-    compassHandlerRef.current = handler
-    const hasAbsolute = 'ondeviceorientationabsolute' in window
-    const primaryEvent = hasAbsolute ? 'deviceorientationabsolute' : 'deviceorientation'
-
-    window.addEventListener(primaryEvent, handler as EventListener, true)
-    if (hasAbsolute) {
-      window.addEventListener('deviceorientation', handler, true)
-    }
-
-    // ANTI-BRAVE: Health check para detectar bloqueo de hardware
-    setTimeout(() => {
-      if (!hasReceivedData) {
-        useUIStore
-          .getState()
-          .showToast(
-            i18n.t(
-              'map.compassBlocked',
-              'Brújula bloqueada. Permite acceso a “Sensores de movimiento” en tu navegador (ej. Escudos Brave).',
-            ),
-          )
-      }
-    }, 1500)
-  }, [])
-
-  const requestLocation = useCallback((): Promise<LatLng | null> => {
-    // Iniciar giroscopio (gatillado por la acción del usuario)
-    void startCompass()
-
-    // Already tracking and have a location — return immediately without a new watch
-    if (watchIdRef.current !== null && locRef.current) {
-      return Promise.resolve(locRef.current)
-    }
-    // Already watching but first fix not yet received
-    if (watchIdRef.current !== null) {
-      return new Promise((resolve) => {
-        resolveRef.current = resolve
-      })
-    }
-
-    return new Promise<LatLng | null>((resolve, reject) => {
-      resolveRef.current = resolve
-      const watchId = navigator.geolocation?.watchPosition(
-        (pos) => {
-          const newLoc = { lat: pos.coords.latitude, lng: pos.coords.longitude }
-          locRef.current = newLoc
-          setLoc(newLoc)
-          setIsTracking(true)
-          // Resolve the first call only
-          if (resolveRef.current) {
-            resolveRef.current(newLoc)
-            resolveRef.current = null
-          }
-        },
-        (err) => {
-          locRef.current = null
-          setLoc(null)
-          setIsTracking(false)
-          resolveRef.current = null
-          if (err.code === err.PERMISSION_DENIED) {
-            reject(new Error('PERMISSION_DENIED'))
-          } else {
-            reject(new Error('LOCATION_ERROR'))
-          }
-        },
-        { enableHighAccuracy: true, timeout: 8000 },
-      )
-
-      if (watchId !== undefined) {
-        watchIdRef.current = watchId
-      } else {
-        reject(new Error('NO_GEOLOCATION'))
-      }
-    })
-    // Stable reference — no deps that change on every GPS update
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
-
-  // Clean up both GPS and Compass on unmount
-  useEffect(() => {
-    return () => {
-      if (watchIdRef.current !== null) {
-        navigator.geolocation?.clearWatch(watchIdRef.current)
-      }
-      if (compassHandlerRef.current) {
-        const handler = compassHandlerRef.current
-        const hasAbsolute = 'ondeviceorientationabsolute' in window
-        const primaryEvent = hasAbsolute ? 'deviceorientationabsolute' : 'deviceorientation'
-        window.removeEventListener(primaryEvent, handler as EventListener, true)
-        if (hasAbsolute) {
-          window.removeEventListener('deviceorientation', handler, true)
-        }
-      }
-    }
-  }, [])
-
-  return { loc, heading, isTracking, requestLocation }
-}
 
 export function MapPage() {
   const { t } = useTranslation()

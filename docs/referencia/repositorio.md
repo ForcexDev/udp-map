@@ -10,7 +10,10 @@ contrato SQL en [base de datos](base-de-datos.md) y los motivos en
 [`src/app/main.tsx`](../../src/app/main.tsx) prepara React, router, QueryClient,
 Google y autenticación. `App` monta sincronización del catálogo y del dispositivo
 push por encima de las rutas; `Layout` organiza navegación pública y modales.
-`UpdatePrompt` vive fuera de las pantallas.
+`UpdatePrompt` y `ReleaseNotesModal` (alimentado con `__CHANGELOG__` desde
+`docs/CHANGELOG.md` y accesible también desde Ajustes → Ayuda) viven fuera de
+las pantallas. `features/map/useUserLocation.ts` encapsula el seguimiento GPS y
+la brújula con cola de llamadas concurrentes y recuperación ante errores.
 
 | Ruta                | Responsable y acceso de interfaz                           |
 | ------------------- | ---------------------------------------------------------- |

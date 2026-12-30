@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { ArrowDownToLine, CheckCircle2 } from 'lucide-react'
+import { ChevronRight } from 'lucide-react'
+import '@/features/map/walkthrough.css'
+import { useUIStore } from '@/shared/stores/uiStore'
+import { shortAppVersion } from '@/shared/utils/appVersion'
 import { shouldShowUpdate } from '@/shared/utils/pwa'
 import { applyUpdate } from '@/shared/utils/swUpdate'
 
@@ -39,6 +42,7 @@ async function fetchUpdateInfo(signal: AbortSignal): Promise<UpdateInfo | null> 
 
 export function UpdatePrompt() {
   const { t } = useTranslation()
+  const openReleaseNotes = useUIStore((s) => s.openReleaseNotes)
   const [info, setInfo] = useState<UpdateInfo | null>(null)
   const [dismissedBuildId, setDismissedBuildId] = useState(() =>
     localStorage.getItem(DISMISSED_KEY),
@@ -80,97 +84,98 @@ export function UpdatePrompt() {
     return null
   }
 
+  const cleanVersion = info.version ? shortAppVersion(info.version) : null
+
   return (
-    // Móvil: hoja inferior por encima de la barra de navegación, como el resto
-    // de la aplicación. Escritorio: tarjeta centrada — anclada abajo se veía
-    // como una cajita perdida en la esquina de una pantalla ancha. El relleno
-    // inferior que esquiva la barra vive en .update-prompt-anchor, que lo anula
-    // a partir de 640px.
+    // Centrado real en el viewport (móvil y escritorio) con velo suave,
+    // idéntico a `AboutModal` y al lenguaje editorial actual de UDP Map.
     <div
       data-guia-real
-      className="update-prompt-anchor fixed inset-0 z-[999] flex justify-center items-end sm:items-center p-4 pointer-events-none"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="update-prompt-title"
+      className="fixed inset-0 z-[4500] flex items-center justify-center bg-black/45 p-4 backdrop-blur-xs animate-fade-in"
     >
-      {/* animate-fade-in es la de la casa (index.css). Antes había aquí
-          `animate-in slide-in-from-bottom-4`, de tailwindcss-animate, que este
-          proyecto no usa: eran clases muertas y el aviso aparecía de golpe. */}
-      <div className="w-full max-w-[340px] sm:max-w-[400px] max-h-[70dvh] rounded-3xl p-5 premium-shadow flex flex-col gap-4 bg-sheet animate-fade-in border border-warm overflow-hidden pointer-events-auto">
-        <div className="flex flex-col items-center text-center mt-1 gap-2.5 flex-shrink-0">
-          <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-subtle text-stone-900 dark:text-stone-100">
-            <ArrowDownToLine size={24} strokeWidth={2} />
-          </div>
-          <div>
-            <h3 className="text-base font-bold tracking-tight text-stone-900 dark:text-stone-100 leading-tight">
-              {info.version
-                ? t('update.titleVersion', {
-                    version: info.version,
-                    defaultValue: 'Actualización disponible ({{version}})',
-                  })
-                : t('update.title', 'Actualización disponible')}
-            </h3>
-            <p className="text-xs font-normal mt-0.5 leading-snug px-2 text-stone-500 dark:text-stone-400">
-              {t('update.subtitle', 'Hay una nueva versión de la aplicación.')}
-            </p>
-          </div>
+      <div className="about-sheet flex w-full max-w-[360px] flex-col rounded-[28px] border px-6 pb-5 pt-5 premium-shadow animate-scale-in">
+        {/* Cabecera minimalista: marca UDP Map + versión limpia sin corte raro */}
+        <div className="flex items-center justify-between gap-3">
+          <span className="flex items-center gap-2 text-sm font-semibold">
+            <img
+              src="/favicon.svg"
+              alt=""
+              width={20}
+              height={20}
+              aria-hidden
+              className="h-5 w-5 shrink-0 rounded-[5px]"
+            />
+            <span>UDP Map</span>
+          </span>
+          {cleanVersion && (
+            <span className="about-muted rounded-full border border-[var(--shade)] px-2.5 py-0.5 text-[11px] font-semibold tabular-nums whitespace-nowrap">
+              v{cleanVersion}
+            </span>
+          )}
         </div>
 
-        <div className="flex-1 min-h-0 overflow-y-auto bg-card rounded-2xl p-3.5 border border-[#E6E0D5] dark:border-white/[0.07] pr-2">
-          <ul className="flex flex-col gap-2.5">
-            {info.improvements.length > 0 ? (
-              info.improvements.map((item, idx) => (
-                <li key={idx} className="flex items-start gap-2">
-                  <CheckCircle2
-                    size={16}
-                    className="text-brand mt-0.5 flex-shrink-0"
-                    strokeWidth={2.5}
-                  />
-                  <span className="text-xs font-medium text-stone-700 dark:text-stone-300 leading-snug">
-                    {item}
-                  </span>
-                </li>
-              ))
-            ) : (
-              <li className="text-xs text-stone-500 dark:text-stone-400 text-center font-medium">
-                {t('update.fallbackItem', 'Mejoras de rendimiento.')}
-              </li>
+        {/* Mensaje breve y claro */}
+        <div className="mt-5">
+          <h3 id="update-prompt-title" className="about-title text-[22px]">
+            {t('update.title', 'Actualización disponible')}
+          </h3>
+          <p className="about-muted mt-2 text-sm leading-relaxed">
+            {t(
+              'update.subtitle',
+              'Hay una nueva versión con mejoras listas para instalar.',
             )}
-          </ul>
+          </p>
         </div>
 
-        <div className="flex flex-col gap-2 flex-shrink-0">
+        {/* Enlace discreto a Notas de versión (sin saturar esta tarjeta con texto) */}
+        <button
+          type="button"
+          onClick={() =>
+            openReleaseNotes({
+              version: info.version,
+              improvements: info.improvements,
+            })
+          }
+          className="about-divider mt-4 flex w-full cursor-pointer items-center justify-between border-y py-3 text-left text-[13px] font-semibold transition-colors hover:text-brand"
+        >
+          <span>{t('update.viewNotes', 'Ver notas de versión')}</span>
+          <ChevronRight size={16} aria-hidden className="about-muted shrink-0" />
+        </button>
+
+        {/* Acciones: CTA primario redondeado + Más tarde */}
+        <div className="mt-5 flex flex-col gap-2">
           <button
             type="button"
-            // Nada de rehabilitar el botón por temporizador. Antes se volvía a
-            // habilitar a los 3 s aunque la descarga siguiera en curso, y eso
-            // es literalmente lo que invitaba a pulsarlo otra vez, y otra.
-            // `applyUpdate` termina SIEMPRE en `location.reload()`, así que la
-            // pantalla se va sola: no hay estado del que haya que salir.
+            // Nada de rehabilitar el botón por temporizador: `applyUpdate`
+            // termina SIEMPRE en `location.reload()`.
             onClick={() => {
               setIsUpdating(true)
               void applyUpdate()
             }}
             disabled={isUpdating}
             aria-busy={isUpdating}
-            className="w-full py-3 px-4 bg-brand hover:bg-[#A82430] dark:hover:bg-[#C22B38] text-white rounded-2xl text-sm font-semibold transition-all active:scale-95 shadow-xs disabled:cursor-wait disabled:opacity-70"
+            className="flex h-11 w-full cursor-pointer items-center justify-center rounded-full bg-brand px-5 text-sm font-semibold text-white transition-all hover:bg-brand-dark active:scale-[0.98] disabled:cursor-wait disabled:opacity-70"
           >
             {isUpdating
               ? t('update.updating', 'Actualizando…')
               : t('update.action', 'Actualizar ahora')}
           </button>
-          {isUpdating && (
-            // La descarga puede tardar decenas de segundos con datos móviles.
-            // Decirlo es lo que evita que se lea como "se quedó colgado".
-            <p className="px-2 text-center text-xs font-normal leading-snug text-stone-500 dark:text-stone-400">
+
+          {isUpdating ? (
+            <p className="about-muted px-2 pt-1 text-center text-xs leading-snug">
               {t(
                 'update.downloading',
                 'Descargando la versión nueva. Puede tardar unos segundos.',
               )}
             </p>
-          )}
-          {!isUpdating && (
+          ) : (
             <button
               type="button"
               onClick={handleDismiss}
-              className="w-full py-2.5 px-4 text-stone-500 dark:text-stone-400 hover:text-stone-900 dark:hover:text-stone-100 rounded-2xl text-xs font-semibold transition-colors"
+              className="about-muted h-10 w-full cursor-pointer rounded-full text-xs font-semibold transition-colors hover:text-stone-900 dark:hover:text-stone-100"
             >
               {t('update.later', 'Más tarde')}
             </button>

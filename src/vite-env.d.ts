@@ -19,3 +19,9 @@ interface Window {
 
 declare const __APP_VERSION__: string
 declare const __BUILD_ID__: string
+declare const __CHANGELOG__: readonly {
+  title: string
+  version: string | null
+  date: string | null
+  items: string[]
+}[]

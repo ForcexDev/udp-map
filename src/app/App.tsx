@@ -16,6 +16,7 @@ import { MappingPage } from '@/features/mapping/MappingPage'
 import { LegacyModerationRedirect } from '@/features/admin/LegacyModerationRedirect'
 
 import { UpdatePrompt } from '@/shared/ui/UpdatePrompt'
+import { ReleaseNotesModal } from '@/shared/ui/ReleaseNotesModal'
 import { useFacultiesSync } from '@/shared/data/useFaculties'
 import { usePushForegroundSync } from '@/features/notifications/usePushSubscription'
 import { useAuthStore } from '@/features/auth/authStore'
@@ -40,6 +41,7 @@ export function App() {
   return (
     <>
       <UpdatePrompt />
+      <ReleaseNotesModal />
       <Routes>
         <Route element={<Layout />}>
           <Route index element={<Navigate to="/mapa" replace />} />

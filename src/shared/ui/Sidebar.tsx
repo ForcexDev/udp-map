@@ -12,12 +12,14 @@ import {
   Bell,
   Settings,
   Info,
+  FileText,
   LayoutDashboard,
 } from 'lucide-react'
 import { useSidebarStore, type SidebarTab } from '@/shared/stores/sidebarStore'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { useAuthStore } from '@/features/auth/authStore'
 import { setLanguage } from '@/shared/lib/i18n'
+import { shortAppVersion } from '@/shared/utils/appVersion'
 import { ThemeSwitcher } from '@/shared/ui/ThemeSwitcher'
 import { NotificationCenter } from '@/features/notifications/NotificationCenter'
 import { useUnreadCount } from '@/features/notifications/useNotifications'
@@ -34,6 +36,7 @@ export function Sidebar() {
   const openLoginModal = useUIStore((s) => s.openLoginModal)
   const openTutorial = useUIStore((s) => s.openTutorial)
   const openAbout = useUIStore((s) => s.openAbout)
+  const openReleaseNotes = useUIStore((s) => s.openReleaseNotes)
   const user = useAuthStore((s) => s.user)
   const role = useAuthStore((s) => s.role)
   const signOut = useAuthStore((s) => s.signOut)
@@ -201,6 +204,12 @@ export function Sidebar() {
                         run: openTutorial,
                       },
                       { label: t('sidebar.aboutUs', 'Sobre nosotros'), icon: Info, run: openAbout },
+                      {
+                        label: t('sidebar.releaseNotes', 'Notas de versión'),
+                        icon: FileText,
+                        meta: `v${shortAppVersion(__APP_VERSION__)}`,
+                        run: () => openReleaseNotes(),
+                      },
                       ...(role === 'admin'
                         ? [
                             {
@@ -222,11 +231,16 @@ export function Sidebar() {
                         className="flex w-full items-center gap-3 py-4 [@media(max-height:740px)]:py-3 text-sm font-medium text-left cursor-pointer text-stone-800 dark:text-stone-200 hover:underline underline-offset-4"
                       >
                         <item.icon size={18} strokeWidth={1.7} aria-hidden />
-                        {item.label}
+                        <span>{item.label}</span>
+                        {'meta' in item && item.meta && (
+                          <span className="ml-auto text-xs font-normal tabular-nums text-stone-500 dark:text-stone-400">
+                            {item.meta}
+                          </span>
+                        )}
                         <ChevronRight
                           size={16}
                           aria-hidden
-                          className="ml-auto text-stone-500 dark:text-stone-400"
+                          className={`${'meta' in item && item.meta ? '' : 'ml-auto'} text-stone-500 dark:text-stone-400`}
                         />
                       </button>
                     ))}
