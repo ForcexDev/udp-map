@@ -727,6 +727,7 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 | `wrangler.toml`                    | Configuración de assets SPA alternativa; su presencia no acredita un despliegue      |
 | `.github/workflows/ci.yml`         | Calidad y build; sin migraciones o despliegue automático                             |
 | `.claude/settings.json`            | Aviso de documentación DB y generación de instrucciones                              |
+| `.claude/skills/mapear-con-fotos/`  | Skill para mapear desde fotos: calce, medidas, validación, SQL y modelado 3D         |
 
 `public/push-sw.js` se mantiene como fuente; `sw.js` se genera.
 `src/styles/index.css` importa DM Sans Variable desde `@fontsource-variable/dm-sans`

@@ -11,3 +11,4 @@ supabase/.temp
 supabase/.branches
 .agents
 skills-lock.json
+__pycache__
