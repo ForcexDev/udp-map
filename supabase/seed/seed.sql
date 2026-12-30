@@ -23,11 +23,14 @@ insert into faculties (id, name, name_en, campus_id, lat, lng, image) values
   ('educacion', 'Facultad de Educación', 'Faculty of Education', 'ejercito', -33.44991, -70.66186, 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=200&h=200&fit=crop&q=60'),
   ('biblioteca', 'Biblioteca Nicanor Parra', 'Nicanor Parra Library', 'ejercito', -33.4512852716982, -70.6617168264727, 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=200&h=200&fit=crop&q=60'),
   ('economia', 'Facultad de Administración y Economía (FAE)', 'Faculty of Administration and Economics (FAE)', 'huechuraba', -33.39337, -70.61283, 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=200&h=200&fit=crop&q=60'),
-  ('aulario', 'Aulario 1 UDP', 'UDP Classrooms 1', 'ejercito', -33.451, -70.66037, 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=200&h=200&fit=crop&q=60'),
+  ('aulario', 'Aulario 1 UDP', 'UDP Classrooms 1', 'ejercito', -33.4510273, -70.6601984, 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=200&h=200&fit=crop&q=60'),
   ('filosofia', 'Instituto de Filosofía / Casona de Posgrado', 'Institute of Philosophy / Postgraduate House', 'ejercito', -33.45009, -70.6606, 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=200&h=200&fit=crop&q=60'),
-  ('deportes', 'UDP Centro de Deportes', 'UDP Sports Center', 'ejercito', -33.4513333530393, -70.6595911336277, 'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=200&h=200&fit=crop&q=60'),
-  ('dti', 'UDP Oficina DTI', 'UDP IT Office (DTI)', 'ejercito', -33.4509322062588, -70.6597607833481, 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=200&h=200&fit=crop&q=60'),
-  ('comercio', 'Aulario 2 UDP', 'UDP Classrooms 2', 'ejercito', -33.4508949239208, -70.6606009331726, 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=200&h=200&fit=crop&q=60')
+  ('deportes', 'UDP Centro de Deportes', 'UDP Sports Center', 'ejercito', -33.4513042, -70.6597863, 'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=200&h=200&fit=crop&q=60'),
+  ('dti', 'UDP Oficina DTI', 'UDP IT Office (DTI)', 'ejercito', -33.4509472, -70.659756, 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=200&h=200&fit=crop&q=60'),
+  ('comercio', 'Aulario 2 UDP', 'UDP Classrooms 2', 'ejercito', -33.4508409, -70.6603919, 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=200&h=200&fit=crop&q=60'),
+  ('cdc', 'Centro de Desarrollo Cognitivo', 'Cognitive Development Center', 'ejercito', -33.4507615, -70.6600788, 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=200&h=200&fit=crop&q=60'),
+  ('auditoria', 'Escuela de Auditoría · Sede Centro FAE', 'School of Auditing · Downtown Campus FAE', 'ejercito', -33.4507164, -70.6598488, 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=200&h=200&fit=crop&q=60'),
+  ('clinica-psicologica', 'Clínica Psicológica UDP', 'UDP Psychology Clinic', 'ejercito', -33.4504778, -70.6604013, 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=200&h=200&fit=crop&q=60')
 on conflict (id) do nothing;
 
 insert into careers (faculty_id, name, name_en) values

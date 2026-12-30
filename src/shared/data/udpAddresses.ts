@@ -167,11 +167,34 @@ export const udpAddresses: CampusAddress[] = [
   {
     faculty: 'comercio',
     street: 'Av. Ejército Libertador 306',
-    aliases: ['E306', 'Aulario 2', 'Edificio Aulario 2', 'Massi-Lab', 'Massi Lab'],
+    aliases: ['E306', 'Aulario 2', 'Edificio Aulario 2', 'Massi-Lab', 'Massi Lab', 'Grajales 1760'],
     access: {
       kind: 'single',
-      note: 'Edificio de aulas, salas de estudio y Massi-Lab',
+      note: 'Edificio de aulas, salas de estudio y Massi-Lab (esquina Ejército y Grajales)',
     },
+  },
+  {
+    faculty: 'cdc',
+    street: 'Grajales 1746',
+    aliases: [
+      'CDC',
+      'G1746',
+      'Centro de Desarrollo Cognitivo',
+      'Centro de Estudios en Psicología Clínica y Psicoterapia',
+    ],
+    access: { kind: 'single' },
+  },
+  {
+    faculty: 'auditoria',
+    street: 'Grajales 1736',
+    aliases: ['G1736', 'Escuela de Auditoría', 'Auditoría', 'Sede Centro FAE', 'FAE Centro'],
+    access: { kind: 'single' },
+  },
+  {
+    faculty: 'clinica-psicologica',
+    street: 'Grajales 1775',
+    aliases: ['G1775', 'Clínica Psicológica', 'Clínica Psicológica UDP'],
+    access: { kind: 'single' },
   },
   {
     unit: 'Edificio Vergara · FIC',
@@ -208,13 +231,6 @@ export const udpAddresses: CampusAddress[] = [
     access: { kind: 'single' },
   },
   {
-    unit: 'Clínica Psicológica',
-    parent: 'psicologia',
-    street: 'Grajales 1775',
-    aliases: ['Clínica Psicológica UDP'],
-    access: { kind: 'single' },
-  },
-  {
     unit: 'Clínica Odontológica',
     parent: 'salud',
     street: 'Av. Ejército Libertador 219',
@@ -237,13 +253,6 @@ export const udpAddresses: CampusAddress[] = [
     parent: 'educacion',
     street: 'Vergara 249',
     aliases: ['V249'],
-    access: { kind: 'single' },
-  },
-  {
-    unit: 'Centro de Desarrollo Cognitivo',
-    parent: 'educacion',
-    street: 'Grajales 1746',
-    aliases: ['CDC'],
     access: { kind: 'single' },
   },
   {
@@ -290,14 +299,6 @@ export const udpAddresses: CampusAddress[] = [
     unit: 'Admisión UDP',
     street: 'Av. Manuel Rodríguez Sur 333',
     aliases: ['M333', 'Admisiones', 'Oficina de Admisión'],
-    access: { kind: 'single' },
-  },
-  {
-    unit: 'Escuela de Auditoría · Sede Centro FAE',
-    parent: 'economia',
-    campus: 'ejercito',
-    street: 'Grajales 1736',
-    aliases: ['G1736', 'Escuela de Auditoría', 'Auditoría', 'Sede Centro FAE', 'FAE Centro'],
     access: { kind: 'single' },
   },
 ]

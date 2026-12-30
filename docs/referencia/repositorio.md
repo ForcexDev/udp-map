@@ -88,8 +88,11 @@ complementadas con la verificación de terreno: Ejército 306 (Aulario 2 UDP /
 Massi-Lab), Ejército 326 (Aulario 1 UDP, conectado interiormente con Biblioteca
 Nicanor Parra), Ejército 412 (fachada patrimonial de Casa Central), Manuel
 Rodríguez Sur 278 (Salas de Estudio Subterráneas), Manuel Rodríguez Sur 333
-([Admisión](https://admision.udp.cl/contactanos/) y Oficina DTI) y Grajales 1736
-(Escuela de Auditoría / Sede Centro FAE). Cada ficha registra además su tipo de
+([Admisión](https://admision.udp.cl/contactanos/) y Oficina DTI), Grajales 1746
+(Centro de Desarrollo Cognitivo, ficha `cdc`), Grajales 1736 (Escuela de
+Auditoría · Sede Centro FAE, ficha `auditoria`) y Grajales 1775 (Clínica
+Psicológica UDP, ficha `clinica-psicologica`), estas últimas tres indexadas como
+sedes con perímetro 2D propio. Cada ficha registra además su tipo de
 acceso peatonal (`single`, `double` o `connected`) y accesos secundarios para
 mostrarlo en `FacultyDetail`. La guía distingue Medicina en Ejército 233 de
 Salud en Manuel Rodríguez Sur 253 (ambas conectadas en la misma manzana con
@@ -398,7 +401,9 @@ En modo `3d` y sin planta elegida («Todo»), `IndoorScene` enseña los edificio
 por FUERA: `facade.ts` levanta fachada con ventanas y el techo de
 `buildings.roof_style`, y el color de `/admin/mapeo` queda como un tinte.
 `streetFacades.ts` guarda los frontis modelados a mano (Ejército 441, Vergara 432
-y Astronomía; la Biblioteca y Ciencias Sociales, en `libraryFacades.ts`), por id
+y Astronomía; la Biblioteca y Ciencias Sociales, en `libraryFacades.ts`; la
+manzana de Aulario 1 y 2, Grajales 1746/1736, DTI, Centro de Deportes y Clínica
+Psicológica 1775, en `aularioFacades.ts`), por id
 de edificio y rumbo de la calle, no por coordenadas. Un frontis puede repartirse
 entre dos edificios (`part`) y un edificio tener varias alturas (`tiers`), que
 `buildingVolumes` entrega igual a la fachada y a la sombra. Van en

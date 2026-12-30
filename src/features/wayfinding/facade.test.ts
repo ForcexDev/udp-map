@@ -109,3 +109,40 @@ describe('Biblioteca Nicanor Parra', () => {
     expect(buildingVolumes('otro', l, 20)).toEqual([{ ring: l, height: 20 }])
   })
 })
+
+describe('Manzana Aulario 1 y 2 · Grajales · DTI · Deportes · Clínica Psicológica', () => {
+  // Rectángulo orientado con el eje de la manzana (~13°): norte = Grajales,
+  // oeste = Ejército, este = Manuel Rodríguez, sur = fachada Clínica.
+  const block = [
+    { x: 0, y: 0 },
+    { x: 40, y: -9 },
+    { x: 45, y: 16 },
+    { x: 5, y: 25 },
+  ]
+
+  it.each([
+    ['comercio-aulario-2', [1, 2], 9.5, 'west-north'],
+    ['aulario-aulario-1', [1, 2, 3, 4], 16, 'west'],
+    ['aulario-pabellon-interior', [1, 2, 3], 11, 'east'],
+    ['cdc-grajales-1746', [1, 2, 3], 11, 'north'],
+    ['auditoria-grajales-1736', [1, 2], 8.5, 'north-east'],
+    ['dti-m333', [1, 2], 8.5, 'east'],
+    ['deportes-centro-deportes', [1, 2, 3, 4], 15, 'east'],
+    ['clinica-psicologica-g1775', [1, 2, 3], 10.5, 'south'],
+  ] as const)('%s proyecta su frontis hacia la calle correcta en ambos sentidos del anillo', (id, levels, heightM, side) => {
+    for (const footprint of [block, [...block].reverse()]) {
+      const prisms = buildFacadePrisms(
+        { id, footprint, levels: [...levels], heightM },
+        { dark: false },
+      )
+      expect(prisms.length).toBeGreaterThan(20)
+      expect(prisms.length).toBeLessThan(800)
+      expect(prisms.every((p) => p.props?.buildingId === id)).toBe(true)
+      const verts = prisms.flatMap((p) => p.rings.flat())
+      if (side.includes('west')) expect(Math.min(...verts.map((v) => v.x))).toBeLessThan(-0.1)
+      if (side.includes('east')) expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(45.1)
+      if (side.includes('north')) expect(Math.min(...verts.map((v) => v.y))).toBeLessThan(-9.1)
+      if (side.includes('south')) expect(Math.max(...verts.map((v) => v.y))).toBeGreaterThan(25.1)
+    }
+  })
+})

@@ -1,5 +1,17 @@
 import { add, dist, ringArea, scale, sub, unit } from '@/shared/utils/indoor/projection'
 import type { Vec2 } from '@/shared/utils/indoor/types'
+import {
+  auditoriaGrajales,
+  auditoriaPlaza,
+  aulario1Ejercito,
+  aulario2Ejercito,
+  aulario2Grajales,
+  aularioInteriorEast,
+  cdcGrajales,
+  clinicaPsicologicaGrajales,
+  deportesManuelRodriguez,
+  dtiManuelRodriguez,
+} from './aularioFacades'
 import { bibliotecaVergara, ejercito333 } from './libraryFacades'
 import { mix, type Prism } from './shapes'
 
@@ -396,6 +408,52 @@ export const STREET_FACADES: Record<string, StreetFacade> = {
     blind: true,
     tiers: { bearing: 99, steps: EJERCITO_333 },
     faces: [{ bearing: 99, part: [0.525, 1], draw: ejercito333 }],
+  },
+  'comercio-aulario-2': {
+    wall: '#2E3239',
+    blind: true,
+    faces: [
+      { bearing: 260, draw: aulario2Ejercito },
+      { bearing: 346, draw: aulario2Grajales },
+    ],
+  },
+  'aulario-aulario-1': {
+    wall: '#2B3038',
+    blind: true,
+    faces: [{ bearing: 260, draw: aulario1Ejercito }],
+  },
+  'aulario-pabellon-interior': {
+    wall: '#343A42',
+    blind: true,
+    faces: [{ bearing: 77, draw: aularioInteriorEast }],
+  },
+  'cdc-grajales-1746': {
+    wall: '#ECE8DF',
+    blind: true,
+    faces: [{ bearing: 346, draw: cdcGrajales }],
+  },
+  'auditoria-grajales-1736': {
+    wall: '#E8E4DC',
+    blind: true,
+    faces: [
+      { bearing: 346, draw: auditoriaGrajales },
+      { bearing: 77, draw: auditoriaPlaza },
+    ],
+  },
+  'dti-m333': {
+    wall: '#32363B',
+    blind: true,
+    faces: [{ bearing: 77, draw: dtiManuelRodriguez }],
+  },
+  'deportes-centro-deportes': {
+    wall: '#DCD8D0',
+    blind: true,
+    faces: [{ bearing: 77, draw: deportesManuelRodriguez }],
+  },
+  'clinica-psicologica-g1775': {
+    wall: '#F3F1EC',
+    blind: true,
+    faces: [{ bearing: 166, draw: clinicaPsicologicaGrajales }],
   },
 }
 
