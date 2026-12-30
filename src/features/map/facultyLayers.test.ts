@@ -3,11 +3,14 @@ import type { Polygon } from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'
 import { expression, validateStyleMin, type StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
 import {
+  addFacultyLayers,
   osmExclusionFilter,
   poiPerimeterExclusionFilter,
+  raiseFacultyLabels,
   setBaseBuildingsHidden,
   setMappedFacultiesStyle,
 } from './facultyLayers'
+import { MAP_LABELS } from './mapConfig'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Exclusión de cajas 3D de OpenStreetMap (`building-3d`) sobre edificios ya
@@ -244,22 +247,137 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
     expect(calls.has('mapping-buildings-3d')).toBe(false)
   })
 
-  it('apaga el contorno del perímetro desde zoom 16 para facultades ya mapeadas', () => {
-    const setPaintProperty = vi.fn()
+  it('usa subcapas disjuntas con expresiones puras de cámara, cede multi-edificio en maxzoom=17 y valida el style-spec', () => {
+    const layers = new Map<string, Record<string, unknown>>()
+    const sources = new Map<string, unknown>()
+    const moveLayer = vi.fn()
     const fakeMap = {
-      getLayer: (id: string) =>
-        id === 'faculty-perimeter-tint' ||
-        id === 'faculty-perimeter-line' ||
-        id === 'faculty-perimeter-labels',
-      setPaintProperty,
+      getStyle: () => ({ layers: [...layers.values()] }),
+      getSource: (id: string) => sources.get(id),
+      addSource: vi.fn((id: string, spec: unknown) => {
+        sources.set(id, spec)
+      }),
+      getLayer: (id: string) => layers.get(id),
+      addLayer: vi.fn((spec: Record<string, unknown>) => {
+        layers.set(String(spec.id), {
+          ...spec,
+          layout: spec.layout ? { ...(spec.layout as Record<string, unknown>) } : {},
+          paint: spec.paint ? { ...(spec.paint as Record<string, unknown>) } : {},
+        })
+      }),
+      setPaintProperty: vi.fn((id: string, prop: string, val: unknown) => {
+        const layer = layers.get(id)
+        if (layer) (layer.paint as Record<string, unknown>)[prop] = val
+      }),
+      setLayoutProperty: vi.fn((id: string, prop: string, val: unknown) => {
+        const layer = layers.get(id)
+        if (layer) (layer.layout as Record<string, unknown>)[prop] = val
+      }),
+      setFilter: vi.fn((id: string, filter: unknown) => {
+        const layer = layers.get(id)
+        if (layer) {
+          if (filter === null) delete layer.filter
+          else layer.filter = filter
+        }
+      }),
+      getFilter: vi.fn(() => undefined),
+      moveLayer,
     } as unknown as MapLibreMap
 
-    setMappedFacultiesStyle(fakeMap, ['aulario', 'comercio'], false)
-
-    const lineCall = setPaintProperty.mock.calls.find(
-      ([id, prop]) => id === 'faculty-perimeter-line' && prop === 'line-opacity',
+    addFacultyLayers(fakeMap, true, 'es')
+    setMappedFacultiesStyle(
+      fakeMap,
+      {
+        mappedFacultyIds: ['ingenieria', 'comercio', 'cdc'],
+        multiBuildingFacultyIds: ['ingenieria'],
+        occludedFacultyIds: ['cdc'],
+      },
+      true,
     )
-    expect(lineCall).toBeDefined()
-    expect(JSON.stringify(lineCall?.[2])).toContain('"aulario"')
+
+    // Valida el estilo resultante completo contra MapLibre style-spec (cero errores).
+    const style = {
+      version: 8,
+      glyphs: 'https://example.com/{fontstack}/{range}.pbf',
+      sources: Object.fromEntries(sources.entries()),
+      layers: [...layers.values()],
+    } as unknown as StyleSpecification
+    expect(validateStyleMin(style)).toEqual([])
+
+    const tintMapped = layers.get('faculty-perimeter-tint-mapped')!
+    const lineMapped = layers.get('faculty-perimeter-line-mapped')!
+    const labelSingle = layers.get('faculty-perimeter-labels')!
+    const labelMulti = layers.get('faculty-perimeter-labels-multi')!
+
+    // Todas las opacidades con `interpolate` deben ser expresiones PURAS de cámara
+    // (sin `get`), para que MapLibre evalúe exactamente los stops fraccionarios.
+    const pureCameraExprs = [
+      (tintMapped.paint as Record<string, unknown>)['fill-opacity'],
+      (lineMapped.paint as Record<string, unknown>)['line-opacity'],
+      (labelSingle.paint as Record<string, unknown>)['text-opacity'],
+      (labelMulti.paint as Record<string, unknown>)['text-opacity'],
+    ]
+    for (const expr of pureCameraExprs) {
+      expect(Array.isArray(expr) && expr[0] === 'interpolate').toBe(true)
+      expect(JSON.stringify(expr)).not.toContain('"get"')
+    }
+    expect((lineMapped.paint as Record<string, unknown>)['line-opacity']).toEqual(
+      expect.arrayContaining([MAP_LABELS.mappedLineFadeStart, MAP_LABELS.mappedLineFadeEnd]),
+    )
+
+    // Complejos multi-edificio viven en su propia subcapa con `maxzoom: 17` (sin caja fantasma).
+    expect(labelMulti.maxzoom).toBe(MAP_LABELS.multiBuildingFacultyClearZoom)
+    expect(labelMulti.filter).toEqual(['in', ['get', 'faculty_id'], ['literal', ['ingenieria']]])
+    // Sedes 0–1 ed. excluyen multi-edificio y ocluidos en 3D mediante `filter`.
+    expect(labelSingle.filter).toEqual([
+      '!',
+      ['in', ['get', 'faculty_id'], ['literal', ['ingenieria', 'cdc']]],
+    ])
+
+    // En `faculty-perimeter-labels`: expande `compactLabel → label` en el entero exacto `18`.
+    const textFieldExpr = (labelSingle.layout as Record<string, unknown>)['text-field']
+    const compiledText = expression.createExpression(textFieldExpr, {
+      type: 'string',
+      'property-type': 'data-driven',
+      transition: false,
+    })
+    expect(compiledText.result).toBe('success')
+    if (compiledText.result === 'success') {
+      const evalText = (zoom: number, props: Record<string, unknown>) =>
+        String(
+          compiledText.value.evaluate(
+            { zoom },
+            { type: 1, properties: props, geometry: [] } as unknown as Parameters<
+              typeof compiledText.value.evaluate
+            >[1],
+          ),
+        )
+      expect(
+        evalText(17, {
+          faculty_id: 'cdc',
+          compactLabel: 'CDC',
+          label: 'Centro de Desarrollo Cognitivo',
+        }),
+      ).toBe('CDC')
+      expect(
+        evalText(18, {
+          faculty_id: 'cdc',
+          compactLabel: 'CDC',
+          label: 'Centro de Desarrollo Cognitivo',
+        }),
+      ).toBe('Centro de Desarrollo Cognitivo')
+    }
+
+    // `raiseFacultyLabels` coloca contornos bajo 3D y ambas capas de etiquetas arriba
+    // (con `multi` encima de `single` y ambas bajo la máscara).
+    layers.set('mapping-buildings-3d', { id: 'mapping-buildings-3d' })
+    layers.set('campus-boundary-mask-fill', { id: 'campus-boundary-mask-fill' })
+    raiseFacultyLabels(fakeMap)
+    expect(moveLayer.mock.calls).toEqual([
+      ['faculty-perimeter-line', 'mapping-buildings-3d'],
+      ['faculty-perimeter-line-mapped', 'mapping-buildings-3d'],
+      ['faculty-perimeter-labels', 'campus-boundary-mask-fill'],
+      ['faculty-perimeter-labels-multi', 'campus-boundary-mask-fill'],
+    ])
   })
 })

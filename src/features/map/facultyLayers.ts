@@ -10,6 +10,7 @@ import {
   facultyPerimeterEntries,
   facultyPerimetersGeoJSON,
 } from '@/shared/data/facultyStore'
+import { MAP_LABELS } from './mapConfig'
 
 // ─────────────────────────────────────────────────────────────────
 // Capas de facultad (hoy solo Ingeniería):
@@ -44,8 +45,8 @@ function facultyStylePalette(dark: boolean) {
         tintOpacity: 0.09,
         line: '#E0525E',
         lineOpacity: 0.72,
-        text: '#F5BFC3',
-        halo: 'rgba(24, 28, 36, 0.92)',
+        text: '#FFD4D8',
+        halo: 'rgba(20, 24, 33, 0.95)',
       }
     : {
         tint: '#C22B38',
@@ -53,7 +54,7 @@ function facultyStylePalette(dark: boolean) {
         line: '#B82936',
         lineOpacity: 0.65,
         text: '#8F1D27',
-        halo: 'rgba(255, 255, 255, 0.94)',
+        halo: 'rgba(255, 255, 255, 0.96)',
       }
 }
 
@@ -88,8 +89,14 @@ const PERIMETER_SOURCE = 'faculty-perimeters'
 const PERIMETER_LABELS_SOURCE = 'faculty-perimeter-labels'
 const FILL_LAYER = 'faculty-perimeter-fill'
 const TINT_LAYER = 'faculty-perimeter-tint'
+const TINT_MAPPED_LAYER = 'faculty-perimeter-tint-mapped'
 const LINE_LAYER = 'faculty-perimeter-line'
+const LINE_MAPPED_LAYER = 'faculty-perimeter-line-mapped'
 const LABEL_LAYER = 'faculty-perimeter-labels'
+const LABEL_MULTI_LAYER = 'faculty-perimeter-labels-multi'
+
+/** Filtro nulo: ninguna feature coincide (usado en subcapas vacías). */
+const NEVER_MATCH = ['==', ['literal', 1], 0] as unknown as FilterSpecification
 
 /**
  * El relleno del perímetro es además el blanco de clic que abre el feed de la
@@ -178,7 +185,9 @@ export function refreshFacultyPerimeters(map: MapLibreMap, language = 'es') {
   source.setData(facultyPerimetersGeoJSON())
 
   const labelsSource = map.getSource(PERIMETER_LABELS_SOURCE) as GeoJSONSource | undefined
-  labelsSource?.setData(facultyLabelsGeoJSON(language))
+  labelsSource?.setData(
+    facultyLabelsGeoJSON(language, MAP_LABELS.compactLabelDensityThreshold),
+  )
 
   const building = buildingSourceOf(map)
   if (building) syncBuildingLayers(map, building.source, building.sourceLayer)
@@ -237,7 +246,7 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
   if (!map.getSource(PERIMETER_LABELS_SOURCE)) {
     map.addSource(PERIMETER_LABELS_SOURCE, {
       type: 'geojson',
-      data: facultyLabelsGeoJSON(language),
+      data: facultyLabelsGeoJSON(language, MAP_LABELS.compactLabelDensityThreshold),
     })
   }
 
@@ -258,8 +267,18 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     )
   }
 
-  // 1b) Tinte sutil de área para distinguir cada facultad del entorno urbano
-  //     sin competir con las calles ni con el mapeo interior.
+  // 1b) Tinte sutil de área en dos subcapas disjuntas (no mapeadas y mapeadas)
+  //     para que la atenuación de mapeadas (`15.8 → 16.4`) sea una expresión
+  //     PURA de cámara y no un *composite* estirado por MapLibre a zooms enteros.
+  const mappedTintOpacity: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    MAP_LABELS.mappedTintFadeStart,
+    palette.tintOpacity,
+    MAP_LABELS.mappedTintFadeEnd,
+    0,
+  ]
   if (!map.getLayer(TINT_LAYER)) {
     map.addLayer(
       {
@@ -277,12 +296,32 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     map.setPaintProperty(TINT_LAYER, 'fill-color', palette.tint)
     map.setPaintProperty(TINT_LAYER, 'fill-opacity', palette.tintOpacity)
   }
+  if (!map.getLayer(TINT_MAPPED_LAYER)) {
+    map.addLayer(
+      {
+        id: TINT_MAPPED_LAYER,
+        type: 'fill',
+        source: PERIMETER_SOURCE,
+        filter: NEVER_MATCH,
+        paint: {
+          'fill-color': palette.tint,
+          'fill-opacity': mappedTintOpacity,
+        },
+      },
+      baseExtrusion?.id,
+    )
+  } else {
+    map.setPaintProperty(TINT_MAPPED_LAYER, 'fill-color', palette.tint)
+    map.setPaintProperty(TINT_MAPPED_LAYER, 'fill-opacity', mappedTintOpacity)
+  }
 
   // 2) Edificios 3D dentro del perímetro → rojo sólido uniforme.
   //    `within` selecciona solo las huellas contenidas en el polígono.
   syncBuildingLayers(map, buildingSource, buildingSourceLayer)
 
-  // 3) Contorno fino y sereno, visible en vista de campus y dentro de la facultad.
+  // 3) Contorno fino y sereno en dos subcapas disjuntas (no mapeadas y
+  //    mapeadas) para disolver suavemente en `16.65 → 17.25` con expresión pura
+  //    de cámara, conservando el mismo contraste en `DEFAULT_ZOOM = 16.3`.
   const lineWidth: ExpressionSpecification = [
     'interpolate',
     ['linear'],
@@ -293,6 +332,15 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     1.6,
     18,
     1.8,
+  ]
+  const mappedLineOpacity: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    MAP_LABELS.mappedLineFadeStart,
+    palette.lineOpacity,
+    MAP_LABELS.mappedLineFadeEnd,
+    0,
   ]
   if (!map.getLayer(LINE_LAYER)) {
     map.addLayer({
@@ -311,45 +359,99 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     map.setPaintProperty(LINE_LAYER, 'line-width', lineWidth)
     map.setPaintProperty(LINE_LAYER, 'line-opacity', palette.lineOpacity)
   }
+  if (!map.getLayer(LINE_MAPPED_LAYER)) {
+    map.addLayer({
+      id: LINE_MAPPED_LAYER,
+      type: 'line',
+      source: PERIMETER_SOURCE,
+      filter: NEVER_MATCH,
+      layout: { 'line-join': 'round', 'line-cap': 'round' },
+      paint: {
+        'line-color': palette.line,
+        'line-width': lineWidth,
+        'line-opacity': mappedLineOpacity,
+      },
+    })
+  } else {
+    map.setPaintProperty(LINE_MAPPED_LAYER, 'line-color', palette.line)
+    map.setPaintProperty(LINE_MAPPED_LAYER, 'line-width', lineWidth)
+    map.setPaintProperty(LINE_MAPPED_LAYER, 'line-opacity', mappedLineOpacity)
+  }
 
-  // 4) Nombre de cada facultad derivado de `FACULTIES` (sin índice paralelo).
-  // Centrado dentro de su propio perímetro con padding 0 y escala compacta para
-  // que facultades adyacentes (Ciencias Sociales, Filosofía, Comercio, DTI)
-  // aparezcan sin exigir zoom extremo y sin salirse de su polígono.
+  // 4) Nombres de facultad derivados de `FACULTIES` (sin índice paralelo),
+  //    separados en dos subcapas disjuntas con `text-opacity` puro de cámara:
+  //    - `faculty-perimeter-labels`       → sedes de 0–1 edificio (permanecen a todos los zooms).
+  //    - `faculty-perimeter-labels-multi` → complejos ≥2 edificios (encima de la anterior para
+  //      priorizar complejos grandes a z=15.2, fade suave `16.65→16.95` y `maxzoom: 17` para
+  //      ceder sin cajas fantasma a `mapping-buildings-label`).
+  const labelTextSize: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    14,
+    9.5,
+    15.5,
+    10.5,
+    16.5,
+    11.2,
+    17.5,
+    12,
+  ]
+  const singleTextOpacity: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    MAP_LABELS.facultyMinZoom,
+    0.88,
+    15.2,
+    0.96,
+    MAP_LABELS.facultyCloseSoftenStart,
+    0.94,
+    MAP_LABELS.facultyCloseSoftenEnd,
+    0.6,
+  ]
+  const multiTextOpacity: ExpressionSpecification = [
+    'interpolate',
+    ['linear'],
+    ['zoom'],
+    MAP_LABELS.facultyMinZoom,
+    0.88,
+    15.2,
+    0.96,
+    MAP_LABELS.multiBuildingFacultyFadeStart,
+    0.96,
+    MAP_LABELS.multiBuildingFacultyFadeEnd,
+    0,
+  ]
   if (!map.getLayer(LABEL_LAYER)) {
     map.addLayer({
       id: LABEL_LAYER,
       type: 'symbol',
       source: PERIMETER_LABELS_SOURCE,
-      minzoom: 14,
+      minzoom: MAP_LABELS.facultyMinZoom,
       layout: {
-        'text-field': ['get', 'label'],
+        'text-field': [
+          'step',
+          ['zoom'],
+          ['get', 'compactLabel'],
+          MAP_LABELS.compactFacultyExpandZoom,
+          ['get', 'label'],
+        ],
         'text-font': ['Noto Sans Bold'],
-        'text-size': ['interpolate', ['linear'], ['zoom'], 14, 9, 15.2, 10, 16.5, 11],
+        'text-size': labelTextSize,
         'text-max-width': 8,
-        'text-line-height': 1.1,
+        'text-line-height': 1.12,
         'text-letter-spacing': 0.01,
-        'text-padding': 0,
+        'text-padding': 1,
         'text-allow-overlap': false,
+        'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
       },
       paint: {
         'text-color': palette.text,
         'text-halo-color': palette.halo,
-        'text-halo-width': 1.6,
-        'text-halo-blur': 0.4,
-        'text-opacity': [
-          'interpolate',
-          ['linear'],
-          ['zoom'],
-          14,
-          0.85,
-          15.5,
-          0.95,
-          17.4,
-          0.9,
-          18.4,
-          0.65,
-        ],
+        'text-halo-width': 2,
+        'text-halo-blur': 0.3,
+        'text-opacity': singleTextOpacity,
       },
     })
   } else {
@@ -357,7 +459,73 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     map.setPaintProperty(LABEL_LAYER, 'text-halo-color', palette.halo)
   }
 
+  if (!map.getLayer(LABEL_MULTI_LAYER)) {
+    map.addLayer({
+      id: LABEL_MULTI_LAYER,
+      type: 'symbol',
+      source: PERIMETER_LABELS_SOURCE,
+      minzoom: MAP_LABELS.facultyMinZoom,
+      maxzoom: MAP_LABELS.multiBuildingFacultyClearZoom,
+      filter: NEVER_MATCH,
+      layout: {
+        'text-field': ['get', 'compactLabel'],
+        'text-font': ['Noto Sans Bold'],
+        'text-size': labelTextSize,
+        'text-max-width': 8,
+        'text-line-height': 1.12,
+        'text-letter-spacing': 0.01,
+        'text-padding': 1,
+        'text-allow-overlap': false,
+        'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
+      },
+      paint: {
+        'text-color': palette.text,
+        'text-halo-color': palette.halo,
+        'text-halo-width': 2,
+        'text-halo-blur': 0.3,
+        'text-opacity': multiTextOpacity,
+      },
+    })
+  } else {
+    map.setPaintProperty(LABEL_MULTI_LAYER, 'text-color', palette.text)
+    map.setPaintProperty(LABEL_MULTI_LAYER, 'text-halo-color', palette.halo)
+  }
+
   syncPoiExclusions(map)
+}
+
+/**
+ * Ordena perímetros y etiquetas de facultad respecto a las capas del mapeo:
+ * - Contornos de perímetro sobre huellas/áreas 2D pero debajo de extrusiones 3D
+ *   (`mapping-buildings-3d`) para enmarcar cada facultad sin tapar volúmenes 3D.
+ * - Etiquetas de facultad encima de edificios, áreas, mobiliario exterior y
+ *   losas 3D (debajo de la máscara de límites) con prioridad de colisión:
+ *   Complejos multi-edificio > Sedes 0–1 ed. > Edificios > Áreas > OSM.
+ */
+export function raiseFacultyLabels(map: MapLibreMap): void {
+  if (typeof map.moveLayer !== 'function') return
+  const before3d = map.getLayer('mapping-buildings-3d') ? 'mapping-buildings-3d' : undefined
+  if (before3d) {
+    for (const id of [LINE_LAYER, LINE_MAPPED_LAYER]) {
+      if (!map.getLayer(id)) continue
+      try {
+        map.moveLayer(id, before3d)
+      } catch {
+        // Ignorar si el estilo aún está en transición.
+      }
+    }
+  }
+  const beforeMask = map.getLayer('campus-boundary-mask-fill')
+    ? 'campus-boundary-mask-fill'
+    : undefined
+  for (const id of [LABEL_LAYER, LABEL_MULTI_LAYER]) {
+    if (!map.getLayer(id)) continue
+    try {
+      map.moveLayer(id, beforeMask)
+    } catch {
+      // Ignorar si el estilo aún está en transición.
+    }
+  }
 }
 
 const BASE_POI_LAYERS = ['poi_r1', 'poi_r7', 'poi_r20'] as const
@@ -474,72 +642,124 @@ function withOsmExclusion(
   return (filter ? ['all', filter, exclusion] : exclusion) as unknown as FilterSpecification
 }
 
+export interface MappedFacultiesStyleInput {
+  /** Facultades con ≥1 edificio mapeado (disuelven tinte/contorno al acercarse). */
+  mappedFacultyIds: string[]
+  /** Complejos con ≥2 edificios (ceden su etiqueta de facultad a los edificios desde z=17). */
+  multiBuildingFacultyIds: string[]
+  /** Facultades de 1 edificio ocultas por oclusión 3D detrás de otro volumen. */
+  occludedFacultyIds?: string[]
+}
+
 export function setMappedFacultiesStyle(
   map: MapLibreMap,
-  mappedFacultyIds: string[],
+  input: string[] | MappedFacultiesStyleInput,
   dark: boolean,
 ): void {
   const palette = facultyStylePalette(dark)
+  const { mappedFacultyIds, multiBuildingFacultyIds, occludedFacultyIds = [] } = Array.isArray(
+    input,
+  )
+    ? { mappedFacultyIds: input, multiBuildingFacultyIds: input, occludedFacultyIds: [] }
+    : input
   const hasMapped = mappedFacultyIds.length > 0
+  const hasMulti = multiBuildingFacultyIds.length > 0
+  const canFilter = typeof map.setFilter === 'function'
+
+  const mappedFilter = [
+    'in',
+    ['get', 'faculty_id'],
+    ['literal', mappedFacultyIds],
+  ] as unknown as FilterSpecification
+  const unmappedFilter = ['!', mappedFilter] as unknown as FilterSpecification
+  const multiFilter = [
+    'in',
+    ['get', 'faculty_id'],
+    ['literal', multiBuildingFacultyIds],
+  ] as unknown as FilterSpecification
+  const excludedSingleIds = [...new Set([...multiBuildingFacultyIds, ...occludedFacultyIds])]
+  const singleLabelFilter =
+    excludedSingleIds.length > 0
+      ? ([
+          '!',
+          ['in', ['get', 'faculty_id'], ['literal', excludedSingleIds]],
+        ] as unknown as FilterSpecification)
+      : null
 
   if (map.getLayer(TINT_LAYER)) {
-    map.setPaintProperty(
-      TINT_LAYER,
-      'fill-opacity',
-      hasMapped
-        ? [
-            'step',
-            ['zoom'],
-            palette.tintOpacity,
-            16,
-            [
-              'case',
-              ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]],
-              0,
-              palette.tintOpacity,
-            ],
-          ]
-        : palette.tintOpacity,
-    )
+    map.setPaintProperty(TINT_LAYER, 'fill-color', palette.tint)
+    map.setPaintProperty(TINT_LAYER, 'fill-opacity', palette.tintOpacity)
+    if (canFilter) map.setFilter(TINT_LAYER, hasMapped ? unmappedFilter : null)
+  }
+  if (map.getLayer(TINT_MAPPED_LAYER)) {
+    map.setPaintProperty(TINT_MAPPED_LAYER, 'fill-color', palette.tint)
+    map.setPaintProperty(TINT_MAPPED_LAYER, 'fill-opacity', [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      MAP_LABELS.mappedTintFadeStart,
+      palette.tintOpacity,
+      MAP_LABELS.mappedTintFadeEnd,
+      0,
+    ])
+    if (canFilter) map.setFilter(TINT_MAPPED_LAYER, hasMapped ? mappedFilter : NEVER_MATCH)
   }
 
   if (map.getLayer(LINE_LAYER)) {
-    map.setPaintProperty(
-      LINE_LAYER,
-      'line-opacity',
-      hasMapped
-        ? [
-            'step',
-            ['zoom'],
-            palette.lineOpacity,
-            16,
-            [
-              'case',
-              ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]],
-              0,
-              palette.lineOpacity,
-            ],
-          ]
-        : palette.lineOpacity,
-    )
+    map.setPaintProperty(LINE_LAYER, 'line-color', palette.line)
+    map.setPaintProperty(LINE_LAYER, 'line-opacity', palette.lineOpacity)
+    if (canFilter) map.setFilter(LINE_LAYER, hasMapped ? unmappedFilter : null)
+  }
+  if (map.getLayer(LINE_MAPPED_LAYER)) {
+    map.setPaintProperty(LINE_MAPPED_LAYER, 'line-color', palette.line)
+    map.setPaintProperty(LINE_MAPPED_LAYER, 'line-opacity', [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      MAP_LABELS.mappedLineFadeStart,
+      palette.lineOpacity,
+      MAP_LABELS.mappedLineFadeEnd,
+      0,
+    ])
+    if (canFilter) map.setFilter(LINE_MAPPED_LAYER, hasMapped ? mappedFilter : NEVER_MATCH)
   }
 
   if (map.getLayer(LABEL_LAYER)) {
-    map.setPaintProperty(
-      LABEL_LAYER,
-      'text-opacity',
-      hasMapped
-        ? [
-            'step',
-            ['zoom'],
-            0.92,
-            16,
-            ['case', ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]], 0, 0.88],
-            18.4,
-            ['case', ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]], 0, 0.65],
-          ]
-        : ['interpolate', ['linear'], ['zoom'], 14, 0.85, 15.5, 0.95, 17.4, 0.9, 18.4, 0.65],
-    )
+    map.setPaintProperty(LABEL_LAYER, 'text-color', palette.text)
+    map.setPaintProperty(LABEL_LAYER, 'text-halo-color', palette.halo)
+    map.setPaintProperty(LABEL_LAYER, 'text-opacity', [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      MAP_LABELS.facultyMinZoom,
+      0.88,
+      15.2,
+      0.96,
+      MAP_LABELS.facultyCloseSoftenStart,
+      0.94,
+      MAP_LABELS.facultyCloseSoftenEnd,
+      0.6,
+    ])
+    if (canFilter) map.setFilter(LABEL_LAYER, singleLabelFilter)
+  }
+
+  if (map.getLayer(LABEL_MULTI_LAYER)) {
+    map.setPaintProperty(LABEL_MULTI_LAYER, 'text-color', palette.text)
+    map.setPaintProperty(LABEL_MULTI_LAYER, 'text-halo-color', palette.halo)
+    map.setPaintProperty(LABEL_MULTI_LAYER, 'text-opacity', [
+      'interpolate',
+      ['linear'],
+      ['zoom'],
+      MAP_LABELS.facultyMinZoom,
+      0.88,
+      15.2,
+      0.96,
+      MAP_LABELS.multiBuildingFacultyFadeStart,
+      0.96,
+      MAP_LABELS.multiBuildingFacultyFadeEnd,
+      0,
+    ])
+    if (canFilter) map.setFilter(LABEL_MULTI_LAYER, hasMulti ? multiFilter : NEVER_MATCH)
   }
 }
 

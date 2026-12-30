@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import type { Map as MapLibreMap } from 'maplibre-gl'
+import { initialPinLodState, nextPinLodState, type PinLodState } from '@/shared/utils/pinDetail'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // La instancia del mapa público, para quien pinta encima sin ser `MapView`.
@@ -13,10 +14,16 @@ import type { Map as MapLibreMap } from 'maplibre-gl'
 
 let current: MapLibreMap | null = null
 let styleEpoch = 0
+let lodState: PinLodState = initialPinLodState(16.3)
 const listeners = new Set<() => void>()
+const lodListeners = new Set<() => void>()
 
 function notify() {
   for (const listener of listeners) listener()
+}
+
+function notifyLod() {
+  for (const listener of lodListeners) listener()
 }
 
 export function publishMap(map: MapLibreMap | null): void {
@@ -29,6 +36,18 @@ export function publishMap(map: MapLibreMap | null): void {
 export function markMapStyleLoaded(): void {
   styleEpoch += 1
   notify()
+}
+
+/**
+ * Actualiza el nivel discreto de detalle de pines según el zoom actual del mapa.
+ * Con histéresis: solo notifica a `MapView` e `IndoorScene` al cruzar de banda,
+ * nunca en cada frame de un gesto de zoom.
+ */
+export function updateMapLodZoom(zoom: number, reset = false): void {
+  const next = reset ? initialPinLodState(zoom) : nextPinLodState(zoom, lodState)
+  if (next.tier === lodState.tier && next.street === lodState.street) return
+  lodState = next
+  notifyLod()
 }
 
 export function currentMap(): MapLibreMap | null {
@@ -51,10 +70,20 @@ function subscribe(listener: () => void): () => void {
   return () => listeners.delete(listener)
 }
 
+function subscribeLod(listener: () => void): () => void {
+  lodListeners.add(listener)
+  return () => lodListeners.delete(listener)
+}
+
 /**
  * Cuántos estilos se han cargado en el mapa actual (0 = ninguno todavía). Un
  * efecto que dependa de esto vuelve a crear sus capas tras un `setStyle`.
  */
 export function useMapStyleEpoch(): number {
   return useSyncExternalStore(subscribe, () => styleEpoch)
+}
+
+/** Estado discreto de LOD de pines compartido entre 2D (`MapView`) y 3D (`IndoorScene`). */
+export function useMapLodState(): PinLodState {
+  return useSyncExternalStore(subscribeLod, () => lodState)
 }

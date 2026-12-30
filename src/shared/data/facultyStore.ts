@@ -2,7 +2,8 @@ import { useSyncExternalStore } from 'react'
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson'
 import type { Faculty } from '@/shared/types/database'
 import { isPointInPolygon } from '@/shared/utils/geo'
-import { polygonCentroid } from '@/shared/utils/geometry'
+import { polygonAreaM2, polygonCentroid } from '@/shared/utils/geometry'
+import { facultyShortName } from '@/shared/utils/facultyShortName'
 import { localizedName } from '@/shared/utils/localized'
 import { FACULTIES } from './campusData'
 
@@ -154,11 +155,21 @@ export function shortFacultyLabel(name: string): string {
   return name.replace(/^(?:Facultad de |Faculty of )/i, '').trim()
 }
 
+/** Umbral geométrico `chars / sqrt(areaM2)` por defecto para usar `short_name` en lotes compactos. */
+export const DEFAULT_COMPACT_LABEL_DENSITY = 0.7
+
 /**
  * Etiquetas de facultad derivadas de `FACULTIES` (sin índice paralelo) para
  * nombrar cada perímetro trazado una vez ocultos los birretes de OpenStreetMap.
+ *
+ * Incluye `compactLabel` (usa `faculties.short_name` editable cuando el nombre
+ * completo excede la proporción del lote) y `sortKey` negativo por superficie
+ * para que las facultades principales ganen siempre las colisiones a zoom lejano.
  */
-export function facultyLabelsGeoJSON(language = 'es'): FeatureCollection<Point> {
+export function facultyLabelsGeoJSON(
+  language = 'es',
+  compactDensityThreshold = DEFAULT_COMPACT_LABEL_DENSITY,
+): FeatureCollection<Point> {
   const features: Feature<Point>[] = []
   for (const [facultyId, polygon] of facultyPerimeterEntries()) {
     const faculty = FACULTIES.find((x) => x.id === facultyId)
@@ -170,11 +181,20 @@ export function facultyLabelsGeoJSON(language = 'es'): FeatureCollection<Point> 
       : isPointInPolygon(fallback, polygon)
         ? [fallback.lng, fallback.lat]
         : [cLng, cLat]
+    const label = shortFacultyLabel(localizedName(faculty, language))
+    const areaM2 = polygonAreaM2(polygon)
+    const spanM = Math.sqrt(Math.max(1, areaM2))
+    const compactLabel =
+      label.length / spanM >= compactDensityThreshold
+        ? facultyShortName(label, faculty.short_name)
+        : label
     features.push({
       type: 'Feature',
       properties: {
         faculty_id: facultyId,
-        label: shortFacultyLabel(localizedName(faculty, language)),
+        label,
+        compactLabel,
+        sortKey: -Math.round(areaM2),
       },
       geometry: { type: 'Point', coordinates: coord },
     })

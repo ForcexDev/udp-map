@@ -236,7 +236,8 @@ const es = {
       fieldName: 'Nombre',
       fieldNameEn: 'Nombre en inglés',
       fieldShortName: 'Abreviación / sigla',
-      fieldShortNameHint: 'Aparece en el selector de pisos (ej. FIC, AUD, CDC). Déjalo vacío para usar la automática.',
+      fieldShortNameHint:
+        'Aparece en el selector de pisos y en lotes compactos del mapa (ej. FIC, AUD, CDC). Déjalo vacío para usar la automática.',
       fieldCampus: 'Campus',
       fieldImage: 'Imagen de respaldo',
       broadcastTitlePlaceholder: 'Corte de agua en Ejército 441',
@@ -1472,7 +1473,8 @@ const en = {
       fieldName: 'Name',
       fieldNameEn: 'Name in English',
       fieldShortName: 'Abbreviation / acronym',
-      fieldShortNameHint: 'Shown in the floor selector (e.g. FIC, AUD, CDC). Leave blank to auto-derive.',
+      fieldShortNameHint:
+        'Shown in the floor selector and compact lots on the map (e.g. FIC, AUD, CDC). Leave blank to auto-derive.',
       fieldCampus: 'Campus',
       fieldImage: 'Fallback image',
       broadcastTitlePlaceholder: 'Water outage at Ejercito 441',

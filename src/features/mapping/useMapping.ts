@@ -165,6 +165,34 @@ export function allInteriorFacultyIds(mapping: FacultyMapping): string[] {
 }
 
 /**
+ * Facultades con al menos dos plantas distintas en el mapeo interior.
+ *
+ * Coincide exactamente con cuándo existe `FloorSelector` (`levels.length >= 2`):
+ * solo en estas facultades tiene sentido retener pines de alta densidad (`sala`,
+ * `bano`) en vista «Todo» hasta elegir planta. En facultades de 1 sola planta o
+ * sin plantas, el selector no aparece y esos pines se liberan por zoom.
+ */
+export function multiFloorFacultyIds(mapping: FacultyMapping): string[] {
+  const facultyOfBuilding = new Map(mapping.buildings.map((b) => [b.id, b.faculty_id]))
+  const levelsByFaculty = new Map<string, Set<number>>()
+  for (const floor of mapping.floors) {
+    const facultyId = facultyOfBuilding.get(floor.building_id)
+    if (!facultyId) continue
+    let levels = levelsByFaculty.get(facultyId)
+    if (!levels) {
+      levels = new Set()
+      levelsByFaculty.set(facultyId, levels)
+    }
+    levels.add(floor.level)
+  }
+  const result: string[] = []
+  for (const [facultyId, levels] of levelsByFaculty) {
+    if (levels.size >= 2) result.push(facultyId)
+  }
+  return result
+}
+
+/**
  * Edificio al que se ancla en altura un pin cuando la facultad está en 3D.
  *
  * Respeta primero `pin.building_id`. Si un pin antiguo no lo tiene guardado,

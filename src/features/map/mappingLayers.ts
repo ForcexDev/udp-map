@@ -1,27 +1,34 @@
-import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
+import type { ExpressionSpecification, GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import type { Feature, FeatureCollection, Polygon } from 'geojson'
 import type { Area, Building, BuildingFloor } from '@/shared/types/database'
-import { BUILDING_COLOR, buildingHeightM, getAreaStyle, isCoreKind } from '@/features/mapping/areaStyles'
+import {
+  BUILDING_COLOR,
+  UNDEFINED_ROOM,
+  buildingHeightM,
+  getAreaStyle,
+  isCoreKind,
+} from '@/features/mapping/areaStyles'
 import { areaVisibleOnFloor, GROUND_LEVEL } from '@/shared/utils/floorVisibility'
+import { polygonAreaM2 } from '@/shared/utils/geometry'
 import { FLOOR_HEIGHT_M } from '@/shared/utils/indoor/projection'
+import { MAP_INDOOR, MAP_LABELS } from './mapConfig'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El mapeo interior pintado en el mapa público.
 //
-// Lo dibujado aparece de golpe al mismo zoom, edificios y áreas juntos:
+// Las huellas y áreas entran suaves desde `MAPPING_MIN_ZOOM` (16), mientras las
+// etiquetas siguen la escalera cartográfica definida en `mapConfig.ts`:
 //
-//   zoom ≥ 16    huellas de edificio y áreas. Dan estructura al perímetro.
-//   zoom ≥ 16.5  el nombre corto del edificio; el completo a partir de 18.
-//   zoom ≥ 17    el nombre del área.
+//   zoom ≥ 16.0  huellas 2D y áreas (mandan las etiquetas de facultad).
+//   zoom ≥ 17.0  nombres cortos de edificios en complejos multi-edificio (≥2 ed.).
+//   zoom ≥ 17.3  nombres de áreas exteriores (patios, jardines, explanadas).
+//   zoom ≥ 18.0  salas nombradas 2D de la planta por defecto (si hay planta
+//                activa, ya asoman desde 17.4 al elegir piso).
+//   zoom ≥ 19.0  nombres completos de edificios y núcleos (`Ascensor`/`Escalera`).
 //
-// Las áreas entraban antes a 17.5 y los edificios a 16. En la banda intermedia
-// se veían las huellas pero el patio no, y al alejarte desaparecía él solo: un
-// hueco de vista y media que se leía como que el patio iba y venía. Un mapeo es
-// una sola cosa; entra entera o no entra.
-//
-// Los edificios que no tienen la planta activa se atenúan, que es la forma de
-// decir "este no tiene subterráneo" sin borrarlo del mapa. El atenuado va con
-// transición: sin ella la opacidad saltaba de golpe y se leía como parpadeo.
+// En facultades de 1 solo edificio (incluido «Pisos rápidos»), la etiqueta de
+// facultad representa la sede a todos los zooms y `hideLabel` suprime la
+// etiqueta del único edificio para evitar duplicados y cajas fantasma.
 // ─────────────────────────────────────────────────────────────────────────────
 
 const BUILDINGS_SOURCE = 'mapping-buildings'
@@ -37,23 +44,23 @@ const EMPTY: FeatureCollection = { type: 'FeatureCollection', features: [] }
  * un edificio de 40 m cabe en el dedo y lo único que sitúa la facultad es el
  * contorno de su perímetro, que no tiene umbral.
  */
-export const MAPPING_MIN_ZOOM = 16
+export const MAPPING_MIN_ZOOM = MAP_INDOOR.mappingMinZoom
 
 /**
  * Por debajo de este zoom no se entra en ninguna facultad y no hay selector de
  * plantas. Más lejos que esto la facultad entera cabe en el dedo y elegir un
  * piso no significa nada porque no se distingue nada.
  */
-export const INDOOR_MIN_ZOOM = 16.6
+export const INDOOR_MIN_ZOOM = MAP_INDOOR.enterZoom
 
 /**
  * Y no se sale hasta bajar de aquí. El margen evita parpadeos cuando el gesto
  * de zoom se queda rondando el umbral.
  */
-export const INDOOR_EXIT_ZOOM = 16.3
+export const INDOOR_EXIT_ZOOM = MAP_INDOOR.exitZoom
 
 /** Cuánto se agranda el perímetro antes de dar a alguien por fuera. */
-export const INDOOR_EXIT_MARGIN_M = 5
+export const INDOOR_EXIT_MARGIN_M = MAP_INDOOR.exitMarginM
 
 export { buildingHeightM }
 
@@ -87,7 +94,9 @@ function buildingFeature(
   in3d: boolean,
   activeFloorSelected: boolean,
   labelOpacity: number,
+  hideLabel: boolean,
 ): Feature<Polygon> {
+  const areaM2 = polygonAreaM2(building.footprint)
   return {
     type: 'Feature',
     id: building.id,
@@ -106,14 +115,42 @@ function buildingFeature(
       opacity: in3d ? 0 : dimmed ? 0.03 : activeFloorSelected ? 0.24 : 0.09,
       lineOpacity: in3d ? 0 : dimmed ? 0.14 : activeFloorSelected ? 0.95 : 0.72,
       lineWidth: activeFloorSelected && !dimmed ? 2 : 1.3,
+      dimmed,
       textOpacity: labelOpacity,
+      hideLabel,
+      sortKey: -Math.round(areaM2),
     },
     geometry: building.footprint,
   }
 }
 
-function areaFeature(area: Area, outdoorDimmed = false): Feature<Polygon> {
+type AreaLabelScope = 'outdoor' | 'indoor' | 'core'
+
+function areaFeature(
+  area: Area,
+  outdoorDimmed = false,
+  onActiveFloor = false,
+  suppressLabel = false,
+): Feature<Polygon> {
   const style = getAreaStyle(area.kind)
+  const core = isCoreKind(area.kind)
+  const scope: AreaLabelScope = core ? 'core' : area.building_id === null ? 'outdoor' : 'indoor'
+  const areaM2 = polygonAreaM2(area.polygon)
+  const trimmed = area.name.trim()
+  const hiddenIndoorKind =
+    scope === 'indoor' &&
+    (trimmed === '' ||
+      trimmed === UNDEFINED_ROOM ||
+      area.kind === 'corridor' ||
+      area.kind === 'service')
+  const label = hiddenIndoorKind ? '' : trimmed
+  const hideLabel = suppressLabel || label === ''
+  const sortKey =
+    scope === 'core'
+      ? 20_000
+      : scope === 'outdoor'
+        ? -Math.round(areaM2)
+        : 10_000 - Math.round(areaM2)
   return {
     type: 'Feature',
     id: area.id,
@@ -121,41 +158,61 @@ function areaFeature(area: Area, outdoorDimmed = false): Feature<Polygon> {
       id: area.id,
       facultyId: area.faculty_id,
       name: area.name,
+      label,
+      scope,
+      onActiveFloor,
+      hideLabel,
+      sortKey,
       // El tipo libre solo aplica a `other`; en núcleos (escaleras/ascensores)
       // `custom_kind` guarda la configuración interna (`u:1`, `e:5:0:0`).
       kindLabel: area.kind === 'other' && area.custom_kind ? area.custom_kind : style.label,
       color: area.color ?? style.color,
-      isCore: isCoreKind(area.kind),
+      isCore: core,
+      dimmed: outdoorDimmed,
       opacity: outdoorDimmed ? 0.04 : style.opacity,
       lineOpacity: outdoorDimmed ? 0.15 : 0.75,
-      textOpacity: outdoorDimmed ? 0.25 : 1,
+      textOpacity: suppressLabel ? 0 : outdoorDimmed ? 0.25 : 1,
     },
     geometry: area.polygon,
   }
 }
 
 /**
- * Colores del texto de las etiquetas, por tema.
- *
- * El halo es del color del fondo del mapa, no siempre blanco: en modo oscuro un
- * halo blanco alrededor de letras oscuras dibuja un contorno luminoso que se
- * lee peor que el texto. Se invierten los dos.
+ * Colores del texto de áreas exteriores y salas (Tier 3/4), legibles sobre
+ * patios en claro y oscuro pero subordinados a edificios y facultades.
+ * El atenuado por planta inactiva va en `text-color` (expresión pura de datos)
+ * para que `text-opacity` sea puro de cámara y no se estire a zooms enteros.
  */
-function labelPaint(dark: boolean) {
+function labelPaint(dark: boolean): {
+  'text-color': ExpressionSpecification
+  'text-halo-color': ExpressionSpecification
+} {
+  const normal = dark ? '#E2E8F0' : '#334155'
+  const dimmed = dark ? 'rgba(226, 232, 240, 0.26)' : 'rgba(51, 65, 85, 0.26)'
+  const halo = dark ? 'rgba(18, 22, 30, 0.92)' : 'rgba(255, 255, 255, 0.94)'
+  const dimmedHalo = dark ? 'rgba(18, 22, 30, 0.26)' : 'rgba(255, 255, 255, 0.35)'
   return {
-    'text-color': dark ? '#e4e4e7' : '#3f3f46',
-    'text-halo-color': dark ? '#18181b' : '#ffffff',
+    'text-color': ['case', ['boolean', ['get', 'dimmed'], false], dimmed, normal],
+    'text-halo-color': ['case', ['boolean', ['get', 'dimmed'], false], dimmedHalo, halo],
   }
 }
 
 /**
- * Agrega las capas del mapeo. Idempotente: se puede repetir tras un setStyle,
- * y entonces solo refresca los colores que dependen del tema.
+ * Colores del texto de edificios en complejos multi-edificio (Tier 2).
+ * En modo claro usa pizarra arquitectónica (`#1E293B`) para reservar el rojo
+ * institucional exclusivamente a las etiquetas de facultad (Tier 1).
  */
-function buildingLabelPaint(dark: boolean) {
+function buildingLabelPaint(dark: boolean): {
+  'text-color': ExpressionSpecification
+  'text-halo-color': ExpressionSpecification
+} {
+  const normal = dark ? '#F4F4F5' : '#1E293B'
+  const dimmed = dark ? 'rgba(244, 244, 245, 0.28)' : 'rgba(30, 41, 59, 0.28)'
+  const halo = dark ? 'rgba(20, 24, 33, 0.95)' : '#ffffff'
+  const dimmedHalo = dark ? 'rgba(20, 24, 33, 0.28)' : 'rgba(255, 255, 255, 0.35)'
   return {
-    'text-color': dark ? '#f5f5f4' : '#7f1d1d',
-    'text-halo-color': dark ? '#18181b' : '#ffffff',
+    'text-color': ['case', ['boolean', ['get', 'dimmed'], false], dimmed, normal],
+    'text-halo-color': ['case', ['boolean', ['get', 'dimmed'], false], dimmedHalo, halo],
   }
 }
 
@@ -248,35 +305,63 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     map.setPaintProperty('mapping-buildings-3d', 'fill-extrusion-color', ['get', 'color'])
   }
 
-  // Etiquetas de áreas (Patio, salas) van ANTES que las de edificios para que
-  // en MapLibre el nombre del edificio siempre tenga prioridad. `step` va en la
-  // raíz de `text-field` (MapLibre exige `zoom` en la raíz) y deja vacío el
-  // texto de núcleos ("Ascensor"/"Escalera") bajo zoom 18 para no tapar a E441.
+  // Etiquetas de áreas (Tier 3 exteriores / Tier 4 salas 2D) van ANTES que
+  // `mapping-buildings-label` para ceder siempre paso a edificios y facultades.
+  // Los cortes en `text-field` usan enteros exactos (18 / 19) porque MapLibre
+  // evalúa `layout.text-field` por `Math.floor(zoom)`; la entrada suave en 17.4
+  // la gobiernan `minzoom` y `text-opacity` (que sí son continuos).
   if (!map.getLayer('mapping-areas-label')) {
     map.addLayer({
       id: 'mapping-areas-label',
       type: 'symbol',
       source: AREAS_SOURCE,
-      minzoom: MAPPING_MIN_ZOOM,
+      minzoom: MAP_LABELS.outdoorAreaMinZoom,
+      filter: ['all', ['!=', ['get', 'hideLabel'], true], ['!=', ['get', 'label'], '']],
       layout: {
         'text-field': [
           'step',
           ['zoom'],
-          ['case', ['boolean', ['get', 'isCore'], false], '', ['get', 'name']],
-          18,
-          ['get', 'name'],
+          [
+            'case',
+            [
+              'any',
+              ['==', ['get', 'scope'], 'outdoor'],
+              [
+                'all',
+                ['==', ['get', 'scope'], 'indoor'],
+                ['boolean', ['get', 'onActiveFloor'], false],
+              ],
+            ],
+            ['get', 'label'],
+            '',
+          ],
+          MAP_LABELS.defaultFloorRoomMinZoom,
+          ['case', ['!=', ['get', 'scope'], 'core'], ['get', 'label'], ''],
+          MAP_LABELS.coreLabelMinZoom,
+          ['get', 'label'],
         ],
-        'text-size': 11,
+        'text-size': ['interpolate', ['linear'], ['zoom'], 17.3, 9.8, 18.4, 10.8],
         'text-font': ['Noto Sans Regular'],
-        // Antes que solaparse, se esconde: dos nombres encimados no se leen.
+        'text-max-width': 8,
+        'text-line-height': 1.1,
         'text-allow-overlap': false,
-        'text-padding': 2,
-        'symbol-sort-key': 1,
+        'text-padding': 4,
+        'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
       },
       paint: {
         ...label,
-        'text-halo-width': 1.4,
-        'text-opacity': ['coalesce', ['get', 'textOpacity'], 1],
+        'text-halo-width': 1.35,
+        'text-halo-blur': 0.3,
+        // Expresión pura de cámara (sin `get`): evalúa exacto `17.3 → 17.6`.
+        'text-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          MAP_LABELS.outdoorAreaMinZoom,
+          0,
+          MAP_LABELS.outdoorAreaFadeEnd,
+          0.94,
+        ],
       },
     })
   } else {
@@ -284,34 +369,52 @@ export function addMappingLayers(map: MapLibreMap, dark = false): void {
     map.setPaintProperty('mapping-areas-label', 'text-halo-color', label['text-halo-color'])
   }
 
-  // El nombre del edificio en 2D y 3D: centrado dentro de su propia huella (sin
-  // `text-variable-anchor`, que desplazaba «Edificio» sobre el borde vecino),
-  // con `text-allow-overlap: true` para que nunca desaparezcan «Casino y
-  // Kiosco» ni «E441» por chocar con POIs o edificios adyacentes.
+  // Etiquetas de edificios en complejos multi-edificio (Tier 2): entran en
+  // `17.0` (cuando la facultad cede su etiqueta), ordenadas por superficie
+  // descendente y sin solaparse (`text-allow-overlap: false`). Las sedes de 1
+  // edificio y edificios ocluidos se excluyen con `filter` (`hideLabel`) para
+  // no dejar cajas de colisión fantasma.
   if (!map.getLayer('mapping-buildings-label')) {
     map.addLayer({
       id: 'mapping-buildings-label',
       type: 'symbol',
       source: BUILDINGS_SOURCE,
-      minzoom: MAPPING_MIN_ZOOM,
+      minzoom: MAP_LABELS.buildingMinZoom,
+      filter: ['!=', ['get', 'hideLabel'], true],
       layout: {
-        'text-field': ['step', ['zoom'], ['get', 'shortName'], 18.2, ['get', 'name']],
-        'text-size': ['step', ['zoom'], 10.5, 17.5, 11.5, 18.5, 12.5],
+        'text-field': [
+          'step',
+          ['zoom'],
+          ['get', 'shortName'],
+          MAP_LABELS.buildingFullNameZoom,
+          ['get', 'name'],
+        ],
+        'text-size': ['interpolate', ['linear'], ['zoom'], 17, 10.5, 17.8, 11.5, 18.6, 12.5],
         'text-font': ['Noto Sans Bold'],
-        'text-max-width': 8,
+        'text-max-width': 8.5,
         'text-line-height': 1.1,
-        'text-padding': 1,
-        'text-allow-overlap': true,
-        'symbol-sort-key': 0,
+        'text-padding': 3,
+        'text-allow-overlap': false,
+        'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
       },
       paint: {
         ...buildingLabel,
-        'text-halo-width': 1.6,
-        'text-opacity': ['coalesce', ['get', 'textOpacity'], 1],
+        'text-halo-width': 1.7,
+        'text-halo-blur': 0.3,
+        // Expresión pura de cámara (sin `get`): evalúa exacto `17.0 → 17.25`.
+        'text-opacity': [
+          'interpolate',
+          ['linear'],
+          ['zoom'],
+          MAP_LABELS.buildingMinZoom,
+          0,
+          MAP_LABELS.buildingFadeEnd,
+          1,
+        ],
       },
     })
   } else {
-    map.setFilter('mapping-buildings-label', null)
+    map.setFilter('mapping-buildings-label', ['!=', ['get', 'hideLabel'], true])
     map.setPaintProperty('mapping-buildings-label', 'text-color', buildingLabel['text-color'])
     map.setPaintProperty(
       'mapping-buildings-label',
@@ -350,6 +453,13 @@ export function updateMappingData(
   const hasLevel = (buildingId: string, level: number) =>
     floors.some((f) => f.building_id === buildingId && f.level === level)
 
+  // Facultades con un solo edificio (incluido «Pisos rápidos») conservan su
+  // etiqueta de facultad en el mapa y suprimen la etiqueta del único edificio.
+  const buildingCountByFaculty = new Map<string, number>()
+  for (const b of buildings) {
+    buildingCountByFaculty.set(b.faculty_id, (buildingCountByFaculty.get(b.faculty_id) ?? 0) + 1)
+  }
+
   buildingsSource.setData({
     type: 'FeatureCollection',
     features: buildings.map((b) => {
@@ -361,11 +471,13 @@ export function updateMappingData(
         focusedBuildingId !== null &&
         b.faculty_id === activeFacultyId &&
         b.id !== focusedBuildingId
-      const labelOpacity = hiddenByFocus || occluded.has(b.id) ? 0 : dimmed ? 0.26 : 1
+      const singleBuildingFaculty = (buildingCountByFaculty.get(b.faculty_id) ?? 0) <= 1
+      const hideLabel = singleBuildingFaculty || hiddenByFocus || occluded.has(b.id)
+      const labelOpacity = hideLabel ? 0 : dimmed ? 0.26 : 1
       // Si `IndoorScene` ya pinta las losas 3D de este edificio, apagamos su
       // caja maciza `mapping-buildings-3d` (height 0) y su huella 2D plana.
       const height = in3d ? 0 : building3dMassHeight(b, floors)
-      return buildingFeature(b, height, dimmed, in3d, inActiveFaculty, labelOpacity)
+      return buildingFeature(b, height, dimmed, in3d, inActiveFaculty, labelOpacity, hideLabel)
     }),
   })
 
@@ -387,13 +499,12 @@ export function updateMappingData(
         activeFloor !== null &&
         activeFloor !== GROUND_LEVEL &&
         a.faculty_id === activeFacultyId
-      const feature = areaFeature(a, outdoorDimmed)
+      const onActiveFloor =
+        a.building_id !== null && activeFloor !== null && a.faculty_id === activeFacultyId
       // En «Todo» 3D se ve la fachada: «Escalera» flotaría encima de un muro.
       const onFacade = interior3d.size > 0 && activeFloor === null && isCoreKind(a.kind)
-      if (onFacade || occluded.has(a.id)) {
-        feature.properties = { ...feature.properties, textOpacity: 0 }
-      }
-      return feature
+      const suppressLabel = onFacade || occluded.has(a.id)
+      return areaFeature(a, outdoorDimmed, onActiveFloor, suppressLabel)
     }),
   })
 }

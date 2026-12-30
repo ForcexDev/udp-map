@@ -120,12 +120,17 @@ antes de aplicar la escala del zoom (`pinScaleForZoom`, hasta 28 px desde zoom 1
 Sala usa un birrete, Biblioteca una estantería con libros (solo como Lugar), Estudio un libro y Ayudantía una persona frente a una pizarra.
 `map/pinMarker.test.ts` comprueba las siluetas y su centrado.
 
-`MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` reduce
-las etiquetas del estilo base (`shrinkBaseMapLabels`, partiendo siempre del
-tamaño original), mantiene sólidas las extrusiones OSM de ciudad al mirar de
-lejos y las atenúa solo al acercarse mucho (`zoom ≥ 16.3 → 17.3`), y define la
-apariencia; `campusBoundary` limita el área y publica límites. Desbloquearla es
-una herramienta de administrador, no un permiso de escritura sobre datos.
+`MapView` mantiene MapLibre, marcadores DOM, ruta y capas. `mapConfig` concentra
+los parámetros ajustables de cámara (`MAP_CAMERA`: `defaultZoom: 16.3`,
+`maxZoom: 20.5`, `defaultPitch3d: 45`, `maxPitch3d: 60` — respetados también por
+`PracticeMap`, mientras `devUnlockMap` solo amplía `maxZoom` a `22` para admin sin
+restringir `MappingCanvas`), contexto interior (`MAP_INDOOR`) y jerarquía de
+etiquetas (`MAP_LABELS`). Además reduce las etiquetas del estilo base
+(`shrinkBaseMapLabels`, partiendo siempre del tamaño original), mantiene sólidas
+las extrusiones OSM de ciudad al mirar de lejos y las atenúa solo al acercarse
+mucho (`zoom ≥ 16.3 → 17.3`), y define la apariencia; `campusBoundary` limita el
+área y publica límites. Desbloquearla es una herramienta de administrador, no un
+permiso de escritura sobre datos.
 
 El control de plantas se adapta al modo: **2D es el modo principal**, con
 `FloorSelector.tsx` (columna vertical a la derecha en orden físico de ascensor
@@ -148,12 +153,35 @@ superior con el color del edificio enfocado, se oculta el selector de sede y al
 tocar un edificio se abre `FacultyDetail` en vista baja (`peek`, arrastrable)
 manteniendo `IndoorTopBar` visible arriba.
 
-Qué pines se muestran a cada distancia lo decide `pinDetail.ts`, igual en 2D y
-3D: de lejos, eventos y reportes; dentro de una facultad, además sus lugares; con
-una planta elegida, además escaleras, ascensores, rampas, baños y salas. El pin
-elegido, un filtro puesto o estar eligiendo un punto los muestran siempre.
-`HIDDEN_BASE_POI_CLASSES` quita del mapa base basureros, estacionamientos,
-oficinas y similares.
+Qué pines se muestran a cada distancia lo decide `pinDetail.ts` (con bloque
+configurable `PIN_LOD_ZOOM`, `PIN_LOD_HYSTERESIS` y `PIN_LOD_CATEGORIES`,
+compartido entre 2D y 3D mediante `updateMapLodZoom`/`useMapLodState` en
+`shared/lib/mapInstance.ts`), dependiendo del zoom y no de `activeFacultyId`
+para evitar apagones cuando el centro cae en la calle o al mirar facultades
+vecinas:
+
+- **Tier 0 (siempre)**: eventos (`type === 'event'`) y pines callejeros fuera de
+  facultades (`faculty_id === null`, categorías no interiores, controlado por
+  `PIN_LOD_ZOOM.street: 0`).
+- **Tier 1 (`≥ 15.2`, histéresis `0.3`, activo al default `16.3`)**: hitos de
+  campus (`entrada`, `casino`, `biblioteca`, `deporte`).
+- **Tier 2 (`≥ 17.0`)**: servicios de facultad e incidencias (`comida`,
+  `bicicletero`, `ping-pong`, `easter-egg`, `incidencia`, `food-truck` en
+  facultad, `otro` lugar y pines ancla legacy solo en facultades sin perímetro).
+- **Tier 3 (`≥ 17.5`)**: circulación/accesibilidad (`rampa`, `escalera`,
+  `ascensor` — visibles incluso en «Todo» si son exteriores o cubren planta baja),
+  utilidades finas (`computacion`, `microondas`, `agua`, `impresora`, `enchufe`),
+  baños exteriores y reportes locales (`sala-libre`, `ayudantia`, `estudio`,
+  `objeto-perdido`, `objeto-encontrado`, `otro` reporte, `silencio`).
+- **Tier 4 (`≥ 18.0` o planta activa)**: `sala` y `bano` interiores. En
+  facultades con ≥ 2 plantas (`multiFloorFacultyIds`, igual que `FloorSelector`)
+  esperan a elegir planta en «Todo»; elegir cualquier planta (`activeFloor !== null`)
+  desbloquea de inmediato los Tiers 2–4 de esa facultad recortados a ese piso.
+
+El pin elegido, un filtro puesto, colocar/reubicar un pin o planificar/elegir
+extremos en «Cómo llegar» muestran todos los pines aplicables (también los
+elevados en `IndoorScene` durante `planning` 3D). `HIDDEN_BASE_POI_CLASSES`
+quita del mapa base basureros, estacionamientos, oficinas y similares.
 
 La regla compartida vive en `floorVisibility.ts`:
 
@@ -223,22 +251,34 @@ campus), manteniendo intactos paraderos (`poi_transit`), comercios y demás
 referencias del barrio fuera de los perímetros.
 
 `faculty-perimeter-fill` conserva opacidad cero como blanco de clic: no elimines
-esa capa por no verla. `faculty-perimeter-tint` aporta un tinte sutil por tema
-(y `setMappedFacultiesStyle` apaga desde zoom 16 el tinte, el contorno rojo del
-perímetro y la etiqueta duplicada en facultades que ya tienen edificios mapeados
-—incluido «Pisos rápidos»— para mostrar una sola línea limpia y no sumar doble
-tinte rojo),
-`faculty-perimeter-line` dibuja el contorno afinado y `faculty-perimeter-labels`
-nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
-(`facultyLabelsGeoJSON`, sin índice paralelo), centrado con padding cero y
-escala compacta para que facultades adyacentes se lean sin exigir zoom extremo.
-En el mapeo interior, `mapping-buildings-label` entra desde zoom 16 centrado en
-su huella con `text-allow-overlap: true` y mayor prioridad que
-`mapping-areas-label` (donde `step` en la raíz de `text-field` omite los textos
-de núcleos `Ascensor`/`Escalera` bajo zoom 18 para no tapar nombres cortos como
-`E441` o `Casino y Kiosco`). `syncBuildingLayers` retira las capas de edificios de
-facultades que ya no tienen perímetro y actualiza los filtros del catálogo
-vigente; solo añadir capas dejaría trazos antiguos visibles.
+esa capa por no verla. `faculty-perimeter-tint` / `faculty-perimeter-tint-mapped`
+aportan el tinte sutil por tema, `faculty-perimeter-line` /
+`faculty-perimeter-line-mapped` dibujan el contorno afinado y
+`faculty-perimeter-labels` / `faculty-perimeter-labels-multi` nombran cada
+facultad con polígono derivando puntos, siglas compactas (`short_name` cuando el
+lote supera la densidad `compactLabelDensityThreshold`) y `symbol-sort-key` por
+área desde `FACULTIES` (`facultyLabelsGeoJSON`, sin índice paralelo).
+`raiseFacultyLabels` mantiene los contornos sobre huellas 2D (debajo de 3D) y
+las etiquetas de facultad por encima de edificios, áreas y extrusiones 3D (bajo
+la máscara de límite, con complejos multi-edificio sobre sedes de 0–1 edificio).
+`setMappedFacultiesStyle` separa por filtro disjunto las subcapas para usar
+expresiones puras de cámara (`interpolate` sin `get`, evitando el estirado a
+zooms enteros de MapLibre) según `MAP_LABELS` y conteo estructural de edificios:
+en todas las facultades mapeadas el tinte se atenúa en `15.8→16.4` y el contorno
+en `16.65→17.25`; en complejos multi-edificio (`≥ 2`), la etiqueta de facultad
+hace relevo hacia los edificios en `16.65→16.95` y se apaga por `maxzoom: 17`
+sin caja de colisión fantasma, mientras que las sedes de `0` o `1` edificio
+conservan su etiqueta de facultad como fuente única (expandiendo su sigla
+compacta al nombre completo en entero `18`). En el mapeo interior,
+`mapping-buildings-label` entra desde `17.0` (`17.0→17.25` puro de cámara,
+atenuado por planta vía `text-color`, nombre completo en entero `19`,
+`text-allow-overlap: false`, prioridad por área y suprimido en sedes de 1
+edificio o bloques ocluidos) y `mapping-areas-label` desde `17.3` (`17.3→17.6`
+puro de cámara para áreas exteriores y salas del piso activo, salas de planta
+por defecto en `18` y núcleos en `19`, filtrando `Sin definir`/`corridor`/`service`).
+`syncBuildingLayers` retira las capas de edificios de facultades que ya no tienen
+perímetro y actualiza los filtros del catálogo vigente; solo añadir capas dejaría
+trazos antiguos visibles.
 
 El contexto interior usa histéresis: entra desde zoom 16.6, sale por debajo
 de 16.3 y tolera hasta 5 m fuera del perímetro antes de abandonar la facultad.

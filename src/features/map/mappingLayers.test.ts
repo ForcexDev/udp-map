@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { FeatureCollection, Polygon } from 'geojson'
 import type { Map as MapLibreMap } from 'maplibre-gl'
+import { validateStyleMin, type StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
 import type { Area, AreaKind, Building } from '@/shared/types/database'
-import { AREA_STYLES } from '@/features/mapping/areaStyles'
+import { AREA_STYLES, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
+import { MAP_LABELS } from './mapConfig'
 import { addMappingLayers, updateMappingData } from './mappingLayers'
 
 const SQUARE: Polygon = {
@@ -246,10 +248,13 @@ describe('updateMappingData', () => {
     })
   })
 
-  it('marca núcleos como isCore y coloca mapping-buildings-label con prioridad sobre mapping-areas-label', () => {
-    const addedLayers: string[] = []
-    const layers = new Set<string>()
-    const sources = new Map<string, { data: FeatureCollection | null; setData: ReturnType<typeof vi.fn> }>()
+  it('marca núcleos como isCore, suprime edificios de facultades de 1 edificio y valida el style-spec', () => {
+    const addedLayers: Record<string, unknown>[] = []
+    const layers = new Map<string, Record<string, unknown>>()
+    const sources = new Map<
+      string,
+      { data: FeatureCollection | null; setData: ReturnType<typeof vi.fn> }
+    >()
     const map = {
       getSource: vi.fn((id: string) => sources.get(id)),
       addSource: vi.fn((id: string) => {
@@ -261,20 +266,87 @@ describe('updateMappingData', () => {
         }
         sources.set(id, entry)
       }),
-      getLayer: vi.fn((id: string) => (layers.has(id) ? { id } : undefined)),
-      addLayer: vi.fn((spec: { id: string }) => {
-        layers.add(spec.id)
-        addedLayers.push(spec.id)
+      getLayer: vi.fn((id: string) => layers.get(id)),
+      addLayer: vi.fn((spec: Record<string, unknown>) => {
+        layers.set(String(spec.id), spec)
+        addedLayers.push(spec)
       }),
       setFilter: vi.fn(),
       setPaintProperty: vi.fn(),
     } as unknown as MapLibreMap
 
     addMappingLayers(map, false)
-    expect(addedLayers.indexOf('mapping-buildings-label')).toBeGreaterThan(
-      addedLayers.indexOf('mapping-areas-label'),
+
+    const ids = addedLayers.map((l) => String(l.id))
+    expect(ids.indexOf('mapping-buildings-label')).toBeGreaterThan(
+      ids.indexOf('mapping-areas-label'),
     )
 
+    // Valida todas las capas y expresiones generadas contra MapLibre style-spec.
+    const style = {
+      version: 8,
+      glyphs: 'https://example.com/{fontstack}/{range}.pbf',
+      sources: {
+        'mapping-buildings': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+        'mapping-areas': { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
+      },
+      layers: addedLayers,
+    } as unknown as StyleSpecification
+    expect(validateStyleMin(style)).toEqual([])
+
+    // Edificios sin overlap forzado, minzoom escalonado y `text-opacity` puro de cámara (sin `get`).
+    const bLabel = layers.get('mapping-buildings-label')!
+    const aLabel = layers.get('mapping-areas-label')!
+    expect(bLabel.minzoom).toBe(MAP_LABELS.buildingMinZoom)
+    expect((bLabel.layout as Record<string, unknown>)['text-allow-overlap']).toBe(false)
+    expect(JSON.stringify((bLabel.paint as Record<string, unknown>)['text-opacity'])).not.toContain(
+      '"get"',
+    )
+    expect(aLabel.minzoom).toBe(MAP_LABELS.outdoorAreaMinZoom)
+    expect((aLabel.layout as Record<string, unknown>)['text-allow-overlap']).toBe(false)
+    expect(JSON.stringify((aLabel.paint as Record<string, unknown>)['text-opacity'])).not.toContain(
+      '"get"',
+    )
+
+    // Facultad de 1 edificio → `hideLabel: true`; complejo de 2 edificios → `hideLabel: false`.
+    const buildings: Building[] = [
+      {
+        id: 'cdc-unico',
+        faculty_id: 'cdc',
+        name: 'Centro de Desarrollo Cognitivo',
+        short_name: 'CDC',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: 11,
+        color: null,
+        sort_order: 0,
+      },
+      {
+        id: 'fic-a',
+        faculty_id: 'ingenieria',
+        name: 'Edificio A',
+        short_name: 'A',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: 15,
+        color: null,
+        sort_order: 0,
+      },
+      {
+        id: 'fic-b',
+        faculty_id: 'ingenieria',
+        name: 'Edificio B',
+        short_name: 'B',
+        aliases: [],
+        footprint: SQUARE,
+        default_floor: 1,
+        height_m: 12,
+        color: null,
+        sort_order: 1,
+      },
+    ]
     const areas: Area[] = [
       {
         id: 'stair-1',
@@ -289,8 +361,91 @@ describe('updateMappingData', () => {
         height_m: 14,
         sort_order: 0,
       },
+      {
+        id: 'patio-1',
+        faculty_id: 'ingenieria',
+        building_id: null,
+        floor: null,
+        kind: 'courtyard',
+        custom_kind: null,
+        name: 'Explanada',
+        polygon: SQUARE,
+        color: null,
+        height_m: null,
+        sort_order: 1,
+      },
+      {
+        id: 'room-undef',
+        faculty_id: 'ingenieria',
+        building_id: 'fic-a',
+        floor: 1,
+        kind: 'other',
+        custom_kind: null,
+        name: UNDEFINED_ROOM,
+        polygon: SQUARE,
+        color: null,
+        height_m: null,
+        sort_order: 2,
+      },
+      {
+        id: 'room-corridor',
+        faculty_id: 'ingenieria',
+        building_id: 'fic-a',
+        floor: 1,
+        kind: 'corridor',
+        custom_kind: null,
+        name: 'Pasillo 1',
+        polygon: SQUARE,
+        color: null,
+        height_m: null,
+        sort_order: 3,
+      },
+      {
+        id: 'room-lab',
+        faculty_id: 'ingenieria',
+        building_id: 'fic-a',
+        floor: 1,
+        kind: 'lab',
+        custom_kind: null,
+        name: 'Lab Física',
+        polygon: SQUARE,
+        color: null,
+        height_m: null,
+        sort_order: 4,
+      },
     ]
-    updateMappingData(map, [], [], areas, null, null)
-    expect(sources.get('mapping-areas')?.data?.features[0].properties?.isCore).toBe(true)
+    updateMappingData(map, buildings, [], areas, 'ingenieria', 1)
+
+    const bFeats = sources.get('mapping-buildings')?.data?.features ?? []
+    expect(bFeats.find((f) => f.id === 'cdc-unico')?.properties?.hideLabel).toBe(true)
+    expect(bFeats.find((f) => f.id === 'fic-a')?.properties?.hideLabel).toBe(false)
+    expect(bFeats.find((f) => f.id === 'fic-b')?.properties?.hideLabel).toBe(false)
+
+    const aFeats = sources.get('mapping-areas')?.data?.features ?? []
+    expect(aFeats.find((f) => f.id === 'stair-1')?.properties).toMatchObject({
+      isCore: true,
+      scope: 'core',
+    })
+    expect(aFeats.find((f) => f.id === 'patio-1')?.properties).toMatchObject({
+      scope: 'outdoor',
+      label: 'Explanada',
+      hideLabel: false,
+    })
+    expect(aFeats.find((f) => f.id === 'room-undef')?.properties).toMatchObject({
+      scope: 'indoor',
+      label: '',
+      hideLabel: true,
+    })
+    expect(aFeats.find((f) => f.id === 'room-corridor')?.properties).toMatchObject({
+      scope: 'indoor',
+      label: '',
+      hideLabel: true,
+    })
+    expect(aFeats.find((f) => f.id === 'room-lab')?.properties).toMatchObject({
+      scope: 'indoor',
+      label: 'Lab Física',
+      onActiveFloor: true,
+      hideLabel: false,
+    })
   })
 })

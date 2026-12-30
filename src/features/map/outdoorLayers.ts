@@ -2,6 +2,7 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl'
 import type { Building, BuildingFloor, OutdoorElement } from '@/shared/types/database'
 import { GROUND_LEVEL } from '@/shared/utils/floorVisibility'
 import { EMPTY_COLLECTION, PRISM_PAINT } from '@/features/wayfinding/shapes'
+import { MAP_INDOOR } from './mapConfig'
 import { building3dMassHeight } from './mappingLayers'
 import { outdoorShapes } from './outdoorShapes'
 import { buildingShadow, elementShadow } from './shadows'
@@ -23,7 +24,7 @@ const FLAT_LAYER = 'outdoor-flat'
 const SOLID_LAYER = 'outdoor-solid'
 
 /** Un árbol mide 5 m: más lejos que esto son motas que ensucian el campus. */
-const OUTDOOR_MIN_ZOOM = 17
+const OUTDOOR_MIN_ZOOM = MAP_INDOOR.outdoorElementsMinZoom
 
 export function addOutdoorLayers(map: MapLibreMap, solidVisible: boolean, dark: boolean): void {
   for (const id of [FLAT_SOURCE, SHADOW_SOURCE, SOLID_SOURCE]) {

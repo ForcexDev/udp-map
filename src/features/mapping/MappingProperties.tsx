@@ -411,7 +411,7 @@ export function MappingProperties({
 
         <Field
           label="Sigla / Abreviación"
-          hint="Se muestra en el selector de pisos (ej. FIC, AUD, CDC). Vacío = automática"
+          hint="Selector de pisos y lotes compactos en el mapa (ej. FIC, AUD, CDC). Vacío = automática"
         >
           <input
             className={`${INPUT} uppercase`}
@@ -566,7 +566,14 @@ export function MappingProperties({
             mismo edificio hospeda salas con esquemas distintos (E441.1.S101 y
             SMV-03), hay edificios con una sola sala con código, y hay salas de
             estudio sin ninguno. Cada sala guarda el suyo, opcional, en su pin. */}
-        <Field label="Nombre corto" hint="Opcional, para el árbol y las etiquetas">
+        <Field
+          label="Nombre corto"
+          hint={
+            selectedBuilding && buildingsCount === 1
+              ? 'Esta facultad tiene 1 edificio: el mapa usa el nombre y sigla de la facultad; al sumar un segundo edificio aparecen los bloques.'
+              : 'Opcional, para el árbol y las etiquetas de bloques en el mapa'
+          }
+        >
           <input
             className={INPUT}
             value={buildingForm.short_name}

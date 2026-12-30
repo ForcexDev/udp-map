@@ -4,12 +4,14 @@ import { isCoreKind, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
 import {
   allInteriorFacultyIds,
   interiorBuildingIds,
+  multiFloorFacultyIds,
   resolveElevatedPinBuildingId,
   useMapping,
 } from '@/features/mapping/useMapping'
 import type { Pin } from '@/shared/types/database'
-import { isFixedInfraCategory } from '@/shared/data/campusData'
-import { canPaint, currentMap, useMapStyleEpoch } from '@/shared/lib/mapInstance'
+import { FACULTIES, isFixedInfraCategory } from '@/shared/data/campusData'
+import { useFaculties } from '@/shared/data/facultyStore'
+import { canPaint, currentMap, useMapLodState, useMapStyleEpoch } from '@/shared/lib/mapInstance'
 import { useNowTick } from '@/shared/lib/useNowTick'
 import { useFilterActive } from '@/shared/stores/filterStore'
 import { useNavigationStore } from '@/shared/stores/navigationStore'
@@ -23,6 +25,7 @@ import {
   preferredPinFloor,
 } from '@/shared/utils/floorVisibility'
 import { pinShownAtDetail } from '@/shared/utils/pinDetail'
+import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 import { openRing } from '@/shared/utils/geometry'
 import {
   computeLevelElevations,
@@ -80,6 +83,9 @@ export function IndoorScene({
   const touchedFacultyIds = touchedProp ?? storeTouchedFacultyIds
   const unifiedNavigating = navMode === 'planning' || navMode === 'active'
   const navigating = navFacultyId !== null || unifiedNavigating
+  // En `planning` mantenemos los pines elevados en 3D para poder tocar un
+  // destino (p. ej. Casino P2) igual que en 2D; solo se ocultan en `active`.
+  const hideOverlayForNav = navFacultyId !== null || navMode === 'active'
   const exploded = useUIStore((s) => s.explodedFloors)
   const activeFloor = useUIStore((s) => s.activeFloor)
   const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
@@ -89,6 +95,8 @@ export function IndoorScene({
   const choosingPoint = useUIStore((s) => s.pickingLocation || s.movingPinId !== null)
   const showAllPins = filterActive || choosingPoint || navMode === 'picking-endpoint'
   const epoch = useMapStyleEpoch()
+  const lodState = useMapLodState()
+  const faculties = useFaculties()
   const { mapping } = useMapping()
   const now = useNowTick()
   const { model } = useNavGraph(interactiveFacultyId)
@@ -328,16 +336,16 @@ export function IndoorScene({
   useEffect(() => {
     // `activeScene` no basta: en 3D hay escena aunque no se esté en ninguna
     // facultad, y sus pines se quedaban en el mapa al alejarse.
-    if (activeScene && interactiveFacultyId && !navigating) return
+    if (activeScene && interactiveFacultyId && !hideOverlayForNav) return
     const map = currentMap()
     if (map && hasLabelOverlay(map)) labelOverlay(map).clear(FLOOR_LABELS)
-  }, [activeScene, interactiveFacultyId, navigating])
+  }, [activeScene, interactiveFacultyId, hideOverlayForNav])
 
   // Etiquetas en altura solo dentro de la facultad activa (`activeScene`):
-  // nombres de salas y pines elevados en `LabelOverlay` (ocultos durante navegación).
+  // nombres de salas y pines elevados en `LabelOverlay` (ocultos en navegación activa).
   useEffect(() => {
     const map = currentMap()
-    if (!map || epoch === 0 || !activeScene || !interactiveFacultyId || navigating) return
+    if (!map || epoch === 0 || !activeScene || !interactiveFacultyId || hideOverlayForNav) return
     const overlay = labelOverlay(map)
     const wanted = new Set<string>()
 
@@ -391,12 +399,13 @@ export function IndoorScene({
     }
 
     const detail = {
+      lodState,
       activeFacultyId: interactiveFacultyId,
       activeFloor,
       selectedPinId,
-      enterable: new Set([interactiveFacultyId]),
-      near: true,
-      showAll: showAllPins,
+      multiFloorFaculties: new Set(multiFloorFacultyIds(mapping)),
+      tracedFaculties: new Set(faculties.filter((f) => f.polygon !== null).map((f) => f.id)),
+      showAll: showAllPins || navMode === 'planning',
     }
     for (const pin of pins) {
       if (!pinShownAtDetail(pin, detail)) continue
@@ -458,7 +467,23 @@ export function IndoorScene({
         altitude,
         anchor: 'bottom',
         html: `<button type="button" class="${classes}" style="${styleAttr}" aria-label="${escapeHtml(pin.title)}" title="${escapeHtml(pin.title)}">${inner}</button>`,
-        onClick: () => useUIStore.getState().selectPin(pin.id),
+        onClick: () => {
+          const nav = useNavigationStore.getState()
+          const pinFac = pin.faculty_id
+            ? FACULTIES.find((f) => f.id === pin.faculty_id)
+            : undefined
+          if (nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map' && nav.pickingField) {
+            nav.setEndpoint(nav.pickingField, endpointFromPin(pin, pinFac?.name))
+            return
+          }
+          if (nav.mode === 'planning') {
+            const targetField = useNavSceneStore.getState().hasActiveRoute ? 'destination' : 'origin'
+            nav.setEndpoint(targetField, endpointFromPin(pin, pinFac?.name))
+            return
+          }
+          if (nav.mode !== 'idle') return
+          useUIStore.getState().selectPin(pin.id)
+        },
       })
     }
 
@@ -471,7 +496,10 @@ export function IndoorScene({
     gap,
     lift,
     epoch,
-    navigating,
+    lodState,
+    faculties,
+    hideOverlayForNav,
+    navMode,
     dark,
     mapping,
     pins,

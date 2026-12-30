@@ -1,7 +1,9 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
 import { render, screen, fireEvent, act } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import maplibregl from 'maplibre-gl'
 import { MapView } from './MapView'
+import { MAP_CAMERA } from './mapConfig'
 import '@/shared/lib/i18n'
 import { useAuthStore } from '@/features/auth/authStore'
 import { useNavigationStore } from '@/shared/stores/navigationStore'
@@ -42,6 +44,8 @@ const mockMapInstance = {
   setMinPitch: vi.fn(),
   setMaxBounds: vi.fn(),
   setMinZoom: vi.fn(),
+  setMaxZoom: vi.fn(),
+  moveLayer: vi.fn(),
   getBounds: vi.fn(() => ({
     getWest: () => -70.7,
     getSouth: () => -33.5,
@@ -136,12 +140,14 @@ describe('MapView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockMapEvents.clear()
+    mockMapInstance.getZoom.mockReturnValue(16)
     mockMapInstance.getLayer.mockImplementation((id: string) => ({ id }))
     mockMapInstance.queryRenderedFeatures.mockReturnValue([])
     useAuthStore.setState({ role: 'guest' })
     useNavigationStore.getState().exitNavigation(false)
     useUIStore.setState({
       devUnlockMap: false,
+      viewMode: '2d',
       selectedFacultyId: null,
       placeFocus: null,
       pickingLocation: false,
@@ -224,6 +230,23 @@ describe('MapView', () => {
 
     expect(mockMapInstance.setMaxBounds).toHaveBeenCalledWith(undefined)
     expect(mockMapInstance.setMinZoom).toHaveBeenCalledWith(1)
+    expect(mockMapInstance.setMaxZoom).toHaveBeenCalledWith(22)
+  })
+
+  it('aplica los topes de cámara maxZoom y maxPitch3d en 3D desde MAP_CAMERA', () => {
+    useUIStore.setState({ viewMode: '3d' })
+
+    renderMap()
+
+    expect(maplibregl.Map).toHaveBeenCalledWith(
+      expect.objectContaining({
+        zoom: MAP_CAMERA.defaultZoom,
+        maxZoom: MAP_CAMERA.maxZoom,
+        maxPitch: MAP_CAMERA.maxPitch3d,
+        pitch: MAP_CAMERA.defaultPitch3d,
+      }),
+    )
+    expect(mockMapInstance.setMaxZoom).toHaveBeenCalledWith(MAP_CAMERA.maxZoom)
   })
 
   // ── Un toque, una ficha ────────────────────────────────────────────────
@@ -382,5 +405,46 @@ describe('MapView', () => {
 
     expect(screen.queryByLabelText('Centrar en mi ubicación')).not.toBeInTheDocument()
     expect(screen.queryByLabelText('Restaurar orientación al Norte')).not.toBeInTheDocument()
+  })
+
+  it('actualiza los marcadores al cambiar de banda de zoom sin depender de activeFacultyId', () => {
+    const base = {
+      description: null,
+      faculty_id: 'ingenieria',
+      lat: -33.4527,
+      lng: -70.661,
+      floor: 1,
+      building_id: null,
+      area_id: null,
+      room_code: null,
+      creator_id: 'u1',
+      votes_up: 0,
+      votes_down: 0,
+      reports: 0,
+      is_permanent: true,
+      expires_at: null,
+      starts_at: null,
+      ends_at: null,
+      is_official: true,
+      created_at: new Date().toISOString(),
+    }
+    const pins: Pin[] = [
+      { ...base, id: 'p-entrada', type: 'place', title: 'Entrada FIC', category_id: 'entrada' },
+      { ...base, id: 'p-rampa', type: 'place', title: 'Rampa FIC', category_id: 'rampa' },
+    ]
+
+    renderMap(pins)
+
+    // A zoom 16 (Tier 1 campus): la entrada aparece aunque activeFacultyId sea null; la rampa espera.
+    expect(maplibregl.Marker).toHaveBeenCalledTimes(1)
+
+    // Al acercar a 17.6 (Tier 3 edificio), la rampa de planta baja aparece sin necesidad de elegir piso.
+    mockMapInstance.getZoom.mockReturnValue(17.6)
+    const zoomHandlers = mockMapEvents.get('zoom') ?? []
+    act(() => {
+      zoomHandlers.forEach((cb) => cb())
+    })
+
+    expect(maplibregl.Marker).toHaveBeenCalledTimes(2)
   })
 })

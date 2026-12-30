@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Building, BuildingFloor } from '@/shared/types/database'
-import { facultyLevels, resolveElevatedPinBuildingId } from './useMapping'
+import { facultyLevels, multiFloorFacultyIds, resolveElevatedPinBuildingId } from './useMapping'
 
 // El selector de plantas es de la FACULTAD, así que ofrece la unión de las
 // plantas de sus edificios. Que el Vergara tenga dos subterráneos y los demás
@@ -64,6 +64,36 @@ describe('facultyLevels', () => {
   it('no mezcla facultades', () => {
     expect(facultyLevels(mapping, 'derecho').map((l) => l.level)).toEqual([7])
     expect(facultyLevels(mapping, 'inexistente')).toEqual([])
+  })
+})
+
+describe('multiFloorFacultyIds', () => {
+  it('incluye solo facultades con al menos 2 plantas distintas', () => {
+    const withSingleFloor = {
+      buildings: [
+        ...mapping.buildings,
+        building('c1', 'clinica'),
+        building('c2', 'clinica'),
+        building('p1', 'psicologia'),
+      ],
+      floors: [
+        ...mapping.floors,
+        // Dos edificios en la misma facultad, ambos solo en piso 1 → 1 sola planta distinta.
+        floor('c1', 1),
+        floor('c2', 1),
+      ],
+      areas: [],
+    }
+    expect(multiFloorFacultyIds(withSingleFloor)).toEqual(['ingenieria'])
+  })
+
+  it('reconoce como multipiso una facultad cuyos 2 pisos están repartidos en edificios distintos', () => {
+    const split = {
+      buildings: [building('a', 'sede'), building('b', 'sede')],
+      floors: [floor('a', 1), floor('b', -1)],
+      areas: [],
+    }
+    expect(multiFloorFacultyIds(split)).toEqual(['sede'])
   })
 })
 

@@ -20,7 +20,7 @@ import { publishBounds } from '@/features/pins/usePins'
 import {
   MAP_STYLE_LIGHT,
   MAP_STYLE_DARK,
-  DEFAULT_ZOOM,
+  MAP_CAMERA,
   applyMapThemePalette,
   installMissingSpriteFallback,
   sanitizeBaseMapStyle,
@@ -29,6 +29,7 @@ import {
 import {
   addFacultyLayers,
   PERIMETER_FILL_LAYER,
+  raiseFacultyLabels,
   refreshFacultyPerimeters,
   setBaseBuildingsHidden,
   setMappedFacultiesStyle,
@@ -48,16 +49,22 @@ import { skyFor, sunLight } from './shadows'
 import { addOutdoorLayers, updateOutdoorData } from './outdoorLayers'
 import {
   allInteriorBuildingIds,
-  allInteriorFacultyIds,
   buildingAt,
   facultyLevels,
   interiorBuildingIds,
+  multiFloorFacultyIds,
   resolveElevatedPinBuildingId,
   useMapping,
   useOutdoorElements,
 } from '@/features/mapping/useMapping'
 import { isCoreKind } from '@/features/mapping/areaStyles'
-import { canPaint, markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
+import {
+  canPaint,
+  markMapStyleLoaded,
+  publishMap,
+  updateMapLodZoom,
+  useMapLodState,
+} from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
 import {
   pinCoversFloor,
@@ -200,7 +207,7 @@ export function MapView({
 
     const currentPinId = useUIStore.getState().selectedPinId
     let initialCenter: [number, number] = [campus.lng, campus.lat]
-    let initialZoom = DEFAULT_ZOOM
+    let initialZoom: number = MAP_CAMERA.defaultZoom
 
     if (currentPinId) {
       const pin = pins.find((p) => p.id === currentPinId)
@@ -219,12 +226,13 @@ export function MapView({
       // (impide además que se pidan tiles fuera de la zona).
       maxBounds: BOUNDARY_MAX_BOUNDS,
       minZoom: BOUNDARY_MIN_ZOOM,
+      maxZoom: MAP_CAMERA.maxZoom,
       attributionControl: false,
       // Sin esto los cantos de los edificios salen dentados al inclinar.
       canvasContextAttributes: { antialias: true },
-      maxPitch: show3D ? 85 : 0,
+      maxPitch: show3D ? MAP_CAMERA.maxPitch3d : 0,
       minPitch: 0,
-      pitch: show3D ? 45 : 0,
+      pitch: show3D ? MAP_CAMERA.defaultPitch3d : 0,
       dragPan: {
         deceleration: 2800, // Detiene el deslizamiento más rápido (default: 2500)
         maxSpeed: 650, // Reduce la velocidad máxima al deslizar (default: 1400)
@@ -291,6 +299,7 @@ export function MapView({
       shrinkBaseMapLabels(map)
       addFacultyLayers(map, isDark, i18n.language)
       addMappingLayers(map, isDark)
+      raiseFacultyLabels(map)
       addBoundaryMask(map, isDark)
 
       // Apply initial 2D/3D visibility
@@ -444,7 +453,7 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     const campus = CAMPUSES.find((c) => c.id === campusId)
-    if (map && campus) map.flyTo({ center: [campus.lng, campus.lat], zoom: DEFAULT_ZOOM })
+    if (map && campus) map.flyTo({ center: [campus.lng, campus.lat], zoom: MAP_CAMERA.defaultZoom })
   }, [campusId])
 
   // ── Cambio de modo 2D/3D ──
@@ -461,7 +470,7 @@ export function MapView({
     const show3D = viewMode === '3d'
 
     if (show3D) {
-      map.setMaxPitch(85)
+      map.setMaxPitch(MAP_CAMERA.maxPitch3d)
       map.setMinPitch(0)
       if (map.touchPitch) map.touchPitch.enable()
 
@@ -470,7 +479,7 @@ export function MapView({
       else map.once('style.load', apply3D)
 
       if (map.getPitch() < PITCH_EPSILON) {
-        map.easeTo({ pitch: 45, duration: 800 })
+        map.easeTo({ pitch: MAP_CAMERA.defaultPitch3d, duration: 800 })
       }
     } else {
       if (map.touchPitch) map.touchPitch.disable()
@@ -481,7 +490,7 @@ export function MapView({
         setBuildingsVisible(map, false)
       } else {
         // Liberar límites de pitch para permitir la animación de regreso a 2D
-        map.setMaxPitch(85)
+        map.setMaxPitch(MAP_CAMERA.maxPitch3d)
         map.setMinPitch(0)
         map.easeTo({ pitch: 0, duration: 800 })
       }
@@ -505,6 +514,7 @@ export function MapView({
       // Remove boundary restrictions
       map.setMaxBounds(undefined as unknown as maplibregl.LngLatBoundsLike)
       map.setMinZoom(1)
+      map.setMaxZoom(22)
       // Hide mask and border layers
       if (map.getLayer('campus-boundary-mask-fill')) {
         map.setLayoutProperty('campus-boundary-mask-fill', 'visibility', 'none')
@@ -516,6 +526,7 @@ export function MapView({
       // Restore boundary restrictions
       map.setMaxBounds(BOUNDARY_MAX_BOUNDS)
       map.setMinZoom(BOUNDARY_MIN_ZOOM)
+      map.setMaxZoom(MAP_CAMERA.maxZoom)
       // Show mask and border layers
       if (map.getLayer('campus-boundary-mask-fill')) {
         map.setLayoutProperty('campus-boundary-mask-fill', 'visibility', 'visible')
@@ -526,21 +537,20 @@ export function MapView({
     }
   }, [devUnlockMap])
 
-  // ── ¿Está el mapa a zoom de facultad? ──
-  // Con el mismo margen que entrar y salir de una: sin él, un gesto rondando el
-  // umbral pondría y quitaría marcadores varias veces.
-  const [near, setNear] = useState(false)
+  // ── Nivel de detalle de pines (LOD por zoom, compartido entre 2D y 3D) ──
+  // Escucha `zoom` y `moveend` para responder durante el gesto; `updateMapLodZoom`
+  // aplica histéresis y solo notifica cuando cambia el estado discreto.
+  const lodState = useMapLodState()
   useEffect(() => {
     const map = mapRef.current
     if (!map) return
-    const update = () => {
-      const zoom = map.getZoom()
-      setNear((was) => zoom >= (was ? INDOOR_EXIT_ZOOM : INDOOR_MIN_ZOOM))
-    }
-    update()
-    map.on('moveend', update)
+    updateMapLodZoom(map.getZoom(), true)
+    const sync = () => updateMapLodZoom(map.getZoom())
+    map.on('zoom', sync)
+    map.on('moveend', sync)
     return () => {
-      map.off('moveend', update)
+      map.off('zoom', sync)
+      map.off('moveend', sync)
     }
   }, [])
 
@@ -560,11 +570,12 @@ export function MapView({
     // en el mapa (incluso estando fuera del campus); solo se ocultan en navegación `active`.
     const hidePinsForNav = indoorNavigating || navMode === 'active'
     const detail = {
+      lodState,
       activeFacultyId,
       activeFloor,
       selectedPinId,
-      enterable: new Set(allInteriorFacultyIds(mapping)),
-      near,
+      multiFloorFaculties: new Set(multiFloorFacultyIds(mapping)),
+      tracedFaculties: new Set(faculties.filter((f) => f.polygon !== null).map((f) => f.id)),
       showAll: showAllPins || navMode === 'planning',
     }
     const shownPins = pins.filter((p) => pinShownAtDetail(p, detail))
@@ -689,7 +700,8 @@ export function MapView({
     navMode,
     interior3dFaculty,
     mapping,
-    near,
+    faculties,
+    lodState,
     showAllPins,
   ])
 
@@ -931,6 +943,7 @@ export function MapView({
     const map = mapRef.current
     if (!map || styleEpoch === 0 || !canPaint(map)) return
     addMappingLayers(map, isDarkMode)
+    raiseFacultyLabels(map)
     const rendered3dIds = new Set(
       viewMode === '3d'
         ? allInteriorBuildingIds(mapping)
@@ -938,6 +951,7 @@ export function MapView({
           ? interiorBuildingIds(mapping, interior3dFaculty)
           : [],
     )
+    const occludedSet = new Set(occludedKey ? occludedKey.split(' ') : [])
     updateMappingData(
       map,
       mapping.buildings,
@@ -947,12 +961,34 @@ export function MapView({
       activeFloor,
       rendered3dIds,
       focusedBuildingId,
-      new Set(occludedKey.split(' ')),
+      occludedSet,
     )
-    // En facultades que ya tienen edificios mapeados (incluido «Pisos rápidos»),
-    // apagamos el tinte y la etiqueta duplicada del perímetro desde zoom 16.
-    const mappedFacultyIds = [...new Set(mapping.buildings.map((b) => b.faculty_id))]
-    setMappedFacultiesStyle(map, mappedFacultyIds, isDarkMode)
+    // Regla estructural por cantidad de edificios por facultad (sin IDs fijos):
+    // - ≥1 edificio: atenúa tinte y contorno del perímetro al entrar a huellas.
+    // - ≥2 edificios: cede la etiqueta de facultad a los edificios desde z=17.
+    // - 1 edificio: la facultad conserva su etiqueta (y hereda oclusión 3D de su edificio).
+    const buildingsByFaculty = new Map<string, string[]>()
+    for (const b of mapping.buildings) {
+      const list = buildingsByFaculty.get(b.faculty_id)
+      if (list) list.push(b.id)
+      else buildingsByFaculty.set(b.faculty_id, [b.id])
+    }
+    const mappedFacultyIds: string[] = []
+    const multiBuildingFacultyIds: string[] = []
+    const occludedFacultyIds: string[] = []
+    for (const [facId, ids] of buildingsByFaculty) {
+      mappedFacultyIds.push(facId)
+      if (ids.length >= 2) {
+        multiBuildingFacultyIds.push(facId)
+      } else if (ids.length === 1 && occludedSet.has(ids[0])) {
+        occludedFacultyIds.push(facId)
+      }
+    }
+    setMappedFacultiesStyle(
+      map,
+      { mappedFacultyIds, multiBuildingFacultyIds, occludedFacultyIds },
+      isDarkMode,
+    )
   }, [
     mapping,
     activeFacultyId,

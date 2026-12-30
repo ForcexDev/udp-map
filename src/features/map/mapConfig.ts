@@ -4,7 +4,88 @@ import type { FilterSpecification, Map as MapLibreMap } from 'maplibre-gl'
 export const MAP_STYLE_LIGHT = 'https://tiles.openfreemap.org/styles/liberty'
 export const MAP_STYLE_DARK = 'https://tiles.openfreemap.org/styles/liberty'
 
-export const DEFAULT_ZOOM = 16.3
+// ── Calibración de cámara, zoom y jerarquía de etiquetas ─────────────────────
+// Edita estos valores para ajustar a mano el comportamiento del mapa público.
+// Escala aproximada en Santiago (lat -33.45°):
+//   z15 ≈ 2.0 m/px · z16.3 ≈ 0.81 m/px · z17 ≈ 0.50 m/px · z18 ≈ 0.25 m/px.
+//
+// Reglas de MapLibre GL JS (evitan fades estirados o saltos tardíos):
+// - `interpolate(['zoom'], ...)` en `paint` debe ser una expresión PURA de cámara
+//   (solo números literales en salidas, sin `['get', ...]`) para evaluar zooms
+//   fraccionarios de forma continua sin estirarse al entero siguiente.
+// - `step(['zoom'], ...)` dentro de `layout.text-field` evalúa `Math.floor(zoom)`:
+//   mantén enteros exactos en las constantes usadas en `text-field` (18, 19).
+
+/** Límites de cámara del mapa público (`MapView` y `PracticeMap`). */
+export const MAP_CAMERA = {
+  /** Zoom inicial al abrir `/mapa` o cambiar de sede. */
+  defaultZoom: 16.3,
+  /** Tope máximo de acercamiento (evita perder contexto o entrar dentro de muros 3D). */
+  maxZoom: 20.5,
+  /** Inclinación inicial al activar vista 3D (grados). */
+  defaultPitch3d: 45,
+  /** Inclinación máxima en 3D (grados; >65° produce horizonte roto y deriva de pines). */
+  maxPitch3d: 60,
+} as const
+
+/** Umbrales de mapeo interior y contexto de facultad (con histéresis). */
+export const MAP_INDOOR = {
+  /** Zoom desde el que aparecen huellas 2D y patios/áreas mapeadas. */
+  mappingMinZoom: 16.0,
+  /** Zoom para entrar automáticamente en una facultad y mostrar selector de pisos. */
+  enterZoom: 16.6,
+  /** Zoom bajo el cual se sale de la facultad activa (histéresis). */
+  exitZoom: 16.3,
+  /** Margen en metros fuera del perímetro antes de salir de la facultad activa. */
+  exitMarginM: 5,
+  /** Zoom desde el que aparecen árboles, bancas y mobiliario exterior. */
+  outdoorElementsMinZoom: 17.0,
+} as const
+
+/**
+ * Escalera cartográfica de etiquetas y perímetros por zoom.
+ * Mantener orden creciente entre pares `FadeStart < FadeEnd <= MinZoom`.
+ */
+export const MAP_LABELS = {
+  // ── Perímetros de facultades mapeadas ──
+  /** Tinte rojo de fondo en mapeadas se atenúa entre estos zooms (evita doble tinte). */
+  mappedTintFadeStart: 15.8,
+  mappedTintFadeEnd: 16.4,
+  /** Contorno rojo del perímetro en mapeadas se disuelve suavemente al entrar a edificios. */
+  mappedLineFadeStart: 16.65,
+  mappedLineFadeEnd: 17.25,
+
+  // ── Tier 1: Facultades / Sedes (`faculty-perimeter-labels*`) ──
+  facultyMinZoom: 14.0,
+  /** En complejos multi-edificio (≥2 ed.), la etiqueta de facultad se atenúa aquí… */
+  multiBuildingFacultyFadeStart: 16.65,
+  multiBuildingFacultyFadeEnd: 16.95,
+  /** …y se apaga por `maxzoom` aquí (0 caja de colisión fantasma al entrar edificios). */
+  multiBuildingFacultyClearZoom: 17,
+  /** Entero exacto en que lotes compactos (0–1 ed.) expanden `short_name` → nombre completo. */
+  compactFacultyExpandZoom: 18,
+  /** Atenuación suave del nombre de facultad (0–1 ed.) al acercarse a salas/pines. */
+  facultyCloseSoftenStart: 18.2,
+  facultyCloseSoftenEnd: 19.0,
+  /** Umbral `chars / sqrt(areaM2)` para usar `short_name` bajo `compactFacultyExpandZoom`. */
+  compactLabelDensityThreshold: 0.7,
+
+  // ── Tier 2: Edificios (`mapping-buildings-label`, solo complejos ≥2 ed.) ──
+  buildingMinZoom: 17.0,
+  buildingFadeEnd: 17.25,
+  /** Entero exacto desde el que `short_name` del edificio pasa a su `name` completo. */
+  buildingFullNameZoom: 19,
+
+  // ── Tier 3 y 4: Áreas exteriores, salas 2D y núcleos (`mapping-areas-label`) ──
+  outdoorAreaMinZoom: 17.3,
+  outdoorAreaFadeEnd: 17.6,
+  /** Entero exacto desde el que aparecen salas nombradas 2D de la planta por defecto. */
+  defaultFloorRoomMinZoom: 18,
+  /** Entero exacto desde el que aparecen etiquetas de núcleos (`Ascensor` / `Escalera`) en 2D. */
+  coreLabelMinZoom: 19,
+} as const
+
+export const DEFAULT_ZOOM = MAP_CAMERA.defaultZoom
 
 const PRIMARY_ROADS = [
   'road_trunk_primary',

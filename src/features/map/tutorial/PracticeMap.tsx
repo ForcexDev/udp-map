@@ -9,7 +9,7 @@ import { pinScaleForZoom } from '@/shared/utils/pinScale'
 import {
   MAP_STYLE_DARK,
   MAP_STYLE_LIGHT,
-  DEFAULT_ZOOM,
+  MAP_CAMERA,
   applyMapThemePalette,
   installMissingSpriteFallback,
   sanitizeBaseMapStyle,
@@ -109,13 +109,14 @@ export function PracticeMap({
       container: containerRef.current,
       style: oscuro ? MAP_STYLE_DARK : MAP_STYLE_LIGHT,
       center: [campus.lng, campus.lat],
-      zoom: DEFAULT_ZOOM,
+      zoom: MAP_CAMERA.defaultZoom,
       maxBounds: BOUNDARY_MAX_BOUNDS,
       minZoom: BOUNDARY_MIN_ZOOM,
+      maxZoom: MAP_CAMERA.maxZoom,
       attributionControl: false,
-      maxPitch: initial3D ? 85 : 0,
+      maxPitch: initial3D ? MAP_CAMERA.maxPitch3d : 0,
       minPitch: 0,
-      pitch: initial3D ? 45 : 0,
+      pitch: initial3D ? MAP_CAMERA.defaultPitch3d : 0,
     })
     map.addControl(new maplibregl.AttributionControl({ compact: false }), 'bottom-left')
     if (!initial3D) map.touchPitch?.disable()
@@ -177,14 +178,14 @@ export function PracticeMap({
     const duration = reducido ? 0 : 700
 
     if (viewMode === '3d') {
-      map.setMaxPitch(85)
+      map.setMaxPitch(MAP_CAMERA.maxPitch3d)
       map.setMinPitch(0)
       map.touchPitch?.enable()
       const apply3D = () => setBuildingsVisible(map, true)
       if (map.isStyleLoaded()) apply3D()
       else map.once('style.load', apply3D)
       if (map.getPitch() < PITCH_EPSILON) {
-        map.easeTo({ pitch: 45, duration })
+        map.easeTo({ pitch: MAP_CAMERA.defaultPitch3d, duration })
       }
     } else {
       map.touchPitch?.disable()
@@ -193,7 +194,7 @@ export function PracticeMap({
         map.setMinPitch(0)
         setBuildingsVisible(map, false)
       } else {
-        map.setMaxPitch(85)
+        map.setMaxPitch(MAP_CAMERA.maxPitch3d)
         map.setMinPitch(0)
         map.easeTo({ pitch: 0, duration })
       }
