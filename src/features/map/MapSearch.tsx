@@ -8,11 +8,40 @@ import { floorName, getAreaStyle, isCoreKind } from '@/features/mapping/areaStyl
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
 import { PlaceBadge, type PlaceBadgeKind } from '@/shared/ui/PlaceBadge'
+import { facultyShortName } from '@/shared/utils/facultyShortName'
 import { formatFloorRange, preferredPinFloor } from '@/shared/utils/floorVisibility'
 import { polygonCentroid } from '@/shared/utils/geometry'
 import { searchRooms } from '@/shared/utils/roomSearch'
 import { roomSubtitle } from './roomSubtitle'
 import { normalizePlace, searchPlaces } from './placeSearch'
+
+function FacultyThumbnail({ src }: { src: string | null }) {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null)
+  const showPhoto = !!src && failedSrc !== src
+
+  if (showPhoto) {
+    return (
+      <img
+        src={src}
+        alt=""
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+        className="size-11 shrink-0 rounded-xl bg-subtle object-cover ring-1 ring-black/5 dark:ring-white/10"
+      />
+    )
+  }
+
+  return (
+    <span className="grid size-11 shrink-0 place-items-center rounded-xl bg-subtle ring-1 ring-black/5 dark:ring-white/10">
+      <img
+        src="/udp-shield.png"
+        alt=""
+        className="size-7 object-contain opacity-90 dark:invert"
+      />
+    </span>
+  )
+}
 
 type Row = {
   title: string
@@ -119,46 +148,49 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
           if (!group.length) return null
           return (
             <section key={campus.id} className="mt-6">
-              <h5 className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
+              <h5 className="mb-1.5 px-1 text-[11px] font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">
                 {campus.name}
               </h5>
-              {group.map(
-                ({ faculty, title, address }) =>
-                  faculty && (
-                    <div key={faculty.id} className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={() => selectFaculty(faculty)}
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 rounded-xl px-2 py-3 text-left hover:bg-card"
-                      >
-                        <img
-                          src="/udp-shield.png"
-                          alt=""
-                          className="size-8 shrink-0 object-contain opacity-90 dark:invert"
-                        />
-                        <span className="text-sm font-semibold leading-tight">
-                          {title}
-                          {address && (
-                            <span className="mt-1 block text-xs font-medium text-stone-600 dark:text-stone-400">
-                              {address}
-                            </span>
-                          )}
-                        </span>
-                      </button>
-                      {address && (
+              <ul className="m-0 list-none divide-y divide-warm/60 border-y border-warm/60 p-0">
+                {group.map(
+                  ({ faculty, title, address }) =>
+                    faculty && (
+                      <li key={faculty.id} className="flex items-center gap-1 py-0.5">
                         <button
                           type="button"
-                          onClick={() => void copy(address)}
-                          aria-label={t('map.copyAddress', 'Copiar dirección') + ' ' + address}
-                          title={t('map.copyAddress', 'Copiar dirección')}
-                          className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-stone-500 hover:bg-card dark:text-stone-400"
+                          onClick={() => selectFaculty(faculty)}
+                          className="flex min-w-0 flex-1 cursor-pointer items-center gap-3.5 rounded-xl px-1.5 py-2.5 text-left transition-colors hover:bg-card"
                         >
-                          <Copy size={15} />
+                          <FacultyThumbnail src={faculty.image} />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-sm font-semibold leading-snug tracking-[-0.01em] text-stone-900 dark:text-stone-100">
+                              <span>{title}</span>
+                              <span className="shrink-0 rounded-md bg-subtle px-1.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wide text-stone-600 dark:text-stone-300">
+                                {facultyShortName(faculty.name, faculty.short_name)}
+                              </span>
+                            </span>
+                            {address && (
+                              <span className="mt-0.5 block text-xs font-medium text-stone-600 dark:text-stone-400">
+                                {address}
+                              </span>
+                            )}
+                          </span>
                         </button>
-                      )}
-                    </div>
-                  ),
-              )}
+                        {address && (
+                          <button
+                            type="button"
+                            onClick={() => void copy(address)}
+                            aria-label={t('map.copyAddress', 'Copiar dirección') + ' ' + address}
+                            title={t('map.copyAddress', 'Copiar dirección')}
+                            className="grid size-11 shrink-0 cursor-pointer place-items-center rounded-xl text-stone-500 transition-colors hover:bg-card dark:text-stone-400"
+                          >
+                            <Copy size={15} />
+                          </button>
+                        )}
+                      </li>
+                    ),
+                )}
+              </ul>
             </section>
           )
         })}
