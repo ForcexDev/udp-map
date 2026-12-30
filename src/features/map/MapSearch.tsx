@@ -1,12 +1,13 @@
 import { useId, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Copy, Building2, DoorOpen, MapPin, Search, X, type LucideIcon } from 'lucide-react'
+import { Copy, Search, X } from 'lucide-react'
 import { CAMPUSES } from '@/shared/data/campusData'
 import { useFaculties } from '@/shared/data/facultyStore'
 import { useMapping } from '@/features/mapping/useMapping'
 import { floorName, getAreaStyle, isCoreKind } from '@/features/mapping/areaStyles'
 import type { Pin } from '@/shared/types/database'
 import { useUIStore } from '@/shared/stores/uiStore'
+import { PlaceBadge, type PlaceBadgeKind } from '@/shared/ui/PlaceBadge'
 import { formatFloorRange, preferredPinFloor } from '@/shared/utils/floorVisibility'
 import { polygonCentroid } from '@/shared/utils/geometry'
 import { searchRooms } from '@/shared/utils/roomSearch'
@@ -16,7 +17,8 @@ import { normalizePlace, searchPlaces } from './placeSearch'
 type Row = {
   title: string
   subtitle: string
-  Icon: LucideIcon
+  badgeKind: PlaceBadgeKind
+  categoryId?: string | null
   open?: () => void
   copyAddress?: string
 }
@@ -170,7 +172,15 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
   }
 
   function getRows(): Row[] {
-    const places = searchPlaces(faculties, mapping.buildings, query, i18n.language)
+    const rawPlaces = searchPlaces(faculties, mapping.buildings, query, i18n.language)
+    const facTitleKeys = new Set(
+      rawPlaces
+        .filter((p) => p.faculty && !p.building)
+        .map((p) => `${p.faculty!.id}::${normalizePlace(p.title)}`),
+    )
+    const places = rawPlaces.filter(
+      (p) => !p.building || !facTitleKeys.has(`${p.building.faculty_id}::${normalizePlace(p.title)}`),
+    )
     const rows: Row[] = places.map(({ faculty, building, address, campus, title, byAddress }) => ({
       title: byAddress ? address : title,
       subtitle: [
@@ -180,7 +190,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
       ]
         .filter(Boolean)
         .join(' · '),
-      Icon: building ? Building2 : MapPin,
+      badgeKind: building ? 'building' : faculty ? 'faculty' : 'address',
       copyAddress: !faculty && !building ? address : undefined,
       open: () => {
         if (faculty) {
@@ -213,7 +223,12 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
         return {
           title: pin.title,
           subtitle: pin.room_code ? roomSubtitle(pin, faculties, i18n.language) : placeSubtitle,
-          Icon: pin.room_code ? DoorOpen : MapPin,
+          badgeKind: (pin.room_code
+            ? 'room'
+            : pin.category_id === 'entrada' || pin.category_id === 'rampa'
+              ? 'entrance'
+              : 'pin') as PlaceBadgeKind,
+          categoryId: pin.category_id,
           open: () => {
             fly(pin.lat, pin.lng, pin.faculty_id, 20, preferredPinFloor(pin))
             useUIStore.getState().selectPin(pin.id)
@@ -232,7 +247,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
       rows.push({
         title: a.name,
         subtitle: (a.kind === 'other' && a.custom_kind) || getAreaStyle(a.kind).label,
-        Icon: MapPin,
+        badgeKind: 'area',
         open: () => {
           const [lng, lat] = polygonCentroid(a.polygon)
           fly(lat, lng, a.faculty_id, 19, a.floor)
@@ -338,7 +353,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
             'absolute left-0 top-[52px] w-[calc(100vw-1.5rem)] sm:w-full max-h-[min(46dvh,355px)] overflow-y-auto overscroll-contain rounded-2xl border border-warm bg-white dark:bg-[#191d25] premium-shadow p-1.5 no-scrollbar'
           }
         >
-          {rows.map(({ title, subtitle, Icon, copyAddress, open: select }, index) => {
+          {rows.map(({ title, subtitle, badgeKind, categoryId, copyAddress, open: select }, index) => {
             return (
               <button
                 key={index}
@@ -358,12 +373,7 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
                 }}
                 className="group flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left cursor-pointer hover:bg-stone-100 aria-selected:bg-stone-100 dark:hover:bg-white/5 dark:aria-selected:bg-white/5"
               >
-                <Icon
-                  size={17}
-                  strokeWidth={1.7}
-                  aria-hidden
-                  className="shrink-0 text-stone-500 dark:text-stone-400 group-aria-selected:text-[#d1232a]"
-                />
+                <PlaceBadge kind={badgeKind} categoryId={categoryId} size="sm" />
                 <span className="min-w-0 flex-1">
                   <span className="block text-[13px] font-semibold leading-snug text-stone-900 dark:text-stone-100">
                     {title}

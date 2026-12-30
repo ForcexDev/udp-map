@@ -251,13 +251,16 @@ export function NavigationShell({
       : comparison.fastest
   }, [comparison, profile])
 
-  // Publicar facultades tocadas por la ruta para `IndoorScene` multi-facultad
+  // Publicar facultades tocadas y si existe ruta trazada para `IndoorScene` y `MapView`
   const touchedKey = activeRoute?.touchedFacultyIds.join(',') ?? ''
+  const hasRoute = (mode === 'planning' || mode === 'active') && activeRoute !== null
   useEffect(() => {
     const nextIds =
       mode === 'planning' || mode === 'active' ? (activeRoute?.touchedFacultyIds ?? []) : []
-    useNavSceneStore.getState().setTouchedFacultyIds(nextIds)
-  }, [mode, touchedKey, activeRoute])
+    const store = useNavSceneStore.getState()
+    store.setTouchedFacultyIds(nextIds)
+    store.setHasActiveRoute(hasRoute)
+  }, [mode, touchedKey, activeRoute, hasRoute])
 
   // Helper de padding medido por DOM rects
   const currentPadding = useCallback(
@@ -274,7 +277,9 @@ export function NavigationShell({
 
   // ── Limpieza total al salir a `idle` o desmontar ──
   const cleanupMapArtifacts = useCallback(() => {
-    useNavSceneStore.getState().setTouchedFacultyIds([])
+    const sceneStore = useNavSceneStore.getState()
+    sceneStore.setTouchedFacultyIds([])
+    sceneStore.setHasActiveRoute(false)
     useUIStore.getState().setIndoorNavFaculty(null)
     if (typeof window !== 'undefined' && typeof window.speechSynthesis !== 'undefined') {
       window.speechSynthesis.cancel()

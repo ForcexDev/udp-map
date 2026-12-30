@@ -496,7 +496,7 @@ export function useEndpointSearch(query: string, options: UseEndpointSearchOptio
         mapping,
         referenceLocation,
         i18n.language,
-        4,
+        8,
       ),
     [infraPins, faculties, mapping, referenceLocation, i18n.language],
   )

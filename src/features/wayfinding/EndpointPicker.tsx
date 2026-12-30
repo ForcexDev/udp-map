@@ -3,24 +3,22 @@ import { useTranslation } from 'react-i18next'
 import {
   Accessibility,
   ArrowLeft,
-  Building2,
   Clock,
   Crosshair,
-  DoorOpen,
-  GraduationCap,
-  Landmark,
   MapPin,
   Search,
   Star,
   X,
 } from 'lucide-react'
 import { useMapping } from '@/features/mapping/useMapping'
-import { categoryById } from '@/shared/data/campusData'
+import { udpAddresses } from '@/shared/data/udpAddresses'
 import { useFaculties } from '@/shared/data/facultyStore'
 import type { Pin } from '@/shared/types/database'
 import { IconButton } from '@/shared/ui/Button'
+import { PlaceBadge } from '@/shared/ui/PlaceBadge'
 import { isLivePin } from '@/shared/utils/expiry'
-import type { LatLng } from '@/shared/utils/geo'
+import { haversineMeters, type LatLng } from '@/shared/utils/geo'
+import { localizedName } from '@/shared/utils/localized'
 import type { NavEndpoint } from '@/shared/utils/routing'
 import {
   loadRecentNavEndpoints,
@@ -28,16 +26,15 @@ import {
   saveRecentNavEndpoint,
   useEndpointSearch,
   type EndpointSearchItem,
-  type EndpointSearchKind,
 } from './useEndpointSearch'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Selector rápido de Origen / Destino (`EndpointPicker`).
 //
-// - Móvil: hoja a pantalla completa para que el teclado virtual nunca choque
-//   con el mapa.
-// - Escritorio: ocupa in-place el mismo Panel Lateral Izquierdo (`w-[388px]`)
-//   sin abrir un modal separado.
+// - Móvil: hoja a pantalla completa sin abrir el teclado automáticamente para
+//   mostrar GPS, Elegir en el mapa, Entradas cercanas (2 + Ver más),
+//   Favoritos, Recientes y Facultades.
+// - Escritorio: ocupa in-place el Panel Lateral Izquierdo (`w-[380px]`).
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface EndpointPickerProps {
@@ -53,59 +50,14 @@ export interface EndpointPickerProps {
   onClose: () => void
 }
 
+const DEFAULT_ENTRANCES_SHOWN = 2
+const DEFAULT_FACULTIES_SHOWN = 4
+const MAX_RECENTS_SHOWN = 3
+
 function formatMeters(m: number | null): string | null {
   if (m === null) return null
   if (m >= 1000) return `${(m / 1000).toFixed(1).replace('.', ',')} km`
   return `${Math.max(1, Math.round(m))} m`
-}
-
-function ResultBadge({
-  kind,
-  categoryId,
-}: {
-  kind: EndpointSearchKind
-  categoryId?: string | null
-}) {
-  // Cada pin (incluidas entradas, rampas, casinos, comida, biblioteca, ferias, etc.)
-  // muestra el mismo ícono SVG y color de su categoría en el mapa.
-  const cat = categoryId ? categoryById(categoryId) : undefined
-  if (cat?.svgPath) {
-    return (
-      <span
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
-        style={{ backgroundColor: `${cat.color}20`, color: cat.color }}
-      >
-        <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true">
-          <path d={cat.svgPath} />
-        </svg>
-      </span>
-    )
-  }
-
-  let icon: React.ReactNode
-  switch (kind) {
-    case 'room':
-      icon = <GraduationCap size={16} strokeWidth={2} aria-hidden="true" />
-      break
-    case 'building':
-      icon = <Building2 size={16} strokeWidth={2} aria-hidden="true" />
-      break
-    case 'faculty':
-      icon = <Landmark size={16} strokeWidth={2} aria-hidden="true" />
-      break
-    case 'entrance':
-      icon = <DoorOpen size={16} strokeWidth={2} aria-hidden="true" />
-      break
-    default:
-      icon = <MapPin size={16} strokeWidth={2} aria-hidden="true" />
-      break
-  }
-
-  return (
-    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-ink)]">
-      {icon}
-    </span>
-  )
 }
 
 export function EndpointPicker({
@@ -129,10 +81,14 @@ export function EndpointPicker({
   const [query, setQuery] = useState('')
   const [activeIndex, setActiveIndex] = useState(0)
   const [recents, setRecents] = useState<NavEndpoint[]>(() => loadRecentNavEndpoints())
+  const [showAllEntrances, setShowAllEntrances] = useState(false)
+  const [showAllFaculties, setShowAllFaculties] = useState(false)
+
+  const refLoc = referenceLocation ?? userLocation
 
   const { results, nearbyEntrances } = useEndpointSearch(query, {
     pins,
-    referenceLocation: referenceLocation ?? userLocation,
+    referenceLocation: refLoc,
     limit: 16,
   })
 
@@ -150,6 +106,7 @@ export function EndpointPicker({
         kind: pin.room_code ? 'room' : 'pin',
         title: pin.title,
         subtitle: ep.kind === 'pin' ? (ep.subtitle ?? '') : '',
+        categoryId: pin.category_id,
         distanceMeters: null,
         score: 0,
         endpoint: ep,
@@ -159,13 +116,47 @@ export function EndpointPicker({
     return out
   }, [favoriteIds, pins, faculties, mapping, i18n.language])
 
+  // Facultades ordenadas por cercanía (sin mezclar edificios sueltos)
+  const facultyItems = useMemo<EndpointSearchItem[]>(() => {
+    const items: EndpointSearchItem[] = faculties.map((fac) => {
+      const addr = udpAddresses.find((a) => a.faculty === fac.id && !a.parent)?.street ?? ''
+      const dist = refLoc
+        ? Math.round(haversineMeters(refLoc, { lat: fac.lat, lng: fac.lng }))
+        : null
+      const title = localizedName(fac, i18n.language)
+      return {
+        id: `fac-list:${fac.id}`,
+        kind: 'faculty',
+        title,
+        subtitle: addr,
+        distanceMeters: dist,
+        score: dist ?? 0,
+        endpoint: {
+          kind: 'faculty',
+          facultyId: fac.id,
+          label: title,
+          subtitle: addr || undefined,
+          lat: fac.lat,
+          lng: fac.lng,
+        },
+      }
+    })
+    items.sort((a, b) => {
+      if (a.distanceMeters !== null && b.distanceMeters !== null) {
+        return a.distanceMeters - b.distanceMeters
+      }
+      return a.title.localeCompare(b.title, 'es')
+    })
+    return items
+  }, [faculties, refLoc, i18n.language])
+
   useEffect(() => {
     setActiveIndex(0)
   }, [query])
 
   useEffect(() => {
     // En escritorio enfocar al abrir; en móvil no abrir el teclado de golpe para
-    // dejar visibles «Elegir en el mapa», entradas cercanas, favoritos y recientes.
+    // dejar visibles los accesos rápidos, entradas, favoritos y facultades.
     if (!isDesktop) return
     const id = requestAnimationFrame(() => inputRef.current?.focus())
     return () => cancelAnimationFrame(id)
@@ -205,6 +196,14 @@ export function EndpointPicker({
   const containerClass = isDesktop
     ? 'nav-card pointer-events-auto absolute bottom-4 left-4 top-[calc(16px+env(safe-area-inset-top))] z-40 flex w-[380px] flex-col overflow-hidden rounded-[24px] shadow-[0_18px_48px_rgba(25,26,32,0.14)] animate-fade-in'
     : 'pointer-events-auto fixed inset-0 z-40 flex flex-col bg-[var(--nav-paper)] pt-safe animate-fade-in'
+
+  const visibleEntrances = showAllEntrances
+    ? nearbyEntrances
+    : nearbyEntrances.slice(0, DEFAULT_ENTRANCES_SHOWN)
+  const visibleFaculties = showAllFaculties
+    ? facultyItems
+    : facultyItems.slice(0, DEFAULT_FACULTIES_SHOWN)
+  const visibleRecents = recents.slice(0, MAX_RECENTS_SHOWN)
 
   return (
     <section
@@ -269,7 +268,7 @@ export function EndpointPicker({
       {/* Cuerpo: accesos rápidos o resultados */}
       <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 py-3">
         {trimmed.length === 0 ? (
-          <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-4 pb-4">
             {/* Accesos inmediatos: GPS y Elegir en el mapa */}
             <div className="nav-surface overflow-hidden rounded-2xl">
               <button
@@ -305,27 +304,40 @@ export function EndpointPicker({
                     {t('wayfinder.pickOnMap', 'Elegir en el mapa')}
                   </span>
                   <span className="block text-xs text-[var(--nav-quiet)]">
-                    {t('wayfinder.pickOnMapHint', 'Mueve el mapa y fija el punto exacto')}
+                    {t('wayfinder.pickOnMapHint', 'Mueve el mapa o toca un pin directamente')}
                   </span>
                 </span>
               </button>
             </div>
 
-            {/* Entradas cercanas con indicador de rampa */}
+            {/* Entradas cercanas (2 por defecto + Ver más) */}
             {nearbyEntrances.length > 0 && (
               <div>
-                <h3 className="mb-1 px-1 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
-                  {t('wayfinder.nearbyEntrances', 'Entradas cercanas')}
-                </h3>
+                <div className="mb-1 flex items-center justify-between px-1">
+                  <h3 className="text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
+                    {t('wayfinder.nearbyEntrances', 'Entradas cercanas')}
+                  </h3>
+                  {nearbyEntrances.length > DEFAULT_ENTRANCES_SHOWN && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllEntrances((v) => !v)}
+                      className="cursor-pointer text-[11px] font-semibold text-[var(--nav-red)] hover:underline underline-offset-2"
+                    >
+                      {showAllEntrances
+                        ? t('common.seeLess', 'Ver menos')
+                        : t('common.seeMore', 'Ver más')}
+                    </button>
+                  )}
+                </div>
                 <div className="flex flex-col">
-                  {nearbyEntrances.map((item) => (
+                  {visibleEntrances.map((item) => (
                     <button
                       key={item.id}
                       type="button"
                       onClick={() => commitEndpoint(item.endpoint)}
                       className="nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left"
                     >
-                      <ResultBadge kind={item.kind} categoryId={item.categoryId} />
+                      <PlaceBadge kind={item.kind} categoryId={item.categoryId} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                           {item.title}
@@ -386,14 +398,14 @@ export function EndpointPicker({
               </div>
             )}
 
-            {/* Recientes */}
-            {recents.length > 0 && (
+            {/* Recientes (máx 3) */}
+            {visibleRecents.length > 0 && (
               <div>
                 <h3 className="mb-1 px-1 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
                   {t('wayfinder.recents', 'Recientes')}
                 </h3>
                 <div className="flex flex-col">
-                  {recents.map((ep, i) => {
+                  {visibleRecents.map((ep, i) => {
                     const label = ep.kind === 'gps' ? t('wayfinder.indoor.fromHere', 'Tu ubicación') : ep.label
                     const subtitle = ep.kind === 'gps' ? '' : (ep.subtitle ?? '')
                     return (
@@ -422,6 +434,55 @@ export function EndpointPicker({
                 </div>
               </div>
             )}
+
+            {/* Facultades (solo facultades, 4 por defecto + Ver más) */}
+            {facultyItems.length > 0 && (
+              <div>
+                <div className="mb-1 flex items-center justify-between px-1">
+                  <h3 className="text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
+                    {t('wayfinder.facultiesSection', 'Facultades')}
+                  </h3>
+                  {facultyItems.length > DEFAULT_FACULTIES_SHOWN && (
+                    <button
+                      type="button"
+                      onClick={() => setShowAllFaculties((v) => !v)}
+                      className="cursor-pointer text-[11px] font-semibold text-[var(--nav-red)] hover:underline underline-offset-2"
+                    >
+                      {showAllFaculties
+                        ? t('common.seeLess', 'Ver menos')
+                        : t('common.seeMore', 'Ver más')}
+                    </button>
+                  )}
+                </div>
+                <div className="flex flex-col">
+                  {visibleFaculties.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => commitEndpoint(item.endpoint)}
+                      className="nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left"
+                    >
+                      <PlaceBadge kind="faculty" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
+                          {item.title}
+                        </span>
+                        {item.subtitle && (
+                          <span className="block truncate text-xs text-[var(--nav-quiet)]">
+                            {item.subtitle}
+                          </span>
+                        )}
+                      </span>
+                      {formatMeters(item.distanceMeters) && (
+                        <span className="shrink-0 text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
+                          {formatMeters(item.distanceMeters)}
+                        </span>
+                      )}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         ) : results.length > 0 ? (
           <div id={listboxId} role="listbox" className="flex flex-col">
@@ -440,7 +501,7 @@ export function EndpointPicker({
                     isActive ? 'bg-[var(--nav-wash)]' : ''
                   }`}
                 >
-                  <ResultBadge kind={item.kind} categoryId={item.categoryId} />
+                  <PlaceBadge kind={item.kind} categoryId={item.categoryId} />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                       {item.title}
@@ -475,7 +536,7 @@ export function EndpointPicker({
             })}
           </div>
         ) : (
-          <div className="nav-surface rounded-2xl px-4 py-6 text-center">
+          <div className="py-8 text-center">
             <p className="text-sm font-semibold text-[var(--nav-ink)]">
               {t('wayfinder.searchEmptyTitle', 'Sin coincidencias')}
             </p>

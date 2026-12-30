@@ -143,12 +143,12 @@ function PlannerBody({
     )
   }
 
-  // 2. Sin GPS cuando el origen es "Tu ubicación"
+  // 2. Sin GPS cuando el origen es "Tu ubicación" (sin recuadro interior redundante)
   if (originIsGps && !hasGpsFix && !externalHandoff && !activeRoute) {
     return (
       <div className="flex flex-col gap-3 px-4 pb-5 pt-1">
-        <div className="nav-surface rounded-2xl p-3.5">
-          <p className="text-sm font-semibold text-[var(--nav-ink)]">
+        <div>
+          <p className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
             {t('wayfinder.needLocationTitle', 'Falta el punto de partida')}
           </p>
           <p className="mt-1 text-xs leading-relaxed text-[var(--nav-quiet)]">
@@ -157,16 +157,16 @@ function PlannerBody({
               'Activa tu ubicación o elige desde qué lugar del campus quieres salir.',
             )}
           </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button variant="primary" size="pill" onClick={onRequestLocation}>
-              <LocateFixed size={15} aria-hidden="true" />
-              <span>{t('wayfinder.activateLocation', 'Activar ubicación')}</span>
-            </Button>
-            <Button variant="secondary" size="pill" onClick={onPickOrigin}>
-              <MapPin size={15} aria-hidden="true" />
-              <span>{t('wayfinder.chooseOrigin', 'Elegir punto de partida')}</span>
-            </Button>
-          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="primary" size="pill" onClick={onRequestLocation}>
+            <LocateFixed size={15} aria-hidden="true" />
+            <span>{t('wayfinder.activateLocation', 'Activar ubicación')}</span>
+          </Button>
+          <Button variant="secondary" size="pill" onClick={onPickOrigin}>
+            <MapPin size={15} aria-hidden="true" />
+            <span>{t('wayfinder.chooseOrigin', 'Elegir punto de partida')}</span>
+          </Button>
         </div>
       </div>
     )
@@ -175,9 +175,9 @@ function PlannerBody({
   // 3. Handoff externo (fuera del campus o viaje inter-campus Centro ↔ Huechuraba)
   if (externalHandoff) {
     return (
-      <div className="flex flex-col gap-3.5 px-4 pb-5 pt-1">
-        {/* Cabecera apilada limpia + botón principal ancho completo */}
-        <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col px-4 pb-5 pt-1">
+        {/* Bloque superior compacto visible en peek sin cortar la tarjeta de abajo */}
+        <div className="flex flex-col gap-2.5 pb-4">
           <div>
             <p className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
               {externalHandoff.reason === 'cross-campus'
@@ -202,8 +202,8 @@ function PlannerBody({
           </button>
         </div>
 
-        {/* Sección aparte: abrir ruta externa hasta la entrada */}
-        <div className="flex flex-col gap-2.5 border-t border-[var(--nav-line)] pt-3">
+        {/* Sección aparte: abrir ruta externa hasta la entrada (se despliega al subir la hoja) */}
+        <div className="flex flex-col gap-2.5 border-t border-[var(--nav-line)] pt-3.5">
           <p className="text-xs leading-relaxed text-[var(--nav-quiet)]">
             {t(
               'wayfinder.externalHandoffBody',
@@ -290,52 +290,46 @@ function PlannerBody({
     )
   }
 
-  // 3B. Mismo origen y destino
+  // 3B. Mismo origen y destino (directo sobre la hoja, sin caja dentro de caja)
   if (comparison?.sameLocation) {
     return (
-      <div className="px-4 pb-5 pt-1">
-        <div role="status" className="nav-surface rounded-2xl p-3.5 text-xs">
-          <p className="text-sm font-semibold text-[var(--nav-ink)]">
+      <div role="status" className="flex flex-col gap-3 px-4 pb-5 pt-1">
+        <div>
+          <p className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
             {t('wayfinder.sameLocationTitle', 'Ya estás en este lugar')}
           </p>
-          <p className="mt-1 leading-relaxed text-[var(--nav-quiet)]">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--nav-quiet)]">
             {t(
               'wayfinder.sameLocationBody',
               'El origen y el destino son el mismo punto. Elige otro punto de partida o destino.',
             )}
           </p>
-          <div className="mt-3 flex gap-2">
-            <button
-              type="button"
-              onClick={onPickOrigin}
-              className="nav-btn-primary inline-flex h-9 cursor-pointer items-center gap-1.5 px-4 text-xs"
-            >
-              <MapPin size={14} aria-hidden="true" />
-              <span>{t('wayfinder.chooseOrigin', 'Elegir punto de partida')}</span>
-            </button>
-          </div>
         </div>
+        <button
+          type="button"
+          onClick={onPickOrigin}
+          className="nav-btn-primary flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 px-4 text-xs"
+        >
+          <MapPin size={14} aria-hidden="true" />
+          <span>{t('wayfinder.chooseOrigin', 'Elegir punto de partida')}</span>
+        </button>
       </div>
     )
   }
 
-  // 4. Sin ruta alcanzable
+  // 4. Sin ruta alcanzable (sin caja interior redundante)
   if (!activeRoute) {
     return (
-      <div className="px-4 pb-5 pt-1">
-        <div role="status" className="nav-surface rounded-2xl p-3.5 text-xs text-[var(--nav-quiet)]">
-          <p className="font-semibold text-[var(--nav-ink)]">
-            {t(
-              'wayfinder.routeUnavailable',
-              'No encontramos una ruta continua entre estos dos puntos.',
-            )}
-          </p>
-          <div className="mt-2.5 flex gap-2">
-            <Button variant="secondary" size="sm" onClick={onPickOrigin}>
-              {t('wayfinder.chooseOrigin', 'Elegir punto de partida')}
-            </Button>
-          </div>
-        </div>
+      <div role="status" className="flex flex-col gap-3 px-4 pb-5 pt-1 text-xs text-[var(--nav-quiet)]">
+        <p className="text-[14px] font-semibold text-[var(--nav-ink)]">
+          {t(
+            'wayfinder.routeUnavailable',
+            'No encontramos una ruta continua entre estos dos puntos.',
+          )}
+        </p>
+        <Button variant="secondary" size="pill" onClick={onPickOrigin} className="w-full">
+          {t('wayfinder.chooseOrigin', 'Elegir punto de partida')}
+        </Button>
       </div>
     )
   }
@@ -540,16 +534,17 @@ export function PlannerSheet(props: PlannerSheetProps) {
     )
   }
 
-  // Móvil: hoja compacta (en handoff externo abre en compact para poder deslizar
-  // arriba y ver Google/Apple Maps o bajar para mirar el mapa).
-  const mobileInitialStop = hasExternalHandoff ? 'compact' : 'expanded'
+  // Móvil: en handoff externo arranca en `peek` compacto (~20% de pantalla, solo título +
+  // botón «Elegir partida en el campus») dejando el mapa despejado; deslizar hacia arriba
+  // despliega Google/Apple Maps, entrada sugerida y Metro cercano.
+  const mobileInitialStop = hasExternalHandoff ? 'peek' : 'expanded'
 
   return (
     <DraggableBottomSheet
       isOpen
       dismissible={false}
       onClose={() => {}}
-      peekRatio={0.24}
+      peekRatio={0.21}
       initialStop={mobileInitialStop}
       topOffset={headerTopOffset}
       sheetRef={sheetRef}

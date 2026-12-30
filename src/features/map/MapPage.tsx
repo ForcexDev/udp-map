@@ -374,11 +374,12 @@ export function MapPage() {
       )}
 
       {/* En modo 2D las plantas viven en el selector vertical de la derecha; en 3D suben a `IndoorTopBar`.
-          También se muestra durante «Elegir en el mapa» para poder cambiar de piso y tocar un pin directamente. */}
+          Se mantiene visible también en `planning` y «Elegir en el mapa» para cambiar de piso y tocar
+          pines (como Casino en P2) directamente. */}
       {viewMode === '2d' &&
         !pickingLocation &&
         !movingPinId &&
-        (!isNavigating || pickingOnMap) &&
+        (!isNavigating || navMode === 'planning' || pickingOnMap) &&
         !selectedPin &&
         !selectedFacultyId && <FloorSelector />}
 

@@ -13,6 +13,7 @@ import { useNowTick } from '@/shared/lib/useNowTick'
 import i18n from '@/shared/lib/i18n'
 import { pinScaleForZoom } from '@/shared/utils/pinScale'
 import { endpointFromPin } from '@/shared/utils/routing/endpoints'
+import { useNavSceneStore } from '@/features/wayfinding/navSceneStore'
 import { publishBounds } from '@/features/pins/usePins'
 import {
   MAP_STYLE_LIGHT,
@@ -523,7 +524,9 @@ export function MapView({
     const elevatedBuildings = new Set(
       interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
     )
-    const hidePinsForNav = indoorNavigating || navMode === 'planning' || navMode === 'active'
+    // En `planning` mantenemos los pines visibles para elegir partida/destino directo
+    // en el mapa (incluso estando fuera del campus); solo se ocultan en navegación `active`.
+    const hidePinsForNav = indoorNavigating || navMode === 'active'
     const visiblePins = hidePinsForNav
       ? []
       : interior3dFaculty
@@ -567,11 +570,18 @@ export function MapView({
           ev.stopPropagation()
           const nav = useNavigationStore.getState()
           const currentPin = pinsRef.current.find((p) => p.id === el.dataset.pinId) ?? pin
+          const pinFac = currentPin.faculty_id
+            ? FACULTIES.find((f) => f.id === currentPin.faculty_id)
+            : undefined
           if (nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map' && nav.pickingField) {
-            const fac = currentPin.faculty_id
-              ? FACULTIES.find((f) => f.id === currentPin.faculty_id)
-              : undefined
-            nav.setEndpoint(nav.pickingField, endpointFromPin(currentPin, fac?.name))
+            nav.setEndpoint(nav.pickingField, endpointFromPin(currentPin, pinFac?.name))
+            return
+          }
+          if (nav.mode === 'planning') {
+            // Sin ruta trazada (ej. fuera del campus o mismo punto), tocar un pin fija el
+            // origen; con ruta ya trazada, cambia el destino en un toque.
+            const targetField = useNavSceneStore.getState().hasActiveRoute ? 'destination' : 'origin'
+            nav.setEndpoint(targetField, endpointFromPin(currentPin, pinFac?.name))
             return
           }
           if (nav.mode !== 'idle') return
@@ -948,11 +958,13 @@ export function MapView({
       // es `NavigationShell` quien fija facultad y planta.
       const nav = useNavigationStore.getState()
       const pickingOnMap = nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map'
+      const planningNoRoute =
+        nav.mode === 'planning' && !useNavSceneStore.getState().hasActiveRoute
       if (
         ui.pickingLocation ||
         ui.movingPinId ||
         ui.indoorNavFacultyId ||
-        (nav.mode !== 'idle' && !pickingOnMap)
+        (nav.mode !== 'idle' && !pickingOnMap && !planningNoRoute)
       ) {
         return
       }

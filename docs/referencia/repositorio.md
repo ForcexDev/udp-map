@@ -331,12 +331,13 @@ y la query `/mapa?pin=<id>&ir=1`.
 Durante `planning`, `picking-endpoint` y `active`:
 
 - `Layout` oculta `<BottomNav />` en `/mapa` y `MapPage` oculta buscador,
-  filtros, selector de sede, `FloorSelector`, `IndoorTopBar` y fichas abiertas
-  para despejar el mapa.
-- `MapView` bloquea la selección por clic normal, pausa la histéresis automática
-  de facultad por zoom y oculta marcadores sociales (salvo al elegir punto con
-  retícula) y sus controles `Locate`/`Compass` en `active` (reemplazados por
-  `ActiveMapControls`).
+  filtros, selector de sede, `IndoorTopBar` y fichas abiertas para despejar el
+  mapa, manteniendo `FloorSelector` y los pines tocables durante `planning` y
+  «Elegir en el mapa» (`MapSearch` y `EndpointPicker` comparten `shared/ui/PlaceBadge`).
+- `MapView` oculta marcadores sociales y sus controles `Locate`/`Compass` solo
+  en `active` (reemplazados por `ActiveMapControls`); en `planning` tocar un pin
+  fija origen si aún no hay ruta (ej. fuera del campus) o cambia el destino si ya
+  hay ruta trazada.
 - No se fuerza `viewMode = '3d'` al navegar: el usuario mantiene libertad `2D ↔ 3D`
   en todo momento. Al salir o desmontar `MapPage`, se limpian capas `nav-route-*`,
   `indoor-route*`, etiquetas `nav:`, síntesis de voz y `centerClampedToGround`.
