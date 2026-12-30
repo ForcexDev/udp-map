@@ -450,4 +450,69 @@ describe('MapView', () => {
 
     expect(maplibregl.Marker).toHaveBeenCalledTimes(2)
   })
+
+  it('vuela al pin seleccionado aunque los pines lleguen después y al disparar pin-focus', () => {
+    const pin: Pin = {
+      id: 'p-notif',
+      type: 'event',
+      title: 'Charla UDP',
+      description: '',
+      category_id: 'charla',
+      lat: -33.4526,
+      lng: -70.6612,
+      faculty_id: 'ingenieria',
+      floor: null,
+      floor_to: null,
+      building_id: null,
+      area_id: null,
+      room_code: null,
+      creator_id: 'u1',
+      votes_up: 0,
+      votes_down: 0,
+      reports: 0,
+      is_permanent: false,
+      expires_at: null,
+      starts_at: null,
+      ends_at: null,
+      is_official: true,
+      created_at: new Date().toISOString(),
+    }
+
+    useUIStore.setState({ selectedPinId: pin.id })
+    const client = new QueryClient({
+      defaultOptions: { queries: { retry: false, gcTime: 0 } },
+    })
+    const { rerender } = render(
+      <QueryClientProvider client={client}>
+        <MapView pins={[]} userLocation={null} />
+      </QueryClientProvider>,
+    )
+
+    // Sin pines aún no puede volar hacia el pin (solo al centro del campus).
+    expect(mockMapInstance.flyTo).not.toHaveBeenCalledWith({
+      center: [pin.lng, pin.lat],
+      zoom: 18,
+      duration: 800,
+    })
+    mockMapInstance.flyTo.mockClear()
+
+    // En cuanto llegan los pines desde caché/red, vuela automáticamente al pin.
+    rerender(
+      <QueryClientProvider client={client}>
+        <MapView pins={[pin]} userLocation={null} />
+      </QueryClientProvider>,
+    )
+    expect(mockMapInstance.flyTo).toHaveBeenCalledTimes(1)
+    expect(mockMapInstance.flyTo).toHaveBeenCalledWith({
+      center: [pin.lng, pin.lat],
+      zoom: 18,
+      duration: 800,
+    })
+
+    // Tocar otra notificación del mismo pin vuelve a centrar vía `pin-focus`.
+    act(() => {
+      window.dispatchEvent(new CustomEvent('pin-focus', { detail: { pinId: pin.id } }))
+    })
+    expect(mockMapInstance.flyTo).toHaveBeenCalledTimes(2)
+  })
 })

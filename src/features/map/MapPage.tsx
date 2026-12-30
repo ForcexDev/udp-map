@@ -47,6 +47,7 @@ export function MapPage() {
   const navigate = useNavigate()
   const { pins, favoriteIds, isLoading: pinsLoading, isFetching: pinsFetching } = usePins()
   const clearedFilterForPinRef = useRef<string | null>(null)
+  const refetchedForPinRef = useRef<string | null>(null)
   const [showPinUnavailable, setShowPinUnavailable] = useState(false)
   const pickingLocation = useUIStore((s) => s.pickingLocation)
   const cancelPickingLocation = useUIStore((s) => s.cancelPickingLocation)
@@ -172,6 +173,7 @@ export function MapPage() {
 
     if (!pinParam) {
       clearedFilterForPinRef.current = null
+      refetchedForPinRef.current = null
     } else {
       if (pinsLoading) return
       const exists = pins.find((p) => p.id === pinParam)
@@ -182,9 +184,16 @@ export function MapPage() {
             returnToPinId: exists.id,
           })
         } else {
+          // Si había una navegación abierta, salir primero para que `PinDetail`
+          // no quede oculto tras `!isNavigating`.
+          if (useNavigationStore.getState().mode !== 'idle') {
+            useNavigationStore.getState().exitNavigation(false)
+          }
           selectPin(pinParam)
+          window.dispatchEvent(new CustomEvent('pin-focus', { detail: { pinId: exists.id } }))
         }
         clearedFilterForPinRef.current = null
+        refetchedForPinRef.current = null
         params.delete('pin')
         params.delete('ir')
         const qs = params.toString()
@@ -202,7 +211,16 @@ export function MapPage() {
         return
       }
       if (pinsFetching) return
+      // La caché de React Query puede no tener aún un pin recién creado cuando la
+      // notificación llega con la app abierta: forzamos un refetch antes de darlo
+      // por borrado.
+      if (refetchedForPinRef.current !== pinParam) {
+        refetchedForPinRef.current = pinParam
+        void queryClient.invalidateQueries({ queryKey: ['pins'] })
+        return
+      }
       clearedFilterForPinRef.current = null
+      refetchedForPinRef.current = null
       setShowPinUnavailable(true)
       params.delete('pin')
       params.delete('ir')
@@ -228,6 +246,7 @@ export function MapPage() {
     pins,
     pinsFetching,
     pinsLoading,
+    queryClient,
     selectPin,
   ])
 

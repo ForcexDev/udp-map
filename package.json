@@ -1,7 +1,7 @@
 {
   "name": "udp-map-v0.1",
   "private": true,
-  "version": "1.0.0-alpha.2",
+  "version": "0.9.0-alpha",
   "type": "module",
   "description": "Mapa colaborativo de pines + eventos + foro para la comunidad UDP",
   "scripts": {
@@ -18,7 +18,9 @@
     "gen:walk-graph": "node scripts/build-walk-graph.mjs",
     "deploy:push": "npx --yes supabase functions deploy send-push",
     "supabase:login": "npx --yes supabase login",
-    "check:i18n": "node scripts/check_i18n.mjs"
+    "check:i18n": "node scripts/check_i18n.mjs",
+    "version:bump-patch": "node scripts/bump_patch_version.mjs",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "^6.0.2",

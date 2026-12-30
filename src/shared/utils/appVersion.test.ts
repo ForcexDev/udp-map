@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
+  bumpPatchVersion,
   changelogSection,
   formatAppVersion,
   headingVersion,
@@ -19,6 +20,13 @@ describe('isSemver', () => {
 
   it.each(['0.8', '0.8+238', 'v1.0.0', '1.0.0-', '01.0.0'])('rechaza %s', (v) => {
     expect(isSemver(v)).toBe(false)
+  })
+
+  it('bumpPatchVersion incrementa +1 al patch conservando sufijo prerelease', () => {
+    expect(bumpPatchVersion('0.9.0-alpha')).toBe('0.9.1-alpha')
+    expect(bumpPatchVersion('0.9.9-alpha')).toBe('0.9.10-alpha')
+    expect(bumpPatchVersion('1.2.3')).toBe('1.2.4')
+    expect(() => bumpPatchVersion('invalida')).toThrow()
   })
 })
 

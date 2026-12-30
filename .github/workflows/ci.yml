@@ -10,6 +10,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-node@v4
         with:
@@ -18,6 +20,25 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Verify changelog and version (PR)
+        if: github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'skip-changelog')
+        shell: bash
+        run: |
+          BASE="${{ github.event.pull_request.base.sha }}"
+          CHANGED=$(git diff --name-only "$BASE"...HEAD)
+          if echo "$CHANGED" | grep -qE '^(src/|public/|supabase/|index\.html|vite\.config\.ts)'; then
+            if ! echo "$CHANGED" | grep -qx 'docs/CHANGELOG.md'; then
+              echo "::error::Este PR modifica la aplicación pero no actualiza docs/CHANGELOG.md (añade una nota simple para estudiantes o usa la etiqueta skip-changelog)."
+              exit 1
+            fi
+            BASE_VER=$(git show "$BASE:package.json" | node -e "const d = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(d.version)")
+            HEAD_VER=$(node -e "const d = JSON.parse(require('fs').readFileSync('package.json','utf8')); console.log(d.version)")
+            if [ "$BASE_VER" = "$HEAD_VER" ]; then
+              echo "::error::Este PR modifica la aplicación sin subir package.json.version ($HEAD_VER). Sube la versión (o ejecuta npm run version:bump-patch)."
+              exit 1
+            fi
+          fi
 
       - name: Lint
         run: npm run lint

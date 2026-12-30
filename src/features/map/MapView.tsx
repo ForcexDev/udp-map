@@ -796,11 +796,14 @@ export function MapView({
   }, [pins, now])
 
   // ── Centrado automático de Pin (fija la planta del pin antes de volar) ──
+  const lastCenteredPinIdRef = useRef<string | null>(null)
   useEffect(() => {
-    const map = mapRef.current
-    if (!map || !selectedPinId) return
-    const pin = pins.find((p) => p.id === selectedPinId)
-    if (pin) {
+    const centerOnPin = (pinId: string) => {
+      const map = mapRef.current
+      if (!map) return false
+      const pin = pinsRef.current.find((p) => p.id === pinId)
+      if (!pin) return false
+
       const ui = useUIStore.getState()
       // Sin esto, volar desde vista general hacía que `moveend` forzara el piso 1
       // y ocultara un pin ubicado en el piso 2 (p. ej. Casino FIC).
@@ -827,9 +830,27 @@ export function MapView({
         zoom: 18,
         duration: 800,
       })
+      return true
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedPinId])
+
+    if (!selectedPinId) {
+      lastCenteredPinIdRef.current = null
+    } else if (lastCenteredPinIdRef.current !== selectedPinId) {
+      if (centerOnPin(selectedPinId)) {
+        lastCenteredPinIdRef.current = selectedPinId
+      }
+    }
+
+    const onPinFocus = (e: Event) => {
+      const { pinId } = (e as CustomEvent<{ pinId?: string }>).detail ?? {}
+      if (!pinId) return
+      if (centerOnPin(pinId)) lastCenteredPinIdRef.current = pinId
+    }
+    window.addEventListener('pin-focus', onPinFocus)
+    return () => {
+      window.removeEventListener('pin-focus', onPinFocus)
+    }
+  }, [selectedPinId, pins, styleEpoch])
 
   // ── Marcador del usuario (punto rojo con cono de dirección estilo Google Maps) ─
   useEffect(() => {

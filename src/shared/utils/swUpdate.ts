@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** Una instalación con datos móviles puede tardar más que el aviso de versión. */
+const UPDATE_CHECK_MS = 10_000
 const WAIT_FOR_WORKER_MS = 30_000
 const CONTROLLER_CHANGE_MS = 10_000
 
@@ -65,7 +66,10 @@ export async function applyUpdate() {
       // tantas horas. Si el aviso salió por `visibilitychange` con la pestaña
       // abierta, esa comprobación no ha ocurrido todavía.
       try {
-        await registration.update()
+        await Promise.race([
+          registration.update(),
+          new Promise<void>((resolve) => setTimeout(resolve, UPDATE_CHECK_MS)),
+        ])
       } catch (err) {
         console.error('[pwa] No se pudo comprobar si hay versión nueva:', err)
       }

@@ -15,6 +15,20 @@ export function isSemver(version: string): boolean {
 }
 
 /**
+ * Incrementa en +1 el número de patch conservando el sufijo prerelease si existe
+ * (`0.9.0-alpha` → `0.9.1-alpha`, `1.2.3` → `1.2.4`).
+ */
+export function bumpPatchVersion(version: string): string {
+  const match = SEMVER.exec(version)
+  if (!match) {
+    throw new Error(`Versión no válida para bump de patch: "${version}"`)
+  }
+  const [, major, minor, patch, prerelease] = match
+  const next = `${major}.${minor}.${Number(patch) + 1}`
+  return prerelease ? `${next}-${prerelease}` : next
+}
+
+/**
  * Etiqueta visible: `1.0.0-alpha.1+a1b2c3d`. Es la notación de metadatos de
  * build de SemVer, así que la cadena completa sigue siendo una versión válida.
  */

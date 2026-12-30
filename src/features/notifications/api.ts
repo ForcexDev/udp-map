@@ -532,11 +532,15 @@ export async function deletePushSubscription(endpoint: string): Promise<void> {
 }
 
 export async function markNotificationFromUrl(): Promise<void> {
-  const url = new URL(window.location.href)
-  const notificationId = url.searchParams.get('notification')
+  const initialUrl = new URL(window.location.href)
+  const notificationId = initialUrl.searchParams.get('notification')
   if (!notificationId) return
 
   await setNotificationRead(notificationId, true)
-  url.searchParams.delete('notification')
-  window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+  // Releer la URL actual tras el await: `MapPage` puede haber consumido `?pin=`
+  // mientras tanto y escribir `initialUrl` lo restauraría en el historial.
+  const currentUrl = new URL(window.location.href)
+  if (!currentUrl.searchParams.has('notification')) return
+  currentUrl.searchParams.delete('notification')
+  window.history.replaceState({}, '', `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`)
 }

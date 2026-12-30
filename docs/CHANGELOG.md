@@ -1,3 +1,10 @@
+## 0.9.0-alpha — 2026-12-30
+
+- Fotos reales y modelos 3D renovados para las facultades y sedes de Campus Centro y FAE Huechuraba, junto con una lista de Lugares más clara con siglas y portadas.
+- Mapa más rápido y fluido al abrir la app, acercarte o girar en 3D, con el selector de pisos completo incluso en edificios grandes como la Biblioteca Nicanor Parra.
+- Tocar una notificación de un lugar o evento ahora abre y centra directamente ese punto en el mapa, y las actualizaciones de la app se descargan e instalan de forma más confiable.
+- Mejoras internas de estabilidad y herramientas de administración para mantener los eventos, lugares y avisos del campus siempre al día.
+
 ## 1.0.0-alpha.2 — 2026-12-26
 
 - Nuevo lenguaje visual con tipografía DM Sans en toda la aplicación, nuevo icono de UDP Map y diseño renovado en Foro, Perfil, Eventos, Avisos y Administración.

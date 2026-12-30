@@ -1,0 +1,4 @@
+#!/bin/sh
+# Sube +1 el patch en package.json automáticamente si hay cambios de app y no
+# se cambió la versión manualmente en este commit.
+node scripts/bump_patch_version.mjs --hook

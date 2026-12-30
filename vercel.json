@@ -1,3 +1,17 @@
 {
+  "headers": [
+    {
+      "source": "/(sw\\.js|registerSW\\.js|update-info\\.json)",
+      "headers": [
+        { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+      ]
+    },
+    {
+      "source": "/assets/(.*)",
+      "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+      ]
+    }
+  ],
   "rewrites": [{ "source": "/((?!assets/|.*\\.\\w+$).*)", "destination": "/index.html" }]
 }

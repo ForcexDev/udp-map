@@ -16,7 +16,25 @@ Actualiza la documentación correspondiente en el mismo cambio:
 | Esquema, RPC, políticas o triggers    | Migración nueva + `supabase/schema/baseline.sql` + `docs/referencia/base-de-datos.md` |
 | Pendientes o decisiones del plan      | `docs/ROADMAP.md` y la decisión correspondiente si cambia su justificación            |
 | Archivos, rutas o Edge Functions      | `docs/referencia/repositorio.md`; el índice si cambia la orientación                  |
-| Comportamiento visible de una versión | `docs/CHANGELOG.md`, respetando su contrato con el build                              |
+| Código de la app o comportamiento     | `docs/CHANGELOG.md` y versión en `package.json` (obligatorio en cada cambio)          |
+
+### Obligación de changelog y versionado
+
+- **Todo cambio en la aplicación debe quedar reflejado en `docs/CHANGELOG.md`.**
+  No cierres un cambio funcional, visual, de administración o de backend sin
+  añadir o actualizar su punto correspondiente bajo la versión actual en
+  `docs/CHANGELOG.md`.
+- **Redacción orientada al estudiante usuario final:** escribe cada punto en
+  lenguaje claro, cercano y comprensible para cualquier estudiante UDP. Los
+  cambios de administración, infraestructura o backend deben resumirse en
+  **texto simple y no técnico** (p. ej. «Mejoras internas de estabilidad y
+  herramientas para mantener los eventos al día», nunca jerga como RPC, RLS,
+  Rolldown, Workbox o nombres de archivos).
+- **Versionado alpha (`0.9.x-alpha`):** mientras UDP Map esté en desarrollo
+  pre-1.0, la versión sigue `0.y.z-alpha`. El hook `.githooks/pre-commit`
+  (`scripts/bump_patch_version.mjs`) suma automáticamente `+1` al `patch` si
+  haces commit de código sin haber cambiado la versión manualmente, y CI exige
+  cambios en `docs/CHANGELOG.md` y `package.json` en los PRs.
 
 La migración ejecuta el cambio; el baseline reconstruye la base; la referencia
 explica el contrato y sus motivos. Mantener solo dos ya dejó el mapeo interior
