@@ -28,8 +28,8 @@ export function sunLight(dark: boolean): LightSpecification {
     // `map` y no `viewport`: el sol no gira cuando se rota el mapa.
     anchor: 'map',
     position: [1.4, SUN_AZIMUTH, 38],
-    color: dark ? '#AFC1E6' : '#FFF3DF',
-    intensity: dark ? 0.28 : 0.3,
+    color: dark ? '#AFC1E6' : '#FFFBF5',
+    intensity: dark ? 0.28 : 0.26,
   }
 }
 

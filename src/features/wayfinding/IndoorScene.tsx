@@ -283,6 +283,13 @@ export function IndoorScene({
         focusedBuildingId: focus,
         dark,
       })
+      // Por fuera, escaleras y ascensores son acero: el color vivo de su tipo
+      // sirve para encontrarlos en una planta, no pegado a una fachada.
+      if (outside) {
+        for (const f of coreData.features) {
+          f.properties = { ...f.properties, color: dark ? '#4A5568' : '#7B8696' }
+        }
+      }
       coreFeatures.push(...coreData.features)
     }
     setFloorFeatureData(
@@ -350,6 +357,7 @@ export function IndoorScene({
       : '0 0 3px #ffffff, 0 0 3px #ffffff, 0 1px 2px #ffffff'
     for (const area of activeScene.sourceAreas) {
       if (
+        active === null ||
         area.floor !== labelFloor ||
         area.kind === 'corridor' ||
         area.kind === 'service' ||

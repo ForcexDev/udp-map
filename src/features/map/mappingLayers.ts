@@ -385,7 +385,12 @@ export function updateMappingData(
         activeFloor !== null &&
         activeFloor !== GROUND_LEVEL &&
         a.faculty_id === activeFacultyId
-      return areaFeature(a, outdoorDimmed)
+      const feature = areaFeature(a, outdoorDimmed)
+      // En «Todo» 3D se ve la fachada: «Escalera» flotaría encima de un muro.
+      if (interior3d.size > 0 && activeFloor === null && isCoreKind(a.kind)) {
+        feature.properties = { ...feature.properties, textOpacity: 0 }
+      }
+      return feature
     }),
   })
 }

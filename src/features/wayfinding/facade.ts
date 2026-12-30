@@ -62,7 +62,7 @@ function colorsOf(own: string, dark: boolean, focused: boolean, muted: boolean) 
   // El color de `/admin/mapeo` queda como un tinte: se distingue un edificio
   // de otro sin que el campus parezca hecho de bloques rojos.
   const base = dark ? '#3C4555' : '#F6F0E7'
-  const wall = mix(own, base, focused ? 0.62 : muted ? 0.97 : 0.9)
+  const wall = mix(own, base, focused ? 0.62 : muted ? 0.97 : 0.94)
   return {
     wall,
     trim: mix(wall, dark ? '#566176' : '#FFFFFF', 0.45),
