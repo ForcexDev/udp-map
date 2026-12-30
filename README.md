@@ -46,9 +46,9 @@
 
 | Módulo | Qué ofrece |
 | --- | --- |
-| **Mapa (`map`)** | MapLibre GL en 2D/3D, filtro por planta contextual (`ContextLens`), recorte de sede, fichas de facultad y tutorial guiado en `/mapa/tutorial` |
+| **Mapa (`map`)** | MapLibre GL en 2D/3D, selector vertical de plantas en 2D (`FloorSelector`) y barra compacta en 3D (`IndoorTopBar`), recorte de sede, fichas de facultad con galerías HD y tutorial guiado en `/mapa/tutorial` |
 | **Lugares y direcciones (`places`)** | Directorio por sede con 29 direcciones (incluye las 27 del plano Guía UDP 2026), búsqueda sin tildes por calle, número, código o alias y copiado rápido |
-| **Rutas interiores (`wayfinding`)** | Guía giro a giro hasta la puerta usando `nav_nodes` / `nav_edges` (opción sin escaleras, vista 3D por planta y reproducción animada); sin grafo, usa la hoja contextual `WayfinderSheet` |
+| **Rutas interiores (`wayfinding`)** | Guía giro a giro Pin-a-Pin on-device (`NavigationShell`) que combina calle OSM local y grafo interior `nav_nodes` / `nav_edges` (opción sin escaleras, vista 3D por planta y reproducción animada) |
 | **Editor interior (`mapping`)** | Herramienta de escritorio en `/admin/mapeo` para trazar edificios, plantas, áreas, ascensores/escaleras, puertas y el grafo de navegación con validación y deshacer (`Ctrl+Z`) |
 
 ### Comunidad

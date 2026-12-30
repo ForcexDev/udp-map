@@ -11,27 +11,27 @@ insert into campuses (id, name, lat, lng) values
 on conflict (id) do nothing;
 
 insert into faculties (id, name, name_en, short_name, campus_id, lat, lng, image) values
-  ('ingenieria', 'Facultad de Ingeniería y Ciencias', 'Faculty of Engineering and Sciences', 'FIC', 'ejercito', -33.45276, -70.66105, '/fic.png'),
-  ('medicina', 'Facultad de Medicina', 'Faculty of Medicine', 'MED', 'ejercito', -33.44864, -70.66134, 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=200&h=200&fit=crop&q=60'),
-  ('medicina-salud', 'Facultad de Medicina y Salud', 'Faculty of Medicine and Health', 'MYS', 'ejercito', -33.449985, -70.661215, 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=200&h=200&fit=crop&q=60'),
-  ('psicologia', 'Facultad de Psicología', 'Faculty of Psychology', 'PSI', 'ejercito', -33.45066, -70.66232, 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=200&h=200&fit=crop&q=60'),
-  ('salud', 'Facultad de Salud y Odontología', 'Faculty of Health and Dentistry', 'FACSYO', 'ejercito', -33.4502132338048, -70.6603284462864, 'https://images.unsplash.com/photo-1579684385127-1ef15d508118?w=200&h=200&fit=crop&q=60'),
-  ('derecho', 'Facultad de Derecho', 'Faculty of Law', 'DER', 'republica', -33.4502188787352, -70.6681844018121, 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=200&h=200&fit=crop&q=60'),
-  ('postgrado-derecho', 'Facultad de Postgrado Derecho UDP', 'Postgraduate Law Faculty', 'PDER', 'republica', -33.4500562754381, -70.6677788388334, 'https://images.unsplash.com/photo-1589829545856-d10d557cf95f?w=200&h=200&fit=crop&q=60'),
-  ('arquitectura', 'Facultad de Arquitectura, Arte y Diseño', 'Faculty of Architecture, Art and Design', 'FAAD', 'republica', -33.4494756997435, -70.6669349979822, 'https://images.unsplash.com/photo-1503387762-592deb58ef4e?w=200&h=200&fit=crop&q=60'),
-  ('comunicacion', 'Facultad de Comunicación y Letras', 'Faculty of Communication and Letters', 'FCL', 'ejercito', -33.4501, -70.66166, 'https://images.unsplash.com/photo-1478720568477-152d9b164e26?w=200&h=200&fit=crop&q=60'),
-  ('ciencias-sociales', 'Facultad de Ciencias Sociales y Humanidades', 'Faculty of Social Sciences and Humanities', 'FCSH', 'ejercito', -33.4511241180899, -70.6608646153093, 'https://images.unsplash.com/photo-1531548731165-c6ae86ff6491?w=200&h=200&fit=crop&q=60'),
-  ('educacion', 'Facultad de Educación', 'Faculty of Education', 'EDU', 'ejercito', -33.44991, -70.66186, 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=200&h=200&fit=crop&q=60'),
-  ('biblioteca', 'Biblioteca Nicanor Parra', 'Nicanor Parra Library', 'BNP', 'ejercito', -33.4512852716982, -70.6617168264727, 'https://images.unsplash.com/photo-1521587760476-6c12a4b040da?w=200&h=200&fit=crop&q=60'),
-  ('economia', 'Facultad de Administración y Economía', 'Faculty of Administration and Economics', 'FAE', 'huechuraba', -33.39337, -70.61283, 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=200&h=200&fit=crop&q=60'),
-  ('aulario', 'Aulario 1', 'Classrooms 1', 'A1', 'ejercito', -33.4510273, -70.6601984, 'https://images.unsplash.com/photo-1577896851231-70ef18881754?w=200&h=200&fit=crop&q=60'),
-  ('filosofia', 'Instituto de Filosofía / Casona de Posgrado', 'Institute of Philosophy / Postgraduate House', 'FIL', 'ejercito', -33.45009, -70.6606, 'https://images.unsplash.com/photo-1457369804613-52c61a468e7d?w=200&h=200&fit=crop&q=60'),
-  ('deportes', 'Centro de Deportes', 'Sports Center', 'DEP', 'ejercito', -33.4513042, -70.6597863, 'https://images.unsplash.com/photo-1517649763962-0c623066013b?w=200&h=200&fit=crop&q=60'),
-  ('dti', 'Oficina DTI', 'IT Office (DTI)', 'DTI', 'ejercito', -33.4509472, -70.659756, 'https://images.unsplash.com/photo-1550751827-4bd374c3f58b?w=200&h=200&fit=crop&q=60'),
-  ('comercio', 'Aulario 2', 'Classrooms 2', 'A2', 'ejercito', -33.4508409, -70.6603919, 'https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=200&h=200&fit=crop&q=60'),
-  ('cdc', 'Centro de Desarrollo Cognitivo', 'Cognitive Development Center', 'CDC', 'ejercito', -33.4507615, -70.6600788, 'https://images.unsplash.com/photo-1524178232363-1fb2b075b655?w=200&h=200&fit=crop&q=60'),
-  ('auditoria', 'Escuela de Auditoría', 'School of Auditing', 'AUD', 'ejercito', -33.4507164, -70.6598488, 'https://images.unsplash.com/photo-1454165804606-c3d57bc86b40?w=200&h=200&fit=crop&q=60'),
-  ('clinica-psicologica', 'Clínica Psicológica', 'Psychology Clinic', 'CPS', 'ejercito', -33.4504778, -70.6604013, 'https://images.unsplash.com/photo-1576091160550-2173dba999ef?w=200&h=200&fit=crop&q=60')
+  ('ingenieria', 'Facultad de Ingeniería y Ciencias', 'Faculty of Engineering and Sciences', 'FIC', 'ejercito', -33.45276, -70.66105, '/places/fic-fachada.jpg'),
+  ('medicina', 'Facultad de Medicina', 'Faculty of Medicine', 'MED', 'ejercito', -33.44864, -70.66134, '/places/medicina-e141.jpg'),
+  ('medicina-salud', 'Facultad de Medicina y Salud', 'Faculty of Medicine and Health', 'MYS', 'ejercito', -33.449985, -70.661215, '/places/medicina-e233-casona.jpg'),
+  ('psicologia', 'Facultad de Psicología', 'Faculty of Psychology', 'PSI', 'ejercito', -33.45066, -70.66232, '/places/psicologia-decanato.jpg'),
+  ('salud', 'Facultad de Salud y Odontología', 'Faculty of Health and Dentistry', 'FACSYO', 'ejercito', -33.4502132338048, -70.6603284462864, '/places/salud-patio.jpg'),
+  ('derecho', 'Facultad de Derecho', 'Faculty of Law', 'DER', 'republica', -33.4502188787352, -70.6681844018121, '/places/derecho-fachada.jpg'),
+  ('postgrado-derecho', 'Facultad de Postgrado Derecho UDP', 'Postgraduate Law Faculty', 'PDER', 'republica', -33.4500562754381, -70.6677788388334, '/places/postgrado-derecho.jpg'),
+  ('arquitectura', 'Facultad de Arquitectura, Arte y Diseño', 'Faculty of Architecture, Art and Design', 'FAAD', 'republica', -33.4494756997435, -70.6669349979822, '/places/faad-patio.jpg'),
+  ('comunicacion', 'Facultad de Comunicación y Letras', 'Faculty of Communication and Letters', 'FCL', 'ejercito', -33.4501, -70.66166, '/places/comunicacion-patio.jpg'),
+  ('ciencias-sociales', 'Facultad de Ciencias Sociales y Humanidades', 'Faculty of Social Sciences and Humanities', 'FCSH', 'ejercito', -33.4511241180899, -70.6608646153093, '/portada-sociales.jpg'),
+  ('educacion', 'Facultad de Educación', 'Faculty of Education', 'EDU', 'ejercito', -33.44991, -70.66186, '/places/educacion-fachada.jpg'),
+  ('biblioteca', 'Biblioteca Nicanor Parra', 'Nicanor Parra Library', 'BNP', 'ejercito', -33.4512852716982, -70.6617168264727, '/portada-fachada.jpg'),
+  ('economia', 'Facultad de Administración y Economía', 'Faculty of Administration and Economics', 'FAE', 'huechuraba', -33.39337, -70.61283, '/places/fae-general.jpg'),
+  ('aulario', 'Aulario 1', 'Classrooms 1', 'A1', 'ejercito', -33.4510273, -70.6601984, '/places/aulario-1.jpg'),
+  ('filosofia', 'Instituto de Filosofía / Casona de Posgrado', 'Institute of Philosophy / Postgraduate House', 'FIL', 'ejercito', -33.45009, -70.6606, '/places/filosofia.jpg'),
+  ('deportes', 'Centro de Deportes', 'Sports Center', 'DEP', 'ejercito', -33.4513042, -70.6597863, '/places/deportes-fachada.jpg'),
+  ('dti', 'Oficina DTI', 'IT Office (DTI)', 'DTI', 'ejercito', -33.4509472, -70.659756, '/places/dti.jpg'),
+  ('comercio', 'Aulario 2', 'Classrooms 2', 'A2', 'ejercito', -33.4508409, -70.6603919, '/places/aulario-2.jpg'),
+  ('cdc', 'Centro de Desarrollo Cognitivo', 'Cognitive Development Center', 'CDC', 'ejercito', -33.4507615, -70.6600788, '/places/cdc.jpg'),
+  ('auditoria', 'Escuela de Auditoría', 'School of Auditing', 'AUD', 'ejercito', -33.4507164, -70.6598488, '/places/auditoria.jpg'),
+  ('clinica-psicologica', 'Clínica Psicológica', 'Psychology Clinic', 'CPS', 'ejercito', -33.4504778, -70.6604013, '/places/clinica-psicologica-acceso.jpg')
 on conflict (id) do nothing;
 
 insert into careers (faculty_id, name, name_en) values

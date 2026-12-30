@@ -141,7 +141,6 @@ function makeProdPin(overrides: Partial<Pin> & Pick<Pin, 'id' | 'title' | 'lat' 
     building_id: null,
     area_id: null,
     room_code: null,
-    building: null,
     creator_id: 'admin-prod',
     votes_up: 0,
     votes_down: 0,

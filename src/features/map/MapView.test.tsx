@@ -318,7 +318,6 @@ describe('MapView', () => {
       building_id: 'ingenieria-e441',
       area_id: 'area-201',
       room_code: 'E441.2.S201',
-      building: null,
       creator_id: 'u1',
       votes_up: 0,
       votes_down: 0,

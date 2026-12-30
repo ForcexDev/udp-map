@@ -18,7 +18,6 @@ const base: Pin = {
   building_id: null,
   area_id: null,
   room_code: null,
-  building: null,
   creator_id: 'u1',
   votes_up: 0,
   votes_down: 0,

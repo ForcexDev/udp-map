@@ -51,7 +51,6 @@ export interface Category {
   kind: CategoryKind
   name: string
   name_en: string
-  emoji: string
   color: string
   /** SVG path data for the category icon (24x24 viewBox) */
   svgPath?: string
@@ -77,8 +76,6 @@ export interface Pin {
   area_id: string | null
   /** Código de sala de la universidad. Texto libre; no decide nada. */
   room_code: string | null
-  /** @deprecated columna de la v1, siempre null. La reemplaza `building_id`. */
-  building: string | null
   creator_id: string | null
   creator_name?: string | null
   votes_up: number

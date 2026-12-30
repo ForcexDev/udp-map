@@ -443,7 +443,7 @@ export function MappingProperties({
             className={INPUT}
             value={facultyForm.image}
             onChange={(e) => setFacultyForm({ ...facultyForm, image: e.target.value })}
-            placeholder="/fic.png"
+            placeholder="/places/fic-fachada.jpg"
           />
         </Field>
 

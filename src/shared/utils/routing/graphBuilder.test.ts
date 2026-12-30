@@ -20,7 +20,6 @@ function makePin(overrides: Partial<Pin> & Pick<Pin, 'id' | 'title' | 'lat' | 'l
     building_id: null,
     area_id: null,
     room_code: null,
-    building: null,
     creator_id: 'mod-1',
     votes_up: 0,
     votes_down: 0,

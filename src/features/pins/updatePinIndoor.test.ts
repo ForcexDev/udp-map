@@ -39,7 +39,6 @@ function seedRoomPin(overrides: Record<string, unknown> = {}) {
     building_id: 'ingenieria-v432',
     area_id: 'area-piso-2',
     room_code: 'V432.2.211',
-    building: null,
     creator_id: 'demo-student',
     votes_up: 0,
     votes_down: 0,

@@ -50,7 +50,6 @@ function pin(
     building_id: null,
     area_id: null,
     room_code: null,
-    building: null,
     creator_id: null,
     creator_name: 'Comunidad UDP',
     votes_up: 4,

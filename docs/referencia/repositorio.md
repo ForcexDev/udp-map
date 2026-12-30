@@ -146,8 +146,7 @@ pruebas (sin etiqueta `Beta` en el botón `3D`). Al entrar en una facultad en 3D
 `IndoorTopBar.tsx` reemplaza búsqueda, campana y menú por una sola barra
 superior con el color del edificio enfocado, se oculta el selector de sede y al
 tocar un edificio se abre `FacultyDetail` en vista baja (`peek`, arrastrable)
-manteniendo `IndoorTopBar` visible arriba. `ContextLens.tsx` quedó retirado de
-`MapPage` y sin consumidor actual.
+manteniendo `IndoorTopBar` visible arriba.
 
 Qué pines se muestran a cada distancia lo decide `pinDetail.ts`, igual en 2D y
 3D: de lejos, eventos y reportes; dentro de una facultad, además sus lugares; con
@@ -282,7 +281,7 @@ Cerrar, omitir, explorar o iniciar la práctica guarda `udpmap.tutorial.v2` en e
 `map/TutorialModal.test.tsx` cubre el recorrido, los accesos y la instalación opcional.
 
 El plano blanco plegado sobre fondo rojo de `public/favicon.svg` incorpora el
-contorno de `public/udp-logo.png` con margen rojo amplio y pliegue central neutro.
+contorno del isotipo UDP con margen rojo amplio y pliegue central neutro.
 El diálogo «Sobre nosotros» reutiliza ese archivo. El selector de sede del mapa
 y su equivalente en `/mapa/tutorial` solo muestran el texto y la flecha. El menú conserva la marca roja de
 `udp-logo-full.png` y aclara solo el nombre en modo oscuro. Con
@@ -733,6 +732,7 @@ mostraron el coste de sincronizar dos fuentes. La deuda está en
 | `CLAUDE.md`                        | Origen de instrucciones; `scripts/gen_agents.mjs` produce los derivados              |
 | `docs/referencia/base-de-datos.md` | Ruta que comprueba el hook de esquema                                                |
 | `scripts/gen_seed_full.ts`         | Seed público; no provisiona admins, perímetros ni interior                           |
+| `public/places/` y `supabase/seed/fotos_facultades_y_areas.sql` | Galerías y portadas HD por defecto de facultades, edificios y áreas exteriores (no precacheadas por PWA) |
 | `scripts/build-walk-graph.mjs`     | Genera `public/data/campus-walk-graph.json` desde OSM (`npm run gen:walk-graph`)     |
 | `supabase/schema/baseline.sql`     | Reconstrucción del esquema; cron y configuración externa requieren pasos adicionales |
 | `supabase/config.toml`             | JWT de gateway desactivado para las funciones con autorización propia                |

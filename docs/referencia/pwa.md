@@ -53,9 +53,10 @@ el HTML. No se importa `virtual:pwa-register`. No edites el worker generado:
 [notificaciones](notificaciones.md#worker-y-toque).
 
 El precache incluye JS, CSS, HTML, SVG, PNG y fuentes con el límite de Vite.
-`fic.png` queda fuera para no descargarla en cada instalación/actualización;
-su primera apertura requiere red o caché del navegador. Reducirla es un
-pendiente, no una transformación aplicada.
+Las fotos de `public/places/` y `public/portada-*.jpg` (que reemplazaron a la
+antigua `fic.png`) quedan fuera del precache porque `globPatterns` excluye
+`.jpg`; se sirven bajo demanda con caché HTTP del navegador para no inflar cada
+instalación o actualización de la PWA.
 
 Teselas y glyphs OpenFreeMap usan `CacheFirst` en `openfreemap-tiles`, con
 máximo de entradas configurado y retención de 30 días. Reutiliza lo descargado;

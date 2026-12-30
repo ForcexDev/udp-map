@@ -299,7 +299,6 @@ export async function createPin(
       building_id: indoor.buildingId,
       area_id: indoor.areaId,
       room_code: input.roomCode ?? null,
-      building: null,
       creator_id: input.userId,
       creator_name: input.userName,
       votes_up: 0,
