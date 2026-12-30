@@ -43,6 +43,34 @@ function FacultyThumbnail({ src }: { src: string | null }) {
   )
 }
 
+function TitleWithBadge({ title, badge }: { title: string; badge: string }) {
+  const lastSpace = title.lastIndexOf(' ')
+  const pill = (
+    <span className="ml-1.5 inline-block -translate-y-[1px] rounded-md bg-stone-900/[0.055] px-1.5 py-[1px] align-middle font-mono text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:bg-white/[0.08] dark:text-stone-400">
+      {badge}
+    </span>
+  )
+  // Mantiene la sigla pegada a la última palabra para evitar que caiga sola
+  // en una línea nueva con sangría por el margen izquierdo.
+  if (lastSpace === -1) {
+    return (
+      <>
+        {title}
+        {pill}
+      </>
+    )
+  }
+  return (
+    <>
+      {title.slice(0, lastSpace)}{' '}
+      <span className="whitespace-nowrap">
+        {title.slice(lastSpace + 1)}
+        {pill}
+      </span>
+    </>
+  )
+}
+
 type Row = {
   title: string
   subtitle: string
@@ -164,10 +192,10 @@ export function MapSearch({ pins, onSelect }: { pins?: Pin[]; onSelect?: () => v
                           <FacultyThumbnail src={faculty.image} />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-semibold leading-snug tracking-[-0.01em] text-stone-900 dark:text-stone-100">
-                              {title}
-                              <span className="ml-1.5 inline-block -translate-y-[1px] rounded-md bg-stone-900/[0.055] px-1.5 py-[1px] align-middle font-mono text-[10px] font-bold uppercase tracking-wide text-stone-500 dark:bg-white/[0.08] dark:text-stone-400">
-                                {facultyShortName(faculty.name, faculty.short_name)}
-                              </span>
+                              <TitleWithBadge
+                                title={title}
+                                badge={facultyShortName(faculty.name, faculty.short_name)}
+                              />
                             </span>
                             {address && (
                               <span className="mt-0.5 block text-xs font-medium text-stone-500 dark:text-stone-400">
