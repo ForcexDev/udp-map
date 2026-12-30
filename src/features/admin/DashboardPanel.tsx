@@ -60,56 +60,12 @@ export function DashboardPanel() {
         <AdminError message={t('admin.statsFailed')} />
       ) : (
         <div className="flex flex-col gap-9">
-          {/* Estado de moderación: siempre visible para confirmar si hay trabajo */}
-          {stats.pendingReports > 0 ? (
-            <Link
-              to="/admin/moderacion"
-              className="group flex items-center gap-4 rounded-2xl border border-[var(--admin-red)]/35 bg-[var(--admin-red-soft)] px-5 py-4 transition-opacity hover:opacity-90 ui-press"
-            >
-              <ShieldAlert
-                size={20}
-                strokeWidth={2}
-                className="shrink-0 text-[var(--admin-red)]"
-                aria-hidden
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--admin-ink)]">
-                  {t('admin.pendingReports', { count: stats.pendingReports })}
-                </p>
-                <p className="admin-muted mt-0.5 text-xs">{t('admin.pendingReportsHint')}</p>
-              </div>
-              <ArrowRight
-                size={17}
-                className="shrink-0 text-[var(--admin-red)] transition-transform group-hover:translate-x-0.5"
-                aria-hidden
-              />
-            </Link>
-          ) : (
-            <Link
-              to="/admin/moderacion"
-              className="admin-surface admin-line admin-row-hover group flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 ui-press"
-            >
-              <CheckCircle2
-                size={18}
-                strokeWidth={2}
-                className="shrink-0 text-emerald-600 dark:text-emerald-400"
-                aria-hidden
-              />
-              <div className="min-w-0 flex-1">
-                <p className="text-[14px] font-semibold tracking-[-0.01em]">
-                  {t('admin.allClearTitle', 'Todo al día')}
-                </p>
-                <p className="admin-muted text-xs">
-                  {t('admin.allClearHint', 'Sin denuncias pendientes de revisión.')}
-                </p>
-              </div>
-              <ArrowRight
-                size={15}
-                className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--admin-red)]"
-                aria-hidden
-              />
-            </Link>
-          )}
+          {/* Estado de moderación: suma denuncias, lugares sugeridos y eventos por verificar */}
+          <ModerationStatusCard
+            pendingReports={stats.pendingReports}
+            pendingEvents={stats.pendingEvents}
+            pendingPlaces={stats.pendingPlaces}
+          />
 
           {/* Accesos rápidos útiles en teléfono y escritorio */}
           <section>
@@ -212,6 +168,134 @@ export function DashboardPanel() {
   )
 }
 
+function ModerationStatusCard({
+  pendingReports,
+  pendingEvents,
+  pendingPlaces,
+}: {
+  pendingReports: number
+  pendingEvents: number
+  pendingPlaces: number
+}) {
+  const { t } = useTranslation()
+  const total = pendingReports + pendingEvents + pendingPlaces
+
+  if (total === 0) {
+    return (
+      <Link
+        to="/admin/moderacion"
+        className="admin-surface admin-line admin-row-hover group flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 ui-press"
+      >
+        <CheckCircle2
+          size={18}
+          strokeWidth={2}
+          className="shrink-0 text-emerald-600 dark:text-emerald-400"
+          aria-hidden
+        />
+        <div className="min-w-0 flex-1">
+          <p className="text-[14px] font-semibold tracking-[-0.01em]">
+            {t('admin.allClearTitle', 'Todo al día')}
+          </p>
+          <p className="admin-muted text-xs">
+            {t('admin.allClearHintFull', 'Sin denuncias, lugares ni eventos pendientes de revisión.')}
+          </p>
+        </div>
+        <ArrowRight
+          size={15}
+          className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--admin-red)]"
+          aria-hidden
+        />
+      </Link>
+    )
+  }
+
+  const parts: string[] = []
+  if (pendingReports > 0) {
+    parts.push(
+      pendingReports === 1
+        ? t('admin.pendingReportOne', '1 denuncia')
+        : t('admin.pendingReportMany', {
+            count: pendingReports,
+            defaultValue: `${pendingReports} denuncias`,
+          }),
+    )
+  }
+  if (pendingEvents > 0) {
+    parts.push(
+      pendingEvents === 1
+        ? t('admin.pendingEventOne', '1 evento por verificar')
+        : t('admin.pendingEventMany', {
+            count: pendingEvents,
+            defaultValue: `${pendingEvents} eventos por verificar`,
+          }),
+    )
+  }
+  if (pendingPlaces > 0) {
+    parts.push(
+      pendingPlaces === 1
+        ? t('admin.pendingPlaceOne', '1 lugar sugerido')
+        : t('admin.pendingPlaceMany', {
+            count: pendingPlaces,
+            defaultValue: `${pendingPlaces} lugares sugeridos`,
+          }),
+    )
+  }
+
+  const heading =
+    pendingEvents === total
+      ? total === 1
+        ? t('admin.pendingEventsOnlyOne', '1 evento por verificar')
+        : t('admin.pendingEventsOnlyMany', {
+            count: total,
+            defaultValue: `${total} eventos por verificar`,
+          })
+      : pendingPlaces === total
+        ? total === 1
+          ? t('admin.pendingPlacesOnlyOne', '1 lugar por verificar')
+          : t('admin.pendingPlacesOnlyMany', {
+              count: total,
+              defaultValue: `${total} lugares por verificar`,
+            })
+        : pendingReports === total
+          ? t('admin.pendingReports', { count: pendingReports })
+          : t('admin.pendingItemsTotal', {
+              count: total,
+              defaultValue: `${total} pendientes de revisión`,
+            })
+
+  const hint =
+    parts.length > 1
+      ? parts.join(' · ')
+      : pendingReports === total
+        ? t('admin.pendingReportsHint')
+        : t('admin.pendingReviewHint', 'Abre Revisión para verificar y responder.')
+
+  return (
+    <Link
+      to="/admin/moderacion"
+      className="group flex items-center gap-4 rounded-2xl border border-[var(--admin-red)]/35 bg-[var(--admin-red-soft)] px-5 py-4 transition-opacity hover:opacity-90 ui-press"
+    >
+      <ShieldAlert
+        size={20}
+        strokeWidth={2}
+        className="shrink-0 text-[var(--admin-red)]"
+        aria-hidden
+      />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--admin-ink)]">
+          {heading}
+        </p>
+        <p className="admin-muted mt-0.5 text-xs">{hint}</p>
+      </div>
+      <ArrowRight
+        size={17}
+        className="shrink-0 text-[var(--admin-red)] transition-transform group-hover:translate-x-0.5"
+        aria-hidden
+      />
+    </Link>
+  )
+}
+
 function MetricCell({
   label,
   value,
@@ -226,25 +310,25 @@ function MetricCell({
   accent?: boolean
 }) {
   const inner = (
-    <div className="flex h-full flex-col-reverse justify-end gap-1.5">
-      <dt className="admin-muted flex items-end justify-between gap-2 text-[13px] font-medium leading-snug">
-        <span>{label}</span>
-        {to && (
-          <ArrowRight
-            size={14}
-            className="mb-0.5 shrink-0 text-[var(--admin-red)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
-            aria-hidden
-          />
-        )}
-      </dt>
+    <div className="flex h-full flex-col gap-1">
       <dd
-        className={`admin-metric m-0 text-[clamp(1.9rem,4vw,2.55rem)] ${
+        className={`admin-metric m-0 text-[clamp(1.9rem,4vw,2.55rem)] leading-none ${
           accent ? 'text-[var(--admin-red)]' : ''
         }`}
       >
         {value}
       </dd>
-      {hint && <span className="admin-muted order-first text-[11.5px] leading-snug">{hint}</span>}
+      <dt className="admin-muted mt-1 flex items-center justify-between gap-2 text-[13px] font-medium leading-snug">
+        <span>{label}</span>
+        {to && (
+          <ArrowRight
+            size={14}
+            className="shrink-0 text-[var(--admin-red)] opacity-60 transition-transform group-hover:translate-x-0.5 group-hover:opacity-100"
+            aria-hidden
+          />
+        )}
+      </dt>
+      {hint && <span className="admin-muted text-[11.5px] leading-snug">{hint}</span>}
     </div>
   )
 

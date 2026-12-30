@@ -123,8 +123,8 @@ export function BroadcastPanel() {
       width="narrow"
     >
       <div className="flex flex-col gap-8">
-        {/* Audiencia */}
-        <section className="admin-line border-y">
+        {/* Audiencia (la cabecera de AdminScreen ya pinta la línea superior) */}
+        <section className="admin-line -mt-4 border-b">
           <button
             type="button"
             onClick={() => setShowSubscribers((v) => !v)}
@@ -336,7 +336,7 @@ export function BroadcastPanel() {
         {/* Enlace a prueba en este dispositivo */}
         <Link
           to="/admin/ajustes"
-          className="admin-line admin-row-hover group flex items-center gap-3.5 border-t px-1 pt-5"
+          className="admin-line admin-row-hover group flex items-center gap-3.5 border-t px-1 pt-5 pb-2"
         >
           <Bell
             size={18}
@@ -351,14 +351,17 @@ export function BroadcastPanel() {
                 : t('admin.push.state.idle', 'Este dispositivo no recibe avisos')}
             </span>
             <span className="admin-muted block text-xs">
-              Pruébalo en tu dispositivo antes de enviar a todos.
+              {t('admin.broadcastDeviceSettingsHint', 'Ir a Ajustes para activarlo o probar un envío.')}
             </span>
           </span>
-          <ArrowRight
-            size={16}
-            className="admin-muted shrink-0 transition-transform group-hover:translate-x-0.5"
-            aria-hidden
-          />
+          <span className="admin-muted flex shrink-0 items-center gap-1 text-xs font-medium">
+            {t('admin.sections.settings', 'Ajustes')}
+            <ArrowRight
+              size={15}
+              className="transition-transform group-hover:translate-x-0.5"
+              aria-hidden
+            />
+          </span>
         </Link>
       </div>
 

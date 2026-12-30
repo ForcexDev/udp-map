@@ -8,6 +8,8 @@ export interface DashboardStats {
   pinsToday: number
   upcomingEvents: number
   pendingReports: number
+  pendingEvents: number
+  pendingPlaces: number
   totalKarma: number
   pushSubscribers: number
 }

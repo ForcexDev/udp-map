@@ -1,5 +1,6 @@
 import { supabase } from '@/shared/lib/supabase'
 import { isMissingFunction } from '@/shared/utils/rpcErrors'
+import { isLivePin } from '@/shared/utils/expiry'
 import type { Profile, Pin, Role, ModeratorCapability } from '@/shared/types/database'
 import type {
   DashboardStats,
@@ -72,15 +73,19 @@ const MOCK_PROFILES: Profile[] = [
 
 export async function fetchDashboardStats(): Promise<DashboardStats> {
   if (!supabase) {
+    const livePins = demoDb.pins.filter((p) => isLivePin(p))
     return {
       totalUsers: MOCK_PROFILES.length,
       roleCounts: { admin: 1, moderator: 1, student: 2, guest: 0 },
       totalPins: demoDb.pins.length,
-      activePins: demoDb.pins.filter((p) => !p.expires_at || new Date(p.expires_at) > new Date())
-        .length,
+      activePins: livePins.length,
       pinsToday: 2,
       upcomingEvents: demoDb.pins.filter((p) => p.type === 'event').length,
       pendingReports: 1,
+      pendingEvents: livePins.filter(
+        (p) => p.type === 'event' && !p.is_official && !p.verifier_entity_name,
+      ).length,
+      pendingPlaces: livePins.filter((p) => p.type === 'place' && !p.is_permanent).length,
       totalKarma: 567,
       pushSubscribers: 3,
     }
@@ -88,7 +93,9 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
 
   const [usersRes, pinsRes, reportsRes, pushSubsRes] = await Promise.all([
     supabase.from('profiles').select('role, karma'),
-    supabase.from('pins').select('id, type, expires_at, created_at, starts_at'),
+    supabase
+      .from('pins')
+      .select('id, type, expires_at, created_at, starts_at, is_official, is_permanent, verifier_entity_name'),
     supabase.from('content_reports').select('status'),
     supabase.rpc('admin_count_push_subscribers'),
   ])
@@ -107,18 +114,24 @@ export async function fetchDashboardStats(): Promise<DashboardStats> {
   })
 
   const now = new Date()
+  const nowMs = now.getTime()
   const todayStr = now.toISOString().split('T')[0]
+  const livePins = pins.filter((p) => isLivePin(p, nowMs))
 
   return {
     totalUsers: profiles.length,
     roleCounts,
     totalPins: pins.length,
-    activePins: pins.filter((p) => !p.expires_at || new Date(p.expires_at) > now).length,
+    activePins: livePins.length,
     pinsToday: pins.filter((p) => p.created_at?.startsWith(todayStr)).length,
     upcomingEvents: pins.filter(
       (p) => p.type === 'event' && p.starts_at && new Date(p.starts_at) >= now,
     ).length,
     pendingReports: reports.filter((r) => r.status === 'pending').length,
+    pendingEvents: livePins.filter(
+      (p) => p.type === 'event' && !p.is_official && !p.verifier_entity_name,
+    ).length,
+    pendingPlaces: livePins.filter((p) => p.type === 'place' && !p.is_permanent).length,
     totalKarma,
     pushSubscribers: pushSubscribersCount,
   }
