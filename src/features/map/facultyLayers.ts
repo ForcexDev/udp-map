@@ -543,7 +543,12 @@ export function setBaseBuildingsHidden(
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.type !== 'fill-extrusion') continue
     // Las capas propias no son cajas de OSM: el volumen manual y el interior 3D.
-    if (layer.id === 'mapping-buildings-3d' || layer.id.startsWith('indoor-')) continue
+    if (
+      layer.id === 'mapping-buildings-3d' ||
+      layer.id.startsWith('indoor-') ||
+      layer.id.startsWith('outdoor-')
+    )
+      continue
     if (!originals.has(layer.id)) originals.set(layer.id, map.getFilter(layer.id) ?? null)
     // Solo se toca el filtro y nunca `visibility`: el modo 2D/3D es el único
     // dueño de encender o apagar `fill-extrusion` (`setBuildingsVisible`).

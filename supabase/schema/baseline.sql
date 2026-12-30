@@ -188,6 +188,39 @@ create table if not exists public.areas (
     references public.building_floors(building_id, level) on delete cascade
 );
 
+-- Lo que hay en un patio y no es un lugar: árboles, rejas, cubiertas. Fuera de
+-- `areas` porque un área resuelve pines y entra en las rutas. En `stairs` y
+-- `ramp` la línea va de abajo hacia arriba.
+create table if not exists public.outdoor_elements (
+  id           uuid         primary key default gen_random_uuid(),
+  faculty_id   text         not null references public.faculties(id) on delete cascade,
+  kind         text         not null check (kind in (
+    'tree', 'palm', 'lamp', 'bin', 'bollard',
+    'bench', 'fence', 'wall', 'stairs', 'ramp',
+    'lawn', 'planter', 'slab', 'canopy'
+  )),
+  geometry     jsonb        not null,
+  -- Metros sobre el suelo donde empieza, y altura total a la que llega.
+  base_m       numeric      not null default 0 check (base_m >= 0 and base_m <= 100),
+  height_m     numeric      not null check (height_m > 0 and height_m <= 100),
+  -- Radio de copa en puntos, ancho en líneas. Los polígonos no lo usan.
+  size_m       numeric      check (size_m is null or (size_m > 0 and size_m <= 50)),
+  color        text         check (color is null or color ~ '^#[0-9a-fA-F]{6}$'),
+  sort_order   integer      not null default 0,
+  created_at   timestamptz  not null default now(),
+  updated_at   timestamptz  not null default now(),
+
+  constraint outdoor_elements_top_above_base check (height_m > base_m),
+  constraint outdoor_elements_geometry_matches_kind check (
+    geometry->>'type' is not null and
+    geometry->>'type' = case
+      when kind in ('tree', 'palm', 'lamp', 'bin', 'bollard') then 'Point'
+      when kind in ('bench', 'fence', 'wall', 'stairs', 'ramp') then 'LineString'
+      else 'Polygon'
+    end
+  )
+);
+
 -- ── Navegación interior: nodos y aristas ────────────────────────────────────
 -- Un grafo explícito, no deducido de los polígonos de `areas`: inferir pasillos
 -- de la geometría es frágil, y unas decenas de nodos por planta se rutean y se
@@ -649,6 +682,7 @@ create unique index if not exists pin_creation_events_pin_uidx
 create index if not exists buildings_faculty_idx on public.buildings (faculty_id);
 create index if not exists areas_faculty_idx on public.areas (faculty_id);
 create index if not exists areas_building_floor_idx on public.areas (building_id, floor);
+create index if not exists outdoor_elements_faculty_idx on public.outdoor_elements (faculty_id);
 
 -- El grafo se carga por facultad. room_code se busca en mayúsculas, como lo
 -- compara el cliente; area_id y b cubren las FK que borran en cascada.
@@ -4493,6 +4527,11 @@ create trigger areas_updated_at
   before update on public.areas
   for each row execute function public.set_notification_updated_at();
 
+drop trigger if exists outdoor_elements_updated_at on public.outdoor_elements;
+create trigger outdoor_elements_updated_at
+  before update on public.outdoor_elements
+  for each row execute function public.set_notification_updated_at();
+
 drop trigger if exists nav_nodes_updated_at on public.nav_nodes;
 create trigger nav_nodes_updated_at
   before update on public.nav_nodes
@@ -4544,6 +4583,7 @@ alter table public.careers                      enable row level security;
 alter table public.buildings                    enable row level security;
 alter table public.building_floors              enable row level security;
 alter table public.areas                        enable row level security;
+alter table public.outdoor_elements             enable row level security;
 alter table public.nav_nodes                    enable row level security;
 alter table public.nav_edges                    enable row level security;
 alter table public.categories                   enable row level security;
@@ -4639,6 +4679,14 @@ create policy areas_read on public.areas for select using (true);
 
 drop policy if exists areas_write on public.areas;
 create policy areas_write on public.areas
+  for all using (public.has_capability('mapping'))
+  with check (public.has_capability('mapping'));
+
+drop policy if exists outdoor_elements_read on public.outdoor_elements;
+create policy outdoor_elements_read on public.outdoor_elements for select using (true);
+
+drop policy if exists outdoor_elements_write on public.outdoor_elements;
+create policy outdoor_elements_write on public.outdoor_elements
   for all using (public.has_capability('mapping'))
   with check (public.has_capability('mapping'));
 
@@ -4957,6 +5005,7 @@ grant all on public.floor_plans   to anon, authenticated;
 grant all on public.buildings       to anon, authenticated;
 grant all on public.building_floors to anon, authenticated;
 grant all on public.areas           to anon, authenticated;
+grant all on public.outdoor_elements to anon, authenticated;
 grant all on public.nav_nodes       to anon, authenticated;
 grant all on public.nav_edges       to anon, authenticated;
 revoke all on public.pins from public, anon, authenticated;

@@ -228,6 +228,15 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       exterior) y voz por defecto (hoy opcional).
 - [ ] Medir en un teléfono de gama media: cálculo de ruta (< 5 ms; la prueba
       local lo comprueba en escritorio) y FPS de la animación y de separar pisos.
+- [ ] Aplicar a mano `20261229000000_outdoor_elements` y después
+      `supabase/seed/fic_exterior_piso1.sql`. Comprobar en terreno lo que va a
+      ojo: escalera metálica, rampa, bancas, faroles, alturas, columnas de la
+      cubierta y el reparto entre Cofradía, bicicletero e IEEE.
+- [ ] Piso 1 de la FIC por dentro: no hay salas dibujadas. Falta un plano o
+      fotos de pasillos por edificio.
+- [ ] Conectar el túnel del bicicletero con el Pasaje sur en el grafo y hacer
+      que las rutas rodeen las jardineras: hoy pueden cruzarlas.
+- [ ] Editar elementos exteriores desde `/admin/mapeo`; hoy solo por SQL.
 - [ ] Mobiliario decorativo derivado del tipo de área (pizarra y mesas en
       salas, graderías, cubículos, torniquetes). Es lo último: no orienta solo.
 - [ ] Enlace directo a una sala por código con arranque de la ruta (el plan

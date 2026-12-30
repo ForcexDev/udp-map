@@ -40,6 +40,7 @@ import {
   INDOOR_EXIT_ZOOM,
   INDOOR_EXIT_MARGIN_M,
 } from './mappingLayers'
+import { addOutdoorLayers, updateOutdoorData } from './outdoorLayers'
 import {
   allInteriorBuildingIds,
   buildingAt,
@@ -47,6 +48,7 @@ import {
   interiorBuildingIds,
   resolveElevatedPinBuildingId,
   useMapping,
+  useOutdoorElements,
 } from '@/features/mapping/useMapping'
 import { isCoreKind } from '@/features/mapping/areaStyles'
 import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
@@ -162,6 +164,7 @@ export function MapView({
   const [styleEpoch, setStyleEpoch] = useState(0)
 
   const { mapping } = useMapping()
+  const outdoorElements = useOutdoorElements()
   // Suscripción reactiva al catálogo de facultades: el efecto de exclusión OSM
   // necesita re-ejecutarse en cuanto llegan los polígonos reales desde Supabase
   // (en el primer render `facultyStore` aún tiene la semilla con `polygon: null`).
@@ -883,6 +886,15 @@ export function MapView({
     interior3dFaculty,
     viewMode,
   ])
+
+  // ── Árboles, rejas, cubiertas y demás elementos del exterior ──
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || styleEpoch === 0) return
+    const ui = useUIStore.getState()
+    addOutdoorLayers(map, ui.viewMode === '3d' && !ui.indoorNavFacultyId)
+    updateOutdoorData(map, outdoorElements, activeFacultyId, activeFloor)
+  }, [outdoorElements, activeFacultyId, activeFloor, styleEpoch])
 
   // ── Interior en 3D: exclusión continua de OSM para facultades y edificios mapeados ──
   //

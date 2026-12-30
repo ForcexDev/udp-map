@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
-import type { Area, Building, BuildingFloor, Pin } from '@/shared/types/database'
+import type { Area, Building, BuildingFloor, OutdoorElement, Pin } from '@/shared/types/database'
 import { closestPointOnPolygon, smallestContaining } from '@/shared/utils/geometry'
 import {
   formatFloorRange,
@@ -7,7 +7,7 @@ import {
   normalizeFloorRange,
   pinCoversFloor,
 } from '@/shared/utils/floorVisibility'
-import { fetchAllMapping, type FacultyMapping } from './api'
+import { fetchAllMapping, fetchOutdoorElements, type FacultyMapping } from './api'
 import { publishMapping } from './mappingCache'
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -45,6 +45,19 @@ export function useMapping() {
     isLoading: query.isLoading,
     error: query.error,
   }
+}
+
+const NO_ELEMENTS: OutdoorElement[] = []
+
+/** Árboles, rejas y cubiertas del exterior. Sin ellos el mapa sigue entero. */
+export function useOutdoorElements(): OutdoorElement[] {
+  const query = useQuery({
+    queryKey: ['mapping', 'outdoor-elements'],
+    queryFn: fetchOutdoorElements,
+    staleTime: 5 * 60_000,
+    retry: 1,
+  })
+  return query.data ?? NO_ELEMENTS
 }
 
 /** El edificio cuya huella contiene el punto, o null si está al aire libre. */

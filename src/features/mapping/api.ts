@@ -7,6 +7,7 @@ import type {
   BuildingFloor,
   NavEdgeRow,
   NavNodeRow,
+  OutdoorElement,
 } from '@/shared/types/database'
 import { mappingDemoDb } from './demoStore'
 
@@ -103,6 +104,19 @@ export async function fetchAllMapping(): Promise<FacultyMapping> {
     floors: (floorsRes.data ?? []) as BuildingFloor[],
     areas: (areasRes.data ?? []) as Area[],
   }
+}
+
+/**
+ * Elementos exteriores de todo el campus. Consulta aparte de `fetchAllMapping`:
+ * son decoración, y si su tabla falta o falla, edificios y rutas siguen.
+ */
+export async function fetchOutdoorElements(): Promise<OutdoorElement[]> {
+  // El demo no inventa mapeo: su único edificio es el del prototipo, sin patio.
+  if (!supabase) return []
+
+  const { data, error } = await supabase.from('outdoor_elements').select('*').order('sort_order')
+  if (error) throw error
+  return (data ?? []) as OutdoorElement[]
 }
 
 // ── Edificios ───────────────────────────────────────────────────────────────

@@ -1,4 +1,4 @@
-import type { Polygon } from 'geojson'
+import type { LineString, Point, Polygon } from 'geojson'
 
 // Tipos espejo del esquema Postgres. La fuente de verdad es
 // supabase/schema/baseline.sql; docs/referencia/base-de-datos.md explica qué hace cada tabla.
@@ -212,6 +212,40 @@ export interface Area {
   sort_order: number
   /** Solo ascensores y escaleras: la altura de su cubo, que cruza las plantas. */
   height_m?: number | null
+}
+
+// ── Elementos exteriores ────────────────────────────────────────────────────
+// Decoración y estructura del patio (migración 20261229000000). No son lugares:
+// ni resuelven pines ni entran en las rutas.
+
+export type OutdoorElementKind =
+  | 'tree'
+  | 'palm'
+  | 'lamp'
+  | 'bin'
+  | 'bollard'
+  | 'bench'
+  | 'fence'
+  | 'wall'
+  | 'stairs'
+  | 'ramp'
+  | 'lawn'
+  | 'planter'
+  | 'slab'
+  | 'canopy'
+
+export interface OutdoorElement {
+  id: string
+  faculty_id: string
+  kind: OutdoorElementKind
+  /** En `stairs` y `ramp`, la línea va de abajo hacia arriba. */
+  geometry: Point | LineString | Polygon
+  base_m: number
+  height_m: number
+  /** Radio de copa en puntos, ancho en líneas. */
+  size_m: number | null
+  color: string | null
+  sort_order: number
 }
 
 // ── Navegación interior ─────────────────────────────────────────────────────

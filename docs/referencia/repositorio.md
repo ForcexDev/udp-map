@@ -156,6 +156,13 @@ La regla compartida vive en `floorVisibility.ts`:
 - Las áreas exteriores se ven en todas las plantas. Sin planta activa, el
   interior muestra la planta por defecto de cada edificio; no apila todas.
 
+`outdoorLayers` pinta los elementos exteriores (`outdoor_elements`) desde zoom
+17: su planta en 2D y sus volúmenes en 3D. `outdoorShapes` convierte cada uno en
+piezas; la base guarda «una palmera de 9 m aquí», no su dibujo. La cubierta es un
+entramado para no tapar el patio de debajo. Con otra planta activa se retiran
+los de esa facultad. Todavía no se editan desde `/admin/mapeo`, y en modo demo
+no hay ninguno.
+
 `mappingLayers` representa edificios, áreas y etiquetas con las reglas
 compartidas. El clic abre la ficha común `FacultyDetail` con `placeFocus`,
 no un panel `PlaceLabel` separado. Los marcadores de sala con código son

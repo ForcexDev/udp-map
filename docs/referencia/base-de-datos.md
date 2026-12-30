@@ -39,6 +39,7 @@ No reapliques las migraciones archivadas para reconstruir: usa el baseline.
 | Catálogo    | `campuses`, `faculties`, `careers`, `categories` y `badges`                                                            |
 | Identidad   | `profiles`, vista `profiles_public` y `admin_emails`                                                                   |
 | Interior    | `buildings` → `building_floors` → `areas`; `floor_plans` es una estructura anterior sin consumo activo del mapa actual |
+| Exterior    | `outdoor_elements`: árboles, jardineras, rejas, cubiertas y demás elementos dibujados al aire libre                    |
 | Navegación  | `nav_nodes` y `nav_edges`: grafo por facultad para «cómo llegar» hasta la puerta de una sala                           |
 | Publicación | `pins` con fotos, comentarios y `pin_schedule_items`                                                                   |
 | Lugares     | `place_photos` con un único destino facultad, edificio o área                                                          |
@@ -72,7 +73,7 @@ discrepancias de esta referencia antes de llamarla uniforme.
 | Crear lugar permanente, verificar, desverificar, extender | Rol moderador/admin en las funciones actuales                                                  |
 | Editar o borrar pin propio                                | RLS de autor, con triggers que limitan campos; permanentes tienen restricciones                |
 | Editar/borrar contenido ajeno u oficializar               | Políticas/funciones que aún comprueban rol moderador/admin                                     |
-| Trazar edificios, plantas, áreas y `floor_plans`          | Admin o moderador con `mapping`                                                                |
+| Trazar edificios, plantas, áreas, exterior y `floor_plans` | Admin o moderador con `mapping`                                                                |
 | Leer reportes                                             | Propios o `has_capability('reports')`                                                          |
 | Tomar/resolver reporte                                    | RPC solo admin; no equivale al permiso de lectura                                              |
 | Roles, capacidades, difusión, autotest y gestión push     | RPC solo admin                                                                                 |
@@ -284,6 +285,32 @@ inválida la planta anterior; no descartes ese error.
 El régimen sin JWT que autoriza mover no implica que todos los triggers
 eximan al mantenimiento: `protect_pin_sensitive_fields` todavía puede conservar
 campos según `user_role()`. Inspecciona el resultado completo en operaciones manuales.
+
+## Elementos exteriores
+
+Migración `20261229000000_outdoor_elements`. Guarda lo que hay en un patio y no
+es un lugar. No va en `areas` porque un área tiene nombre, resuelve dónde cae
+un pin y entra en las rutas: un farol guardado así sería un destino.
+
+| Columna                | Contrato                                                                                     |
+| ---------------------- | -------------------------------------------------------------------------------------------- |
+| `kind`                 | Texto con CHECK, no enum: la lista va a crecer                                               |
+| `geometry`             | GeoJSON; un CHECK liga su tipo a `kind`. En `stairs` y `ramp` la línea va de abajo hacia arriba |
+| `base_m`, `height_m`   | Dónde empieza y hasta dónde llega, en metros sobre el suelo; `height_m > base_m`             |
+| `size_m`               | Radio de copa en puntos y ancho en líneas; los polígonos no lo usan                          |
+| `color`                | Opcional; sin él manda el color del tipo en `outdoorShapes.ts`                               |
+
+Puntos: `tree`, `palm`, `lamp`, `bin`, `bollard`. Líneas: `bench`, `fence`,
+`wall`, `stairs`, `ramp`. Polígonos: `lawn`, `planter`, `slab`, `canopy`.
+
+Lectura pública y escritura con `has_capability('mapping')`. Ni la búsqueda ni
+las rutas la leen, así que una ruta puede cruzar una jardinera. Sin la tabla, el
+cliente muestra el mapa sin estos elementos.
+
+`supabase/seed/fic_exterior_piso1.sql` carga el exterior del piso 1 de la FIC:
+corrige dos huellas y crea la bodega, las zonas y los elementos. Es un script de
+datos que se aplica a mano, tiene su `.down.sql` y no forma parte de la
+reconstrucción de la base.
 
 <a id="navegacion-interior"></a>
 
