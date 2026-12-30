@@ -1,4 +1,3 @@
-import type { ElementType } from 'react'
 import { useTranslation } from 'react-i18next'
 import {
   BadgeCheck,
@@ -6,36 +5,14 @@ import {
   CalendarClock,
   Check,
   Clock,
-  Film,
-  Frame,
-  GraduationCap,
   Images,
-  Mic,
   MapPin,
-  Music,
-  Sparkles,
-  Store,
-  Trophy,
   Users,
-  Wrench,
 } from 'lucide-react'
 import type { Pin } from '@/shared/types/database'
 import { categoryById, FACULTIES } from '@/shared/data/campusData'
 import { eventPhase } from '@/shared/utils/eventState'
 import { RSVP_PUBLIC_THRESHOLD, type EventRsvpCount } from './api'
-
-const EVENT_ICONS: Record<string, ElementType> = {
-  charla: Mic,
-  feria: Store,
-  taller: Wrench,
-  'deporte-evento': Trophy,
-  exposicion: Frame,
-  cine: Film,
-  cultura: Music,
-  fiesta: Sparkles,
-  // Conservado para eventos históricos creados antes de pasar ayudantía a reporte.
-  ayudantia: GraduationCap,
-}
 
 interface EventCardProps {
   event: Pin
@@ -65,7 +42,6 @@ export function EventCard({
   const { t, i18n } = useTranslation()
 
   const cat = categoryById(event.category_id)
-  const Icon = cat ? (EVENT_ICONS[cat.id] ?? CalendarIcon) : CalendarIcon
   const phase = eventPhase(event.starts_at, event.ends_at, now)
 
   const faculty = event.faculty_id ? FACULTIES.find((f) => f.id === event.faculty_id) : null
@@ -129,7 +105,13 @@ export function EventCard({
           className="grid h-9 w-9 shrink-0 place-items-center rounded-xl"
           style={{ backgroundColor: `${accent}1A`, color: accent }}
         >
-          <Icon size={17} strokeWidth={1.9} />
+          {cat?.svgPath ? (
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
+              <path d={cat.svgPath} />
+            </svg>
+          ) : (
+            <CalendarIcon size={17} strokeWidth={1.9} />
+          )}
         </span>
 
         <div className="min-w-0 flex-1">

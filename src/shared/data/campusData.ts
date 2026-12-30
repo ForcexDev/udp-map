@@ -776,7 +776,7 @@ export const CATEGORIES: Category[] = [
     name_en: 'Cinema',
     color: '#E11D48',
     svgPath:
-      'M2 10.5 h20 v9.5 a1.5 1.5 0 0 1 -1.5 1.5 H3.5 A1.5 1.5 0 0 1 2 20 z M2.2 6.8 l3.8 -1 l1.3 3.2 l-4.5 1.1 z M8.1 5.3 l4.2 -1.1 l1.3 3.2 l-4.2 1.1 z M14.4 3.7 l4.4 -1.1 l1.1 3.2 l-4.2 1.1 z',
+      'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V4h-4z',
     ttl_hours: null,
   },
   {

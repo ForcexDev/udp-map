@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   ArrowRight,
   Building2,
+  Calendar,
   CheckCircle2,
   MapPin,
   Megaphone,
@@ -270,26 +271,37 @@ function ModerationStatusCard({
         ? t('admin.pendingReportsHint')
         : t('admin.pendingReviewHint', 'Abre Revisión para verificar y responder.')
 
+  const hasReports = pendingReports > 0
+  const StatusIcon = hasReports ? ShieldAlert : pendingEvents === total ? Calendar : MapPin
+
   return (
     <Link
       to="/admin/moderacion"
-      className="group flex items-center gap-4 rounded-2xl border border-[var(--admin-red)]/35 bg-[var(--admin-red-soft)] px-5 py-4 transition-opacity hover:opacity-90 ui-press"
+      className={
+        hasReports
+          ? 'group flex items-center gap-4 rounded-2xl border border-[var(--admin-red)]/35 bg-[var(--admin-red-soft)] px-4 py-3.5 transition-opacity hover:opacity-90 ui-press'
+          : 'admin-surface admin-line admin-row-hover group flex items-center gap-3.5 rounded-2xl border px-4 py-3.5 ui-press'
+      }
     >
-      <ShieldAlert
-        size={20}
+      <StatusIcon
+        size={18}
         strokeWidth={2}
         className="shrink-0 text-[var(--admin-red)]"
         aria-hidden
       />
       <div className="min-w-0 flex-1">
-        <p className="text-[15px] font-semibold tracking-[-0.015em] text-[var(--admin-ink)]">
+        <p className="text-[14px] font-semibold tracking-[-0.01em] text-[var(--admin-ink)]">
           {heading}
         </p>
-        <p className="admin-muted mt-0.5 text-xs">{hint}</p>
+        <p className="admin-muted text-xs">{hint}</p>
       </div>
       <ArrowRight
-        size={17}
-        className="shrink-0 text-[var(--admin-red)] transition-transform group-hover:translate-x-0.5"
+        size={15}
+        className={
+          hasReports
+            ? 'shrink-0 text-[var(--admin-red)] transition-transform group-hover:translate-x-0.5'
+            : 'admin-muted shrink-0 transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--admin-red)]'
+        }
         aria-hidden
       />
     </Link>
