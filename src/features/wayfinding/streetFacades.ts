@@ -12,6 +12,18 @@ import {
   deportesManuelRodriguez,
   dtiManuelRodriguez,
 } from './aularioFacades'
+import {
+  faeBarraEnd,
+  faeBarraPlaza,
+  faeBarraRinconada,
+  faeCuboEast,
+  faeCuboNorth,
+  faeCuboSouth,
+  faeCuboWest,
+  faeModuloServiciosSouth,
+  faeZocaloNorth,
+  faeZocaloPlaza,
+} from './faeFacades'
 import { bibliotecaVergara, ejercito333 } from './libraryFacades'
 import { mix, type Prism } from './shapes'
 
@@ -454,6 +466,49 @@ export const STREET_FACADES: Record<string, StreetFacade> = {
     wall: '#F3F1EC',
     blind: true,
     faces: [{ bearing: 166, draw: clinicaPsicologicaGrajales }],
+  },
+  'economia-barra': {
+    wall: '#ABA69C',
+    blind: true,
+    faces: [
+      { bearing: 293, draw: faeBarraPlaza },
+      { bearing: 113, draw: faeBarraRinconada },
+      { bearing: 23, draw: faeBarraEnd },
+      { bearing: 203, draw: faeBarraEnd },
+    ],
+  },
+  'economia-cubo': {
+    wall: '#ABA69C',
+    blind: true,
+    faces: [
+      { bearing: 187, draw: faeCuboSouth },
+      { bearing: 278, draw: faeCuboWest },
+      { bearing: 97, draw: faeCuboEast },
+      { bearing: 8, draw: faeCuboNorth },
+    ],
+  },
+  'economia-zocalo': {
+    wall: '#6E7276',
+    blind: true,
+    faces: [
+      { bearing: 287, draw: faeZocaloPlaza },
+      { bearing: 17, draw: faeZocaloNorth },
+    ],
+  },
+  'economia-modulo-servicios': {
+    wall: '#8D9094',
+    blind: true,
+    faces: [{ bearing: 195, draw: faeModuloServiciosSouth }],
+  },
+  'economia-porteria-rinconada': {
+    wall: '#3A322D',
+    blind: true,
+    faces: [],
+  },
+  'economia-porteria-santaclara': {
+    wall: '#3E434B',
+    blind: true,
+    faces: [],
   },
 }
 

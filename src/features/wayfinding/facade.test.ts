@@ -146,3 +146,64 @@ describe('Manzana Aulario 1 y 2 · Grajales · DTI · Deportes · Clínica Psico
     }
   })
 })
+
+describe('FAE Huechuraba (Av. Santa Clara 797 · La Rinconada 4750)', () => {
+  // Barra orientada paralela a La Rinconada (~23°): caras W=293°, E=113°, N=23°, S=203°.
+  const barra = [
+    { x: 26, y: 0 },
+    { x: 36, y: 4 },
+    { x: 10, y: 67 },
+    { x: 0, y: 63 },
+  ]
+  // Cubo orientado levemente girado (~8°): caras S=187°, W=278°, E=97°, N=8°.
+  const cubo = [
+    { x: 3, y: 0 },
+    { x: 28, y: 3 },
+    { x: 25, y: 28 },
+    { x: 0, y: 25 },
+  ]
+
+  it('economia-barra proyecta quiebrasoles hacia plaza y cajas corten hacia La Rinconada', () => {
+    for (const footprint of [barra, [...barra].reverse()]) {
+      const prisms = buildFacadePrisms(
+        { id: 'economia-barra', footprint, levels: [-1, 1, 2, 3, 4, 5, 6, 7], heightM: 26.5 },
+        { dark: false },
+      )
+      expect(prisms.length).toBeGreaterThan(100)
+      expect(prisms.length).toBeLessThan(850)
+      const verts = prisms.flatMap((p) => p.rings.flat())
+      expect(Math.min(...verts.map((v) => v.x))).toBeLessThan(-0.25)
+      expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(36.1)
+      // Recinto técnico sobresale sobre la altura de alero.
+      expect(Math.max(...prisms.map((p) => p.height))).toBeGreaterThan(27)
+    }
+  })
+
+  it('economia-cubo proyecta sus 4 caras pixeladas y techo verde en ambos sentidos del anillo', () => {
+    for (const footprint of [cubo, [...cubo].reverse()]) {
+      const prisms = buildFacadePrisms(
+        { id: 'economia-cubo', footprint, levels: [-1, 1, 2, 3, 4, 5, 6, 7], heightM: 24.5 },
+        { dark: false },
+      )
+      expect(prisms.length).toBeGreaterThan(150)
+      expect(prisms.length).toBeLessThan(850)
+      const verts = prisms.flatMap((p) => p.rings.flat())
+      expect(Math.min(...verts.map((v) => v.x))).toBeLessThan(-0.15)
+      expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(28.15)
+      expect(Math.max(...prisms.map((p) => p.height))).toBeGreaterThan(25.5)
+    }
+  })
+
+  it('economia-zocalo y economia-modulo-servicios proyectan sus frontis y lucarnas', () => {
+    const zocalo = buildFacadePrisms(
+      { id: 'economia-zocalo', footprint: barra, levels: [-1, 1], heightM: 5.5 },
+      { dark: false },
+    )
+    expect(zocalo.length).toBeGreaterThan(10)
+    const serv = buildFacadePrisms(
+      { id: 'economia-modulo-servicios', footprint: cubo, levels: [1], heightM: 3.0 },
+      { dark: false },
+    )
+    expect(serv.length).toBeGreaterThan(5)
+  })
+})
