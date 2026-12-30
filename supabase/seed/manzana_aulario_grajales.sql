@@ -49,13 +49,10 @@ values ('clinica-psicologica', 'Clínica Psicológica UDP', 'UDP Psychology Clin
 on conflict (id) do update set
   name = excluded.name, name_en = excluded.name_en, campus_id = excluded.campus_id,
   lat = excluded.lat, lng = excluded.lng, polygon = excluded.polygon;
-insert into public.pins (type, title, faculty_id, lat, lng, is_permanent, is_official)
-select 'place', f.name, f.id, f.lat, f.lng, true, true
-from public.faculties f
-where f.id in ('cdc', 'auditoria', 'clinica-psicologica')
-  and not exists (
-    select 1 from public.pins p where p.type = 'place' and p.faculty_id = f.id
-  );
+-- Las sedes nuevas se representan solo por su perímetro/área (sin pines ancla).
+delete from public.pins
+  where type = 'place' and category_id is null
+    and faculty_id in ('cdc', 'auditoria', 'clinica-psicologica');
 
 -- ── Aulario 2 UDP (Ejército 306) ──
 insert into public.buildings

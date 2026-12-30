@@ -225,9 +225,10 @@ referencias del barrio fuera de los perímetros.
 
 `faculty-perimeter-fill` conserva opacidad cero como blanco de clic: no elimines
 esa capa por no verla. `faculty-perimeter-tint` aporta un tinte sutil por tema
-(y `setMappedFacultiesStyle` apaga desde zoom 16 tanto ese tinte como la
-etiqueta del perímetro en facultades que ya tienen edificios mapeados —incluido
-«Pisos rápidos»— para no duplicar el nombre ni sumar doble tinte rojo),
+(y `setMappedFacultiesStyle` apaga desde zoom 16 el tinte, el contorno rojo del
+perímetro y la etiqueta duplicada en facultades que ya tienen edificios mapeados
+—incluido «Pisos rápidos»— para mostrar una sola línea limpia y no sumar doble
+tinte rojo),
 `faculty-perimeter-line` dibuja el contorno afinado y `faculty-perimeter-labels`
 nombra cada facultad con polígono derivando puntos y texto de `FACULTIES`
 (`facultyLabelsGeoJSON`, sin índice paralelo), centrado con padding cero y
@@ -364,12 +365,13 @@ y la query `/mapa?pin=<id>&ir=1`.
 Durante `planning`, `picking-endpoint` y `active`:
 
 - `Layout` oculta `<BottomNav />` en `/mapa` y `MapPage` oculta buscador,
-  filtros, selector de sede, `FloorSelector`, `IndoorTopBar` y fichas abiertas
-  para despejar el mapa.
-- `MapView` bloquea la selección por clic normal, pausa la histéresis automática
-  de facultad por zoom y oculta marcadores sociales (salvo al elegir punto con
-  retícula) y sus controles `Locate`/`Compass` en `active` (reemplazados por
-  `ActiveMapControls`).
+  filtros, selector de sede, `IndoorTopBar` y fichas abiertas para despejar el
+  mapa, manteniendo `FloorSelector` y los pines tocables durante `planning` y
+  «Elegir en el mapa» (`MapSearch` y `EndpointPicker` comparten `shared/ui/PlaceBadge`).
+- `MapView` oculta marcadores sociales y sus controles `Locate`/`Compass` solo
+  en `active` (reemplazados por `ActiveMapControls`); en `planning` tocar un pin
+  fija origen si aún no hay ruta (ej. fuera del campus) o cambia el destino si ya
+  hay ruta trazada.
 - No se fuerza `viewMode = '3d'` al navegar: el usuario mantiene libertad `2D ↔ 3D`
   en todo momento. Al salir o desmontar `MapPage`, se limpian capas `nav-route-*`,
   `indoor-route*`, etiquetas `nav:`, síntesis de voz y `centerClampedToGround`.
@@ -418,8 +420,9 @@ Las capas `indoor-floor-*` y `indoor-cores-3d` se insertan debajo de
 conservan la tipografía cartográfica limpia con halo blanco (sin cajas blancas,
 idéntico a `/admin/mapeo`). `MapView` oculta las huellas 2D y la caja maciza de esos edificios (`in3d: true`)
 y excluye en OSM (`setBaseBuildingsHidden` + `osmExclusionFilter`, compartido
-también con `OSM: Auto` en `MappingCanvas`) todo bloque `building-3d` que toque
-o solape una huella modelada mediante `['>', ['distance', MultiPolygon], 0]`
+también con `OSM: Auto` en `MappingCanvas`) tanto la capa 2D `building` como
+todo bloque 3D `building-3d` que toque o solape una huella modelada mediante
+`['>', ['distance', MultiPolygon], 0]`
 (no `within`, porque en MapLibre GL JS `within` solo evalúa puntos/líneas y
 devuelve `false` sobre polígonos). Al entrar en la facultad activa (`indoor3dFacultyId`),
 `IndoorScene` delega nombres de sala (con halo limpio) y pines interiores a

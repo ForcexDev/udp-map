@@ -15,6 +15,7 @@ import { pinShownAtDetail } from '@/shared/utils/pinDetail'
 import { useFilterActive } from '@/shared/stores/filterStore'
 import { pinScaleForZoom } from '@/shared/utils/pinScale'
 import { endpointFromPin } from '@/shared/utils/routing/endpoints'
+import { useNavSceneStore } from '@/features/wayfinding/navSceneStore'
 import { publishBounds } from '@/features/pins/usePins'
 import {
   MAP_STYLE_LIGHT,
@@ -555,14 +556,16 @@ export function MapView({
     const elevatedBuildings = new Set(
       interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
     )
-    const hidePinsForNav = indoorNavigating || navMode === 'planning' || navMode === 'active'
+    // En `planning` mantenemos los pines visibles para elegir partida/destino directo
+    // en el mapa (incluso estando fuera del campus); solo se ocultan en navegación `active`.
+    const hidePinsForNav = indoorNavigating || navMode === 'active'
     const detail = {
       activeFacultyId,
       activeFloor,
       selectedPinId,
       enterable: new Set(allInteriorFacultyIds(mapping)),
       near,
-      showAll: showAllPins,
+      showAll: showAllPins || navMode === 'planning',
     }
     const shownPins = pins.filter((p) => pinShownAtDetail(p, detail))
     const visiblePins = hidePinsForNav
@@ -608,11 +611,18 @@ export function MapView({
           ev.stopPropagation()
           const nav = useNavigationStore.getState()
           const currentPin = pinsRef.current.find((p) => p.id === el.dataset.pinId) ?? pin
+          const pinFac = currentPin.faculty_id
+            ? FACULTIES.find((f) => f.id === currentPin.faculty_id)
+            : undefined
           if (nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map' && nav.pickingField) {
-            const fac = currentPin.faculty_id
-              ? FACULTIES.find((f) => f.id === currentPin.faculty_id)
-              : undefined
-            nav.setEndpoint(nav.pickingField, endpointFromPin(currentPin, fac?.name))
+            nav.setEndpoint(nav.pickingField, endpointFromPin(currentPin, pinFac?.name))
+            return
+          }
+          if (nav.mode === 'planning') {
+            // Sin ruta trazada (ej. fuera del campus o mismo punto), tocar un pin fija el
+            // origen; con ruta ya trazada, cambia el destino en un toque.
+            const targetField = useNavSceneStore.getState().hasActiveRoute ? 'destination' : 'origin'
+            nav.setEndpoint(targetField, endpointFromPin(currentPin, pinFac?.name))
             return
           }
           if (nav.mode !== 'idle') return
@@ -1034,11 +1044,13 @@ export function MapView({
       // es `NavigationShell` quien fija facultad y planta.
       const nav = useNavigationStore.getState()
       const pickingOnMap = nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map'
+      const planningNoRoute =
+        nav.mode === 'planning' && !useNavSceneStore.getState().hasActiveRoute
       if (
         ui.pickingLocation ||
         ui.movingPinId ||
         ui.indoorNavFacultyId ||
-        (nav.mode !== 'idle' && !pickingOnMap)
+        (nav.mode !== 'idle' && !pickingOnMap && !planningNoRoute)
       ) {
         return
       }
@@ -1269,7 +1281,7 @@ export function MapView({
     placementMode || navMode === 'picking-endpoint'
       ? 'top-[calc(12px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
       : navMode === 'planning'
-        ? 'top-[calc(156px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
+        ? 'top-[calc(138px+env(safe-area-inset-top,0px))] sm:top-[calc(20px+env(safe-area-inset-top,0px))]'
         : compact3dHud
           ? 'top-[calc(68px+env(safe-area-inset-top,0px))] sm:top-[calc(76px+env(safe-area-inset-top,0px))]'
           : 'top-[calc(80px+env(safe-area-inset-top,0px))] sm:top-[calc(88px+env(safe-area-inset-top,0px))]'
@@ -1278,7 +1290,7 @@ export function MapView({
     placementMode || navMode === 'picking-endpoint'
       ? 'top-[calc(64px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
       : navMode === 'planning'
-        ? 'top-[calc(208px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
+        ? 'top-[calc(190px+env(safe-area-inset-top,0px))] sm:top-[calc(72px+env(safe-area-inset-top,0px))]'
         : compact3dHud
           ? 'top-[calc(120px+env(safe-area-inset-top,0px))] sm:top-[calc(128px+env(safe-area-inset-top,0px))]'
           : 'top-[calc(132px+env(safe-area-inset-top,0px))] sm:top-[calc(140px+env(safe-area-inset-top,0px))]'

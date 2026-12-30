@@ -1807,4 +1807,140 @@ describe('UnifiedCampusRouter — Regresiones P1/P2 (offline, handoff interior, 
       }
     }
   })
+
+  it('escalera exterior multipiso no se asigna a edificio vecino de 1 piso (C-IEEE) y lo rodea hacia el patio + handoff usa dirección exacta del edificio', () => {
+    const streetGraph = hydrateStreetGraph(makeStreetGridForCampus())
+    // Replicar disposición FIC: E441 (5 pisos) al este, anexo C-IEEE (1 piso) a ~2 m al oeste,
+    // escalera exterior 1..5 justo al norte de C-IEEE / borde oeste de E441, V432 al oeste y Patio al sur.
+    const bE441: Building = {
+      id: 'EXT-E441',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Ejercito 441',
+      short_name: 'E441',
+      aliases: [],
+      footprint: rectangleFrom([-70.66102, -33.45286], 20, 22),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 0,
+    }
+    const bCieee: Building = {
+      id: 'EXT-CIEEE',
+      faculty_id: 'ingenieria',
+      name: 'Cofradía y IEEE',
+      short_name: 'C-IEEE',
+      aliases: [],
+      footprint: rectangleFrom([-70.66114, -33.45286], 8, 14),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 1,
+    }
+    const bV432: Building = {
+      id: 'EXT-V432',
+      faculty_id: 'ingenieria',
+      name: 'Edificio Vergara 432',
+      short_name: 'V432',
+      aliases: [],
+      footprint: rectangleFrom([-70.66155, -33.45276], 18, 16),
+      default_floor: 1,
+      height_m: null,
+      color: null,
+      sort_order: 2,
+    }
+    const patioArea: Area = {
+      id: 'ext-patio',
+      faculty_id: 'ingenieria',
+      building_id: null,
+      floor: null,
+      name: 'Patio',
+      kind: 'courtyard',
+      custom_kind: null,
+      polygon: rectangleFrom([-70.66150, -33.45312], 42, 22),
+      color: null,
+      sort_order: 0,
+    }
+    const floors: BuildingFloor[] = [
+      ...[1, 2, 3, 4, 5].map((lv) => ({ building_id: 'EXT-E441', level: lv, label: null })),
+      { building_id: 'EXT-CIEEE', level: 1, label: null },
+      ...[1, 2, 3].map((lv) => ({ building_id: 'EXT-V432', level: lv, label: null })),
+    ]
+    const entV432 = makeProdPin({
+      id: 'ext-ent-v432',
+      title: 'Entrada Vergara 432',
+      category_id: 'entrada',
+      building_id: 'EXT-V432',
+      floor: 1,
+      lng: -70.66154,
+      lat: -33.45268,
+    })
+    const rampV432 = makeProdPin({
+      id: 'ext-ramp-v432',
+      title: 'Rampa V432',
+      category_id: 'rampa',
+      building_id: 'EXT-V432',
+      floor: 1,
+      lng: -70.66152,
+      lat: -33.45268,
+    })
+    const extStairs = makeProdPin({
+      id: 'ext-stairs-pin',
+      title: 'Escaleras de Emergencia Exteriores',
+      category_id: 'escalera',
+      building_id: null,
+      floor: 1,
+      floor_to: 5,
+      lng: -70.66104,
+      lat: -33.45271,
+    })
+    const pingPong: NavEndpoint = {
+      kind: 'pin',
+      pinId: 'ext-ping-pong',
+      label: 'Mesa de Ping Pong',
+      lat: -33.45304,
+      lng: -70.66126,
+      facultyId: 'ingenieria',
+      buildingId: null,
+      floor: null,
+    }
+
+    const router = new UnifiedCampusRouter({
+      streetGraph,
+      faculties: FACULTIES,
+      buildings: [bE441, bCieee, bV432],
+      floors,
+      areas: [patioArea],
+      navNodes: [],
+      navEdges: [],
+      infraPins: [entV432, rampV432, extStairs],
+    })
+
+    // 1. El nodo de Escaleras Exteriores pertenece a E441 (5 pisos), jamás al anexo C-IEEE (1 piso).
+    const stairsNodeId = router.merged.nodeByPinId.get(extStairs.id)
+    expect(stairsNodeId).toBeDefined()
+    const stairsNode = router.merged.overlayNodes[stairsNodeId! - router.merged.streetNodeCount]
+    expect(stairsNode.buildingId).toBe('EXT-E441')
+
+    // 2. Ruta Escaleras Exteriores → Mesa de Ping Pong rodea C-IEEE sin cruzar su huella.
+    const cmp = router.computeComparison(pinEp(extStairs), pingPong)
+    expect(cmp.fastest).not.toBeNull()
+    expect(cmp.fastest!.touchedBuildingIds).not.toContain('EXT-CIEEE')
+    for (const seg of cmp.fastest!.segments) {
+      for (let i = 0; i < seg.coordinates.length - 1; i++) {
+        const [aLng, aLat] = seg.coordinates[i]
+        const [bLng, bLat] = seg.coordinates[i + 1]
+        for (const t of [0.15, 0.35, 0.5, 0.65, 0.85]) {
+          const lng = aLng + (bLng - aLng) * t
+          const lat = aLat + (bLat - aLat) * t
+          expect(isPointInPolygon({ lat, lng }, bCieee.footprint)).toBe(false)
+        }
+      }
+    }
+
+    // 3. Handoff externo hacia Mesa de Ping Pong elige Entrada Vergara 432 con calle exacta `Vergara 432`.
+    const cmpFar = router.computeComparison({ kind: 'gps', lat: -33.35, lng: -70.55 }, pingPong)
+    expect(cmpFar.externalHandoff).not.toBeNull()
+    expect(cmpFar.externalHandoff!.entranceTitle).toBe('Entrada Vergara 432')
+    expect(cmpFar.externalHandoff!.entranceAddress).toBe('Vergara 432')
+  })
 })

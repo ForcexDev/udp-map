@@ -503,6 +503,27 @@ export function setMappedFacultiesStyle(
     )
   }
 
+  if (map.getLayer(LINE_LAYER)) {
+    map.setPaintProperty(
+      LINE_LAYER,
+      'line-opacity',
+      hasMapped
+        ? [
+            'step',
+            ['zoom'],
+            palette.lineOpacity,
+            16,
+            [
+              'case',
+              ['in', ['get', 'faculty_id'], ['literal', mappedFacultyIds]],
+              0,
+              palette.lineOpacity,
+            ],
+          ]
+        : palette.lineOpacity,
+    )
+  }
+
   if (map.getLayer(LABEL_LAYER)) {
     map.setPaintProperty(
       LABEL_LAYER,
@@ -541,7 +562,12 @@ export function setBaseBuildingsHidden(
   osmFilterState.set(map, next)
   const originals = originalFiltersOf(map)
   for (const layer of map.getStyle().layers ?? []) {
-    if (layer.type !== 'fill-extrusion') continue
+    const isExtrusion = layer.type === 'fill-extrusion'
+    const isBase2dBuilding =
+      (layer.type === 'fill' || layer.type === 'line') &&
+      'source-layer' in layer &&
+      layer['source-layer'] === 'building'
+    if (!isExtrusion && !isBase2dBuilding) continue
     // Las capas propias no son cajas de OSM: el volumen manual y el interior 3D.
     if (
       layer.id === 'mapping-buildings-3d' ||
@@ -550,10 +576,23 @@ export function setBaseBuildingsHidden(
     )
       continue
     if (!originals.has(layer.id)) originals.set(layer.id, map.getFilter(layer.id) ?? null)
+    const baseFilter = originals.get(layer.id) ?? null
+    // En 2D (`building`), solo ocultamos las huellas OSM que pisan edificios
+    // propios para no duplicar contornos, conservando las manzanas vecinas.
+    let nextFilter: FilterSpecification | null
+    if (isBase2dBuilding) {
+      const exclusion =
+        next.mode === 'faculty' ? osmExclusionFilter(next.excludedFootprints) : null
+      nextFilter = exclusion
+        ? ((baseFilter ? ['all', baseFilter, exclusion] : exclusion) as unknown as FilterSpecification)
+        : baseFilter
+    } else {
+      nextFilter = withOsmExclusion(map, baseFilter)
+    }
     // Solo se toca el filtro y nunca `visibility`: el modo 2D/3D es el único
     // dueño de encender o apagar `fill-extrusion` (`setBuildingsVisible`).
     try {
-      map.setFilter(layer.id, withOsmExclusion(map, originals.get(layer.id) ?? null))
+      map.setFilter(layer.id, nextFilter)
     } catch {
       // Un filtro heredado del estilo con sintaxis antigua no se puede combinar
       // con una expresión; ese edificio seguirá tapando, no rompe el mapa.

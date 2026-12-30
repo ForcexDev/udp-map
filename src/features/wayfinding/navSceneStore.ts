@@ -1,15 +1,18 @@
 import { create } from 'zustand'
 
 /**
- * Estado liviano de las facultades tocadas por la ruta activa para que
- * `IndoorScene` renderice losas 3D multi-facultad sin acoplar `uiStore` ni
- * importar `routeLayers.ts` en el bundle inicial de `/mapa`.
+ * Estado liviano de la escena de navegación para que `IndoorScene` y `MapView`
+ * conozcan las facultades tocadas y si hay ruta trazada sin arrastrar el motor
+ * de ruteo al bundle inicial de `/mapa`.
  */
 export const useNavSceneStore = create<{
   touchedFacultyIds: string[]
+  hasActiveRoute: boolean
   setTouchedFacultyIds: (ids: string[]) => void
+  setHasActiveRoute: (hasRoute: boolean) => void
 }>((set) => ({
   touchedFacultyIds: [],
+  hasActiveRoute: false,
   setTouchedFacultyIds: (ids) =>
     set((prev) =>
       prev.touchedFacultyIds.length === ids.length &&
@@ -17,4 +20,6 @@ export const useNavSceneStore = create<{
         ? prev
         : { touchedFacultyIds: ids },
     ),
+  setHasActiveRoute: (hasActiveRoute) =>
+    set((prev) => (prev.hasActiveRoute === hasActiveRoute ? prev : { hasActiveRoute })),
 }))

@@ -1,7 +1,13 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { Polygon } from 'geojson'
+import type { Map as MapLibreMap } from 'maplibre-gl'
 import { expression, validateStyleMin, type StyleSpecification } from '@maplibre/maplibre-gl-style-spec'
-import { osmExclusionFilter, poiPerimeterExclusionFilter } from './facultyLayers'
+import {
+  osmExclusionFilter,
+  poiPerimeterExclusionFilter,
+  setBaseBuildingsHidden,
+  setMappedFacultiesStyle,
+} from './facultyLayers'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Exclusión de cajas 3D de OpenStreetMap (`building-3d`) sobre edificios ya
@@ -207,5 +213,53 @@ describe('poiPerimeterExclusionFilter', () => {
     expect(evaluate(tilePoint(-70.661, -33.4525))).toBe(false)
     // POI en la vereda o manzana vecina (p. ej. comercio o iglesia fuera del campus)
     expect(evaluate(tilePoint(-70.663, -33.4525))).toBe(true)
+  })
+})
+
+describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () => {
+  it('filtra también la capa 2D `building` de OSM sobre huellas mapeadas sin borrar el resto', () => {
+    const setFilter = vi.fn()
+    const fakeMap = {
+      getStyle: () => ({
+        layers: [
+          { id: 'building', type: 'fill', 'source-layer': 'building' },
+          { id: 'building-3d', type: 'fill-extrusion', 'source-layer': 'building' },
+          { id: 'mapping-buildings-3d', type: 'fill-extrusion' },
+        ],
+      }),
+      getFilter: () => undefined,
+      setFilter,
+    } as unknown as MapLibreMap
+
+    setBaseBuildingsHidden(fakeMap, {
+      mode: 'faculty',
+      facultyPolygon: MAPPED_BUILDING,
+      excludedFootprints: [MAPPED_BUILDING],
+    })
+
+    const calls = new Map(setFilter.mock.calls.map(([id, f]) => [id, f]))
+    expect(calls.has('building')).toBe(true)
+    expect(calls.get('building')).toEqual(osmExclusionFilter([MAPPED_BUILDING]))
+    expect(calls.get('building-3d')).toEqual(['==', ['literal', 1], 0])
+    expect(calls.has('mapping-buildings-3d')).toBe(false)
+  })
+
+  it('apaga el contorno del perímetro desde zoom 16 para facultades ya mapeadas', () => {
+    const setPaintProperty = vi.fn()
+    const fakeMap = {
+      getLayer: (id: string) =>
+        id === 'faculty-perimeter-tint' ||
+        id === 'faculty-perimeter-line' ||
+        id === 'faculty-perimeter-labels',
+      setPaintProperty,
+    } as unknown as MapLibreMap
+
+    setMappedFacultiesStyle(fakeMap, ['aulario', 'comercio'], false)
+
+    const lineCall = setPaintProperty.mock.calls.find(
+      ([id, prop]) => id === 'faculty-perimeter-line' && prop === 'line-opacity',
+    )
+    expect(lineCall).toBeDefined()
+    expect(JSON.stringify(lineCall?.[2])).toContain('"aulario"')
   })
 })

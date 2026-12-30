@@ -343,6 +343,12 @@ function buildingSupportsFloor(
   const declared = floorsByBuilding.get(buildingId)
   if (!declared || declared.length === 0) return true
   if (floor === null) return true
+  if (floorTo !== null && floorTo !== undefined && floorTo !== floor) {
+    // Un conector multipiso (ej. escalera/ascensor `1..5`) requiere al menos 2 pisos
+    // compatibles declarados en el edificio; un anexo de 1 planta (ej. C-IEEE) no puede alojarlo.
+    const matched = declared.filter((f) => pinCoversFloor({ floor, floor_to: floorTo }, f.level))
+    return matched.length >= 2
+  }
   return declared.some((f) => pinCoversFloor({ floor, floor_to: floorTo }, f.level))
 }
 
@@ -409,11 +415,10 @@ function outwardCornerWaypoints(
 
   const isAcceptable = (wp: [number, number]): boolean => {
     if (!isOutsideAllBuildings(wp, facBuildings)) return false
-    if (facPolygon) {
-      if (!isPointInPolygon({ lat: wp[1], lng: wp[0] }, facPolygon)) {
-        const hit = closestPointOnPolygon(facPolygon, wp)
-        if (!hit || hit.distanceM > 2.5) return false
-      }
+    // Nunca generar puntos de paso fuera del perímetro de la facultad (evita que una ruta
+    // bordee un edificio por el exterior de la reja o por el terreno colindante).
+    if (facPolygon && !isPointInPolygon({ lat: wp[1], lng: wp[0] }, facPolygon)) {
+      return false
     }
     return true
   }
@@ -1520,6 +1525,7 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
     const first = scored[0]
     const second =
       scored.length > 1 &&
+      scored[1].floorMatch &&
       first.dist <= HOST_BUILDING_DUAL_STAIRS_M &&
       scored[1].dist <= HOST_BUILDING_DUAL_STAIRS_M
         ? scored[1].id
@@ -2652,7 +2658,11 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
         const expanded = expandFloorRange(norm.floor, norm.floorTo)
         pinFloors =
           declared.length > 0 ? expanded.filter((lv) => declared.includes(lv)) : expanded
-        if (pinFloors.length < 2) pinFloors = expanded
+        // Nunca inventar pisos superiores sobre un edificio vecino declarado de 1 planta
+        // (solo expandir si no tiene pisos declarados o el pin apunta explícitamente a él).
+        if (pinFloors.length < 2 && (declared.length === 0 || pin.building_id === bId)) {
+          pinFloors = expanded
+        }
       } else if (norm.floor !== null) {
         // Verificar si se agrupa con otro pin solitario apilado (<= 6 m) o se infiere conservadoramente
         const existingCores = coresByBuilding.get(bId) ?? []
@@ -2879,8 +2889,16 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           unconfirmedElevatorRange: core.kind === 'elevator' ? core.unconfirmedRange : undefined,
         })
         stopNodeIds.push({ floor: lv, nodeId: stopNode.id })
-        if (core.pinId && (lv === GROUND_LEVEL || !nodeByPinId.has(core.pinId))) {
-          nodeByPinId.set(core.pinId, stopNode.id)
+        if (core.pinId) {
+          const existingId = nodeByPinId.get(core.pinId)
+          const existingNode =
+            existingId !== undefined ? overlayNodes[existingId - streetNodeCount] : undefined
+          if (
+            existingId === undefined ||
+            (lv === GROUND_LEVEL && existingNode?.floor !== GROUND_LEVEL)
+          ) {
+            nodeByPinId.set(core.pinId, stopNode.id)
+          }
         }
 
         // Si el núcleo quedó levemente fuera de la huella del edificio (ej. `Ascensor E441`),
@@ -2978,7 +2996,9 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
           }
         }
 
-        // Escaleras exteriores en P1 también se conectan al Patio si están a <= 8 m.
+        // Escaleras exteriores en P1 también se conectan al Patio y al grafo peatonal
+        // exterior de la facultad (esquivando huellas) para que salir desde la escalera
+        // hacia el patio rodee edificios contiguos en lugar de atravesarlos.
         if (core.connectToCourtyard && lv === GROUND_LEVEL) {
           for (const c of courtyardAreas) {
             if (core.facultyId && c.faculty_id !== core.facultyId) continue
@@ -2987,6 +3007,57 @@ export function buildMergedCampusGraph(input: CampusGraphInput): MergedCampusGra
             if (inside || (hit && hit.distanceM <= EXTERIOR_STAIRS_COURTYARD_M)) {
               addToCourtyard(c.id, stopNode.id)
             }
+          }
+        }
+        if (
+          core.kind === 'stairs' &&
+          lv === GROUND_LEVEL &&
+          core.facultyId &&
+          bldg &&
+          !isPointInPolygon({ lat: core.lat, lng: core.lng }, bldg.footprint)
+        ) {
+          const facBuildings = buildingsByFaculty.get(core.facultyId) ?? []
+          const groundIds = campusGroundNodesByFaculty.get(core.facultyId)
+          if (groundIds && groundIds.length > 0 && isOutsideAllBuildings([core.lng, core.lat], facBuildings)) {
+            const facCourtyardName =
+              courtyardAreas.find((c) => c.faculty_id === core.facultyId)?.name ?? 'Patio interior'
+            const emptyAllowed = new Set<string>()
+            for (const gId of groundIds) {
+              if (gId === stopNode.id) continue
+              const gp = getNode(gId)
+              const d = fastDistM(core.lat, core.lng, gp.lat, gp.lng)
+              if (d < 0.3 || d > 110) continue
+              if (
+                segmentCrossesBuildings(
+                  [core.lng, core.lat],
+                  [gp.lng, gp.lat],
+                  facBuildings,
+                  emptyAllowed,
+                )
+              ) {
+                continue
+              }
+              addUndirectedEdge(stopNode.id, gId, {
+                environment: 'outdoor',
+                mode: 'walk',
+                layerSource: 'synthetic',
+                stepFree: true,
+                approximate: false,
+                verified: core.verified,
+                facultyId: core.facultyId,
+                buildingId: null,
+                floor: null,
+                toFloor: null,
+                streetName: null,
+                highway: null,
+                streetFlags: 0,
+                inclinePct: 0,
+                areaName: facCourtyardName,
+                coords: null,
+                isCourtyard: true,
+              })
+            }
+            if (!groundIds.includes(stopNode.id)) groundIds.push(stopNode.id)
           }
         }
       }
