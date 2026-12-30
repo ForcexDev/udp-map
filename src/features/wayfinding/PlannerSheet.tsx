@@ -4,7 +4,6 @@ import {
   Accessibility,
   AlertTriangle,
   CheckCircle2,
-  ChevronUp,
   ExternalLink,
   LocateFixed,
   MapPin,
@@ -13,25 +12,16 @@ import {
 } from 'lucide-react'
 import { Button } from '@/shared/ui/Button'
 import { DraggableBottomSheet } from '@/shared/ui/DraggableBottomSheet'
-import { useSheetState } from '@/shared/ui/sheetState'
-import type {
-  ComputedRoute,
-  ExternalHandoff,
-  NavProfile,
-  RouteComparison,
-  RouteStep,
-} from '@/shared/utils/routing'
-import { ManeuverIcon } from './ManeuverIcon'
+import type { ComputedRoute, NavProfile, RouteComparison } from '@/shared/utils/routing'
 import { PlannerHeader, type PlannerHeaderProps } from './PlannerHeader'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Hoja de planificación / vista previa (`PlannerSheet`).
 //
-// - Móvil: `DraggableBottomSheet` (`dismissible={false}`, `peek` generoso que
-//   deja >= 55% del mapa visible; deslizar arriba despliega todos los pasos).
-// - Escritorio: panel lateral izquierdo (`w-[388px]`) que unifica
-//   `PlannerHeader` + resumen + pasos + botón primario fijo al pie, dejando
-//   completamente despejado el riel derecho del mapa (`FloorSelector`, `2D/3D`).
+// - Móvil: `DraggableBottomSheet` compacta y limpia con ETA, distancia,
+//   accesibilidad y CTA «Iniciar recorrido» (sin lista extensa de pasos).
+// - Escritorio: panel lateral izquierdo (`w-[380px]`) que unifica
+//   `PlannerHeader` + resumen + botón primario al pie.
 // ─────────────────────────────────────────────────────────────────────────────
 
 export interface PlannerSheetProps {
@@ -44,15 +34,12 @@ export interface PlannerSheetProps {
   isLoading: boolean
   hasGpsFix: boolean
   originIsGps: boolean
-  selectedStepIndex: number | null
   sheetRef?: Ref<HTMLDivElement>
   leftPanelRef?: Ref<HTMLDivElement>
   onStartNavigation: () => void
-  onSelectStep: (stepIndex: number) => void
   onSelectProfile: (profile: NavProfile) => void
   onRequestLocation: () => void
   onPickOrigin: () => void
-  onUseIndoorTail: (handoff: ExternalHandoff) => void
 }
 
 function formatDistance(meters: number): string {
@@ -100,95 +87,6 @@ function floorRangePill(route: ComputedRoute): string | null {
   return `${shortFloorToken(first)} → ${shortFloorToken(last)}`
 }
 
-function stepGroupLabel(
-  step: RouteStep,
-  t: ReturnType<typeof useTranslation>['t'],
-): string {
-  if (step.environment === 'outdoor' && !step.buildingName) {
-    return t('wayfinder.exteriorLabel', 'Exterior')
-  }
-  const parts: string[] = []
-  if (step.buildingName) parts.push(step.buildingName)
-  if (step.level !== null) {
-    parts.push(
-      step.level < 0
-        ? t('wayfinder.indoor.groupBasement', 'Subterráneo {{n}}', { n: Math.abs(step.level) })
-        : t('wayfinder.indoor.groupFloor', 'Piso {{n}}', { n: step.level }),
-    )
-  }
-  return parts.length > 0 ? parts.join(' · ') : t('wayfinder.indoorBadge', 'Interior')
-}
-
-function StepList({
-  steps,
-  selectedStepIndex,
-  onSelectStep,
-  profile,
-}: {
-  steps: RouteStep[]
-  selectedStepIndex: number | null
-  onSelectStep: (stepIndex: number) => void
-  profile: NavProfile
-}) {
-  const { t } = useTranslation()
-  if (steps.length === 0) return null
-
-  return (
-    <div className="flex flex-col">
-      {steps.map((step, i) => {
-        const group = stepGroupLabel(step, t)
-        const prevGroup = i > 0 ? stepGroupLabel(steps[i - 1], t) : null
-        const isSelected = selectedStepIndex === step.index
-        const accentIcon =
-          step.icon === 'arrive'
-            ? 'text-emerald-700 dark:text-emerald-400'
-            : profile === 'accessible'
-              ? 'text-[var(--nav-blue)]'
-              : 'text-[var(--nav-ink)]'
-
-        return (
-          <div key={step.index} className={i > 0 && group === prevGroup ? 'border-t border-[var(--nav-line)]' : ''}>
-            {group !== prevGroup && (
-              <div className="pb-1 pt-3 text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)] first:pt-1">
-                {group}
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={() => onSelectStep(step.index)}
-              aria-current={isSelected ? 'step' : undefined}
-              className={`flex w-full cursor-pointer items-start gap-3 rounded-xl px-2 py-2.5 text-left transition-colors ${
-                isSelected ? 'bg-[var(--nav-wash)]' : 'hover:bg-[var(--nav-wash)]'
-              }`}
-            >
-              <span
-                className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] ${accentIcon}`}
-              >
-                <ManeuverIcon icon={step.icon} size={16} strokeWidth={2} />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block text-[13px] font-semibold leading-snug text-[var(--nav-ink)]">
-                  {step.text}
-                </span>
-                {step.detail && (
-                  <span className="mt-0.5 block text-xs leading-snug text-[var(--nav-quiet)]">
-                    {step.detail}
-                  </span>
-                )}
-              </span>
-              {step.meters > 0 && (
-                <span className="mt-0.5 shrink-0 text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
-                  {formatDistance(step.meters)}
-                </span>
-              )}
-            </button>
-          </div>
-        )
-      })}
-    </div>
-  )
-}
-
 function PlannerBody({
   isDesktop,
   profile,
@@ -197,19 +95,14 @@ function PlannerBody({
   isLoading,
   hasGpsFix,
   originIsGps,
-  selectedStepIndex,
   onStartNavigation,
-  onSelectStep,
   onSelectProfile,
   onRequestLocation,
   onPickOrigin,
-  onUseIndoorTail,
 }: Omit<PlannerSheetProps, 'headerProps' | 'headerTopOffset' | 'sheetRef' | 'leftPanelRef'>) {
   const { t } = useTranslation()
-  const sheet = useSheetState()
 
   const externalHandoff = comparison?.externalHandoff ?? null
-  const indoorTailRoute = comparison?.indoorTailRoute ?? null
 
   const diffChip = useMemo(() => {
     if (!comparison || profile !== 'accessible' || !comparison.accessible) return null
@@ -235,21 +128,16 @@ function PlannerBody({
     return parts.length > 0 ? parts.join(' · ') : null
   }, [comparison, profile, t])
 
-  // 1. Estado de carga (esqueleto sobrio sin spinner central)
+  // 1. Estado de carga (esqueleto sobrio mientras carga el grafo o resuelve GPS)
   if (isLoading) {
     return (
-      <div className="flex flex-col gap-3 px-4 pb-5 pt-2" aria-busy="true">
+      <div className="flex flex-col gap-3 px-4 pb-5 pt-1" aria-busy="true">
         <div className="flex items-center justify-between gap-3">
           <div className="flex flex-col gap-2">
-            <div className="h-6 w-24 animate-pulse rounded-lg bg-subtle" />
-            <div className="h-3.5 w-36 animate-pulse rounded-md bg-subtle" />
+            <div className="h-6 w-24 animate-pulse rounded-lg bg-[var(--nav-wash)]" />
+            <div className="h-3.5 w-36 animate-pulse rounded-md bg-[var(--nav-wash)]" />
           </div>
-          <div className="h-11 w-32 animate-pulse rounded-2xl bg-subtle" />
-        </div>
-        <div className="flex gap-2">
-          <div className="h-7 w-20 animate-pulse rounded-full bg-subtle" />
-          <div className="h-7 w-28 animate-pulse rounded-full bg-subtle" />
-          <div className="h-7 w-24 animate-pulse rounded-full bg-subtle" />
+          <div className="h-10 w-32 animate-pulse rounded-full bg-[var(--nav-wash)]" />
         </div>
       </div>
     )
@@ -258,12 +146,12 @@ function PlannerBody({
   // 2. Sin GPS cuando el origen es "Tu ubicación"
   if (originIsGps && !hasGpsFix && !externalHandoff && !activeRoute) {
     return (
-      <div className="flex flex-col gap-3 px-4 pb-5 pt-2">
-        <div className="rounded-2xl border border-warm bg-card p-3.5">
-          <p className="text-sm font-bold text-stone-900 dark:text-stone-100">
+      <div className="flex flex-col gap-3 px-4 pb-5 pt-1">
+        <div className="nav-surface rounded-2xl p-3.5">
+          <p className="text-sm font-semibold text-[var(--nav-ink)]">
             {t('wayfinder.needLocationTitle', 'Falta el punto de partida')}
           </p>
-          <p className="mt-1 text-xs leading-relaxed text-stone-600 dark:text-stone-400">
+          <p className="mt-1 text-xs leading-relaxed text-[var(--nav-quiet)]">
             {t(
               'wayfinder.needLocationBody',
               'Activa tu ubicación o elige desde qué lugar del campus quieres salir.',
@@ -288,42 +176,38 @@ function PlannerBody({
   if (externalHandoff) {
     return (
       <div className="flex flex-col gap-3.5 px-4 pb-5 pt-1">
-        {/* Cabecera sobria + acción directa para planear desde dentro del campus */}
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
-                {externalHandoff.reason === 'cross-campus'
-                  ? t('wayfinder.crossCampusTitle', 'Viaje entre campus UDP')
-                  : t('wayfinder.outOfCampusTitle', 'Estás fuera del campus UDP')}
-              </span>
-            </div>
-            <p className="mt-1 text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
+        {/* Cabecera apilada limpia + botón principal ancho completo */}
+        <div className="flex flex-col gap-2.5">
+          <div>
+            <p className="text-[15px] font-semibold tracking-tight text-[var(--nav-ink)]">
+              {externalHandoff.reason === 'cross-campus'
+                ? t('wayfinder.crossCampusTitle', 'Viaje entre campus UDP')
+                : t('wayfinder.outOfCampusTitle', 'Estás fuera del campus UDP')}
+            </p>
+            <p className="mt-0.5 text-xs font-medium tabular-nums text-[var(--nav-quiet)]">
               {formatDistance(externalHandoff.straightLineMeters)} ·{' '}
               {externalHandoff.travelMode === 'transit'
                 ? t('wayfinder.transitSuggested', 'En transporte público')
                 : t('wayfinder.walkingSuggested', 'A pie')}
             </p>
           </div>
+
           <button
             type="button"
             onClick={onPickOrigin}
-            className="nav-btn-primary inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 px-3.5 text-xs"
+            className="nav-btn-primary flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 px-4 text-xs"
           >
             <MapPin size={14} aria-hidden="true" />
             <span>{t('wayfinder.chooseCampusOrigin', 'Elegir partida en el campus')}</span>
           </button>
         </div>
 
-        {/* Sección aparte: apps externas (Google Maps / Apple Maps) y acceso al campus */}
+        {/* Sección aparte: abrir ruta externa hasta la entrada */}
         <div className="flex flex-col gap-2.5 border-t border-[var(--nav-line)] pt-3">
-          <p className="text-[11px] font-semibold tracking-tight text-[var(--nav-quiet)]">
-            {t('wayfinder.externalAppsSection', 'Cómo llegar hasta el campus')}
-          </p>
           <p className="text-xs leading-relaxed text-[var(--nav-quiet)]">
             {t(
               'wayfinder.externalHandoffBody',
-              'Abre Google Maps o Apple Maps hasta la entrada y sigue aquí con la guía interior.',
+              'Abre Google Maps o Apple Maps para llegar hasta la entrada.',
             )}
           </p>
 
@@ -379,7 +263,7 @@ function PlannerBody({
             </div>
           )}
 
-          {/* Enlaces externos + explorar guía interior */}
+          {/* Enlaces externos */}
           <div className="grid grid-cols-2 gap-2 pt-0.5">
             <a
               href={externalHandoff.googleMapsUrl}
@@ -388,7 +272,7 @@ function PlannerBody({
               className="nav-surface flex h-10 items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
             >
               <ExternalLink size={14} aria-hidden="true" />
-              <span>{t('wayfinder.openGoogleMaps', 'Abrir en Google Maps')}</span>
+              <span>{t('wayfinder.openGoogleMaps', 'Google Maps')}</span>
             </a>
 
             <a
@@ -401,37 +285,7 @@ function PlannerBody({
               <span>{t('wayfinder.openAppleMaps', 'Apple Maps')}</span>
             </a>
           </div>
-
-          <button
-            type="button"
-            onClick={() => onUseIndoorTail(externalHandoff)}
-            className="nav-surface flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full px-3 text-xs font-semibold hover:bg-[var(--nav-wash)]"
-          >
-            <Navigation size={14} aria-hidden="true" />
-            <span>{t('wayfinder.viewIndoorGuide', 'Ver guía interior')}</span>
-          </button>
         </div>
-
-        {/* Vista previa de la guía interior al llegar */}
-        {indoorTailRoute && indoorTailRoute.steps.length > 0 && (
-          <div className="border-t border-[var(--nav-line)] pt-3">
-            <div className="mb-2 flex items-center justify-between px-1">
-              <span className="text-xs font-semibold text-[var(--nav-ink)]">
-                {t('wayfinder.indoorGuideAfterArrival', 'Guía interior al llegar')}
-              </span>
-              <span className="text-[11px] font-medium tabular-nums text-[var(--nav-quiet)]">
-                {formatEtaMinutes(indoorTailRoute.durationSeconds)} ·{' '}
-                {formatDistance(indoorTailRoute.distanceMeters)}
-              </span>
-            </div>
-            <StepList
-              steps={indoorTailRoute.steps}
-              selectedStepIndex={null}
-              onSelectStep={() => onUseIndoorTail(externalHandoff)}
-              profile="fastest"
-            />
-          </div>
-        )}
       </div>
     )
   }
@@ -468,12 +322,9 @@ function PlannerBody({
   // 4. Sin ruta alcanzable
   if (!activeRoute) {
     return (
-      <div className="px-4 pb-5 pt-2">
-        <div
-          role="status"
-          className="rounded-2xl border border-warm bg-card p-3.5 text-xs text-stone-700 dark:text-stone-300"
-        >
-          <p className="font-semibold text-stone-900 dark:text-stone-100">
+      <div className="px-4 pb-5 pt-1">
+        <div role="status" className="nav-surface rounded-2xl p-3.5 text-xs text-[var(--nav-quiet)]">
+          <p className="font-semibold text-[var(--nav-ink)]">
             {t(
               'wayfinder.routeUnavailable',
               'No encontramos una ruta continua entre estos dos puntos.',
@@ -489,7 +340,7 @@ function PlannerBody({
     )
   }
 
-  // 5. Ruta lista (óptima o degradada con diagnóstico honesto)
+  // 5. Ruta lista (resumen limpio y sobrio, sin lista verbosa de pasos)
   const floorRange = floorRangePill(activeRoute)
   const blockingIssues = activeRoute.accessibility.issues.filter((i) => i.severity === 'blocking')
   const warningIssues = activeRoute.accessibility.issues.filter((i) => i.severity === 'warning')
@@ -506,11 +357,7 @@ function PlannerBody({
     s.explicitNodeIds?.some((id) => id.startsWith('demo-')),
   )
 
-  const summaryMeta = [
-    activeRoute.shortcutLabel,
-    floorRange,
-    diffChip,
-  ].filter(Boolean)
+  const summaryMeta = [activeRoute.shortcutLabel, floorRange, diffChip].filter(Boolean)
 
   return (
     <div className="flex flex-col gap-3 px-4 pb-5 pt-1">
@@ -560,10 +407,7 @@ function PlannerBody({
 
       {/* Aviso editorial de accesibilidad honesta */}
       {isDegradedAccessible && (
-        <div
-          role="alert"
-          className="nav-surface rounded-2xl border-amber-500/40 p-3 text-xs"
-        >
+        <div role="alert" className="nav-surface rounded-2xl border-amber-500/40 p-3 text-xs">
           <div className="flex items-start gap-2.5">
             <AlertTriangle
               size={15}
@@ -628,53 +472,25 @@ function PlannerBody({
           </div>
         )}
 
-      {/* Disparador para desplegar pasos desde peek en móvil */}
-      {!isDesktop && sheet.isPeek && activeRoute.steps.length > 0 && (
-        <button
-          type="button"
-          onClick={() => sheet.expand?.()}
-          className="nav-surface flex h-10 w-full cursor-pointer items-center justify-between rounded-xl px-3.5 text-xs font-semibold text-[var(--nav-ink)] hover:bg-[var(--nav-wash)]"
-        >
-          <span>
-            {t('wayfinder.indoor.seeSteps', 'Ver los {{n}} pasos', {
-              n: activeRoute.steps.length,
-            })}
-          </span>
-          <ChevronUp size={15} aria-hidden="true" className="text-[var(--nav-quiet)]" />
-        </button>
+      {activeRoute.microaddress && (
+        <div className="nav-surface rounded-2xl px-3.5 py-2.5 text-xs">
+          <div className="font-semibold text-[var(--nav-ink)]">
+            {activeRoute.microaddress.line1}
+          </div>
+          {activeRoute.microaddress.line2 && (
+            <div className="mt-0.5 text-[var(--nav-quiet)]">{activeRoute.microaddress.line2}</div>
+          )}
+        </div>
       )}
 
-      {/* Contenido completo siempre montado para revelar los pasos al arrastrar */}
-      <div className="flex flex-col gap-3 border-t border-[var(--nav-line)] pt-2">
-        {activeRoute.microaddress && (
-          <div className="nav-surface rounded-2xl px-3.5 py-2.5 text-xs">
-            <div className="font-semibold text-[var(--nav-ink)]">
-              {activeRoute.microaddress.line1}
-            </div>
-            {activeRoute.microaddress.line2 && (
-              <div className="mt-0.5 text-[var(--nav-quiet)]">
-                {activeRoute.microaddress.line2}
-              </div>
-            )}
-          </div>
-        )}
-
-        <StepList
-          steps={activeRoute.steps}
-          selectedStepIndex={selectedStepIndex}
-          onSelectStep={onSelectStep}
-          profile={profile}
-        />
-
-        {showDemoNote && (
-          <p className="px-1 text-[11px] text-[var(--nav-quiet)]">
-            {t(
-              'wayfinder.indoor.supposed',
-              'Plano de prueba: la posición de las salas es supuesta.',
-            )}
-          </p>
-        )}
-      </div>
+      {showDemoNote && (
+        <p className="px-1 text-[11px] text-[var(--nav-quiet)]">
+          {t(
+            'wayfinder.indoor.supposed',
+            'Plano de prueba: la posición de las salas es supuesta.',
+          )}
+        </p>
+      )}
     </div>
   )
 }
@@ -704,7 +520,7 @@ export function PlannerSheet(props: PlannerSheetProps) {
       >
         <PlannerHeader {...headerProps} variant="embedded" />
 
-        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-1">
+        <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto overscroll-contain pt-2">
           <PlannerBody {...props} />
         </div>
 
@@ -724,20 +540,16 @@ export function PlannerSheet(props: PlannerSheetProps) {
     )
   }
 
-  // Móvil: hoja arrastrable no descartable (`peek` muestra ETA + Iniciar + aviso;
-  // arrastrar hacia arriba revela el detalle de pasos o apps externas sin cortar el mapa).
-  const mobileInitialStop = hasExternalHandoff
-    ? 'compact'
-    : !activeRoute
-      ? 'expanded'
-      : 'peek'
+  // Móvil: hoja compacta (en handoff externo abre en compact para poder deslizar
+  // arriba y ver Google/Apple Maps o bajar para mirar el mapa).
+  const mobileInitialStop = hasExternalHandoff ? 'compact' : 'expanded'
 
   return (
     <DraggableBottomSheet
       isOpen
       dismissible={false}
       onClose={() => {}}
-      peekRatio={0.28}
+      peekRatio={0.24}
       initialStop={mobileInitialStop}
       topOffset={headerTopOffset}
       sheetRef={sheetRef}

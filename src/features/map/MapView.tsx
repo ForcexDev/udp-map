@@ -12,6 +12,7 @@ import { eventPhase } from '@/shared/utils/eventState'
 import { useNowTick } from '@/shared/lib/useNowTick'
 import i18n from '@/shared/lib/i18n'
 import { pinScaleForZoom } from '@/shared/utils/pinScale'
+import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 import { publishBounds } from '@/features/pins/usePins'
 import {
   MAP_STYLE_LIGHT,
@@ -556,10 +557,20 @@ export function MapView({
         const el = document.createElement('button')
         el.type = 'button'
         el.className = 'pin-marker'
+        el.dataset.pinId = pin.id
         el.addEventListener('click', (ev) => {
           ev.stopPropagation()
-          if (useNavigationStore.getState().mode !== 'idle') return
-          useUIStore.getState().selectPin(pin.id)
+          const nav = useNavigationStore.getState()
+          const currentPin = pinsRef.current.find((p) => p.id === el.dataset.pinId) ?? pin
+          if (nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map' && nav.pickingField) {
+            const fac = currentPin.faculty_id
+              ? FACULTIES.find((f) => f.id === currentPin.faculty_id)
+              : undefined
+            nav.setEndpoint(nav.pickingField, endpointFromPin(currentPin, fac?.name))
+            return
+          }
+          if (nav.mode !== 'idle') return
+          useUIStore.getState().selectPin(currentPin.id)
         })
         marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([
           pin.lng,
@@ -930,11 +941,13 @@ export function MapView({
       // se está moviendo a propósito y cambiar de planta debajo desconcierta.
       // Durante «Cómo llegar» tampoco: la cámara sigue los pasos de la ruta y
       // es `NavigationShell` quien fija facultad y planta.
+      const nav = useNavigationStore.getState()
+      const pickingOnMap = nav.mode === 'picking-endpoint' && nav.pickingSubMode === 'map'
       if (
         ui.pickingLocation ||
         ui.movingPinId ||
         ui.indoorNavFacultyId ||
-        useNavigationStore.getState().mode !== 'idle'
+        (nav.mode !== 'idle' && !pickingOnMap)
       ) {
         return
       }

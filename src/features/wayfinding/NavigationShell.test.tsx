@@ -559,7 +559,7 @@ describe('NavigationShell, PlannerSheet y ActiveManeuverBanner', () => {
     expect(useNavigationStore.getState().profile).toBe('fastest')
   })
 
-  it('renderiza externalHandoff con botón Google Maps, Apple Maps, Metro cercano y guía interior', () => {
+  it('renderiza externalHandoff con botón Google Maps, Apple Maps, Metro cercano y elegir partida', () => {
     const googleUrl =
       'https://www.google.com/maps/dir/?api=1&destination=-33.452700%2C-70.661000&travelmode=transit'
     mockComputeComparison.mockReturnValue({
@@ -608,15 +608,15 @@ describe('NavigationShell, PlannerSheet y ActiveManeuverBanner', () => {
     renderWithQuery(<NavigationShell userLocation={{ lat: -33.39337, lng: -70.61283 }} />)
 
     expect(screen.getByText('Viaje entre campus UDP')).toBeInTheDocument()
-    const gmapsLink = screen.getByRole('link', { name: /Abrir en Google Maps/i })
+    const gmapsLink = screen.getByRole('link', { name: /Google Maps/i })
     expect(gmapsLink).toHaveAttribute('href', googleUrl)
     expect(screen.getByRole('link', { name: /Apple Maps/i })).toBeInTheDocument()
     expect(screen.getByText('Metro Toesca')).toBeInTheDocument()
-    expect(screen.getByText('Guía interior al llegar')).toBeInTheDocument()
 
-    // Tocar «Ver guía interior» cambia el origen a la entrada sugerida
-    fireEvent.click(screen.getByRole('button', { name: /Ver guía interior/i }))
-    expect(useNavigationStore.getState().origin?.kind).toBe('coord')
+    // Tocar «Elegir partida en el campus» abre el selector de origen
+    fireEvent.click(screen.getByRole('button', { name: /Elegir partida en el campus/i }))
+    expect(useNavigationStore.getState().mode).toBe('picking-endpoint')
+    expect(useNavigationStore.getState().pickingField).toBe('origin')
   })
 
   it('recorre el ciclo completo planning -> active -> idle y limpia el mapa al salir', async () => {

@@ -212,7 +212,9 @@ export function MapPage() {
   const selectedPinId = useUIStore((s) => s.selectedPinId)
   const selectPin = useUIStore((s) => s.selectPin)
   const navMode = useNavigationStore((s) => s.mode)
+  const navPickingSubMode = useNavigationStore((s) => s.pickingSubMode)
   const isNavigating = navMode !== 'idle'
+  const pickingOnMap = navMode === 'picking-endpoint' && navPickingSubMode === 'map'
 
   const campusId = useUIStore((s) => s.campusId)
   const setCampusId = useUIStore((s) => s.setCampusId)
@@ -534,11 +536,12 @@ export function MapPage() {
         </div>
       )}
 
-      {/* En modo 2D las plantas viven en el selector vertical de la derecha; en 3D suben a `IndoorTopBar`. */}
+      {/* En modo 2D las plantas viven en el selector vertical de la derecha; en 3D suben a `IndoorTopBar`.
+          También se muestra durante «Elegir en el mapa» para poder cambiar de piso y tocar un pin directamente. */}
       {viewMode === '2d' &&
         !pickingLocation &&
         !movingPinId &&
-        !isNavigating &&
+        (!isNavigating || pickingOnMap) &&
         !selectedPin &&
         !selectedFacultyId && <FloorSelector />}
 

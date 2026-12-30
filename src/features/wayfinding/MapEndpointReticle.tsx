@@ -215,7 +215,7 @@ export function MapEndpointReticle({ field, onConfirm, onCancel }: MapEndpointRe
                 {spot.subtitle ||
                   t(
                     'wayfinder.reticleHint',
-                    'Mueve el mapa bajo el marcador para fijar el punto exacto',
+                    'Mueve el mapa o toca un pin directamente',
                   )}
               </p>
             </div>

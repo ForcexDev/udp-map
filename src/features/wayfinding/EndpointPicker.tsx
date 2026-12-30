@@ -66,9 +66,9 @@ function ResultBadge({
   kind: EndpointSearchKind
   categoryId?: string | null
 }) {
-  // Entradas conservan su puerta reconocible; el resto de pines/salas muestran
-  // el ícono real de su categoría (Casino, Comida, Biblioteca, Feria, Ping Pong, etc.).
-  const cat = kind !== 'entrance' && categoryId ? categoryById(categoryId) : undefined
+  // Cada pin (incluidas entradas, rampas, casinos, comida, biblioteca, ferias, etc.)
+  // muestra el mismo ícono SVG y color de su categoría en el mapa.
+  const cat = categoryId ? categoryById(categoryId) : undefined
   if (cat?.svgPath) {
     return (
       <span
@@ -325,9 +325,7 @@ export function EndpointPicker({
                       onClick={() => commitEndpoint(item.endpoint)}
                       className="nav-row flex w-full cursor-pointer items-center gap-3 px-2 py-2.5 text-left"
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--nav-wash)] text-[var(--nav-ink)]">
-                        <DoorOpen size={15} strokeWidth={2} aria-hidden="true" />
-                      </span>
+                      <ResultBadge kind={item.kind} categoryId={item.categoryId} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[13px] font-semibold text-[var(--nav-ink)]">
                           {item.title}

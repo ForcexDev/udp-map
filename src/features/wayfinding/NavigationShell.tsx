@@ -10,7 +10,6 @@ import { GROUND_LEVEL } from '@/shared/utils/floorVisibility'
 import { haversineMeters, type LatLng } from '@/shared/utils/geo'
 import type {
   ComputedRoute,
-  ExternalHandoff,
   NavEndpoint,
   RouteMilestone,
 } from '@/shared/utils/routing'
@@ -144,6 +143,7 @@ export function NavigationShell({
   const [activeBannerBottom, setActiveBannerBottom] = useState<number | undefined>(undefined)
   const [bearing, setBearing] = useState(0)
   const [simSpeed, setSimSpeed] = useState<1 | 3>(1)
+  const [isRequestingGps, setIsRequestingGps] = useState(false)
 
   // Estabilizar GPS para evitar recálculos por micro-deriva (< 20 m) mientras se mira la ruta.
   const [stableGps, setStableGps] = useState<LatLng | null>(userLocation)
@@ -152,6 +152,7 @@ export function NavigationShell({
       setStableGps(null)
       return
     }
+    setIsRequestingGps(false)
     setStableGps((prev) => {
       if (!prev) return userLocation
       if (mode === 'active') return prev
@@ -159,11 +160,13 @@ export function NavigationShell({
     })
   }, [userLocation, mode])
 
-  // Si entramos en planificación con origen GPS sin lectura aún, pedirla una sola vez.
+  // Si entramos en planificación con origen GPS sin lectura aún, pedirla una sola vez
+  // manteniendo un estado de carga breve para no flashear «Falta el punto de partida».
   const requestedGpsRef = useRef(false)
   useEffect(() => {
     if (mode === 'idle') {
       requestedGpsRef.current = false
+      setIsRequestingGps(false)
       return
     }
     if (
@@ -175,7 +178,23 @@ export function NavigationShell({
       !requestedGpsRef.current
     ) {
       requestedGpsRef.current = true
-      void requestLocation().catch(() => {})
+      setIsRequestingGps(true)
+      let settled = false
+      const done = () => {
+        if (settled) return
+        settled = true
+        setIsRequestingGps(false)
+      }
+      const timer = window.setTimeout(done, 3500)
+      void requestLocation()
+        .catch(() => {})
+        .finally(() => {
+          window.clearTimeout(timer)
+          done()
+        })
+      return () => {
+        window.clearTimeout(timer)
+      }
     }
   }, [mode, origin, userLocation, requestLocation])
 
@@ -592,27 +611,6 @@ export function NavigationShell({
     [pausePlayback, cleanupMapArtifacts],
   )
 
-  const handleSelectPreviewStep = useCallback(
-    (stepIndex: number) => {
-      if (!activeRoute) return
-      const step = activeRoute.steps[stepIndex]
-      if (!step) return
-      useNavigationStore.getState().setSelectedPreviewStepIndex(stepIndex)
-      syncFloorContextForStep(stepIndex, activeRoute)
-      const map = currentMap()
-      if (map) {
-        focusStepCamera(map, step.lngLat, {
-          floor: step.level,
-          is3d,
-          gap: useIndoorGap.getState().gap,
-          padding: currentPadding('planning'),
-          reduceMotion,
-        })
-      }
-    },
-    [activeRoute, syncFloorContextForStep, is3d, currentPadding, reduceMotion],
-  )
-
   const goToActiveStep = useCallback(
     (nextIndex: number) => {
       if (!activeRoute) return
@@ -640,33 +638,16 @@ export function NavigationShell({
     [activeRoute, pausePlayback, syncFloorContextForStep, is3d, currentPadding, reduceMotion, seekPlayback],
   )
 
-  const handleUseIndoorTail = useCallback(
-    (handoff: ExternalHandoff) => {
-      const destFacId =
-        destination && destination.kind !== 'gps' ? destination.facultyId : null
-
-      // La entrada de handoff vive en el umbral exterior de la facultad: dejamos
-      // `buildingId: null` y `floor: null` para que el motor entre por el portal
-      // real sin teletransportarse dentro de un edificio interior (ej. CK).
-      useNavigationStore.getState().setEndpoint('origin', {
-        kind: 'coord',
-        label: handoff.entranceTitle,
-        subtitle: handoff.entranceAddress ?? undefined,
-        lat: handoff.entranceLngLat[1],
-        lng: handoff.entranceLngLat[0],
-        facultyId: destFacId,
-        buildingId: null,
-        floor: null,
-      })
-    },
-    [destination],
-  )
-
   const handleRequestLocation = useCallback(() => {
     if (!requestLocation) return
-    void requestLocation().catch(() => {
-      useUIStore.getState().showToast(t('map.locationFailed', 'No se pudo obtener tu ubicación.'))
-    })
+    setIsRequestingGps(true)
+    void requestLocation()
+      .catch(() => {
+        useUIStore.getState().showToast(t('map.locationFailed', 'No se pudo obtener tu ubicación.'))
+      })
+      .finally(() => {
+        setIsRequestingGps(false)
+      })
   }, [requestLocation, t])
 
   // Pisos disponibles para el menú rápido en modo `active`
@@ -775,18 +756,15 @@ export function NavigationShell({
           profile={profile}
           comparison={comparison}
           activeRoute={activeRoute}
-          isLoading={routerLoading}
+          isLoading={routerLoading || isRequestingGps}
           hasGpsFix={stableGps !== null || (origin?.kind === 'gps' && origin.lat !== undefined)}
           originIsGps={origin?.kind === 'gps'}
-          selectedStepIndex={selectedPreviewStepIndex}
           sheetRef={mobileSheetRef}
           leftPanelRef={leftPanelRef}
           onStartNavigation={() => useNavigationStore.getState().startNavigation()}
-          onSelectStep={handleSelectPreviewStep}
           onSelectProfile={(p) => useNavigationStore.getState().setProfile(p)}
           onRequestLocation={handleRequestLocation}
           onPickOrigin={() => useNavigationStore.getState().openEndpointPicker('origin', 'search')}
-          onUseIndoorTail={handleUseIndoorTail}
         />
       </div>
     )
@@ -806,18 +784,15 @@ export function NavigationShell({
           profile={profile}
           comparison={comparison}
           activeRoute={activeRoute}
-          isLoading={routerLoading}
+          isLoading={routerLoading || isRequestingGps}
           hasGpsFix={stableGps !== null}
           originIsGps={origin?.kind === 'gps'}
-          selectedStepIndex={selectedPreviewStepIndex}
           sheetRef={mobileSheetRef}
           leftPanelRef={leftPanelRef}
           onStartNavigation={() => useNavigationStore.getState().startNavigation()}
-          onSelectStep={handleSelectPreviewStep}
           onSelectProfile={(p) => useNavigationStore.getState().setProfile(p)}
           onRequestLocation={handleRequestLocation}
           onPickOrigin={() => useNavigationStore.getState().openEndpointPicker('origin', 'search')}
-          onUseIndoorTail={handleUseIndoorTail}
         />
       </div>
     )

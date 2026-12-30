@@ -200,8 +200,12 @@ function evalOverlayEdgeCost(
       return { impedance: Infinity, realDuration: Infinity, isHardBarrier: true }
     }
     const pen = profile === 'accessible-relaxed' ? BARRIER_RELAXED_PENALTY_S : 0
+    // Una escalera inferida (no mapeada aún) sirve solo como último recurso: si existe una
+    // escalera o ascensor real mapeado en el mismo edificio o en un cuerpo contiguo conectado
+    // en la planta (ej. Escaleras E441 para llegar a CK P2), preferir siempre el núcleo real.
+    const approxPen = edge.approximate ? 180 : 0
     return {
-      impedance: sec * (edge.verified ? 1 : 1.05) + pen,
+      impedance: sec * (edge.verified ? 1 : 1.05) + pen + approxPen,
       realDuration: sec,
       isHardBarrier: true,
     }
