@@ -6,3 +6,4 @@
 -- ============================================================================
 
 drop table if exists public.outdoor_elements;
+alter table public.buildings drop column if exists roof_style;

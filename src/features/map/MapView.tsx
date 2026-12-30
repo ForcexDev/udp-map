@@ -40,6 +40,7 @@ import {
   INDOOR_EXIT_ZOOM,
   INDOOR_EXIT_MARGIN_M,
 } from './mappingLayers'
+import { skyFor, sunLight } from './shadows'
 import { addOutdoorLayers, updateOutdoorData } from './outdoorLayers'
 import {
   allInteriorBuildingIds,
@@ -214,6 +215,8 @@ export function MapView({
       maxBounds: BOUNDARY_MAX_BOUNDS,
       minZoom: BOUNDARY_MIN_ZOOM,
       attributionControl: false,
+      // Sin esto los cantos de los edificios salen dentados al inclinar.
+      canvasContextAttributes: { antialias: true },
       maxPitch: show3D ? 85 : 0,
       minPitch: 0,
       pitch: show3D ? 45 : 0,
@@ -891,10 +894,16 @@ export function MapView({
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
+    map.setLight(sunLight(isDarkMode))
+    map.setSky(skyFor(isDarkMode))
     const ui = useUIStore.getState()
-    addOutdoorLayers(map, ui.viewMode === '3d' && !ui.indoorNavFacultyId)
-    updateOutdoorData(map, outdoorElements, activeFacultyId, activeFloor)
-  }, [outdoorElements, activeFacultyId, activeFloor, styleEpoch])
+    addOutdoorLayers(map, ui.viewMode === '3d' && !ui.indoorNavFacultyId, isDarkMode)
+    updateOutdoorData(map, outdoorElements, activeFacultyId, activeFloor, {
+      dark: isDarkMode,
+      buildings: mapping.buildings,
+      floors: mapping.floors,
+    })
+  }, [outdoorElements, mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode])
 
   // ── Interior en 3D: exclusión continua de OSM para facultades y edificios mapeados ──
   //

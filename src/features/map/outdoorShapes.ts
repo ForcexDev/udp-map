@@ -11,7 +11,7 @@ import {
   unit,
 } from '@/shared/utils/indoor/projection'
 import type { Vec2 } from '@/shared/utils/indoor/types'
-import { band, circle, prismFeature, type Prism } from '@/features/wayfinding/shapes'
+import { band, circle, mix, prismFeature, type Prism } from '@/features/wayfinding/shapes'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // De un elemento exterior guardado a lo que MapLibre sabe levantar.
@@ -40,6 +40,7 @@ const COLORS: Record<OutdoorElementKind, string> = {
 
 const TRUNK = '#8A6B4F'
 const GRASS = '#9CC46A'
+const LAMP_LIGHT = '#F3E3B0'
 
 /** Cuánto tapa cada cosa vista en plano: lo que está en alto deja ver el suelo. */
 const FLAT_OPACITY: Partial<Record<OutdoorElementKind, number>> = {
@@ -70,8 +71,8 @@ function bars(
   })
 }
 
-/** Copa de palmera: una estrella, que desde arriba es como se reconoce. */
-function fronds(center: Vec2, radius: number): Vec2[] {
+/** Copa de palmera en plano: una estrella, que desde arriba es como se reconoce. */
+function star(center: Vec2, radius: number): Vec2[] {
   const tips = 9
   return Array.from({ length: tips * 2 }, (_, i) => {
     const a = (i / (tips * 2)) * Math.PI * 2
@@ -80,28 +81,84 @@ function fronds(center: Vec2, radius: number): Vec2[] {
   })
 }
 
-function pointPrisms(el: OutdoorElement, p: Vec2, color: string): Prism[] {
-  const { base_m: base, height_m: top } = el
+/** Follaje redondeado: discos apilados, más oscuros abajo y claros arriba. */
+function blob(center: Vec2, radius: number, bottom: number, top: number, color: string): Prism[] {
+  const tiers = 12
+  return Array.from({ length: tiers }, (_, i) => {
+    const t = ((i + 0.5) / tiers) * 2 - 1
+    return {
+      rings: [circle(center, radius * Math.sqrt(1 - t * t * 0.95), 14)],
+      base: bottom + ((top - bottom) * i) / tiers,
+      height: bottom + ((top - bottom) * (i + 1)) / tiers,
+      color: t < 0 ? mix(color, '#26442F', -t * 0.3) : mix(color, '#E4F2B4', t * 0.3),
+    }
+  })
+}
+
+/**
+ * Un número fijo por lugar, entre 0 y 1. Gira cada copa distinto sin que cambie
+ * entre renders: doce árboles idénticos se leen como un sello repetido.
+ */
+function seedOf(lng: number, lat: number): number {
+  const s = Math.sin(lng * 91273.13 + lat * 47911.7) * 43758.5453
+  return s - Math.floor(s)
+}
+
+function treePrisms(p: Vec2, r: number, base: number, top: number, color: string, seed: number) {
   const h = top - base
+  const lobes = [0, 1, 2].flatMap((i) => {
+    const a = (seed + i / 3) * Math.PI * 2
+    const c = { x: p.x + Math.cos(a) * r * 0.45, y: p.y + Math.sin(a) * r * 0.45 }
+    const low = base + h * (0.28 + 0.06 * i)
+    return blob(c, r * 0.58, low, low + h * 0.42, color)
+  })
+  return [
+    { rings: [circle(p, 0.2, 8)], base, height: base + h * 0.45, color: TRUNK },
+    ...lobes,
+    ...blob(p, r * 0.78, base + h * 0.36, top, color),
+  ]
+}
+
+function palmPrisms(p: Vec2, r: number, base: number, top: number, color: string, seed: number) {
+  const h = top - base
+  const crown = base + h * 0.92
+  // Cada hoja sube un poco y cae: cuatro tramos solapados bastan para leer el arco.
+  const arc: [number, number, number][] = [
+    [0, 0.45, 0.02],
+    [0.4, 0.75, 0],
+    [0.7, 0.92, -0.03],
+    [0.88, 1, -0.06],
+  ]
+  const leaves = Array.from({ length: 16 }, (_, i) => {
+    const a = (seed + i / 16) * Math.PI * 2
+    const at = (f: number) => ({ x: p.x + Math.cos(a) * r * f, y: p.y + Math.sin(a) * r * f })
+    return arc.flatMap(([from, to, drop], k) => {
+      const ring = band(at(from), at(to), r * (0.17 - k * 0.03))
+      const z = crown + h * drop
+      const tone = mix(color, i % 2 ? '#DCE9A0' : '#2F5230', 0.16)
+      return ring ? [{ rings: [ring], base: z - 0.32, height: z, color: tone }] : []
+    })
+  }).flat()
+  return [
+    { rings: [circle(p, 0.3, 8)], base, height: base + h * 0.3, color: mix(TRUNK, '#3B2A1E', 0.2) },
+    { rings: [circle(p, 0.23, 8)], base: base + h * 0.3, height: crown, color: TRUNK },
+    ...leaves,
+    { rings: [circle(p, r * 0.16, 8)], base: crown, height: top, color },
+  ]
+}
+
+function pointPrisms(el: OutdoorElement, p: Vec2, color: string, seed: number): Prism[] {
+  const { base_m: base, height_m: top } = el
   const r = el.size_m ?? 1
   switch (el.kind) {
     case 'tree':
-      return [
-        { rings: [circle(p, 0.18, 8)], base, height: base + h * 0.4, color: TRUNK },
-        { rings: [circle(p, r * 0.8, 12)], base: base + h * 0.35, height: base + h * 0.55, color },
-        { rings: [circle(p, r, 12)], base: base + h * 0.55, height: base + h * 0.8, color },
-        { rings: [circle(p, r * 0.6, 12)], base: base + h * 0.8, height: top, color },
-      ]
+      return treePrisms(p, r, base, top, color, seed)
     case 'palm':
-      return [
-        { rings: [circle(p, 0.25, 8)], base, height: base + h * 0.88, color: TRUNK },
-        { rings: [fronds(p, r)], base: base + h * 0.84, height: base + h * 0.92, color },
-        { rings: [fronds(p, r * 0.6)], base: base + h * 0.92, height: top, color },
-      ]
+      return palmPrisms(p, r, base, top, color, seed)
     case 'lamp':
       return [
         { rings: [circle(p, 0.08, 8)], base, height: top - 0.4, color },
-        { rings: [circle(p, 0.24, 10)], base: top - 0.4, height: top, color: '#F3E3B0' },
+        { rings: [circle(p, 0.24, 10)], base: top - 0.4, height: top, color: LAMP_LIGHT },
       ]
     default:
       return [{ rings: [circle(p, el.size_m ?? 0.25, 10)], base, height: top, color }]
@@ -206,7 +263,7 @@ export interface OutdoorShapes {
   solid: Feature<Polygon>[]
 }
 
-export function outdoorShapes(el: OutdoorElement): OutdoorShapes {
+export function outdoorShapes(el: OutdoorElement, dark = false): OutdoorShapes {
   const { geometry } = el
   const first =
     geometry.type === 'Point'
@@ -224,8 +281,8 @@ export function outdoorShapes(el: OutdoorElement): OutdoorShapes {
 
   if (geometry.type === 'Point') {
     const p = local(geometry.coordinates)
-    solid = pointPrisms(el, p, color)
-    outline = [el.kind === 'palm' ? fronds(p, el.size_m ?? 1) : circle(p, el.size_m ?? 0.25, 16)]
+    solid = pointPrisms(el, p, color, seedOf(first[0], first[1]))
+    outline = [el.kind === 'palm' ? star(p, el.size_m ?? 1) : circle(p, el.size_m ?? 0.25, 16)]
   } else if (geometry.type === 'LineString') {
     const path = geometry.coordinates.map(local)
     if (path.length < 2) return { flat: [], solid: [] }
@@ -242,7 +299,9 @@ export function outdoorShapes(el: OutdoorElement): OutdoorShapes {
   }
 
   const props = { opacity: FLAT_OPACITY[el.kind] ?? 0.7 }
-  const flatColor = el.kind === 'planter' ? GRASS : color
+  // De noche todo baja de tono menos la luz del farol.
+  const night = (c: string) => (dark && c !== LAMP_LIGHT ? mix(c, '#1E222B', 0.5) : c)
+  const flatColor = night(el.kind === 'planter' ? GRASS : color)
   const flat =
     geometry.type === 'Polygon'
       ? [{ type: 'Feature' as const, properties: { color: flatColor, ...props }, geometry }]
@@ -250,5 +309,5 @@ export function outdoorShapes(el: OutdoorElement): OutdoorShapes {
           prismFeature({ rings: [ring], base: 0, height: 0, color: flatColor, props }, plane),
         )
 
-  return { flat, solid: solid.map((p) => prismFeature(p, plane)) }
+  return { flat, solid: solid.map((p) => prismFeature({ ...p, color: night(p.color) }, plane)) }
 }

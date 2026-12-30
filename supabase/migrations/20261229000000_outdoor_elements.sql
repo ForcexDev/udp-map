@@ -13,9 +13,15 @@
 -- Es decoración: ni la búsqueda ni las rutas la leen. Lectura pública y
 -- escritura con la capacidad `mapping`, como el resto del mapeo.
 --
+-- De paso, `buildings.roof_style` dice cómo termina cada edificio por arriba.
+--
 -- REQUIERE 20260831000200 (has_capability).
 -- APLICAR A MANO. Deshacer: 20261229000000_outdoor_elements.down.sql
 -- ============================================================================
+
+-- NULL se dibuja como azotea plana.
+alter table public.buildings add column if not exists roof_style text
+  check (roof_style is null or roof_style in ('flat', 'mansard', 'hip'));
 
 create table if not exists public.outdoor_elements (
   id           uuid         primary key default gen_random_uuid(),

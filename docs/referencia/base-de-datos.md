@@ -243,6 +243,8 @@ los eventos usan estado temporal propio.
 `aliases`, `default_floor` y altura opcional. No hay `buildings.code`.
 `building_floors` identifica edificio + nivel; el nivel y la planta por defecto
 nunca son cero. `areas.id` es UUID, no texto.
+`buildings.roof_style` (`flat`, `mansard`, `hip`; migración
+`20261229000000_outdoor_elements`) decide el techo en 3D. NULL se dibuja plano.
 `area_kind` admite `other` con `custom_kind`: la taxonomía no obliga a
 inventar un tipo SQL para cada recinto.
 `elevator` y `stairs` sí son tipos propios: son cubos sin edificio ni planta,

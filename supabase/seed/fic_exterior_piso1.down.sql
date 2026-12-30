@@ -22,4 +22,6 @@ update public.buildings set footprint = '{"type":"Polygon","coordinates":[[[-70.
 update public.buildings set footprint = '{"type":"Polygon","coordinates":[[[-70.6615096,-33.4529593],[-70.66124134285852,-33.452918020994005],[-70.66128354242998,-33.452721115854395],[-70.6615424,-33.4527626],[-70.6615096,-33.4529593]]]}'::jsonb
   where id = 'ingenieria-nucleo-de-astronomia-y-caea';
 
+update public.buildings set roof_style = null where faculty_id = 'ingenieria';
+
 commit;

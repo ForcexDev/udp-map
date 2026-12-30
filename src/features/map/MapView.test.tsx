@@ -34,6 +34,8 @@ const mockMapInstance = {
   // El tamaño del marcador según el zoom va como variable CSS en el contenedor.
   getContainer: vi.fn(() => document.createElement('div')),
   queryRenderedFeatures: vi.fn(() => []),
+  setLight: vi.fn(),
+  setSky: vi.fn(),
   setBearing: vi.fn(),
   setPitch: vi.fn(),
   setMaxPitch: vi.fn(),

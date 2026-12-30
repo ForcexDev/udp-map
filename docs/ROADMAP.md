@@ -236,7 +236,7 @@ a giro con animación y cámara, edificio en 3D con pisos separables, editor
       fotos de pasillos por edificio.
 - [ ] Conectar el túnel del bicicletero con el Pasaje sur en el grafo y hacer
       que las rutas rodeen las jardineras: hoy pueden cruzarlas.
-- [ ] Editar elementos exteriores desde `/admin/mapeo`; hoy solo por SQL.
+- [ ] Editar elementos exteriores y `roof_style` desde `/admin/mapeo`; hoy solo por SQL.
 - [ ] Mobiliario decorativo derivado del tipo de área (pizarra y mesas en
       salas, graderías, cubículos, torniquetes). Es lo último: no orienta solo.
 - [ ] Enlace directo a una sala por código con arranque de la ruta (el plan

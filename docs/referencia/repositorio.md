@@ -163,6 +163,12 @@ entramado para no tapar el patio de debajo. Con otra planta activa se retiran
 los de esa facultad. Todavía no se editan desde `/admin/mapeo`, y en modo demo
 no hay ninguno.
 
+`shadows.ts` define sol, cielo y sombras. MapLibre no proyecta sombras: se
+calculan como polígonos de suelo en una sola capa `fill-extrusion`, cuya opacidad
+es de capa y por eso no se oscurecen al cruzarse. Los edificios de OSM no
+proyectan. Las fuentes con piezas finas usan `tolerance: 0`; si se simplifican,
+postes y pilastras desaparecen.
+
 `mappingLayers` representa edificios, áreas y etiquetas con las reglas
 compartidas. El clic abre la ficha común `FacultyDetail` con `placeFocus`,
 no un panel `PlaceLabel` separado. Los marcadores de sala con código son
@@ -371,7 +377,11 @@ la pantalla en cada frame.
 `uiStore.indoorNavFacultyId` y `navigationStore.mode` pausan la entrada/salida
 automática por zoom y mantienen visibles las losas 3D de las facultades tocadas
 (`touchedFacultyIds`) cuando `viewMode === '3d'`.
-En modo `3d`, `IndoorScene` renderiza a TODOS los zooms las losas coloreadas
+En modo `3d` y sin planta elegida («Todo»), `IndoorScene` enseña los edificios
+por FUERA: `facade.ts` levanta fachada con ventanas y el techo de
+`buildings.roof_style`, y el color de `/admin/mapeo` queda como un tinte. Van en
+la capa `indoor-floor-facade`, que hereda clics y orden de las plantas. Al elegir
+piso o navegar vuelve el interior: `IndoorScene` renderiza las losas coloreadas
 (`buildings.color ?? BUILDING_COLOR`, opacidad `0.78` y acabado plano sin
 degradado, idéntico a `/admin/mapeo`), los huecos reales de escaleras/ascensores
 (`safeCutHoles`) y los núcleos 3D (`coreShapes`, con descanso limpio al aislar

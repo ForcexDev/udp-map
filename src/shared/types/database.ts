@@ -175,6 +175,9 @@ export type AreaKind =
   | 'stairs'
   | 'other'
 
+/** Cómo termina por arriba. La mansarda ocupa la última planta. */
+export type RoofStyle = 'flat' | 'mansard' | 'hip'
+
 export interface Building {
   id: string
   faculty_id: string
@@ -188,6 +191,8 @@ export interface Building {
   height_m: number | null
   color: string | null
   sort_order: number
+  /** Ausente hasta aplicar la migración 20261229000000: se dibuja plano. */
+  roof_style?: RoofStyle | null
 }
 
 export interface BuildingFloor {

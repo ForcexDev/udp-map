@@ -49,6 +49,8 @@ const SOURCE = 'indoor-floors'
 const CORES_SOURCE = 'indoor-cores'
 const LAYER_PREFIX = 'indoor-floor-'
 export const CORES_LAYER_ID = 'indoor-cores-3d'
+/** Con el prefijo de las plantas: hereda sus clics, su orden y su limpieza. */
+const FACADE_LAYER = `${LAYER_PREFIX}facade`
 const layerId = (level: number) => `${LAYER_PREFIX}${level}`
 
 const SLAB_DEPTH = 0.35
@@ -550,8 +552,11 @@ export function setFloorFeatureData(
   levels: number[],
   coreData?: FeatureCollection,
 ): void {
-  if (!map.getSource(SOURCE)) map.addSource(SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
-  const wanted = new Set(levels.map(layerId))
+  if (!map.getSource(SOURCE)) {
+    // Sin simplificar: a zoom 17 una pilastra de medio metro desaparecería.
+    map.addSource(SOURCE, { type: 'geojson', data: EMPTY_COLLECTION, tolerance: 0 })
+  }
+  const wanted = new Set([...levels.map(layerId), FACADE_LAYER])
   for (const layer of map.getStyle().layers ?? []) {
     if (layer.id.startsWith(LAYER_PREFIX) && !wanted.has(layer.id)) map.removeLayer(layer.id)
   }
@@ -574,6 +579,19 @@ export function setFloorFeatureData(
         source: SOURCE,
         filter: ['==', ['get', 'level'], level] as unknown as FilterSpecification,
         paint: { ...PRISM_PAINT, 'fill-extrusion-opacity': 0.78 },
+      },
+      beforeId,
+    )
+  }
+  if (!map.getLayer(FACADE_LAYER)) {
+    map.addLayer(
+      {
+        id: FACADE_LAYER,
+        type: 'fill-extrusion',
+        source: SOURCE,
+        filter: ['==', ['get', 'part'], 'facade'] as unknown as FilterSpecification,
+        // El degradado oscurece el encuentro con el suelo, como una oclusión.
+        paint: { ...PRISM_PAINT, 'fill-extrusion-vertical-gradient': true },
       },
       beforeId,
     )

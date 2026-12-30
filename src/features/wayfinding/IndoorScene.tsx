@@ -42,6 +42,7 @@ import {
   useIndoorLift,
   type SceneBuilding,
 } from './explodedView'
+import { buildFacadePrisms } from './facade'
 import { hasLabelOverlay, labelOverlay } from './LabelOverlay'
 import { useNavSceneStore } from './navSceneStore'
 import { collection, escapeHtml } from './shapes'
@@ -243,21 +244,32 @@ export function IndoorScene({
     }
     const floorFeatures: Feature[] = []
     const coreFeatures: Feature[] = []
+    // Sin planta elegida se ve el edificio por fuera; al elegirla, por dentro.
+    const outside = active === null && !navigating && gap < 0.5
     for (const sc of scenes) {
       const isInteractive =
         sc.facultyId === interactiveFacultyId ||
         (unifiedNavigating && touchedFacultyIds.includes(sc.facultyId))
-      const prisms = buildFloorPrisms({
-        buildings: sc.buildings,
-        areas: sc.areas,
-        graph: sc.graph,
-        gap: isInteractive ? gap : 0,
-        dark,
-        liftM: isInteractive ? lift : 0,
-        focusedBuildingId: sc.facultyId === interactiveFacultyId ? focusedBuildingId : null,
-        corePolygons: sc.cores.map((c) => c.polygon),
-        plane: sc.plane,
-      })
+      const focus = sc.facultyId === interactiveFacultyId ? focusedBuildingId : null
+      const prisms = outside
+        ? sc.buildings.flatMap((b, i) =>
+            buildFacadePrisms(b, {
+              dark,
+              focusedBuildingId: focus,
+              roof: sc.rawBuildings[i].roof_style,
+            }),
+          )
+        : buildFloorPrisms({
+            buildings: sc.buildings,
+            areas: sc.areas,
+            graph: sc.graph,
+            gap: isInteractive ? gap : 0,
+            dark,
+            liftM: isInteractive ? lift : 0,
+            focusedBuildingId: focus,
+            corePolygons: sc.cores.map((c) => c.polygon),
+            plane: sc.plane,
+          })
       floorFeatures.push(...collection(prisms, sc.plane).features)
 
       const coreData = buildCoreFeatures({
@@ -268,7 +280,7 @@ export function IndoorScene({
         activeLevel: isInteractive ? active : null,
         gap: isInteractive ? gap : 0,
         liftM: isInteractive ? lift : 0,
-        focusedBuildingId: sc.facultyId === interactiveFacultyId ? focusedBuildingId : null,
+        focusedBuildingId: focus,
         dark,
       })
       coreFeatures.push(...coreData.features)
@@ -291,6 +303,7 @@ export function IndoorScene({
     epoch,
     focusedBuildingId,
     active,
+    navigating,
     mapping.floors,
   ])
 

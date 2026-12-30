@@ -146,7 +146,9 @@ create table if not exists public.buildings (
   color          text         check (color is null or color ~ '^#[0-9a-fA-F]{6}$'),
   sort_order     integer      not null default 0,
   created_at     timestamptz  not null default now(),
-  updated_at     timestamptz  not null default now()
+  updated_at     timestamptz  not null default now(),
+  -- Cómo termina por arriba en 3D. NULL se dibuja como azotea plana.
+  roof_style     text         check (roof_style is null or roof_style in ('flat', 'mansard', 'hip'))
 );
 
 create table if not exists public.building_floors (
