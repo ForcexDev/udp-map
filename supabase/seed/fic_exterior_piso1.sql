@@ -112,6 +112,7 @@ insert into public.outdoor_elements
   ('ingenieria', 'bin', '{"type":"Point","coordinates":[-70.6609606,-33.4525812]}'::jsonb, 0, 1, 0.28, null, 45),
   ('ingenieria', 'bollard', '{"type":"Point","coordinates":[-70.6611566,-33.4526262]}'::jsonb, 0, 0.7, 0.18, null, 46),
   ('ingenieria', 'bollard', '{"type":"Point","coordinates":[-70.6611081,-33.4526414]}'::jsonb, 0, 0.7, 0.18, null, 47),
-  ('ingenieria', 'bollard', '{"type":"Point","coordinates":[-70.66119,-33.4526765]}'::jsonb, 0, 0.7, 0.18, null, 48);
+  ('ingenieria', 'bollard', '{"type":"Point","coordinates":[-70.66119,-33.4526765]}'::jsonb, 0, 0.7, 0.18, null, 48),
+  ('ingenieria', 'fence', '{"type":"LineString","coordinates":[[-70.6615081,-33.4529621],[-70.6614801,-33.4531319]]}'::jsonb, 0, 2.4, null, '#2F343C', 49);
 
 commit;

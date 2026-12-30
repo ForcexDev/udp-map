@@ -193,11 +193,11 @@ function linePrisms(el: OutdoorElement, path: Vec2[], color: string): Prism[] {
 
   if (el.kind === 'fence') {
     const posts = segments.flatMap(([p, q]) => {
-      const n = Math.max(1, Math.round(dist(p, q) / 1.5))
+      const n = Math.max(1, Math.round(dist(p, q) / 0.32))
       return Array.from({ length: n + 1 }, (_, i) => lerp(p, q, i / n))
     })
     return [
-      ...posts.map((p) => ({ rings: [circle(p, 0.05, 6)], base, height: top, color })),
+      ...posts.map((p) => ({ rings: [circle(p, 0.035, 5)], base, height: top, color })),
       ...bars(segments, 0.07, top - 0.08, top, color),
       ...bars(segments, 0.07, base + 0.15, base + 0.23, color),
     ]

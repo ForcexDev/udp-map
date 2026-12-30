@@ -159,7 +159,14 @@ export function labelOverlay(map: MapLibreMap): LabelOverlay {
     overlay = new LabelOverlay()
     overlays.set(map, overlay)
   }
-  if (!map.getLayer(LAYER_ID)) map.addLayer(overlay)
+  if (!map.getLayer(LAYER_ID)) {
+    try {
+      map.addLayer(overlay)
+    } catch {
+      // Al cambiar de tema el estilo nuevo aún no acepta capas. Su `style.load`
+      // sube la época, y el efecto que llamó aquí se repite.
+    }
+  }
   return overlay
 }
 

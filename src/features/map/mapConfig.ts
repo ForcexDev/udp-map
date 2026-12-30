@@ -81,6 +81,14 @@ export const HIDDEN_BASE_POI_CLASSES = [
   'art_gallery',
   'museum',
   'library',
+  // Mobiliario urbano y oficinas: el estilo dibuja hasta los basureros.
+  'waste_basket',
+  'gate',
+  'parking',
+  'swimming_pool',
+  'dog_park',
+  'office',
+  'car',
 ] as const
 
 /**

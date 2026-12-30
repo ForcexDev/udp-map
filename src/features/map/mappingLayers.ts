@@ -340,6 +340,8 @@ export function updateMappingData(
   interior3d: ReadonlySet<string> = new Set(),
   /** Edificio enfocado en 3D: oculta las etiquetas de los vecinos para despejar la vista. */
   focusedBuildingId: string | null = null,
+  /** Edificios y áreas cuyo nombre queda detrás de un volumen. */
+  occluded: ReadonlySet<string> = new Set(),
 ): void {
   const buildingsSource = map.getSource(BUILDINGS_SOURCE) as GeoJSONSource | undefined
   const areasSource = map.getSource(AREAS_SOURCE) as GeoJSONSource | undefined
@@ -359,7 +361,7 @@ export function updateMappingData(
         focusedBuildingId !== null &&
         b.faculty_id === activeFacultyId &&
         b.id !== focusedBuildingId
-      const labelOpacity = hiddenByFocus ? 0 : dimmed ? 0.26 : 1
+      const labelOpacity = hiddenByFocus || occluded.has(b.id) ? 0 : dimmed ? 0.26 : 1
       // Si `IndoorScene` ya pinta las losas 3D de este edificio, apagamos su
       // caja maciza `mapping-buildings-3d` (height 0) y su huella 2D plana.
       const height = in3d ? 0 : building3dMassHeight(b, floors)
@@ -387,7 +389,8 @@ export function updateMappingData(
         a.faculty_id === activeFacultyId
       const feature = areaFeature(a, outdoorDimmed)
       // En «Todo» 3D se ve la fachada: «Escalera» flotaría encima de un muro.
-      if (interior3d.size > 0 && activeFloor === null && isCoreKind(a.kind)) {
+      const onFacade = interior3d.size > 0 && activeFloor === null && isCoreKind(a.kind)
+      if (onFacade || occluded.has(a.id)) {
         feature.properties = { ...feature.properties, textOpacity: 0 }
       }
       return feature

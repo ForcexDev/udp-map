@@ -14,6 +14,7 @@ import {
 import type { Vec2 } from '@/shared/utils/indoor/types'
 import type { SceneBuilding } from './explodedView'
 import { band, mix, type Prism } from './shapes'
+import { edgeNormal, faceOf, STREET_FACADES, streetEdge } from './streetFacades'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El edificio por FUERA: fachada con ventanas y techo.
@@ -58,11 +59,21 @@ export function insetRing(ring: Vec2[], d: number): Vec2[] | null {
   return keepsDirection && ringArea(out) * side > 0 ? out : null
 }
 
-function colorsOf(own: string, dark: boolean, focused: boolean, muted: boolean) {
+function colorsOf(
+  own: string,
+  dark: boolean,
+  focused: boolean,
+  muted: boolean,
+  realWall: string | null,
+) {
   // El color de `/admin/mapeo` queda como un tinte: se distingue un edificio
   // de otro sin que el campus parezca hecho de bloques rojos.
   const base = dark ? '#3C4555' : '#F6F0E7'
-  const wall = mix(own, base, focused ? 0.62 : muted ? 0.97 : 0.94)
+  // Con frontis modelado se conoce el color del muro: no hace falta teñirlo.
+  const wall =
+    realWall && !dark
+      ? mix(realWall, own, focused ? 0.3 : 0)
+      : mix(own, base, focused ? 0.62 : muted ? 0.97 : 0.94)
   return {
     wall,
     trim: mix(wall, dark ? '#566176' : '#FFFFFF', 0.45),
@@ -74,8 +85,9 @@ function colorsOf(own: string, dark: boolean, focused: boolean, muted: boolean) 
 }
 
 /** Puntos repartidos por cada lado, a `BAY_M` aproximados. */
-function bays(ring: Vec2[], offset: number): { p: Vec2; u: Vec2 }[] {
+function bays(ring: Vec2[], offset: number, skip: number): { p: Vec2; u: Vec2 }[] {
   return ring.flatMap((a, i) => {
+    if (i === skip) return []
     const b = ring[(i + 1) % ring.length]
     const n = Math.max(1, Math.round(dist(a, b) / BAY_M))
     const u = unit(sub(b, a))
@@ -100,12 +112,13 @@ export function buildFacadePrisms(
 
   const step = floors[0].step
   const focused = building.id === focusedBuildingId
-  const c = colorsOf(
-    building.color ?? BUILDING_COLOR,
-    dark,
-    focused,
-    focusedBuildingId !== null && !focused,
-  )
+  const own = building.color ?? BUILDING_COLOR
+  const muted = focusedBuildingId !== null && !focused
+  const street = STREET_FACADES[building.id]
+  const c = colorsOf(own, dark, focused, muted, street?.wall ?? null)
+  // `band` y los anillos no fijan sentido: el signo dice qué lado es la calle.
+  const outward = ringArea(ring) > 0 ? 1 : -1
+  const front = street ? streetEdge(ring, street.bearing, outward) : -1
   const props = { buildingId: building.id, part: 'facade', focused: focused ? 1 : 0 }
   const prisms: Prism[] = []
   const put = (rings: (Vec2[] | null)[], base: number, height: number, color: string) => {
@@ -114,10 +127,13 @@ export function buildFacadePrisms(
       prisms.push({ rings: valid, base, height, color, props })
   }
 
-  // La mansarda no se suma a la altura: es la última planta.
+  // La mansarda no se suma a la altura: es la última planta, salvo que el
+  // frontis diga que va encima.
   const mansard = roof === 'mansard' && floors.length > 1
-  const storeys = floors.length - (mansard ? 1 : 0)
+  const above = mansard && street?.atticAbove === true
+  const storeys = floors.length - (mansard && !above ? 1 : 0)
   const eave = storeys * step
+  const attic = above ? 2.6 : step
 
   put([insetRing(ring, GLASS_INSET) ?? ring], 0, eave - 0.1, c.glass)
   for (let i = 0; i <= storeys; i++) {
@@ -126,19 +142,35 @@ export function buildFacadePrisms(
     put([ring], base, top, c.wall)
   }
   const inner = insetRing(ring, 0.16) ?? ring
-  for (const { p, u } of bays(inner, 0)) put([across(p, u, 0.55, 0.36)], 0, eave - 0.05, c.trim)
+  for (const { p, u } of bays(inner, 0, front))
+    put([across(p, u, 0.55, 0.36)], 0, eave - 0.05, c.trim)
+
+  if (street && front >= 0) {
+    const a = ring[front]
+    const b = ring[(front + 1) % ring.length]
+    const tone = (color: string) => {
+      const base = dark ? mix(color, '#2B3341', 0.72) : color
+      return focused ? mix(base, own, 0.25) : muted ? mix(base, c.wall, 0.4) : base
+    }
+    const face = faceOf(a, b, edgeNormal(a, b, outward), { step, eave }, { dark, tone }, props)
+    street.draw(face)
+    if (mansard) {
+      for (const s of street.dormers ?? []) face.dormer(s, eave + attic * 0.12, attic * 0.72)
+    }
+    prisms.push(...face.prisms)
+  }
 
   if (mansard) {
     const slices = 6
     for (let k = 0; k < slices; k++) {
       const layer = insetRing(ring, 0.1 + (1.5 * k) / slices)
-      put([layer], eave + (step * k) / slices, eave + (step * (k + 1)) / slices, c.slate)
+      put([layer], eave + (attic * k) / slices, eave + (attic * (k + 1)) / slices, c.slate)
     }
-    put([insetRing(ring, 1.7)], eave + step, eave + step + 0.12, c.roof)
+    put([insetRing(ring, 1.7)], eave + attic, eave + attic + 0.12, c.roof)
     // Buhardillas al centro de cada paño, lejos de las esquinas.
-    for (const { p, u } of bays(insetRing(ring, 0.75) ?? ring, 0.5)) {
-      put([across(p, u, 1.3, 1.2)], eave + step * 0.12, eave + step * 0.68, c.trim)
-      put([across(p, u, 0.8, 1.32)], eave + step * 0.2, eave + step * 0.56, c.glass)
+    for (const { p, u } of bays(insetRing(ring, 0.75) ?? ring, 0.5, front)) {
+      put([across(p, u, 1.3, 1.2)], eave + attic * 0.12, eave + attic * 0.68, c.trim)
+      put([across(p, u, 0.8, 1.32)], eave + attic * 0.2, eave + attic * 0.56, c.glass)
     }
     return prisms
   }

@@ -55,6 +55,18 @@ describe('buildFacadePrisms', () => {
     expect(buildFacadePrisms({ ...building, levels: [-1] }, { dark: false })).toEqual([])
   })
 
+  it('el frontis modelado se pega al lado que mira a la calle', () => {
+    for (const footprint of [square, [...square].reverse()]) {
+      const e441 = { ...building, id: 'ingenieria-e441-original', footprint }
+      const xs = buildFacadePrisms(e441, { dark: false, roof: 'mansard' }).flatMap((p) =>
+        p.rings.flat().map((v) => v.x),
+      )
+      // Ejército queda al este: las cornisas salen por ahí y no por el oeste.
+      expect(Math.max(...xs)).toBeGreaterThan(20.6)
+      expect(Math.min(...xs)).toBeGreaterThan(-0.3)
+    }
+  })
+
   it('cada pieza lleva su edificio, que es lo que abre la ficha al tocarla', () => {
     const prisms = buildFacadePrisms(building, { dark: true, roof: 'mansard' })
     expect(prisms.every((p) => p.props?.buildingId === 'b')).toBe(true)

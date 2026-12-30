@@ -163,7 +163,7 @@ compatibilidad de rollback. Este orden expresa dependencias, no plazos nuevos.
       original como punto a calibrar. Mantener tamaño legible e IDs; no crear
       etiquetas DOM que compitan con los mismos clics. Agrupar no puede activar
       simultáneamente ficha del área y del pin.
-- [ ] Detalle por zoom facultad → edificio → pin y transiciones.
+- [ ] Transiciones del detalle por zoom; qué pines entran ya lo decide `pinDetail.ts`.
       No hay clustering completo por el hecho de reducir infraestructura.
 - [x] Búsqueda por calle, número y alias en el mapa y solo fichas de facultad en Lugares. El mapa
       también encuentra salas por código y muestra su facultad. Revisar la

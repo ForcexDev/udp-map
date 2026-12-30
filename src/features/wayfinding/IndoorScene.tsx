@@ -9,8 +9,9 @@ import {
 } from '@/features/mapping/useMapping'
 import type { Pin } from '@/shared/types/database'
 import { isFixedInfraCategory } from '@/shared/data/campusData'
-import { currentMap, useMapStyleEpoch } from '@/shared/lib/mapInstance'
+import { canPaint, currentMap, useMapStyleEpoch } from '@/shared/lib/mapInstance'
 import { useNowTick } from '@/shared/lib/useNowTick'
+import { useFilterActive } from '@/shared/stores/filterStore'
 import { useNavigationStore } from '@/shared/stores/navigationStore'
 import { indoor3dFacultyId, useUIStore } from '@/shared/stores/uiStore'
 import { eventPhase } from '@/shared/utils/eventState'
@@ -21,6 +22,7 @@ import {
   pinVisibleOnFloor,
   preferredPinFloor,
 } from '@/shared/utils/floorVisibility'
+import { pinShownAtDetail } from '@/shared/utils/pinDetail'
 import { openRing } from '@/shared/utils/geometry'
 import {
   computeLevelElevations,
@@ -83,6 +85,9 @@ export function IndoorScene({
   const focusedBuildingId = useUIStore((s) => s.focusedBuildingId)
   const selectedPinId = useUIStore((s) => s.selectedPinId)
   const theme = useUIStore((s) => s.theme)
+  const filterActive = useFilterActive()
+  const choosingPoint = useUIStore((s) => s.pickingLocation || s.movingPinId !== null)
+  const showAllPins = filterActive || choosingPoint || navMode === 'picking-endpoint'
   const epoch = useMapStyleEpoch()
   const { mapping } = useMapping()
   const now = useNowTick()
@@ -237,7 +242,7 @@ export function IndoorScene({
   // muros bajos y núcleos 3D completos en todas las facultades renderizadas.
   useEffect(() => {
     const map = currentMap()
-    if (!map || epoch === 0) return
+    if (!map || epoch === 0 || !canPaint(map)) return
     if (scenes.length === 0) {
       removeFloorLayers(map)
       return
@@ -321,10 +326,12 @@ export function IndoorScene({
   }, [scenes.length, allLevels, active, navigating, gap, epoch])
 
   useEffect(() => {
-    if (activeScene && !navigating) return
+    // `activeScene` no basta: en 3D hay escena aunque no se esté en ninguna
+    // facultad, y sus pines se quedaban en el mapa al alejarse.
+    if (activeScene && interactiveFacultyId && !navigating) return
     const map = currentMap()
     if (map && hasLabelOverlay(map)) labelOverlay(map).clear(FLOOR_LABELS)
-  }, [activeScene, navigating])
+  }, [activeScene, interactiveFacultyId, navigating])
 
   // Etiquetas en altura solo dentro de la facultad activa (`activeScene`):
   // nombres de salas y pines elevados en `LabelOverlay` (ocultos durante navegación).
@@ -383,7 +390,16 @@ export function IndoorScene({
       })
     }
 
+    const detail = {
+      activeFacultyId: interactiveFacultyId,
+      activeFloor,
+      selectedPinId,
+      enterable: new Set([interactiveFacultyId]),
+      near: true,
+      showAll: showAllPins,
+    }
     for (const pin of pins) {
+      if (!pinShownAtDetail(pin, detail)) continue
       const buildingId = resolveElevatedPinBuildingId(
         pin,
         mapping,
@@ -460,6 +476,7 @@ export function IndoorScene({
     mapping,
     pins,
     selectedPinId,
+    showAllPins,
     now,
   ])
 

@@ -35,6 +35,17 @@ export function currentMap(): MapLibreMap | null {
   return current
 }
 
+/**
+ * ¿Acepta capas el estilo ahora mismo? Entre un `setStyle` y su 'style.load' el
+ * mapa lanza una excepción, y dentro de un efecto eso desmonta la pantalla.
+ * Quien se retire aquí no pierde nada: la carga sube la época y lo repite.
+ *
+ * No es `isStyleLoaded()`, que también da false mientras quedan teselas.
+ */
+export function canPaint(map: MapLibreMap): boolean {
+  return Boolean(map.getStyle())
+}
+
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)

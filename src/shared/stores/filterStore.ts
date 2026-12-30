@@ -34,3 +34,14 @@ export const useFilterStore = create<FilterState>((set) => ({
   clear: () =>
     set({ types: [...ALL_TYPES], categoryId: null, facultyId: null, onlyFavorites: false }),
 }))
+
+/** Hay algún filtro puesto: quien pide algo concreto quiere verlo a cualquier zoom. */
+export function useFilterActive(): boolean {
+  return useFilterStore(
+    (s) =>
+      s.types.length < ALL_TYPES.length ||
+      s.categoryId !== null ||
+      s.facultyId !== null ||
+      s.onlyFavorites,
+  )
+}

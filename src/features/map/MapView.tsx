@@ -11,6 +11,8 @@ import { expiryState, FADE_WINDOW_MS } from '@/shared/utils/expiry'
 import { eventPhase } from '@/shared/utils/eventState'
 import { useNowTick } from '@/shared/lib/useNowTick'
 import i18n from '@/shared/lib/i18n'
+import { pinShownAtDetail } from '@/shared/utils/pinDetail'
+import { useFilterActive } from '@/shared/stores/filterStore'
 import { pinScaleForZoom } from '@/shared/utils/pinScale'
 import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 import { publishBounds } from '@/features/pins/usePins'
@@ -40,10 +42,12 @@ import {
   INDOOR_EXIT_ZOOM,
   INDOOR_EXIT_MARGIN_M,
 } from './mappingLayers'
+import { occludedLabels } from './labelOcclusion'
 import { skyFor, sunLight } from './shadows'
 import { addOutdoorLayers, updateOutdoorData } from './outdoorLayers'
 import {
   allInteriorBuildingIds,
+  allInteriorFacultyIds,
   buildingAt,
   facultyLevels,
   interiorBuildingIds,
@@ -52,7 +56,7 @@ import {
   useOutdoorElements,
 } from '@/features/mapping/useMapping'
 import { isCoreKind } from '@/features/mapping/areaStyles'
-import { markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
+import { canPaint, markMapStyleLoaded, publishMap } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
 import {
   pinCoversFloor,
@@ -521,6 +525,28 @@ export function MapView({
     }
   }, [devUnlockMap])
 
+  // ── ¿Está el mapa a zoom de facultad? ──
+  // Con el mismo margen que entrar y salir de una: sin él, un gesto rondando el
+  // umbral pondría y quitaría marcadores varias veces.
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map) return
+    const update = () => {
+      const zoom = map.getZoom()
+      setNear((was) => zoom >= (was ? INDOOR_EXIT_ZOOM : INDOOR_MIN_ZOOM))
+    }
+    update()
+    map.on('moveend', update)
+    return () => {
+      map.off('moveend', update)
+    }
+  }, [])
+
+  const filterActive = useFilterActive()
+  const choosingPoint = useUIStore((s) => s.pickingLocation || s.movingPinId !== null)
+  const showAllPins = filterActive || choosingPoint || navMode === 'picking-endpoint'
+
   // ── Marcadores: diff contra el estado actual ──
   useEffect(() => {
     const map = mapRef.current
@@ -530,15 +556,24 @@ export function MapView({
       interior3dFaculty ? interiorBuildingIds(mapping, interior3dFaculty) : [],
     )
     const hidePinsForNav = indoorNavigating || navMode === 'planning' || navMode === 'active'
+    const detail = {
+      activeFacultyId,
+      activeFloor,
+      selectedPinId,
+      enterable: new Set(allInteriorFacultyIds(mapping)),
+      near,
+      showAll: showAllPins,
+    }
+    const shownPins = pins.filter((p) => pinShownAtDetail(p, detail))
     const visiblePins = hidePinsForNav
       ? []
       : interior3dFaculty
-        ? pins.filter(
+        ? shownPins.filter(
             (p) =>
               resolveElevatedPinBuildingId(p, mapping, interior3dFaculty, elevatedBuildings) ===
               null,
           )
-        : pins
+        : shownPins
     const nextIds = new Set(visiblePins.map((p) => p.id))
 
     for (const [id, marker] of markers) {
@@ -644,6 +679,8 @@ export function MapView({
     navMode,
     interior3dFaculty,
     mapping,
+    near,
+    showAllPins,
   ])
 
   // ── Estado temporal del marcador (en vivo / por vencer) ──
@@ -853,10 +890,36 @@ export function MapView({
     }
   }, [userLocation, userHeading, styleEpoch])
 
-  // ── Mapeo interior: edificios y áreas de la planta activa ──
+  // ── Nombres que quedan detrás de un edificio en 3D ──
+  // Se guarda como texto: comparar por valor evita repintar en cada movimiento.
+  const [occludedKey, setOccludedKey] = useState('')
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0) return
+    const update = () => {
+      // Con una planta elegida los edificios están cortados y no tapan nada.
+      if (viewMode !== '3d' || activeFloor !== null) return setOccludedKey('')
+      const casters = mapping.buildings.map((b) => ({
+        id: b.id,
+        polygon: b.footprint,
+        heightM: building3dMassHeight(b, mapping.floors),
+      }))
+      const outdoor = mapping.areas.filter((a) => a.building_id === null && !isCoreKind(a.kind))
+      const { lng, lat } = map.transform.getCameraLngLat()
+      const camera = { lng, lat, altitudeM: map.transform.getCameraAltitude() }
+      setOccludedKey(occludedLabels([...casters, ...outdoor], casters, camera).join(' '))
+    }
+    update()
+    map.on('moveend', update)
+    return () => {
+      map.off('moveend', update)
+    }
+  }, [mapping, viewMode, activeFloor, styleEpoch])
+
+  // ── Mapeo interior: edificios y áreas de la planta activa ──
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || styleEpoch === 0 || !canPaint(map)) return
     addMappingLayers(map, isDarkMode)
     const rendered3dIds = new Set(
       viewMode === '3d'
@@ -874,6 +937,7 @@ export function MapView({
       activeFloor,
       rendered3dIds,
       focusedBuildingId,
+      new Set(occludedKey.split(' ')),
     )
     // En facultades que ya tienen edificios mapeados (incluido «Pisos rápidos»),
     // apagamos el tinte y la etiqueta duplicada del perímetro desde zoom 16.
@@ -888,12 +952,13 @@ export function MapView({
     isDarkMode,
     interior3dFaculty,
     viewMode,
+    occludedKey,
   ])
 
   // ── Árboles, rejas, cubiertas y demás elementos del exterior ──
   useEffect(() => {
     const map = mapRef.current
-    if (!map || styleEpoch === 0) return
+    if (!map || styleEpoch === 0 || !canPaint(map)) return
     map.setLight(sunLight(isDarkMode))
     map.setSky(skyFor(isDarkMode))
     const ui = useUIStore.getState()

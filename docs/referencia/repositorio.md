@@ -139,6 +139,13 @@ tocar un edificio se abre `FacultyDetail` en vista baja (`peek`, arrastrable)
 manteniendo `IndoorTopBar` visible arriba. `ContextLens.tsx` quedó retirado de
 `MapPage` y sin consumidor actual.
 
+Qué pines se muestran a cada distancia lo decide `pinDetail.ts`, igual en 2D y
+3D: de lejos, eventos y reportes; dentro de una facultad, además sus lugares; con
+una planta elegida, además escaleras, ascensores, rampas, baños y salas. El pin
+elegido, un filtro puesto o estar eligiendo un punto los muestran siempre.
+`HIDDEN_BASE_POI_CLASSES` quita del mapa base basureros, estacionamientos,
+oficinas y similares.
+
 La regla compartida vive en `floorVisibility.ts`:
 
 - Sin planta o facultad activa, los pines no se recortan por planta.
@@ -162,6 +169,9 @@ piezas; la base guarda «una palmera de 9 m aquí», no su dibujo. La cubierta e
 entramado para no tapar el patio de debajo. Con otra planta activa se retiran
 los de esa facultad. Todavía no se editan desde `/admin/mapeo`, y en modo demo
 no hay ninguno.
+
+`labelOcclusion.ts` oculta en «Todo» 3D los nombres que quedan detrás de otro
+edificio: MapLibre los pintaría encima de la fachada.
 
 `shadows.ts` define sol, cielo y sombras. MapLibre no proyecta sombras: se
 calculan como polígonos de suelo en una sola capa `fill-extrusion`, cuya opacidad
@@ -379,7 +389,9 @@ automática por zoom y mantienen visibles las losas 3D de las facultades tocadas
 (`touchedFacultyIds`) cuando `viewMode === '3d'`.
 En modo `3d` y sin planta elegida («Todo»), `IndoorScene` enseña los edificios
 por FUERA: `facade.ts` levanta fachada con ventanas y el techo de
-`buildings.roof_style`, y el color de `/admin/mapeo` queda como un tinte. Van en
+`buildings.roof_style`, y el color de `/admin/mapeo` queda como un tinte.
+`streetFacades.ts` guarda los frontis modelados a mano (Ejército 441, Vergara 432
+y Astronomía), por id de edificio y rumbo de la calle, no por coordenadas. Van en
 la capa `indoor-floor-facade`, que hereda clics y orden de las plantas. Al elegir
 piso o navegar vuelve el interior: `IndoorScene` renderiza las losas coloreadas
 (`buildings.color ?? BUILDING_COLOR`, opacidad `0.78` y acabado plano sin
