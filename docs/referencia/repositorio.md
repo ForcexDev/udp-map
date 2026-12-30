@@ -405,10 +405,12 @@ por FUERA: `facade.ts` levanta fachada con ventanas y el techo de
 `streetFacades.ts` guarda los frontis modelados a mano (Ejército 441, Vergara 432
 y Astronomía; la Biblioteca y Ciencias Sociales, en `libraryFacades.ts`; la
 manzana de Aulario 1 y 2, Grajales 1746/1736, DTI, Centro de Deportes y Clínica
-Psicológica 1775, en `aularioFacades.ts`; la manzana de Salud y Odontología y
-Casona de Filosofía 260, en `saludFilosofiaFacades.ts`; y Educación 210,
-Comunicación y Letras 240, Medicina y Salud 233/Clínica Odontológica 219 y
-Medicina 141, en `oesteMedicinaFacades.ts`), por id
+Psicológica 1775, en `aularioFacades.ts`; la FAE Huechuraba —Edificio Aulas
+Barra, Edificio Cubo, Zócalo y módulo de servicios—, en `faeFacades.ts`; la
+manzana de Salud y Odontología y Casona de Filosofía 260, en
+`saludFilosofiaFacades.ts`; y Educación 210, Comunicación y Letras 240, Medicina
+y Salud 233/Clínica Odontológica 219 y Medicina 141, en
+`oesteMedicinaFacades.ts`), por id
 de edificio y rumbo de la calle, no por coordenadas. Un frontis puede repartirse
 entre dos edificios (`part`) y un edificio tener varias alturas (`tiers`), que
 `buildingVolumes` entrega igual a la fachada y a la sombra. Van en
