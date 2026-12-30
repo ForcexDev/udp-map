@@ -161,13 +161,13 @@ export const udpAddresses: CampusAddress[] = [
   {
     faculty: 'dti',
     street: 'Av. Manuel Rodríguez Sur 333',
-    aliases: ['M333', 'DTI', 'Dirección de Tecnologías de Información', 'Tecnologías de Información', 'Oficina de Admisión y DTI'],
+    aliases: ['M333', 'DTI', 'Dirección de Tecnologías de Información', 'Tecnologías de Información'],
     access: { kind: 'single' },
   },
   {
     faculty: 'comercio',
     street: 'Av. Ejército Libertador 306',
-    aliases: ['E306', 'Aulario 2', 'Edificio Aulario 2', 'Massi-Lab', 'Massi Lab', 'Salas de estudio'],
+    aliases: ['E306', 'Aulario 2', 'Edificio Aulario 2', 'Massi-Lab', 'Massi Lab'],
     access: {
       kind: 'single',
       note: 'Edificio de aulas, salas de estudio y Massi-Lab',
@@ -280,7 +280,7 @@ export const udpAddresses: CampusAddress[] = [
   {
     unit: 'Salas de Estudio Subterráneas',
     street: 'Av. Manuel Rodríguez Sur 278',
-    aliases: ['M278', 'Salas de estudio', 'Subterráneo -1', 'Formación General'],
+    aliases: ['M278', 'Subterráneo -1', 'Formación General'],
     access: {
       kind: 'single',
       note: 'Salas de estudio subterráneas (-1), acceso único por Manuel Rodríguez Sur',
