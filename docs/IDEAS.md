@@ -27,3 +27,15 @@ después de revisarlo con calma y definir su alcance real.
 - **Correos `@udp.cl`:** evaluar si conviene abrir el acceso a profesores o
   funcionarios con `@udp.cl` (hoy solo entra `@mail.udp.cl`) y su impacto en
   roles, RLS y moderación.
+- **Límites del mapa en dos zonas independientes (Centro y Huechuraba):** hoy
+  `campusBoundary.ts` usa un único rectángulo grande que envuelve todas las
+  sedes con margen de 5 km. Se evaluó dividirlo en dos zonas acotadas
+  independientes con máscara de dos agujeros y cambio automático de `maxBounds`
+  al pasar entre sedes, pero se dejó en pausa para no quitar libertad de
+  exploración al usuario. Coordenadas de referencia por si se retoma:
+  - *Centro (Ejército + República + 5 Metros: ULA, República, Los Héroes, La
+    Moneda y Toesca; Bascuñán Guerrero → Lord Cochrane, Moneda/Santa Mónica →
+    sur de Blanco Encalada):* `west: -70.6752, south: -33.4592, east: -70.6540, north: -33.4434`.
+  - *Huechuraba (Ciudad Empresarial + FAE; Av. El Salto → Canal El Carmen,
+    La Pirámide/Espacio Riesco → Américo Vespucio Norte):*
+    `west: -70.6262, south: -33.3998, east: -70.6082, north: -33.3832`.

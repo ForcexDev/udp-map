@@ -11,7 +11,6 @@
 - Facultad de Psicología (Vergara 275, Edificio Norte y la casona de Decanato y Posgrado en Grajales 1898 con su cúpula) mapeada en 2D y 3D, con mansarda verde, patio central con jardineras elevadas, gran pérgola y árboles del claustro.
 - Pines mucho más firmes y suaves al acercar o mover el mapa (ya no se desplazan ni tiemblan con el zoom), bordes de facultad en un rojo más ligero y nombres centrados dentro de cada recinto sin saltar al navegar.
 - Búsqueda por calle mejorada en el mapa y en Lugares: al buscar una calle como Ejército, Grajales o La Rinconada ahora también aparecen las facultades con entrada por ese lado (como Biblioteca Nicanor Parra, Salud y Odontología, Aulario 2 o FAE), y se limpió la cabecera de cada ficha quitando la línea de «Conexión».
-- Notas de versión ordenadas de forma continua y coherente (`0.8.x` → `0.9.x-alpha`), eliminando saltos confusos en el historial.
 
 ## 0.9.1-alpha — 2026-12-31
 
