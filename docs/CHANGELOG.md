@@ -1,3 +1,7 @@
+## 0.9.4-alpha — 2026-12-31
+
+- Límites de facultades siempre nítidos y continuos en 2D: los bordes ya no se atenúan ni quedan tapados por patios, pastos o antejardines al acercarse, y todos los nombres de facultades y edificios conservan la misma intensidad al hacer zoom.
+
 ## 0.9.3-alpha — 2026-12-31
 
 - Mapa 2D más limpio y uniforme: bordes de facultad en rojo coral claro y nítido, y nombres de facultades en tinta oscura constante sin cambios bruscos de color al hacer zoom.

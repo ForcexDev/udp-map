@@ -36,8 +36,16 @@ export function addOutdoorLayers(map: MapLibreMap, solidVisible: boolean, dark: 
   if (!map.getSource(SHADOW_SOURCE)) {
     map.addSource(SHADOW_SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
   }
-  // Debajo de los nombres: un árbol no puede tapar «Casino y Kiosco».
+  // Planta 2D de patios, pavimentos, jardineras y copas (`outdoor-flat`) va
+  // debajo de los contornos prediales (`faculty-perimeter-line`) para que nunca
+  // tape ni deslave el límite entre facultades vecinas; sombras y volúmenes 3D
+  // van encima del contorno predial y debajo de las etiquetas de áreas.
   const below = map.getLayer('mapping-areas-label') ? 'mapping-areas-label' : undefined
+  const belowFlat = map.getLayer('faculty-perimeter-line')
+    ? 'faculty-perimeter-line'
+    : map.getLayer('mapping-buildings-3d')
+      ? 'mapping-buildings-3d'
+      : below
   if (!map.getLayer(FLAT_LAYER)) {
     map.addLayer(
       {
@@ -47,7 +55,7 @@ export function addOutdoorLayers(map: MapLibreMap, solidVisible: boolean, dark: 
         minzoom: OUTDOOR_MIN_ZOOM,
         paint: { 'fill-color': ['get', 'color'], 'fill-opacity': ['get', 'opacity'] },
       },
-      below,
+      belowFlat,
     )
   }
   const [color, opacity] = dark ? ['#05070C', 0.42] : ['#3B3F5C', 0.24]

@@ -326,8 +326,14 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
     expect(lineOpacityExpr).toEqual(
       expect.arrayContaining([MAP_LABELS.mappedLineFadeStart, MAP_LABELS.mappedLineFadeEnd]),
     )
-    // El contorno predial se mantiene visible a zoom cercano (> 0) para delimitar facultades en 2D.
-    expect(Number(lineOpacityExpr[lineOpacityExpr.length - 1])).toBeGreaterThan(0.3)
+    // El contorno predial se mantiene nítido a zoom cercano (>= 0.8) para delimitar facultades sobre edificios y patios.
+    expect(Number(lineOpacityExpr[lineOpacityExpr.length - 1])).toBeGreaterThanOrEqual(0.8)
+
+    // Las etiquetas de sedes 0–1 ed. mantienen opacidad sólida (1) al acercarse, igual que edificios multi-edificio.
+    const singleOpacityExpr = (labelSingle.paint as Record<string, unknown>)[
+      'text-opacity'
+    ] as unknown[]
+    expect(Number(singleOpacityExpr[singleOpacityExpr.length - 1])).toBe(1)
 
     // Las etiquetas de facultad mantienen color constante en tinta sin saltos al acercar (`#F4F4F5` en oscuro).
     expect((labelSingle.paint as Record<string, unknown>)['text-color']).toBe('#F4F4F5')

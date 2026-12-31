@@ -66,11 +66,11 @@ export const MAP_LABELS = {
   mappedTintFadeEnd: 16.4,
   /** Factor de opacidad del tinte predial a zoom cercano (`0.55 ≈ 0.025` claro / `0.05` oscuro). */
   mappedTintCloseFactor: 0.55,
-  /** Contorno predial de mapeadas suaviza entre estos zooms sin desaparecer (delimita recintos en 2D). */
+  /** Contorno predial refuerza sutilmente al acercarse para delimitar facultades con claridad incluso sobre patios. */
   mappedLineFadeStart: 16.65,
   mappedLineFadeEnd: 17.25,
-  /** Factor de opacidad del contorno predial a zoom cercano (`0.74 ≈ 0.50` claro / `0.55` oscuro). */
-  mappedLineCloseFactor: 0.74,
+  /** Factor de opacidad del contorno predial a zoom cercano (`1.18 ≈ 0.85` claro / `0.86` oscuro). */
+  mappedLineCloseFactor: 1.18,
 
   // ── Tier 1: Facultades / Sedes (`faculty-perimeter-labels*`) ──
   facultyMinZoom: 14.0,
