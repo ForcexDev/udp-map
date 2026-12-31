@@ -316,8 +316,6 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
       (lineMapped.paint as Record<string, unknown>)['line-opacity'],
       (lineMapped.paint as Record<string, unknown>)['line-color'],
       (labelSingle.paint as Record<string, unknown>)['text-opacity'],
-      (labelSingle.paint as Record<string, unknown>)['text-color'],
-      (labelSingle.paint as Record<string, unknown>)['text-halo-color'],
       (labelMulti.paint as Record<string, unknown>)['text-opacity'],
     ]
     for (const expr of pureCameraExprs) {
@@ -331,14 +329,9 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
     // El contorno predial se mantiene visible a zoom cercano (> 0) para delimitar facultades en 2D.
     expect(Number(lineOpacityExpr[lineOpacityExpr.length - 1])).toBeGreaterThan(0.3)
 
-    // Sedes 0–1 ed. transicionan su color hacia el tono arquitectónico de edificios (`#F4F4F5` en oscuro).
-    expect((labelSingle.paint as Record<string, unknown>)['text-color']).toEqual(
-      expect.arrayContaining([
-        MAP_LABELS.facultyLabelCloseColorStart,
-        MAP_LABELS.facultyLabelCloseColorEnd,
-        '#F4F4F5',
-      ]),
-    )
+    // Las etiquetas de facultad mantienen color constante en tinta sin saltos al acercar (`#F4F4F5` en oscuro).
+    expect((labelSingle.paint as Record<string, unknown>)['text-color']).toBe('#F4F4F5')
+    expect((labelMulti.paint as Record<string, unknown>)['text-color']).toBe('#F4F4F5')
 
     // Ambas capas de etiquetas usan `text-anchor: 'center'` fijo (sin variable-anchor)
     // para no saltar de lado a lado ni empujar nombres fuera de su cuadra al panear.

@@ -42,30 +42,26 @@ function facultyStylePalette(dark: boolean) {
   const round3 = (n: number) => Math.round(n * 1000) / 1000
   return dark
     ? {
-        tint: '#E06C75',
-        tintOpacity: 0.065,
-        tintCloseOpacity: round3(0.065 * MAP_LABELS.mappedTintCloseFactor),
-        line: '#E27D86',
-        lineClose: '#DC8A92',
-        lineOpacity: 0.56,
-        lineCloseOpacity: round3(0.56 * MAP_LABELS.mappedLineCloseFactor),
-        text: '#FFD8DC',
-        closeText: '#F4F4F5',
-        halo: 'rgba(20, 24, 33, 0.95)',
-        closeHalo: 'rgba(20, 24, 33, 0.95)',
+        tint: '#EA6672',
+        tintOpacity: 0.04,
+        tintCloseOpacity: round3(0.04 * MAP_LABELS.mappedTintCloseFactor),
+        line: '#EA6672',
+        lineClose: '#E2747E',
+        lineOpacity: 0.68,
+        lineCloseOpacity: round3(0.68 * MAP_LABELS.mappedLineCloseFactor),
+        text: '#F4F4F5',
+        halo: 'rgba(20, 24, 33, 0.96)',
       }
     : {
-        tint: '#D4525D',
-        tintOpacity: 0.032,
-        tintCloseOpacity: round3(0.032 * MAP_LABELS.mappedTintCloseFactor),
-        line: '#D86A73',
-        lineClose: '#D67B83',
-        lineOpacity: 0.52,
-        lineCloseOpacity: round3(0.52 * MAP_LABELS.mappedLineCloseFactor),
-        text: '#9E313B',
-        closeText: '#1E293B',
-        halo: 'rgba(255, 255, 255, 0.96)',
-        closeHalo: '#ffffff',
+        tint: '#DF525E',
+        tintOpacity: 0.015,
+        tintCloseOpacity: round3(0.015 * MAP_LABELS.mappedTintCloseFactor),
+        line: '#DF525E',
+        lineClose: '#DC616C',
+        lineOpacity: 0.65,
+        lineCloseOpacity: round3(0.65 * MAP_LABELS.mappedLineCloseFactor),
+        text: '#1F2937',
+        halo: 'rgba(255, 255, 255, 0.98)',
       }
 }
 
@@ -340,11 +336,11 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     ['linear'],
     ['zoom'],
     14,
-    1.0,
+    1.05,
     16.5,
     1.25,
     18,
-    1.5,
+    1.45,
   ]
   const mappedLineColor: ExpressionSpecification = [
     'interpolate',
@@ -439,33 +435,6 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     17.5,
     11.5,
   ]
-  const singleTextColor: ExpressionSpecification = [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    MAP_LABELS.facultyLabelCloseColorStart,
-    palette.text,
-    MAP_LABELS.facultyLabelCloseColorEnd,
-    palette.closeText,
-  ]
-  const singleHaloColor: ExpressionSpecification = [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    MAP_LABELS.facultyLabelCloseColorStart,
-    palette.halo,
-    MAP_LABELS.facultyLabelCloseColorEnd,
-    palette.closeHalo,
-  ]
-  const singleHaloWidth: ExpressionSpecification = [
-    'interpolate',
-    ['linear'],
-    ['zoom'],
-    MAP_LABELS.facultyLabelCloseColorStart,
-    2,
-    MAP_LABELS.facultyLabelCloseColorEnd,
-    1.7,
-  ]
   const singleTextOpacity: ExpressionSpecification = [
     'interpolate',
     ['linear'],
@@ -493,8 +462,8 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     0,
   ]
   // Anclaje fijo en el centro visual (`text-anchor: 'center'`, sin
-  // `text-variable-anchor`): evita que MapLibre empuje los nombres hacia
-  // calles o vecinos o los haga saltar de lado a lado al mover el mapa.
+  // `text-variable-anchor`) y tinta oscura constante en todos los zooms: evita
+  // saltos laterales al panear y el cambio brusco de color al acercar.
 
   if (!map.getLayer(LABEL_LAYER)) {
     map.addLayer({
@@ -522,17 +491,17 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
         'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
       },
       paint: {
-        'text-color': singleTextColor,
-        'text-halo-color': singleHaloColor,
-        'text-halo-width': singleHaloWidth,
+        'text-color': palette.text,
+        'text-halo-color': palette.halo,
+        'text-halo-width': 2,
         'text-halo-blur': 0.3,
         'text-opacity': singleTextOpacity,
       },
     })
   } else {
-    map.setPaintProperty(LABEL_LAYER, 'text-color', singleTextColor)
-    map.setPaintProperty(LABEL_LAYER, 'text-halo-color', singleHaloColor)
-    map.setPaintProperty(LABEL_LAYER, 'text-halo-width', singleHaloWidth)
+    map.setPaintProperty(LABEL_LAYER, 'text-color', palette.text)
+    map.setPaintProperty(LABEL_LAYER, 'text-halo-color', palette.halo)
+    map.setPaintProperty(LABEL_LAYER, 'text-halo-width', 2)
   }
 
   if (!map.getLayer(LABEL_MULTI_LAYER)) {
@@ -811,33 +780,9 @@ export function setMappedFacultiesStyle(
   }
 
   if (map.getLayer(LABEL_LAYER)) {
-    map.setPaintProperty(LABEL_LAYER, 'text-color', [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      MAP_LABELS.facultyLabelCloseColorStart,
-      palette.text,
-      MAP_LABELS.facultyLabelCloseColorEnd,
-      palette.closeText,
-    ])
-    map.setPaintProperty(LABEL_LAYER, 'text-halo-color', [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      MAP_LABELS.facultyLabelCloseColorStart,
-      palette.halo,
-      MAP_LABELS.facultyLabelCloseColorEnd,
-      palette.closeHalo,
-    ])
-    map.setPaintProperty(LABEL_LAYER, 'text-halo-width', [
-      'interpolate',
-      ['linear'],
-      ['zoom'],
-      MAP_LABELS.facultyLabelCloseColorStart,
-      2,
-      MAP_LABELS.facultyLabelCloseColorEnd,
-      1.7,
-    ])
+    map.setPaintProperty(LABEL_LAYER, 'text-color', palette.text)
+    map.setPaintProperty(LABEL_LAYER, 'text-halo-color', palette.halo)
+    map.setPaintProperty(LABEL_LAYER, 'text-halo-width', 2)
     map.setPaintProperty(LABEL_LAYER, 'text-opacity', [
       'interpolate',
       ['linear'],

@@ -1,3 +1,7 @@
+## 0.9.3-alpha — 2026-12-31
+
+- Mapa 2D más limpio y uniforme: bordes de facultad en rojo coral claro y nítido, y nombres de facultades en tinta oscura constante sin cambios bruscos de color al hacer zoom.
+
 ## 0.9.2-alpha — 2026-12-31
 
 - Facultad de Psicología (Vergara 275, Edificio Norte y la casona de Decanato y Posgrado en Grajales 1898 con su cúpula) mapeada en 2D y 3D, con mansarda verde, patio central con jardineras elevadas, gran pérgola y árboles del claustro.
