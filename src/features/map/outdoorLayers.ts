@@ -27,10 +27,14 @@ const SOLID_LAYER = 'outdoor-solid'
 const OUTDOOR_MIN_ZOOM = MAP_INDOOR.outdoorElementsMinZoom
 
 export function addOutdoorLayers(map: MapLibreMap, solidVisible: boolean, dark: boolean): void {
-  for (const id of [FLAT_SOURCE, SHADOW_SOURCE, SOLID_SOURCE]) {
-    // Sin simplificar: un poste de 10 cm desaparecería al alejarse un poco.
+  // Las piezas finas (postes/barrotes) requieren `tolerance: 0`; las sombras son
+  // siluetas suaves de suelo y aprovechan la simplificación nativa de MapLibre.
+  for (const id of [FLAT_SOURCE, SOLID_SOURCE]) {
     if (!map.getSource(id))
       map.addSource(id, { type: 'geojson', data: EMPTY_COLLECTION, tolerance: 0 })
+  }
+  if (!map.getSource(SHADOW_SOURCE)) {
+    map.addSource(SHADOW_SOURCE, { type: 'geojson', data: EMPTY_COLLECTION })
   }
   // Debajo de los nombres: un árbol no puede tapar «Casino y Kiosco».
   const below = map.getLayer('mapping-areas-label') ? 'mapping-areas-label' : undefined
@@ -101,14 +105,21 @@ export function updateOutdoorData(
   elements: OutdoorElement[],
   activeFacultyId: string | null,
   activeFloor: number | null,
-  opts: { dark: boolean; buildings: Building[]; floors: BuildingFloor[] },
+  opts: { dark: boolean; buildings: Building[]; floors: BuildingFloor[]; include3d?: boolean },
 ): void {
   const flat = map.getSource(FLAT_SOURCE) as GeoJSONSource | undefined
   const solid = map.getSource(SOLID_SOURCE) as GeoJSONSource | undefined
   const shadow = map.getSource(SHADOW_SOURCE) as GeoJSONSource | undefined
   if (!flat || !solid || !shadow) return
+  const include3d = opts.include3d ?? true
   const visible = visibleOutdoorElements(elements, activeFacultyId, activeFloor)
-  const shapes = visible.map((el) => outdoorShapes(el, opts.dark))
+  const shapes = visible.map((el) => outdoorShapes(el, opts.dark, { includeSolid: include3d }))
+  flat.setData({ type: 'FeatureCollection', features: shapes.flatMap((s) => s.flat) })
+  if (!include3d) {
+    solid.setData(EMPTY_COLLECTION)
+    shadow.setData(EMPTY_COLLECTION)
+    return
+  }
   // Con una planta elegida el edificio está cortado: su sombra entera mentiría.
   const casters = opts.buildings.filter(
     (b) => activeFloor === null || b.faculty_id !== activeFacultyId,
@@ -122,6 +133,5 @@ export function updateOutdoorData(
       ...visible.flatMap(elementShadow),
     ],
   })
-  flat.setData({ type: 'FeatureCollection', features: shapes.flatMap((s) => s.flat) })
   solid.setData({ type: 'FeatureCollection', features: shapes.flatMap((s) => s.solid) })
 }

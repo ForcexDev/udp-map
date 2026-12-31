@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import type { Feature, FeatureCollection } from 'geojson'
 import { isCoreKind, UNDEFINED_ROOM } from '@/features/mapping/areaStyles'
 import {
@@ -246,44 +246,112 @@ export function IndoorScene({
     return () => cancelAnimationFrame(raf)
   }, [targetLift])
 
+  // Caché de fachadas exteriores sin foco por facultad: evita recalcular los 41+
+  // edificios del campus al enfocar un solo edificio o panear entre facultades en «Todo».
+  const facadeCacheRef = useRef<{
+    key: { scenes: typeof scenes; dark: boolean }
+    byFaculty: Map<string, Feature[]>
+  } | null>(null)
+  const lastOutsideRenderRef = useRef<{
+    scenes: typeof scenes
+    dark: boolean
+    epoch: number
+    focusFacultyId: string | null
+    focusedBuildingId: string | null
+    mappingFloors: typeof mapping.floors
+  } | null>(null)
+
   // Geometría 3D: losas coloreadas con huecos reales de escaleras/ascensores,
   // muros bajos y núcleos 3D completos en todas las facultades renderizadas.
   useEffect(() => {
     const map = currentMap()
     if (!map || epoch === 0 || !canPaint(map)) return
     if (scenes.length === 0) {
+      lastOutsideRenderRef.current = null
       removeFloorLayers(map)
       return
     }
-    const floorFeatures: Feature[] = []
-    const coreFeatures: Feature[] = []
     // Sin planta elegida se ve el edificio por fuera; al elegirla, por dentro.
     const outside = active === null && !navigating && gap < 0.5
+    const focusFacultyId = focusedBuildingId !== null ? interactiveFacultyId : null
+    if (outside) {
+      const prev = lastOutsideRenderRef.current
+      if (
+        prev &&
+        prev.scenes === scenes &&
+        prev.dark === dark &&
+        prev.epoch === epoch &&
+        prev.focusFacultyId === focusFacultyId &&
+        prev.focusedBuildingId === focusedBuildingId &&
+        prev.mappingFloors === mapping.floors
+      ) {
+        // Panear entre facultades en «Todo» sin edificio enfocado no cambia ninguna fachada.
+        return
+      }
+      lastOutsideRenderRef.current = {
+        scenes,
+        dark,
+        epoch,
+        focusFacultyId,
+        focusedBuildingId,
+        mappingFloors: mapping.floors,
+      }
+    } else {
+      lastOutsideRenderRef.current = null
+    }
+
+    if (
+      !facadeCacheRef.current ||
+      facadeCacheRef.current.key.scenes !== scenes ||
+      facadeCacheRef.current.key.dark !== dark
+    ) {
+      facadeCacheRef.current = { key: { scenes, dark }, byFaculty: new Map() }
+    }
+    const facadeCache = facadeCacheRef.current.byFaculty
+
+    const floorFeatures: Feature[] = []
+    const coreFeatures: Feature[] = []
     for (const sc of scenes) {
       const isInteractive =
         sc.facultyId === interactiveFacultyId ||
         (unifiedNavigating && touchedFacultyIds.includes(sc.facultyId))
       const focus = sc.facultyId === interactiveFacultyId ? focusedBuildingId : null
-      const prisms = outside
-        ? sc.buildings.flatMap((b, i) =>
+      if (outside && focus === null) {
+        let cached = facadeCache.get(sc.facultyId)
+        if (!cached) {
+          const prisms = sc.buildings.flatMap((b, i) =>
             buildFacadePrisms(b, {
               dark,
-              focusedBuildingId: focus,
+              focusedBuildingId: null,
               roof: sc.rawBuildings[i].roof_style,
             }),
           )
-        : buildFloorPrisms({
-            buildings: sc.buildings,
-            areas: sc.areas,
-            graph: sc.graph,
-            gap: isInteractive ? gap : 0,
-            dark,
-            liftM: isInteractive ? lift : 0,
-            focusedBuildingId: focus,
-            corePolygons: sc.cores.map((c) => c.polygon),
-            plane: sc.plane,
-          })
-      floorFeatures.push(...collection(prisms, sc.plane).features)
+          cached = collection(prisms, sc.plane).features
+          facadeCache.set(sc.facultyId, cached)
+        }
+        floorFeatures.push(...cached)
+      } else {
+        const prisms = outside
+          ? sc.buildings.flatMap((b, i) =>
+              buildFacadePrisms(b, {
+                dark,
+                focusedBuildingId: focus,
+                roof: sc.rawBuildings[i].roof_style,
+              }),
+            )
+          : buildFloorPrisms({
+              buildings: sc.buildings,
+              areas: sc.areas,
+              graph: sc.graph,
+              gap: isInteractive ? gap : 0,
+              dark,
+              liftM: isInteractive ? lift : 0,
+              focusedBuildingId: focus,
+              corePolygons: sc.cores.map((c) => c.polygon),
+              plane: sc.plane,
+            })
+        floorFeatures.push(...collection(prisms, sc.plane).features)
+      }
 
       const coreData = buildCoreFeatures({
         cores: sc.cores,

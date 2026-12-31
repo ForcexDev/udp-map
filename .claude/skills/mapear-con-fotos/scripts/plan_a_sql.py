@@ -17,6 +17,8 @@ from comun import Plano, leer
 PUNTO = {"tree", "palm", "lamp", "bin", "bollard"}
 LINEA = {"bench", "fence", "wall", "stairs", "ramp"}
 AREA = {"lawn", "planter", "slab", "canopy"}
+MAX_OUTDOOR_PRISMS_WARN = 600
+MAX_OUTDOOR_AREA_NAME_LEN = 24
 
 a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 a.add_argument("plan")
@@ -31,10 +33,10 @@ errores, avisos = [], []
 
 m = lambda g: [plano.m(c) for c in g["coordinates"][0][:-1]]
 viejos = {b["id"]: b for b in zona["buildings"]}
-facultad = next((f for f in zona["faculties"] if f["id"] == fac), None)
+facultades_zona = {f["id"]: f for f in zona["faculties"]}
+facultad = facultades_zona.get(fac)
 if not facultad or not facultad["polygon"]:
     raise SystemExit(f"«{fac}» no tiene perímetro en la zona: trázalo primero en /admin/mapeo. No se inventa.")
-perimetro = Polygon(m(facultad["polygon"]))
 
 
 def poligono(nombre, anillo, huecos=()):
@@ -47,19 +49,98 @@ def poligono(nombre, anillo, huecos=()):
     return g
 
 
+def estimar_prismas_elemento(tipo, forma, base, alto):
+    if tipo == "tree":
+        return 16
+    if tipo == "palm":
+        return 33
+    if tipo == "lamp":
+        return 2
+    if tipo in ("bin", "bollard", "lawn", "slab"):
+        return 1
+    if tipo == "bench":
+        return 2
+    if tipo == "wall":
+        return max(1, len(forma.coords) - 1)
+    if tipo == "fence":
+        return max(3, int(round(forma.length / 0.55)) + 3)
+    if tipo == "ramp":
+        return 6
+    if tipo == "stairs":
+        return min(24, max(2, int(round((alto - base) / 0.17))))
+    if tipo == "planter":
+        return 1 + max(3, len(forma.exterior.coords) - 1)
+    if tipo == "canopy":
+        return 16
+    return 1
+
+
+# ── Perímetros como van a quedar (facultad principal y vecinas opcionales) ──
+perimetros = {
+    fid: Polygon(m(f["polygon"]))
+    for fid, f in facultades_zona.items()
+    if f.get("polygon")
+}
+perimetros_tocados = {}
+if "perimetro" in plan:
+    perimetros_tocados[fac] = plan["perimetro"]
+for fid, anillo in plan.get("perimetros", {}).items():
+    if fid not in facultades_zona:
+        errores.append(f"perimetro {fid}: no existe en zona.json")
+        continue
+    perimetros_tocados[fid] = anillo
+for fid, anillo in perimetros_tocados.items():
+    perimetros[fid] = poligono(f"perimetro {fid}", anillo)
+
+perimetro = perimetros[fac]
+
+# Solapes entre perímetros de facultades vecinas cargadas en zona.json
+fids = sorted(perimetros)
+for i, fa in enumerate(fids):
+    for fb in fids[i + 1 :]:
+        solape = perimetros[fa].intersection(perimetros[fb]).area
+        if solape > 0.5:
+            destino = errores if (fa in perimetros_tocados or fb in perimetros_tocados) else avisos
+            destino.append(
+                f"perimetros {fa} y {fb} se solapan {solape:.2f} m² "
+                "(comparte vértices exactos en medianeras y uniones en T)"
+            )
+
 # ── Edificios como van a quedar ──
 edificios = {i: Polygon(m(b["footprint"])) for i, b in viejos.items() if b["faculty_id"] == fac}
+edificios_vecinos = {i: Polygon(m(b["footprint"])) for i, b in viejos.items() if b["faculty_id"] != fac}
+edificios_tocados = set()
+
 for e in plan.get("edificios", []):
-    if "nuevo" not in e and e["id"] not in viejos:
-        errores.append(f"{e['id']}: no existe en la base y no trae «nuevo»")
+    bid = e["id"]
+    edificios_tocados.add(bid)
+    if "nuevo" not in e and bid not in viejos:
+        errores.append(f"{bid}: no existe en la base y no trae «nuevo»")
     if "nuevo" in e and "huella" not in e:
-        errores.append(f"{e['id']}: un edificio nuevo necesita «huella»")
+        errores.append(f"{bid}: un edificio nuevo necesita «huella»")
     if "huella" in e:
-        edificios[e["id"]] = poligono(e["id"], e["huella"])
-        if e["id"] in viejos:
-            antes = Polygon(m(viejos[e["id"]]["footprint"]))
-            corrido = antes.centroid.distance(edificios[e["id"]].centroid)
-            print(f"{e['id']}: se corre {corrido:.1f} m, de {antes.area:.0f} a {edificios[e['id']].area:.0f} m²")
+        edificios[bid] = poligono(bid, e["huella"])
+        if bid in viejos:
+            antes = Polygon(m(viejos[bid]["footprint"]))
+            corrido = antes.centroid.distance(edificios[bid].centroid)
+            print(f"{bid}: se corre {corrido:.1f} m, de {antes.area:.0f} a {edificios[bid].area:.0f} m²")
+            if corrido > 0.3:
+                avisos.append(
+                    f"{bid}: huella modificada ({corrido:.1f} m); si tiene frontis en STREET_FACADES, "
+                    "verifica que streetEdge() mantenga rumbo y largo de calle"
+                )
+    # Higiene de metadatos (evita color NULL rojo en /admin/mapeo y etiquetas vacías)
+    prev = viejos.get(bid, {})
+    nuevo_meta = e.get("nuevo", {})
+    color_final = e.get("color", nuevo_meta.get("color", prev.get("color")))
+    corto_final = e.get("corto", nuevo_meta.get("corto", prev.get("short_name")))
+    techo_final = e.get("techo", nuevo_meta.get("techo", prev.get("roof_style")))
+    if not color_final:
+        avisos.append(f"{bid}: queda con color NULL (asigna un tono piedra/pizarra sobrio)")
+    if not corto_final:
+        avisos.append(f"{bid}: queda sin short_name (útil en zoom 17–18)")
+    if not techo_final:
+        avisos.append(f"{bid}: queda sin roof_style (flat, mansard o hip)")
 
 reusadas = {x["id"] for x in plan.get("areas", []) if x.get("id")}
 zonas = {
@@ -79,28 +160,51 @@ for x in plan.get("areas", []):
             errores.append(f"{x['nombre']}: se sale de su edificio más de 1 m")
     else:
         zonas[x["nombre"]] = g
+        if len(x["nombre"]) > MAX_OUTDOOR_AREA_NAME_LEN:
+            avisos.append(
+                f"área «{x['nombre']}»: nombre largo ({len(x['nombre'])} chars), puede desbordar en móvil 390 px"
+            )
+
+# Edificios fuera de perímetro o pisando vecinos de otras facultades
+for bid, g in edificios.items():
+    fuera = g.difference(perimetro).area
+    if fuera > 3.0 and bid in edificios_tocados:
+        errores.append(f"{bid}: {fuera:.1f} m² fuera del perímetro de {fac}")
+    elif fuera > 0.8:
+        avisos.append(f"{bid}: {fuera:.1f} m² fuera del perímetro de {fac}")
+    for nbid, ng in edificios_vecinos.items():
+        solape = g.intersection(ng).area
+        if solape > 0.5:
+            destino = errores if bid in edificios_tocados else avisos
+            destino.append(f"{bid} se solapa {solape:.2f} m² con edificio vecino {nbid}")
 
 suelo = {**edificios, **zonas}
-for n, g in suelo.items():
+for n, g in zonas.items():
     fuera = g.difference(perimetro).area
-    if fuera > max(3, g.area * 0.02):
-        avisos.append(f"{n}: {fuera:.0f} m² fuera del perímetro")
+    if fuera > max(2.0, g.area * 0.02):
+        avisos.append(f"{n}: {fuera:.1f} m² fuera del perímetro")
 nombres = list(suelo)
 for i, p in enumerate(nombres):
     for q in nombres[i + 1 :]:
         s = suelo[p].intersection(suelo[q]).area
-        # Con ±1 m de error, dos bordes largos se rozan. Más que eso es otra cosa.
-        if s > max(5, 0.03 * min(suelo[p].area, suelo[q].area)):
-            avisos.append(f"{p} y {q} se pisan {s:.0f} m²")
+        umbral = 1.0 if (p in edificios and q in edificios) else max(3.0, 0.02 * min(suelo[p].area, suelo[q].area))
+        if s > umbral:
+            avisos.append(f"{p} y {q} se pisan {s:.1f} m²")
 cubierto = unary_union([g.buffer(0) for g in suelo.values()]).intersection(perimetro)
-print(f"cobertura del perímetro: {100 * cubierto.area / perimetro.area:.1f} %")
+cobertura = 100 * cubierto.area / perimetro.area if perimetro.area > 0 else 0
+print(f"cobertura del perímetro: {cobertura:.1f} %")
+if perimetro.area > 0 and cobertura < 85.0:
+    avisos.append(
+        f"cobertura del perímetro baja ({cobertura:.1f} %): revisa que no haya diagonales o terreno vecino encerrado"
+    )
 for h in getattr(perimetro.difference(cubierto).buffer(-0.5), "geoms", []):
     if h.area > 15:
         avisos.append(f"hueco sin mapear de {h.area:.0f} m² cerca de ({h.centroid.x:.0f}, {h.centroid.y:.0f})")
 
 # ── Elementos ──
-construido = unary_union([g.buffer(-0.4) for g in edificios.values()])
+construido = unary_union([g.buffer(-0.4) for g in edificios.values()]) if edificios else Polygon()
 elementos = []
+prismas_elementos = 0
 for i, e in enumerate(plan.get("elementos", [])):
     n, k, g = f"elemento {i} ({e['tipo']})", e["tipo"], e["geom"]
     base, alto = e.get("base", 0), e["alto"]
@@ -120,9 +224,18 @@ for i, e in enumerate(plan.get("elementos", [])):
         geo = {"type": "Polygon", "coordinates": [[ll(p) for p in r] + [ll(r[0])] for r in anillos]}
     if not perimetro.buffer(1).contains(forma):
         avisos.append(f"{n}: sale del perímetro")
-    if base < 1 and k != "canopy" and forma.intersects(construido):
+    if base < 1 and k != "canopy" and not construido.is_empty and forma.intersects(construido):
         avisos.append(f"{n}: queda dentro de un edificio")
+    prismas_elementos += estimar_prismas_elemento(k, forma, base, alto)
     elementos.append((k, geo, base, alto, e.get("ancho"), e.get("color")))
+
+if prismas_elementos:
+    print(f"prismas 3D estimados en elementos exteriores: ~{prismas_elementos}")
+    if prismas_elementos > MAX_OUTDOOR_PRISMS_WARN:
+        avisos.append(
+            f"presupuesto exterior alto (~{prismas_elementos} prismas > {MAX_OUTDOOR_PRISMS_WARN}): "
+            "reduce árboles/rejas repetitivas o agrupa con lawn/planter para cuidar FPS en móvil"
+        )
 
 for x in avisos:
     print("  aviso:", x)
@@ -135,14 +248,18 @@ if o.solo_revisar or not o.salida:
 
 # ── SQL ──
 q = lambda s: "null" if s is None else str(s) if isinstance(s, (int, float)) else "'" + str(s).replace("'", "''") + "'"
+q_arr = lambda xs: "null" if xs is None else "array[" + ", ".join(q(x) for x in xs) + "]::text[]"
 J = lambda g: q(json.dumps(g, separators=(",", ":"))) + "::jsonb"
 pg = lambda r: {"type": "Polygon", "coordinates": [[plano.lnglat(p) for p in r] + [plano.lnglat(r[0])]]}
 nombre = o.salida.replace("\\", "/").split("/")[-1]
 sube, baja = [], []
 
+facs_guard = sorted({fac, *perimetros_tocados.keys()})
 tocados = [e["id"] for e in plan.get("edificios", []) if e["id"] in viejos]
 areas_viejas = {x["id"]: x for x in zona["areas"]}
-condiciones = [f"(select count(*) from public.faculties where id = {q(fac)}) = 1"]
+condiciones = [
+    f"(select count(*) from public.faculties where id in ({', '.join(map(q, facs_guard))})) = {len(facs_guard)}"
+]
 if tocados:
     condiciones.append(f"(select count(*) from public.buildings where id in ({', '.join(map(q, tocados))})) = {len(tocados)}")
 if reusadas:
@@ -152,6 +269,19 @@ sube.append(
     + "\n    and ".join(condiciones)
     + ") then\n    raise exception 'Esta base no es la que se midió: no se cambia nada.';\n  end if;\nend $$;"
 )
+
+for fid, anillo in perimetros_tocados.items():
+    poly_new = pg(anillo)
+    c_m = perimetros[fid].centroid
+    c_lng, c_lat = plano.lnglat((c_m.x, c_m.y))
+    sube.append(
+        f"update public.faculties set lat = {c_lat:.7f}, lng = {c_lng:.7f}, polygon = {J(poly_new)}\n  where id = {q(fid)};"
+    )
+    f_prev = facultades_zona[fid]
+    baja.append(
+        f"update public.faculties set lat = {q(f_prev['lat'])}, lng = {q(f_prev['lng'])}, polygon = {J(f_prev['polygon'])}\n  where id = {q(fid)};"
+    )
+
 for e in plan.get("edificios", []):
     i = e["id"]
     if i in viejos:
@@ -159,10 +289,19 @@ for e in plan.get("edificios", []):
         if "huella" in e:
             nuevo.append(f"footprint = {J(pg(e['huella']))}")
             antes.append(f"footprint = {J(viejos[i]['footprint'])}")
-        for campo, col in (("techo", "roof_style"), ("alto", "height_m"), ("color", "color")):
+        for campo, col in (
+            ("techo", "roof_style"),
+            ("alto", "height_m"),
+            ("color", "color"),
+            ("nombre", "name"),
+            ("corto", "short_name"),
+        ):
             if campo in e:
                 nuevo.append(f"{col} = {q(e[campo])}")
                 antes.append(f"{col} = {q(viejos[i].get(col))}")
+        if "aliases" in e:
+            nuevo.append(f"aliases = {q_arr(e['aliases'])}")
+            antes.append(f"aliases = {q_arr(viejos[i].get('aliases'))}")
         if nuevo:
             sube.append(f"update public.buildings set {', '.join(nuevo)}\n  where id = {q(i)};")
             baja.append(f"update public.buildings set {', '.join(antes)}\n  where id = {q(i)};")
@@ -171,7 +310,7 @@ for e in plan.get("edificios", []):
         pisos = v.get("pisos", [1])
         sube.append(
             "insert into public.buildings\n  (id, faculty_id, name, short_name, footprint, default_floor, height_m, color, roof_style)\n"
-            f"values ({q(i)}, {q(fac)}, {q(v['nombre'])}, {q(v.get('corto'))}, {J(pg(e['huella']))}, {1 if 1 in pisos else pisos[0]}, {q(v.get('alto'))}, {q(v.get('color'))}, {q(e.get('techo'))})\n"
+            f"values ({q(i)}, {q(fac)}, {q(v['nombre'])}, {q(v.get('corto'))}, {J(pg(e['huella']))}, {1 if 1 in pisos else pisos[0]}, {q(v.get('alto'))}, {q(v.get('color'))}, {q(e.get('techo', v.get('techo')))})\n"
             "on conflict (id) do update set footprint = excluded.footprint, height_m = excluded.height_m;"
         )
         sube.append("insert into public.building_floors (building_id, level) values\n  " + ", ".join(f"({q(i)}, {p})" for p in pisos) + "\non conflict do nothing;")

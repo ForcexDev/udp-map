@@ -67,6 +67,7 @@ import {
 } from '@/shared/lib/mapInstance'
 import { closestPointOnPolygon } from '@/shared/utils/geometry'
 import {
+  GROUND_LEVEL,
   pinCoversFloor,
   pinVisibleOnFloor,
   preferredPinFloor,
@@ -1092,17 +1093,31 @@ export function MapView({
   ])
 
   // ── Árboles, rejas, cubiertas y demás elementos del exterior ──
+  // Solo depende de `activeFacultyId` cuando hay una planta distinta a P1 activa
+  // (panear entre facultades en «Todo» o P1 no reconstruye geometría exterior),
+  // y en 2D omite calcular volúmenes 3D y sombras hasta que el usuario pase a 3D.
+  const outdoorFilterFacultyId =
+    activeFloor !== null && activeFloor !== GROUND_LEVEL ? activeFacultyId : null
+  const showOutdoor3d = viewMode === '3d' && !indoorNavigating
   useEffect(() => {
     const map = mapRef.current
     if (!map || styleEpoch === 0 || !canPaint(map)) return
-    const ui = useUIStore.getState()
-    addOutdoorLayers(map, ui.viewMode === '3d' && !ui.indoorNavFacultyId, isDarkMode)
-    updateOutdoorData(map, outdoorElements, activeFacultyId, activeFloor, {
+    addOutdoorLayers(map, showOutdoor3d, isDarkMode)
+    updateOutdoorData(map, outdoorElements, outdoorFilterFacultyId, activeFloor, {
       dark: isDarkMode,
       buildings: mapping.buildings,
       floors: mapping.floors,
+      include3d: showOutdoor3d,
     })
-  }, [outdoorElements, mapping, activeFacultyId, activeFloor, styleEpoch, isDarkMode])
+  }, [
+    outdoorElements,
+    mapping,
+    outdoorFilterFacultyId,
+    activeFloor,
+    showOutdoor3d,
+    styleEpoch,
+    isDarkMode,
+  ])
 
   // ── Interior en 3D: exclusión continua de OSM para facultades y edificios mapeados ──
   //

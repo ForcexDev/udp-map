@@ -94,8 +94,8 @@ export function elementShadow(el: OutdoorElement): Feature<Polygon>[] {
     return shadow(g.coordinates, (local) => {
       const p = local(g.coordinates)
       return [
-        ...sweep(circle(p, 0.2, 6), 0, top * crown),
-        ...sweep(circle(p, r * 0.85, 14), top * crown, top * 0.92),
+        ...sweep(circle(p, 0.2, 4), 0, top * crown),
+        ...sweep(circle(p, r * 0.85, 8), top * crown, top * 0.92),
       ]
     })
   }

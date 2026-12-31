@@ -203,8 +203,10 @@ La regla compartida vive en `floorVisibility.ts`:
   interior muestra la planta por defecto de cada edificio; no apila todas.
 
 `outdoorLayers` pinta los elementos exteriores (`outdoor_elements`) desde zoom
-17: su planta en 2D y sus volúmenes en 3D. `outdoorShapes` convierte cada uno en
-piezas; la base guarda «una palmera de 9 m aquí», no su dibujo. La cubierta es un
+17: su planta en 2D y sus volúmenes en 3D (en modo 2D omite calcular volúmenes
+3D y sombras, y solo recalcula al cambiar de facultad cuando hay una planta
+distinta a P1 activa). `outdoorShapes` convierte cada uno en piezas compactas;
+la base guarda «una palmera de 9 m aquí», no su dibujo. La cubierta es un
 entramado para no tapar el patio de debajo. Con otra planta activa se retiran
 los de esa facultad. Todavía no se editan desde `/admin/mapeo`, y en modo demo
 no hay ninguno.
@@ -215,8 +217,8 @@ edificio: MapLibre los pintaría encima de la fachada.
 `shadows.ts` define sol, cielo y sombras. MapLibre no proyecta sombras: se
 calculan como polígonos de suelo en una sola capa `fill-extrusion`, cuya opacidad
 es de capa y por eso no se oscurecen al cruzarse. Los edificios de OSM no
-proyectan. Las fuentes con piezas finas usan `tolerance: 0`; si se simplifican,
-postes y pilastras desaparecen.
+proyectan. Las fuentes con piezas finas (`outdoor-flat`, `outdoor-solid`) usan
+`tolerance: 0`; `outdoor-shadow` conserva la simplificación por defecto.
 
 `mappingLayers` representa edificios, áreas y etiquetas con las reglas
 compartidas. El clic abre la ficha común `FacultyDetail` con `placeFocus`,

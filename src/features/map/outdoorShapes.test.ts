@@ -4,6 +4,7 @@ import { makeProjection } from '@/shared/utils/indoor/projection'
 import { isPointInPolygon } from '@/shared/utils/geo'
 import { outdoorShapes } from './outdoorShapes'
 import { visibleOutdoorElements } from './outdoorLayers'
+import { elementShadow } from './shadows'
 
 const plane = makeProjection({ lng: -70.661, lat: -33.4527 })
 const at = (x: number, y: number) => plane.toLngLat({ x, y })
@@ -81,5 +82,25 @@ describe('outdoorShapes', () => {
     expect(visibleOutdoorElements(all, 'ingenieria', null)).toHaveLength(2)
     expect(visibleOutdoorElements(all, 'ingenieria', 1)).toHaveLength(2)
     expect(visibleOutdoorElements(all, 'ingenieria', 3)).toEqual([all[1]])
+  })
+
+  it('omite los volúmenes 3D cuando includeSolid es false pero conserva la planta 2D', () => {
+    const shapes = outdoorShapes(element({ kind: 'tree' }), false, { includeSolid: false })
+    expect(shapes.flat.length).toBeGreaterThan(0)
+    expect(shapes.solid).toHaveLength(0)
+  })
+
+  it('mantiene acotado el presupuesto de prismas y sombras en árboles, palmeras y rejas', () => {
+    const tree = element({ kind: 'tree', height_m: 8, size_m: 3 })
+    const palm = element({ kind: 'palm', height_m: 9, size_m: 3.3 })
+    const fence = element({
+      kind: 'fence',
+      geometry: { type: 'LineString', coordinates: [at(0, 0), at(10, 0)] },
+      height_m: 2.2,
+    })
+    expect(outdoorShapes(tree).solid.length).toBeLessThanOrEqual(18)
+    expect(elementShadow(tree).length).toBeLessThanOrEqual(16)
+    expect(outdoorShapes(palm).solid.length).toBeLessThanOrEqual(35)
+    expect(outdoorShapes(fence).solid.length).toBeLessThanOrEqual(24)
   })
 })

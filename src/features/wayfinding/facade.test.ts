@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { ringArea } from '@/shared/utils/indoor/projection'
 import type { SceneBuilding } from './explodedView'
 import { buildFacadePrisms, insetRing } from './facade'
-import { buildingVolumes } from './streetFacades'
+import { buildingVolumes, STREET_FACADES } from './streetFacades'
 
 const square = [
   { x: 0, y: 0 },
@@ -270,5 +270,21 @@ describe('Manzanas Salud/Filosofía, Educación, Comunicación y Medicina (E233/
   it('Edificio E233 se escalona a 12.2 m en la plataforma de rejilla y 16 m atrás', () => {
     const volumes = buildingVolumes('medicina-salud-edificio-e233', block, 16)
     expect(volumes.map((v) => v.height)).toEqual([12.2, 16])
+  })
+
+  it('todas las fichas de STREET_FACADES declaran rumbos válidos y respetan el presupuesto de prismas', () => {
+    for (const [id, spec] of Object.entries(STREET_FACADES)) {
+      expect(spec.wall, `${id} wall`).toMatch(/^#[0-9a-f]{6}$/i)
+      for (const face of spec.faces) {
+        expect(face.bearing, `${id} bearing`).toBeGreaterThanOrEqual(0)
+        expect(face.bearing, `${id} bearing`).toBeLessThan(360)
+      }
+      const prisms = buildFacadePrisms(
+        { id, footprint: block, levels: [1, 2, 3, 4], heightM: 15 },
+        { dark: false, roof: 'flat' },
+      )
+      expect(prisms.length, `${id} non-empty`).toBeGreaterThan(0)
+      expect(prisms.length, `${id} prism budget`).toBeLessThan(850)
+    }
   })
 })

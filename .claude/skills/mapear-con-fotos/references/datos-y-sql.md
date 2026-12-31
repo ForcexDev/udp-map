@@ -10,8 +10,12 @@ Coordenadas en metros desde `zona.origen` (x este, y norte): puedes copiar las d
   "titulo": "FIC, piso 1 por fuera",
   "nota": "Medido sobre satelital, error típico 1,2 m. A ojo: escalera y bancas.",
   "reemplazar_elementos": false,
+  "perimetro": [[-40, 20], [35, 35], [45, -20], [-30, -35]],
+  "perimetros": {
+    "otra-facultad-vecina": [[35, 35], [60, 40], [70, -15], [45, -20]]
+  },
   "edificios": [
-    { "id": "ingenieria-v432", "techo": "mansard" },
+    { "id": "ingenieria-v432", "techo": "mansard", "color": "#8F8A80", "corto": "V432" },
     { "id": "ingenieria-e441", "huella": [[-5.6, 2.2], [-0.4, 3.4], [2.1, -7.3], [-3.2, -8.6]] },
     {
       "id": "ingenieria-bodega",
@@ -33,8 +37,15 @@ Coordenadas en metros desde `zona.origen` (x este, y norte): puedes copiar las d
 }
 ```
 
+- `perimetro` (opcional) actualiza `faculties.polygon` y recalcula `lat`/`lng` (centroide) de `facultad`;
+  `perimetros` (opcional) permite ajustar en el mismo plan facultades vecinas cargadas en `zona.json`
+  para sellar medianeras y uniones en T con **`0,00 m²` de solape** (ambos con rollback en `.down.sql`).
+- En edificios existentes se pueden actualizar `huella`, `techo` (`roof_style`), `alto` (`height_m`),
+  `color`, `nombre` (`name`), `corto` (`short_name`) y `aliases`. Evita `color: null` o colores neón:
+  usa tonos piedra/pizarra sobrios (`#646E7A`–`#B5ADA0`).
 - `alto` es la **cota final**, no el espesor. Un toldo a 4 m lleva `"base": 4.05, "alto": 4.2`.
-- Un área que ya existe se corrige con su `id`: puede haber pines que la usen, y recrearla los suelta.
+- Un área que ya existe se corrige con su `id`: puede haber pines o `place_photos` que la usen, y
+  recrearla los suelta.
 - Sin `reemplazar_elementos` se agregan al final y no se toca nada de lo anterior.
 - El `.down.sql` restaura lo que decía `zona.json`. Vuelve a correr `leer_zona.mjs` justo antes de generar.
 
@@ -54,19 +65,29 @@ Coordenadas en metros desde `zona.origen` (x este, y norte): puedes copiar las d
 Orden: primero pavimentos, luego césped y jardineras, después lo demás. Un pavimento bajo cada zona, con
 colores suaves y parecidos entre sí, es lo que más levanta el resultado.
 
+**Presupuesto de rendimiento en `outdoor_elements`:** cada `tree` genera ~`16` prismas 3D + `16` sombras,
+cada `palm` ~`33` prismas y cada `fence` un barrote cada `55 cm`, cargados en `outdoor-solid` con
+`tolerance: 0`. Apunta a mantener **≤ 600 prismas exteriores por facultad** (`plan_a_sql.py` avisa si se
+excede): coloca árboles/palmeras solo donde aportan identidad real dentro del predio y usa `lawn`/`planter`
+para franjas verdes largas o jardines continuos.
+
 Un tipo nuevo exige migración: CHECK de `outdoor_elements`, `OutdoorElementKind`, `outdoorShapes.ts` y su
 prueba, y la referencia de base de datos.
 
 ## Zonas
 
-Un patio se divide por cómo se usa y se nombra, no por color de suelo. Que cubran casi todo el perímetro:
-donde no hay zona, un pin queda sin lugar. Tipos exteriores: `courtyard`, `green`, `sports`, `parking`.
+Un patio se divide por cómo se usa y se nombra, no por color de suelo. Que cubran casi todo el perímetro
+(sin diagonales que encierren terreno ajeno): donde no hay zona, un pin queda sin lugar. Tipos exteriores:
+`courtyard`, `green`, `sports`, `parking`. Mantén nombres breves (`≤ 22` caracteres, p. ej. `Antejardín DTI`)
+para evitar desbordes en móvil `390 px` y deja `areas.color = null` salvo excepción justificada.
 
 Un `courtyard` o `green` engancha rutas con los edificios que toca, y un edificio mal ubicado las estorba:
 mover uno 4 m acortó una ruta de 119 a 15 m.
 
-## Aplicar
+## Aplicar y sincronizar seeds
 
-El usuario pega los scripts en el SQL Editor: primero la migración, si la hay, y después los datos. Al
-volver, relee la base con `leer_zona.mjs`. Una migración sin aplicar todavía se puede ampliar; una
-aplicada no se toca, se crea otra.
+El usuario pega los scripts en el SQL Editor (o pide aplicarlos por MCP): primero la migración, si la hay,
+y después los datos. Si modificas polígonos o nombres ya presentes en seeds base (`supabase/seed/manzana_*.sql`,
+`fotos_facultades_y_areas.sql`), actualiza también esos archivos en el mismo cambio. Al volver, relee la
+base con `leer_zona.mjs`. Una migración sin aplicar todavía se puede ampliar; una aplicada no se toca, se
+crea otra.

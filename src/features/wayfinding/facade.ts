@@ -211,15 +211,16 @@ export function buildFacadePrisms(
   }
 
   if (roof === 'hip') {
-    const slices = 18
+    // 10 escalones alcanzan la misma cumbrera (~2,3 m) con ~44 % menos prismas.
+    const slices = 10
     const hipBase = street?.roof ? tone(street.roof) : null
     for (let k = 0; k < slices; k++) {
-      const layer = insetRing(ring, 0.05 + k * 0.42)
+      const layer = insetRing(ring, 0.05 + k * 0.75)
       if (!layer) break
       const color = hipBase
         ? mix(hipBase, dark ? '#1E2430' : '#FFFFFF', (k / slices) * 0.14)
         : mix(c.trim, c.roof, k / slices / 2)
-      put([layer], eave + k * 0.13, eave + (k + 1) * 0.13, color)
+      put([layer], eave + k * 0.23, eave + (k + 1) * 0.23, color)
     }
     return prisms
   }

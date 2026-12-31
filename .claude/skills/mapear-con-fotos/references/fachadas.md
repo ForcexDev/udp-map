@@ -80,12 +80,39 @@ Toma el del material a la sombra y acláralo: la luz ya oscurece los lados. Blan
 fuerte por fachada, y solo si existe. `box` y `slab` ya adaptan a noche, foco y atenuado: no hagas una
 versión oscura.
 
-## Presupuesto
+<a id="proteger-fachadas-al-retrazar"></a>
 
-Un frontis bueno usa 150 a 500 prismas. Si pasas de 800, junta: una junta horizontal es una pieza de lado a
-lado, no una por vano. Debe reconocerse a zoom 18; lo que solo se ve a 21 sobra.
+## Proteger fachadas al retrazar huellas
+
+Cuando corriges una huella en BD de un edificio que ya está en `STREET_FACADES`:
+
+1. `streetEdge(ring, face.bearing, outward)` elige el lado cuya normal exterior más se acerca a
+   `face.bearing` (con tolerancia angular). Si una corrección gira un lado o parte la cara de calle en
+   dos tramos cortos, el frontis puede saltar al tramo equivocado o comprimirse.
+2. Si la cara de calle ya calza en satélite z=20 (p. ej. Paseo Ejército en *Medicina y Salud* o *BNP*),
+   **déjala fija al milímetro** y corrige solo medianeras y fondos; comprueba también que el fondo mínimo
+   siga cubriendo todos los `tiers.steps[].depth` y cualquier `slab(..., -d)` de azotea.
+3. Conserva el `id` exacto del edificio en `buildings`: el registro `STREET_FACADES` y los pines activos
+   dependen de ese `id`.
+
+<a id="presupuesto-y-rendimiento"></a>
+
+## Presupuesto y rendimiento
+
+`IndoorScene.tsx` construye las fachadas de **todas** las facultades mapeadas dentro de la misma fuente
+`indoor-floors` (sin simplificación) y la GPU móvil dibuja todos esos `fill-extrusion` juntos. Además,
+la cámara pública limita el detalle a `maxZoom = 20,5` y `maxPitch3d = 60°` (`MAP_CAMERA` en `mapConfig.ts`):
+
+- **Meta por edificio:** `100` a `350` prismas; **tope recomendado:** `500` (sobre `600–800`, simplifica).
+- **Consolidación:** usa un solo paño de vidrio corrido detrás + machones delante en vez de una caja por
+  ventana; junta cornisas, zócalos y antepechos en una pieza de extremo a extremo.
+- **Nivel de detalle útil:** debe reconocerse limpio entre zoom `17,5` y `19,5` a `pitch` 45–60°. Lo que
+  solo se distingue a zoom `21–22` o a `pitch` 80° sobra y cuesta FPS en teléfonos de gama media.
+- **Escalas en `hip` y arcos:** evita multiplicar segmentos innecesarios en edificios secundarios que solo
+  se ven de fondo.
 
 ## Prueba
 
-Agrega a `facade.test.ts` lo que se puede romper: que el frontis dé a la calle correcta, que un tramo compartido
-no invada al vecino y que los volúmenes conserven la superficie.
+Agrega a `facade.test.ts` lo que se puede romper: que el frontis dé a la calle correcta (`streetEdge`),
+que un tramo compartido (`part`) no invada al vecino, que los volúmenes conserven la superficie y, si
+remodelas una fachada pesada, que su conteo de prismas siga bajo presupuesto.

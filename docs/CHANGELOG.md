@@ -1,3 +1,9 @@
+## 0.9.1-alpha — 2026-12-31
+
+- Vista 2D y 3D más fluida en teléfono: menos carga gráfica al moverte entre facultades, explorar árboles y patios o inclinar edificios en 3D.
+- Mapa 2D más claro y uniforme: paleta pareja en todos los edificios, bordes visibles entre facultades vecinas, nombres que no se pisan al hacer zoom y límites cómodos al inclinar en 3D.
+- Pines ordenados según la distancia del mapa: entradas, casinos, biblioteca y eventos visibles desde lejos, y escaleras, ascensores y rampas a la vista apenas te acercas a una facultad.
+
 ## 0.9.0-alpha — 2026-12-30
 
 - Fotos reales y modelos 3D renovados para las facultades y sedes de Campus Centro y FAE Huechuraba, junto con una lista de Lugares más clara con siglas y portadas.

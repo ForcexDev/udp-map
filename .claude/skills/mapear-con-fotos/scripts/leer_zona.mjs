@@ -29,7 +29,7 @@ async function get(query) {
 
 const of = `in.(${ids})`
 const zona = {
-  faculties: await get(`faculties?id=${of}&select=id,name,lat,lng,polygon`),
+  faculties: await get(`faculties?id=${of}&select=id,name,short_name,lat,lng,polygon`),
   buildings: await get(`buildings?faculty_id=${of}&select=*`),
   areas: await get(`areas?faculty_id=${of}&select=*`),
   outdoor_elements: await get(`outdoor_elements?faculty_id=${of}&select=*`),
