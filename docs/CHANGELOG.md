@@ -1,3 +1,7 @@
+## 0.9.5-alpha — 2026-12-31
+
+- Actualizaciones de la app mucho más rápidas y sin bucles: al tocar «Actualizar ahora» la nueva versión se instala al instante sin volver a mostrar el mismo aviso una y otra vez, y si te quedas sin conexión te avisa para reintentar más tarde.
+
 ## 0.9.4-alpha — 2026-12-31
 
 - Límites de facultades siempre nítidos y continuos en 2D: los bordes ya no se atenúan ni quedan tapados por patios, pastos o antejardines al acercarse, y todos los nombres de facultades y edificios conservan la misma intensidad al hacer zoom.

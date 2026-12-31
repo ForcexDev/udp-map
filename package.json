@@ -1,7 +1,7 @@
 {
   "name": "udp-map-v0.1",
   "private": true,
-  "version": "0.9.4-alpha",
+  "version": "0.9.5-alpha",
   "type": "module",
   "description": "Mapa colaborativo de pines + eventos + foro para la comunidad UDP",
   "scripts": {

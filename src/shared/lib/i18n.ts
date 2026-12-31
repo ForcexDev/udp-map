@@ -340,12 +340,10 @@ const es = {
       verifyDialogBody:
         '“{{title}}” pasará a ser permanente. Se conservará el crédito de {{author}} y aparecerá verificado por {{verifier}}.',
       verifyNoteInputLabel: 'Mensaje opcional para el autor',
-      verifyNotePlaceholder:
-        'Ej. ¡Gracias por el aporte! Ajustamos el formato del código de sala.',
+      verifyNotePlaceholder: 'Ej. ¡Gracias por el aporte! Ajustamos el formato del código de sala.',
       reasonOptionalLabel: 'Motivo opcional para avisar al autor',
       unverifyDialogTitle: 'Quitar verificación',
-      unverifyDialogDesc:
-        'El pin volverá a tener plazo de 24 horas y dejará de ser permanente.',
+      unverifyDialogDesc: 'El pin volverá a tener plazo de 24 horas y dejará de ser permanente.',
       unverifyPlaceholder: 'Ej. Falta confirmar el piso o el lugar cerró temporalmente.',
       rejectSuggestion: 'Rechazar sugerencia',
       rejectDialogTitle: 'Rechazar sugerencia de lugar',
@@ -581,8 +579,7 @@ const es = {
         'Solo quedaron visibles los pines que elegiste. Cierra el panel y prueba 3D o Sede abajo si quieres.',
       detailDone:
         'Prueba 2D/3D, cambia de Sede o toca los chips de abajo para ubicar Avisos y Ajustes antes de salir.',
-      typeHintPlace:
-        'Visible 30 días mientras un moderador lo verifica; luego pasa a permanente.',
+      typeHintPlace: 'Visible 30 días mientras un moderador lo verifica; luego pasa a permanente.',
       typeHintEvent: 'Aparece en la agenda de Eventos con horario y asistencia (RSVP).',
       typeHintReport:
         'Aviso temporal para cosas del momento; vence solo para mantener el mapa limpio.',
@@ -699,7 +696,8 @@ const es = {
       eventScopeOwn: 'Solo mi facultad',
       eventScopeAll: 'Todo el campus',
       eventScopeCustomHint: 'O elige facultades y espacios',
-      eventScopeNoOwnHint: 'Sin facultad en tu perfil. Elige espacios abajo o activa Todo el campus.',
+      eventScopeNoOwnHint:
+        'Sin facultad en tu perfil. Elige espacios abajo o activa Todo el campus.',
       eventScopeMore: '{{names}} y {{count}} más',
       eventScopeEdit: 'Cambiar',
       eventScopeDone: 'Listo',
@@ -766,8 +764,7 @@ const es = {
       pinUnavailable: 'Este pin ya expiró o fue eliminado.',
       pinUnavailableBadge: 'Pin no disponible',
       pinUnavailableTitle: 'Este pin ya no está en el mapa',
-      pinUnavailableBody:
-        'Puede haber vencido o haber sido retirado por su autor o el equipo.',
+      pinUnavailableBody: 'Puede haber vencido o haber sido retirado por su autor o el equipo.',
       searchFaculty: 'Buscar facultad…',
       searchAll: 'Sala, facultad o dirección',
       addressCopied: 'Dirección copiada',
@@ -1045,7 +1042,8 @@ const es = {
       diffRamp: 'usa rampa',
       diffDetour: 'evita escalones',
       sameLocationTitle: 'Ya estás en este lugar',
-      sameLocationBody: 'El origen y el destino son el mismo punto. Elige otro punto de partida o destino.',
+      sameLocationBody:
+        'El origen y el destino son el mismo punto. Elige otro punto de partida o destino.',
       chooseCampusOrigin: 'Elegir partida en el campus',
       externalAppsSection: 'Cómo llegar hasta el campus',
       outOfCampusTitle: 'Estás fuera del campus UDP',
@@ -1234,6 +1232,7 @@ const es = {
       updating: 'Actualizando…',
       action: 'Actualizar ahora',
       downloading: 'Descargando la versión nueva. Puede tardar unos segundos.',
+      error: 'No se pudo descargar la actualización. Revisa tu conexión e intenta de nuevo.',
       later: 'Más tarde',
     },
   },
@@ -1580,8 +1579,7 @@ const en = {
       verifyNotePlaceholder: 'E.g. Thanks for contributing! We adjusted the room code format.',
       reasonOptionalLabel: 'Optional reason to notify the author',
       unverifyDialogTitle: 'Remove verification',
-      unverifyDialogDesc:
-        'The pin will return to a 24-hour timer and will no longer be permanent.',
+      unverifyDialogDesc: 'The pin will return to a 24-hour timer and will no longer be permanent.',
       unverifyPlaceholder: 'E.g. Floor needs confirmation or the place closed temporarily.',
       rejectSuggestion: 'Reject suggestion',
       rejectDialogTitle: 'Reject place suggestion',
@@ -1787,8 +1785,7 @@ const en = {
       closeFilters: 'Close with X',
       lookNewPin: 'Ready for UDP Map!',
       lookMap: 'Ready for UDP Map!',
-      detailSearch:
-        'Find buildings by name, street (Ejército 441, Vergara 432) or room code.',
+      detailSearch: 'Find buildings by name, street (Ejército 441, Vergara 432) or room code.',
       detailResult:
         'Tap any faculty in the list: the map flies straight to the building and shows its pins.',
       detailWaitMap: 'Pins for this campus will appear in a second.',
@@ -1815,16 +1812,14 @@ const en = {
       typeHintPlace:
         'Visible for 30 days while a moderator verifies it; then it becomes permanent.',
       typeHintEvent: 'Shows up in Events with schedule and RSVP.',
-      typeHintReport:
-        'Temporary alert for right now; expires on its own to keep the map clean.',
+      typeHintReport: 'Temporary alert for right now; expires on its own to keep the map clean.',
       temporalRuleNote:
         'Temporary report: expires automatically. When you post a fixed campus place, a moderator can make it permanent.',
       routePreviewHint:
         'On the real map, this guides you on foot (or step-free) from your location or faculty to the entrance.',
       sharePreviewHint:
         'On the real map, this copies a direct link so you can share the pin with anyone.',
-      alertsPopover:
-        'See replies on your pins, event reminders and official campus alerts here.',
+      alertsPopover: 'See replies on your pins, event reminders and official campus alerts here.',
       menuPopover:
         'Open the menu for Places with copyable addresses, dark/light theme, language and to replay this tutorial.',
       shortcutAlerts: 'Alerts',
@@ -1926,7 +1921,8 @@ const en = {
       eventScopeOwn: 'Only my faculty',
       eventScopeAll: 'Whole campus',
       eventScopeCustomHint: 'Or pick faculties and spaces',
-      eventScopeNoOwnHint: 'No faculty set in your profile yet. Pick spaces below or turn on Whole campus.',
+      eventScopeNoOwnHint:
+        'No faculty set in your profile yet. Pick spaces below or turn on Whole campus.',
       eventScopeMore: '{{names}} and {{count}} more',
       eventScopeEdit: 'Change',
       eventScopeDone: 'Done',
@@ -2267,7 +2263,8 @@ const en = {
       diffRamp: 'uses ramp',
       diffDetour: 'avoids steps',
       sameLocationTitle: 'You are already here',
-      sameLocationBody: 'Origin and destination are the same spot. Pick a different starting point or destination.',
+      sameLocationBody:
+        'Origin and destination are the same spot. Pick a different starting point or destination.',
       chooseCampusOrigin: 'Pick a campus starting point',
       externalAppsSection: 'Getting to campus',
       outOfCampusTitle: 'You are outside UDP campus',
@@ -2450,6 +2447,7 @@ const en = {
       updating: 'Updating…',
       action: 'Update now',
       downloading: 'Downloading the new version. This may take a few seconds.',
+      error: 'Could not download the update. Check your connection and try again.',
       later: 'Later',
     },
   },

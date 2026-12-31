@@ -4,15 +4,18 @@
 
 <br />
 
-![React 19](https://img.shields.io/badge/React-19-171719?style=flat-square&logo=react&logoColor=61DAFB)
+![React 19.3](https://img.shields.io/badge/React-19.3-171719?style=flat-square&logo=react&logoColor=61DAFB)
 ![TypeScript 7.1](https://img.shields.io/badge/TypeScript-7.1-171719?style=flat-square&logo=typescript&logoColor=3178C6)
-![Vite 8](https://img.shields.io/badge/Vite-8-171719?style=flat-square&logo=vite&logoColor=646CFF)
-![Tailwind CSS 4](https://img.shields.io/badge/Tailwind_CSS-4-171719?style=flat-square&logo=tailwindcss&logoColor=06B6D4)
-![MapLibre GL 6](https://img.shields.io/badge/MapLibre_GL-6-171719?style=flat-square&logo=maplibre&logoColor=white)
+![Vite 8.4](https://img.shields.io/badge/Vite-8.4-171719?style=flat-square&logo=vite&logoColor=646CFF)
+![Tailwind CSS 4.3](https://img.shields.io/badge/Tailwind_CSS-4.3-171719?style=flat-square&logo=tailwindcss&logoColor=06B6D4)
+![MapLibre GL 6.23](https://img.shields.io/badge/MapLibre_GL-6.23-171719?style=flat-square&logo=maplibre&logoColor=white)
 ![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS-171719?style=flat-square&logo=supabase&logoColor=3ECF8E)
 ![TanStack Query 5](https://img.shields.io/badge/TanStack_Query-5-171719?style=flat-square&logo=reactquery&logoColor=FF4154)
+![React Router 7](https://img.shields.io/badge/React_Router-7-171719?style=flat-square&logo=reactrouter&logoColor=CA4245)
 ![Zustand 5](https://img.shields.io/badge/Zustand-5-171719?style=flat-square)
-![Vitest 5](https://img.shields.io/badge/Vitest-5-171719?style=flat-square&logo=vitest&logoColor=6E9F18)
+![vite-plugin-pwa 2](https://img.shields.io/badge/vite--plugin--pwa-2.0-171719?style=flat-square)
+![Vitest 5.1](https://img.shields.io/badge/Vitest-5.1-171719?style=flat-square&logo=vitest&logoColor=6E9F18)
+![Oxlint 1](https://img.shields.io/badge/Oxlint-1-171719?style=flat-square)
 ![Node.js 24](https://img.shields.io/badge/Node.js-24-171719?style=flat-square&logo=nodedotjs&logoColor=5FA04E)
 ![PWA](https://img.shields.io/badge/PWA-Instalable-d1232a?style=flat-square)
 ![Idiomas](https://img.shields.io/badge/i18n-ES_%2F_EN-374151?style=flat-square)
@@ -105,11 +108,20 @@ src/
 └── shared/         # Componentes base, stores globales, i18n, datos y tipos
 
 supabase/
-├── migrations/     # 54 migraciones SQL incrementales (aplicación manual)
+├── migrations/     # 52 migraciones SQL incrementales (aplicación manual)
 ├── schema/         # baseline.sql para reconstruir la base desde cero
 ├── seed/           # Datos semilla del campus
 └── functions/      # Edge Functions: send-push, storage-gc y utilidades _shared
 ```
+
+### Stack principal
+
+| Capa | Librerías y versiones |
+| --- | --- |
+| **UI y rutas** | React 19.3, React Router 7.18, Tailwind CSS 4.3, Radix UI, Lucide React 1.97 |
+| **Mapa 2D/3D** | MapLibre GL 6.23 (con worker externo), OpenFreeMap y grafo peatonal OSM local |
+| **Estado y datos** | Supabase JS 2.121, TanStack Query 5.109, Zustand 5.1, i18next 27 / react-i18next 18 |
+| **Build, PWA y calidad** | Vite 8.4 (Rolldown), vite-plugin-pwa 2.0 (Workbox 7.4), TypeScript 7.1, Vitest 5.1, Oxlint 1, Prettier 3.10 |
 
 Cada dominio contempla `supabase === null` para mantener operativo el modo demo sin backend. Cualquier cambio de esquema requiere migración nueva, actualización de `supabase/schema/baseline.sql` y `docs/referencia/base-de-datos.md`.
 
@@ -127,7 +139,7 @@ npm run dev
 
 Abre `http://localhost:5173`. **Sin variables de Supabase**, la aplicación inicia automáticamente en **modo demo**.
 
-> Para conectar un proyecto real de Supabase, Google OAuth, OpenRouteService y Web Push, revisa las guías de [desarrollo](docs/guias/desarrollo.md) y [despliegue](docs/guias/despliegue.md). Nunca subas `.env` ni claves privadas al repositorio.
+> Para conectar un proyecto real de Supabase, Google OAuth y Web Push, revisa las guías de [desarrollo](docs/guias/desarrollo.md) y [despliegue](docs/guias/despliegue.md). Nunca subas `.env` ni claves privadas al repositorio.
 
 ## Validación
 

@@ -48,6 +48,7 @@ export function UpdatePrompt() {
     localStorage.getItem(DISMISSED_KEY),
   )
   const [isUpdating, setIsUpdating] = useState(false)
+  const [updateError, setUpdateError] = useState(false)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -123,10 +124,7 @@ export function UpdatePrompt() {
             {t('update.title', 'Actualización disponible')}
           </h3>
           <p className="about-muted mt-2 text-sm leading-relaxed">
-            {t(
-              'update.subtitle',
-              'Hay una nueva versión con mejoras listas para instalar.',
-            )}
+            {t('update.subtitle', 'Hay una nueva versión con mejoras listas para instalar.')}
           </p>
         </div>
 
@@ -149,11 +147,15 @@ export function UpdatePrompt() {
         <div className="mt-5 flex flex-col gap-2">
           <button
             type="button"
-            // Nada de rehabilitar el botón por temporizador: `applyUpdate`
-            // termina SIEMPRE en `location.reload()`.
             onClick={() => {
+              setUpdateError(false)
               setIsUpdating(true)
-              void applyUpdate()
+              void applyUpdate().then((reloading) => {
+                if (!reloading) {
+                  setIsUpdating(false)
+                  setUpdateError(true)
+                }
+              })
             }}
             disabled={isUpdating}
             aria-busy={isUpdating}
@@ -166,19 +168,26 @@ export function UpdatePrompt() {
 
           {isUpdating ? (
             <p className="about-muted px-2 pt-1 text-center text-xs leading-snug">
-              {t(
-                'update.downloading',
-                'Descargando la versión nueva. Puede tardar unos segundos.',
-              )}
+              {t('update.downloading', 'Descargando la versión nueva. Puede tardar unos segundos.')}
             </p>
           ) : (
-            <button
-              type="button"
-              onClick={handleDismiss}
-              className="about-muted h-10 w-full cursor-pointer rounded-full text-xs font-semibold transition-colors hover:text-stone-900 dark:hover:text-stone-100"
-            >
-              {t('update.later', 'Más tarde')}
-            </button>
+            <>
+              {updateError && (
+                <p role="alert" className="px-2 pt-1 text-center text-xs leading-snug text-brand">
+                  {t(
+                    'update.error',
+                    'No se pudo descargar la actualización. Revisa tu conexión e intenta de nuevo.',
+                  )}
+                </p>
+              )}
+              <button
+                type="button"
+                onClick={handleDismiss}
+                className="about-muted h-10 w-full cursor-pointer rounded-full text-xs font-semibold transition-colors hover:text-stone-900 dark:hover:text-stone-100"
+              >
+                {t('update.later', 'Más tarde')}
+              </button>
+            </>
           )}
         </div>
       </div>

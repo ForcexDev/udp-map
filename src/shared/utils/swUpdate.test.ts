@@ -1,17 +1,18 @@
-import { describe, expect, it, vi } from 'vitest'
-import { waitForWaitingWorker } from './swUpdate'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { applyUpdate, clearPrecacheCaches, waitForWaitingWorker } from './swUpdate'
 
 // ─────────────────────────────────────────────────────────────────────────────
 // El bucle de "le doy a actualizar como 40 veces".
 //
 // El aviso sale en cuanto `/update-info.json` dice que hay versión nueva —una
 // petición de 200 bytes—, pero activarla exige que el navegador se haya bajado
-// e instalado el service worker, y el precache son 9 MB. Al pulsar no había
-// nada en `waiting`: el SKIP_WAITING caía al vacío, se recargaba igual, y el
-// aviso volvía. Cada recarga reiniciaba la instalación, así que no convergía.
+// e instalado el service worker. Si al pulsar no había nada en `waiting` o el
+// relevo se atascaba, recargar a ciegas devolvía el HTML viejo y reaparecía el
+// mismo aviso en bucle.
 //
-// Esto prueba que ahora se espera al worker de verdad, incluido el caso que
-// importa: que todavía no exista cuando se pulsa.
+// Estas pruebas verifican tanto la espera del worker nuevo como el respaldo que
+// limpia solo `workbox-precache-*` (sin desregistrar el SW ni perder Web Push)
+// cuando hay red, y que evita el bucle cuando el dispositivo está sin conexión.
 // ─────────────────────────────────────────────────────────────────────────────
 
 type Listener = () => void
@@ -26,11 +27,17 @@ function fakeRegistration() {
     addEventListener: (_: string, fn: Listener) => {
       workerListeners.push(fn)
     },
+    removeEventListener: (_: string, fn: Listener) => {
+      const idx = workerListeners.indexOf(fn)
+      if (idx !== -1) workerListeners.splice(idx, 1)
+    },
   }
 
   const registration = {
     waiting: null as unknown,
     installing: null as unknown,
+    update: vi.fn(async () => undefined),
+    unregister: vi.fn(async () => true),
     addEventListener: (evento: string, fn: Listener) => {
       ;(listeners[evento] ??= []).push(fn)
     },
@@ -41,22 +48,25 @@ function fakeRegistration() {
 
   return {
     registration: registration as unknown as ServiceWorkerRegistration,
+    mock: registration,
     /** Simula que el navegador empieza a instalar la versión nueva. */
     empiezaInstalacion() {
       registration.installing = installing
       for (const fn of listeners.updatefound ?? []) fn()
     },
     /** Simula que termina de instalarse y queda esperando el relevo. */
-    terminaInstalacion(worker: unknown = { postMessage: vi.fn() }) {
+    terminaInstalacion(worker: unknown = { state: 'installed', postMessage: vi.fn() }) {
       installing.state = 'installed'
+      registration.installing = null
       registration.waiting = worker
-      for (const fn of workerListeners) fn()
+      for (const fn of workerListeners.slice()) fn()
       return worker
     },
     /** Simula que la instalación se cae. */
     fallaInstalacion() {
       installing.state = 'redundant'
-      for (const fn of workerListeners) fn()
+      registration.installing = null
+      for (const fn of workerListeners.slice()) fn()
     },
     suscriptores: () => (listeners.updatefound ?? []).length,
   }
@@ -97,7 +107,7 @@ describe('waitForWaitingWorker', () => {
       const doble = fakeRegistration()
       const promesa = waitForWaitingWorker(doble.registration, 30_000)
       await vi.advanceTimersByTimeAsync(31_000)
-      // Null y no colgado: `applyUpdate` recarga igual y no deja el botón preso.
+      // Null y no colgado: `applyUpdate` pasa al respaldo y no deja el botón preso.
       expect(await promesa).toBeNull()
     } finally {
       vi.useRealTimers()
@@ -114,5 +124,135 @@ describe('waitForWaitingWorker', () => {
     await promesa
 
     expect(doble.suscriptores()).toBe(0)
+  })
+})
+
+describe('clearPrecacheCaches y applyUpdate', () => {
+  const originalSW = Object.getOwnPropertyDescriptor(navigator, 'serviceWorker')
+  const originalCaches = Object.getOwnPropertyDescriptor(globalThis, 'caches')
+  const originalFetch = globalThis.fetch
+
+  afterEach(() => {
+    if (originalSW) Object.defineProperty(navigator, 'serviceWorker', originalSW)
+    else delete (navigator as unknown as Record<string, unknown>).serviceWorker
+    if (originalCaches) Object.defineProperty(globalThis, 'caches', originalCaches)
+    else delete (globalThis as unknown as Record<string, unknown>).caches
+    globalThis.fetch = originalFetch
+    vi.restoreAllMocks()
+  })
+
+  function mockCaches(names: string[]) {
+    const deleted: string[] = []
+    Object.defineProperty(globalThis, 'caches', {
+      configurable: true,
+      value: {
+        keys: vi.fn(async () => names),
+        delete: vi.fn(async (name: string) => {
+          deleted.push(name)
+          return true
+        }),
+      },
+    })
+    return deleted
+  }
+
+  function mockServiceWorker(registration: ServiceWorkerRegistration | undefined) {
+    const swListeners: Record<string, Listener[]> = {}
+    Object.defineProperty(navigator, 'serviceWorker', {
+      configurable: true,
+      value: {
+        getRegistration: vi.fn(async () => registration),
+        addEventListener: (ev: string, fn: Listener) => {
+          ;(swListeners[ev] ??= []).push(fn)
+        },
+        removeEventListener: (ev: string, fn: Listener) => {
+          swListeners[ev] = (swListeners[ev] ?? []).filter((l) => l !== fn)
+        },
+      },
+    })
+    return {
+      emitControllerChange() {
+        for (const fn of (swListeners.controllerchange ?? []).slice()) fn()
+      },
+    }
+  }
+
+  it('clearPrecacheCaches borra solo workbox-precache-* y conserva teselas y grafo', async () => {
+    const deleted = mockCaches([
+      'workbox-precache-v2-https://udp-map.vercel.app/',
+      'app-assets',
+      'openfreemap-tiles',
+      'campus-walk-graph',
+    ])
+
+    await clearPrecacheCaches()
+
+    expect(deleted).toEqual(['workbox-precache-v2-https://udp-map.vercel.app/'])
+  })
+
+  it('activa el worker que llega durante registration.update() y recarga sin borrar cachés', async () => {
+    const doble = fakeRegistration()
+    const sw = mockServiceWorker(doble.registration)
+    const deleted = mockCaches(['workbox-precache-v2-https://udp-map.vercel.app/'])
+    const reload = vi.fn()
+
+    const waitingWorker = {
+      state: 'installed' as ServiceWorker['state'],
+      postMessage: vi.fn((msg: { type?: string }) => {
+        if (msg.type === 'SKIP_WAITING') {
+          waitingWorker.state = 'activated'
+          sw.emitControllerChange()
+        }
+      }),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+    }
+
+    doble.mock.update.mockImplementation(async () => {
+      doble.empiezaInstalacion()
+      setTimeout(() => doble.terminaInstalacion(waitingWorker), 5)
+    })
+
+    const result = await applyUpdate(reload)
+
+    expect(result).toBe(true)
+    expect(waitingWorker.postMessage).toHaveBeenCalledWith({ type: 'SKIP_WAITING' })
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(deleted).toEqual([])
+    expect(doble.mock.unregister).not.toHaveBeenCalled()
+  })
+
+  it('cuando el SW no entrega waiting pero hay red, limpia solo precache y recarga sin desregistrar Push', async () => {
+    const doble = fakeRegistration()
+    mockServiceWorker(doble.registration)
+    const deleted = mockCaches([
+      'workbox-precache-v2-https://udp-map.vercel.app/',
+      'openfreemap-tiles',
+    ])
+    globalThis.fetch = vi.fn(async () => new Response('{}', { status: 200 })) as typeof fetch
+    const reload = vi.fn()
+
+    const result = await applyUpdate(reload)
+
+    expect(result).toBe(true)
+    expect(deleted).toEqual(['workbox-precache-v2-https://udp-map.vercel.app/'])
+    expect(doble.mock.unregister).not.toHaveBeenCalled()
+    expect(reload).toHaveBeenCalledTimes(1)
+  })
+
+  it('cuando no hay waiting ni red, no borra el caché offline ni recarga en bucle', async () => {
+    const doble = fakeRegistration()
+    mockServiceWorker(doble.registration)
+    const deleted = mockCaches(['workbox-precache-v2-https://udp-map.vercel.app/'])
+    globalThis.fetch = vi.fn(async () => {
+      throw new TypeError('Failed to fetch')
+    }) as typeof fetch
+    const reload = vi.fn()
+
+    const result = await applyUpdate(reload)
+
+    expect(result).toBe(false)
+    expect(deleted).toEqual([])
+    expect(reload).not.toHaveBeenCalled()
   })
 })

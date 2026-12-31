@@ -109,6 +109,7 @@ export default defineConfig({
     updateInfoPlugin(),
     VitePWA({
       registerType: 'prompt',
+      includeManifestIcons: false,
       manifest: {
         name: 'UDP Map',
         short_name: 'UDP Map',
@@ -132,8 +133,16 @@ export default defineConfig({
       },
       workbox: {
         importScripts: ['push-sw.js'],
+        clientsClaim: true,
         maximumFileSizeToCacheInBytes: 10 * 1024 * 1024,
-        globPatterns: ['**/*.{js,mjs,css,html,svg,png,woff2}'],
+        // Workbox descarga el precache estrictamente uno por uno (en serie).
+        // Precachear los decenas de chunks lazy JS/MJS/CSS hacía que cada
+        // deploy descargara 40+ archivos secuenciales por cascada de hashes,
+        // ralentizando o cortando la actualización en móvil. Dejamos en
+        // precache solo el shell mínimo (`index.html`, iconos y fuentes
+        // estables) y servimos `/assets/` con hash inmutable en paralelo vía
+        // `runtimeCaching` (`CacheFirst`).
+        globPatterns: ['**/*.{html,svg,png,woff2}'],
         // Las portadas y galerías en `public/places/` y `public/portada-*.jpg`
         // quedan fuera del precache por extensión (`globPatterns` excluye `.jpg`)
         // para no inflar cada instalación/actualización de la PWA; se sirven bajo
@@ -142,6 +151,21 @@ export default defineConfig({
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/api\//, /^\/sala\//, /^\/data\//],
         runtimeCaching: [
+          {
+            // Bundles, estilos y worker externo de MapLibre emitidos con hash
+            // inmutable en `/assets/`: se descargan en paralelo al cargar y
+            // quedan cacheados localmente para uso offline tras la primera carga.
+            urlPattern: ({ sameOrigin, url }) => sameOrigin && url.pathname.startsWith('/assets/'),
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'app-assets',
+              expiration: {
+                maxEntries: 150,
+                maxAgeSeconds: 60 * 60 * 24 * 30,
+              },
+              cacheableResponse: { statuses: [200] },
+            },
+          },
           {
             // Tiles y glyphs de OpenFreeMap: cache-first para shell offline del mapa
             urlPattern: /^https:\/\/tiles\.openfreemap\.org\/.*/,
@@ -185,6 +209,7 @@ export default defineConfig({
           groups: [
             { name: 'maplibre', test: /node_modules[\\/]maplibre-gl[\\/]/ },
             { name: 'supabase', test: /node_modules[\\/]@supabase[\\/]supabase-js[\\/]/ },
+            { name: 'icons', test: /node_modules[\\/]lucide-react[\\/]/ },
             {
               name: 'vendor',
               test: /node_modules[\\/](react|react-dom|react-router-dom|@tanstack[\\/]react-query)[\\/]/,

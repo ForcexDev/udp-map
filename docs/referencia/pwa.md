@@ -29,35 +29,50 @@ se detecta una versión nueva.
 
 `shared/utils/swUpdate.ts::applyUpdate`:
 
-1. Busca el registro e intenta `registration.update()`.
-2. Espera un worker en `waiting` con `waitForWaitingWorker` hasta
-   `WAIT_FOR_WORKER_MS` (30 segundos).
-3. Si existe, envía `SKIP_WAITING` y espera `controllerchange` o
-   `CONTROLLER_CHANGE_MS` (10 segundos).
-4. Recarga en `finally` al terminar la secuencia.
-
-Las esperas del helper y controlador están acotadas; `registration.update()`
-no tiene timeout propio. Recargar es un respaldo, no una garantía de instalar
-el nuevo build si faltó red, falló la instalación o no hubo worker preparado.
+1. Suscribe `updatefound` antes de lanzar `registration.update()` (acotado a
+   `UPDATE_CHECK_MS`, 10 segundos) para no perder instalaciones o fallos rápidos
+   en carrera.
+2. Si hay un worker instalándose, espera a que pase a `installed` hasta
+   `WAIT_FOR_WORKER_MS` (20 segundos); si ya existe uno en `waiting`, lo toma de
+   inmediato.
+3. Envía `SKIP_WAITING` y espera `controllerchange` o la activación del worker
+   hasta `CONTROLLER_CHANGE_MS` (8 segundos). Con `workbox.clientsClaim: true`,
+   el relevo toma control de las ventanas abiertas tras activar.
+4. Si el relevo normal tuvo éxito, recarga la página. Si no hubo worker listo
+   (por ejemplo, worker atascado o instalación `redundant`), comprueba red real
+   contra `/update-info.json`: con red, borra únicamente los cachés
+   `workbox-precache-*` (sin desregistrar el SW para no perder suscripciones
+   Web Push ni borrar teselas/grafo) y recarga para que Workbox haga fallback a
+   la red y baje el `index.html` nuevo; sin red, no recarga en bucle y
+   `UpdatePrompt` muestra un mensaje de error para reintentar.
 
 `0d3ed85` registra por qué se añadió espera real: recargar demasiado pronto
 podía reiniciar una instalación aún en curso. La cifra de precache que acompañó
-aquel diagnóstico es histórica; luego se excluyó `fic.png`. No es una medida actual.
+aquel diagnóstico es histórica; luego se excluyó `fic.png` y los chunks de
+`/assets/` pasaron a caché bajo demanda para evitar descargas secuenciales
+largas.
 
 ## Registro y caché
 
-`VitePWA` usa `registerType: 'prompt'` y genera `sw.js`; inyecta el registro en
-el HTML. No se importa `virtual:pwa-register`. No edites el worker generado:
-`public/push-sw.js` sí es fuente mantenida y se incorpora con
-`workbox.importScripts`. Su contrato está en
-[notificaciones](notificaciones.md#worker-y-toque).
+`VitePWA` usa `registerType: 'prompt'` con `clientsClaim: true` y genera `sw.js`;
+inyecta el registro en el HTML (`registerSW.js`). No se importa
+`virtual:pwa-register`. No edites el worker generado: `public/push-sw.js` sí es
+fuente mantenida y se incorpora con `workbox.importScripts`. Su contrato está en
+[notificaciones](notificaciones.md#worker-y-toque). En `vercel.json`,
+`/update-info.json` usa `no-cache, no-store, must-revalidate` y los scripts del
+worker (`sw.js`, `registerSW.js`, `push-sw.js`) usan
+`no-cache, max-age=0, must-revalidate`.
 
-El precache incluye JS, MJS (incluido el worker externo de MapLibre
-`maplibre-gl-worker-*.mjs`), CSS, HTML, SVG, PNG y fuentes con el límite de Vite.
-Las fotos de `public/places/` y `public/portada-*.jpg` (que reemplazaron a la
-antigua `fic.png`) quedan fuera del precache porque `globPatterns` excluye
-`.jpg`; se sirven bajo demanda con caché HTTP del navegador para no inflar cada
-instalación o actualización de la PWA.
+El precache se mantiene mínimo (`index.html`, `manifest.webmanifest`, iconos
+estáticos SVG/PNG y fuentes `.woff2`) porque Workbox instala las entradas del
+precache estrictamente una por una. Todos los bundles JS, CSS y el worker
+externo de MapLibre (`maplibre-gl-worker-*.mjs`) emitidos con hash inmutable en
+`/assets/` se descargan en paralelo y quedan en caché local mediante
+`runtimeCaching` (`CacheFirst` en `app-assets`, máximo 150 entradas y 30 días),
+así que cada despliegue solo cambia `index.html` en el precache del SW.
+Las fotos de `public/places/` y `public/portada-*.jpg` quedan fuera del precache
+porque `globPatterns` excluye `.jpg`; se sirven bajo demanda con caché HTTP del
+navegador.
 
 Teselas y glyphs OpenFreeMap usan `CacheFirst` en `openfreemap-tiles`, con
 máximo de entradas configurado y retención de 30 días. Reutiliza lo descargado;
