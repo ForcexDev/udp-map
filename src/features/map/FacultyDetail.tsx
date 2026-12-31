@@ -583,19 +583,8 @@ export function FacultyDetail() {
               {localizedName(faculty, i18n.language)}
             </h2>
             {facultyAddress && (
-              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-stone-500 dark:text-stone-400">
-                <span className="font-medium text-stone-600 dark:text-stone-300">
-                  {facultyAddress.street}
-                </span>
-                {facultyAddress.access?.secondary?.length ? (
-                  <span>
-                    ·{' '}
-                    {facultyAddress.access.kind === 'double'
-                      ? t('map.doubleAccess', 'Doble acceso:')
-                      : t('map.connectedAccess', 'Conexión:')}{' '}
-                    {facultyAddress.access.secondary.join(', ')}
-                  </span>
-                ) : null}
+              <p className="text-xs font-medium text-stone-600 dark:text-stone-300">
+                {facultyAddress.street}
               </p>
             )}
           </div>

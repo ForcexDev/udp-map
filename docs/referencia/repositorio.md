@@ -85,21 +85,24 @@ localmente y la selección permanece en UDP Map.
 El directorio incluye las 27 direcciones del plano de la
 [Guía UDP 2026, págs. 44–45](https://estudiantes.udp.cl/cms/wp-content/uploads/2026/01/77272-GUIA-DEL-ESTUDIANTE-UDP-PLIEGOS_compressed.pdf#page=24),
 complementadas con la verificación de terreno: Ejército 306 (Aulario 2 UDP /
-Massi-Lab), Ejército 326 (Aulario 1 UDP, conectado interiormente con Biblioteca
-Nicanor Parra), Ejército 412 (fachada patrimonial de Casa Central), Manuel
-Rodríguez Sur 278 (Salas de Estudio Subterráneas), Manuel Rodríguez Sur 333
+Massi-Lab, esquina Grajales 1760), Ejército 326 (Aulario 1 UDP), Ejército 412
+(fachada patrimonial de Casa Central), Manuel Rodríguez Sur 278 (Salas de
+Estudio Subterráneas), Manuel Rodríguez Sur 333
 ([Admisión](https://admision.udp.cl/contactanos/) y Oficina DTI), Grajales 1746
 (Centro de Desarrollo Cognitivo, ficha `cdc`), Grajales 1736 (Escuela de
-Auditoría · Sede Centro FAE, ficha `auditoria`) y Grajales 1775 (Clínica
-Psicológica UDP, ficha `clinica-psicologica`), estas últimas tres indexadas como
-sedes con perímetro 2D propio. Cada ficha registra además su tipo de
-acceso peatonal (`single`, `double` o `connected`) y accesos secundarios para
-mostrarlo en `FacultyDetail`. La guía distingue Medicina en Ejército 233 de
-Salud en Manuel Rodríguez Sur 253 (ambas conectadas en la misma manzana con
-Clínica Odontológica en Ejército 219).
-[Ingeniería](https://ingenieriayciencias.udp.cl/facultad/infraestructura/)
-tiene doble acceso entre Ejército 441 y Vergara 432. Revisar estas fuentes al
-renovar la guía.
+Auditoría · Sede Centro FAE, ficha `auditoria`), Grajales 1775 (Clínica
+Psicológica UDP, ficha `clinica-psicologica`) y Grajales 1898 (Decanato y
+Posgrado Psicología, ficha `decanato-psicologia`), estas últimas cuatro
+indexadas como sedes con perímetro 2D propio. Cada ficha registra sus accesos
+secundarios reales (`access.secondary`) para que el buscador y Lugares
+encuentren la facultad por cualquiera de sus calles (Biblioteca por Vergara 324
+y Ejército 333; Salud por Manuel Rodríguez Sur 253, Ejército 278 y Grajales
+1727; Medicina y Salud por Ejército 233 y 219;
+[Ingeniería](https://ingenieriayciencias.udp.cl/facultad/infraestructura/) por
+Ejército 441 y Vergara 432; Aulario 2 por Ejército 306 y Grajales 1760; FAE por
+Av. Santa Clara 797 y La Rinconada 4750; FAAD por República 180 y Salvador
+Sanfuentes 2221), mientras la cabecera de `FacultyDetail` muestra solo la
+dirección principal limpia. Revisar estas fuentes al renovar la guía.
 
 La dirección principal abre la ficha existente. Para las demás se busca una
 única huella por dirección o código exacto, respetando la facultad cuando se
@@ -259,11 +262,10 @@ esa capa por no verla. `faculty-perimeter-tint` / `faculty-perimeter-tint-mapped
 aportan el tinte sutil por tema, `faculty-perimeter-line` /
 `faculty-perimeter-line-mapped` dibujan el contorno predial y
 `faculty-perimeter-labels` / `faculty-perimeter-labels-multi` nombran cada
-facultad con polígono derivando puntos, siglas compactas (`short_name` cuando el
-lote supera la densidad `compactLabelDensityThreshold`) y `symbol-sort-key` por
-área desde `FACULTIES` (`facultyLabelsGeoJSON`, sin índice paralelo), usando
-`text-variable-anchor` desde `center` para que facultades pegadas (`Medicina y
-Salud`, `FIL`, `CDC`) no desaparezcan al rozar un vecino.
+facultad con polígono derivando su centro visual (`polygonVisualCenter`), siglas compactas (`short_name` cuando el
+lote supera la densidad `compactLabelDensityThreshold` o es compacto `< 750 m²`) y `symbol-sort-key` por
+área desde `FACULTIES` (`facultyLabelsGeoJSON`, sin índice paralelo), con
+`text-anchor: 'center'` fijo para que los nombres no salten ni se desplacen fuera de su cuadra al panear.
 `raiseFacultyLabels` mantiene los contornos prediales sobre huellas y áreas 2D
 (debajo de extrusiones 3D) y las etiquetas de facultad por encima de edificios,
 áreas y extrusiones 3D (bajo la máscara de límite, con complejos multi-edificio
@@ -462,9 +464,10 @@ manzana de Aulario 1 y 2, Grajales 1746/1736, DTI, Centro de Deportes y Clínica
 Psicológica 1775, en `aularioFacades.ts`; la FAE Huechuraba —Edificio Aulas
 Barra, Edificio Cubo, Zócalo y módulo de servicios—, en `faeFacades.ts`; la
 manzana de Salud y Odontología y Casona de Filosofía 260, en
-`saludFilosofiaFacades.ts`; y Educación 210, Comunicación y Letras 240, Medicina
+`saludFilosofiaFacades.ts`; Educación 210, Comunicación y Letras 240, Medicina
 y Salud 233/Clínica Odontológica 219 y Medicina 141, en
-`oesteMedicinaFacades.ts`), por id
+`oesteMedicinaFacades.ts`; y Facultad de Psicología (Casona Vergara 275,
+Edificio Norte V249, Anexo Poniente y Decanato Grajales 1898 con su cúpula), en `psicologiaFacades.ts`), por id
 de edificio y rumbo de la calle, no por coordenadas. Un frontis puede repartirse
 entre dos edificios (`part`) y un edificio tener varias alturas (`tiers`), que
 `buildingVolumes` entrega igual a la fachada y a la sombra. Van en

@@ -42,27 +42,27 @@ function facultyStylePalette(dark: boolean) {
   const round3 = (n: number) => Math.round(n * 1000) / 1000
   return dark
     ? {
-        tint: '#D94854',
-        tintOpacity: 0.09,
-        tintCloseOpacity: round3(0.09 * MAP_LABELS.mappedTintCloseFactor),
-        line: '#E0525E',
-        lineClose: '#D9626E',
-        lineOpacity: 0.74,
-        lineCloseOpacity: round3(0.74 * MAP_LABELS.mappedLineCloseFactor),
-        text: '#FFD4D8',
+        tint: '#E06C75',
+        tintOpacity: 0.065,
+        tintCloseOpacity: round3(0.065 * MAP_LABELS.mappedTintCloseFactor),
+        line: '#E27D86',
+        lineClose: '#DC8A92',
+        lineOpacity: 0.56,
+        lineCloseOpacity: round3(0.56 * MAP_LABELS.mappedLineCloseFactor),
+        text: '#FFD8DC',
         closeText: '#F4F4F5',
         halo: 'rgba(20, 24, 33, 0.95)',
         closeHalo: 'rgba(20, 24, 33, 0.95)',
       }
     : {
-        tint: '#C22B38',
-        tintOpacity: 0.045,
-        tintCloseOpacity: round3(0.045 * MAP_LABELS.mappedTintCloseFactor),
-        line: '#B82936',
-        lineClose: '#B83844',
-        lineOpacity: 0.68,
-        lineCloseOpacity: round3(0.68 * MAP_LABELS.mappedLineCloseFactor),
-        text: '#8F1D27',
+        tint: '#D4525D',
+        tintOpacity: 0.032,
+        tintCloseOpacity: round3(0.032 * MAP_LABELS.mappedTintCloseFactor),
+        line: '#D86A73',
+        lineClose: '#D67B83',
+        lineOpacity: 0.52,
+        lineCloseOpacity: round3(0.52 * MAP_LABELS.mappedLineCloseFactor),
+        text: '#9E313B',
         closeText: '#1E293B',
         halo: 'rgba(255, 255, 255, 0.96)',
         closeHalo: '#ffffff',
@@ -340,11 +340,11 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     ['linear'],
     ['zoom'],
     14,
-    1.3,
+    1.0,
     16.5,
-    1.6,
+    1.25,
     18,
-    1.9,
+    1.5,
   ]
   const mappedLineColor: ExpressionSpecification = [
     'interpolate',
@@ -492,13 +492,9 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
     MAP_LABELS.multiBuildingFacultyFadeEnd,
     0,
   ]
-  const variableAnchors = ['center', 'bottom', 'top', 'left', 'right'] as (
-    | 'center'
-    | 'bottom'
-    | 'top'
-    | 'left'
-    | 'right'
-  )[]
+  // Anclaje fijo en el centro visual (`text-anchor: 'center'`, sin
+  // `text-variable-anchor`): evita que MapLibre empuje los nombres hacia
+  // calles o vecinos o los haga saltar de lado a lado al mover el mapa.
 
   if (!map.getLayer(LABEL_LAYER)) {
     map.addLayer({
@@ -516,13 +512,12 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
         ],
         'text-font': ['Noto Sans Bold'],
         'text-size': singleTextSize,
-        'text-max-width': 7.5,
+        'text-max-width': 8,
         'text-line-height': 1.12,
         'text-letter-spacing': 0.01,
         'text-padding': 1,
-        'text-variable-anchor': variableAnchors,
-        'text-radial-offset': 0.12,
-        'text-justify': 'auto',
+        'text-anchor': 'center',
+        'text-justify': 'center',
         'text-allow-overlap': false,
         'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
       },
@@ -552,13 +547,12 @@ export function addFacultyLayers(map: MapLibreMap, dark = false, language = 'es'
         'text-field': ['get', 'compactLabel'],
         'text-font': ['Noto Sans Bold'],
         'text-size': multiTextSize,
-        'text-max-width': 7.5,
+        'text-max-width': 8,
         'text-line-height': 1.12,
         'text-letter-spacing': 0.01,
         'text-padding': 1,
-        'text-variable-anchor': variableAnchors,
-        'text-radial-offset': 0.12,
-        'text-justify': 'auto',
+        'text-anchor': 'center',
+        'text-justify': 'center',
         'text-allow-overlap': false,
         'symbol-sort-key': ['coalesce', ['get', 'sortKey'], 0],
       },

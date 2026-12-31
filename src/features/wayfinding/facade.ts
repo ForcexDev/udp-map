@@ -119,7 +119,7 @@ export function buildFacadePrisms(
   // `band` y los anillos no fijan sentido: el signo dice qué lado es la calle.
   const outward = ringArea(ring) > 0 ? 1 : -1
   const fronts = (street?.faces ?? [])
-    .map((face) => ({ face, i: streetEdge(ring, face.bearing, outward) }))
+    .map((face) => ({ face, i: streetEdge(ring, face.bearing, outward, face.minEdge) }))
     .filter(({ i }) => i >= 0)
   const skip = new Set(fronts.map(({ i }) => i))
   const props = { buildingId: building.id, part: 'facade', focused: focused ? 1 : 0 }

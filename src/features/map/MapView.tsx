@@ -13,7 +13,6 @@ import { useNowTick } from '@/shared/lib/useNowTick'
 import i18n from '@/shared/lib/i18n'
 import { pinShownAtDetail } from '@/shared/utils/pinDetail'
 import { useFilterActive } from '@/shared/stores/filterStore'
-import { pinScaleForZoom } from '@/shared/utils/pinScale'
 import { endpointFromPin } from '@/shared/utils/routing/endpoints'
 import { useNavSceneStore } from '@/features/wayfinding/navSceneStore'
 import { publishBounds } from '@/features/pins/usePins'
@@ -344,19 +343,9 @@ export function MapView({
       markMapStyleLoaded()
     })
 
-    // El tamaño del marcador según el zoom (docs/decisiones/arquitectura.md, mapa y marcadores) va como variable CSS
-    // en el contenedor y no marcador a marcador: los marcadores cuelgan de él,
-    // así que una sola escritura por frame les sirve a todos. Y va en `width`
-    // y no en `transform`, que es de MapLibre.
-    let lastPinScale = ''
-    const applyPinScale = () => {
-      const next = String(pinScaleForZoom(map.getZoom()))
-      if (next === lastPinScale) return
-      lastPinScale = next
-      map.getContainer().style.setProperty('--pin-scale', next)
-    }
-    applyPinScale()
-    map.on('zoom', applyPinScale)
+    // Los pines conservan tamaño fijo (`24 px`) sin mutar `width`/`height` durante
+    // el zoom: evita reflows por frame y el baile lateral por redondeo.
+    map.getContainer().style.setProperty('--pin-scale', '1')
 
     map.on('mouseenter', 'faculty-perimeter-fill', () => {
       if (useNavigationStore.getState().mode !== 'idle') return
@@ -681,10 +670,11 @@ export function MapView({
           if (nav.mode !== 'idle') return
           useUIStore.getState().selectPin(currentPin.id)
         })
-        marker = new maplibregl.Marker({ element: el, anchor: 'bottom' }).setLngLat([
-          pin.lng,
-          pin.lat,
-        ])
+        marker = new maplibregl.Marker({
+          element: el,
+          anchor: 'center',
+          subpixelPositioning: true,
+        }).setLngLat([pin.lng, pin.lat])
         markers.set(pin.id, marker)
       }
 

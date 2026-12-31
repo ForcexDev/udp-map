@@ -340,21 +340,12 @@ describe('exclusión de líneas duplicadas (OSM 2D y perímetro mapeado)', () =>
       ]),
     )
 
-    // Ambas capas de etiquetas usan `text-variable-anchor` iniciando en `center` para vecinos pegados.
-    expect((labelSingle.layout as Record<string, unknown>)['text-variable-anchor']).toEqual([
-      'center',
-      'bottom',
-      'top',
-      'left',
-      'right',
-    ])
-    expect((labelMulti.layout as Record<string, unknown>)['text-variable-anchor']).toEqual([
-      'center',
-      'bottom',
-      'top',
-      'left',
-      'right',
-    ])
+    // Ambas capas de etiquetas usan `text-anchor: 'center'` fijo (sin variable-anchor)
+    // para no saltar de lado a lado ni empujar nombres fuera de su cuadra al panear.
+    expect((labelSingle.layout as Record<string, unknown>)['text-anchor']).toBe('center')
+    expect((labelSingle.layout as Record<string, unknown>)['text-variable-anchor']).toBeUndefined()
+    expect((labelMulti.layout as Record<string, unknown>)['text-anchor']).toBe('center')
+    expect((labelMulti.layout as Record<string, unknown>)['text-variable-anchor']).toBeUndefined()
 
     // Complejos multi-edificio viven en su propia subcapa con `maxzoom: 17` (sin caja fantasma).
     expect(labelMulti.maxzoom).toBe(MAP_LABELS.multiBuildingFacultyClearZoom)

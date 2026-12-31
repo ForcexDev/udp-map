@@ -1,3 +1,10 @@
+## 0.9.2-alpha — 2026-12-31
+
+- Facultad de Psicología (Vergara 275, Edificio Norte y la casona de Decanato y Posgrado en Grajales 1898 con su cúpula) mapeada en 2D y 3D, con mansarda verde, patio central con jardineras elevadas, gran pérgola y árboles del claustro.
+- Pines mucho más firmes y suaves al acercar o mover el mapa (ya no se desplazan ni tiemblan con el zoom), bordes de facultad en un rojo más ligero y nombres centrados dentro de cada recinto sin saltar al navegar.
+- Búsqueda por calle mejorada en el mapa y en Lugares: al buscar una calle como Ejército, Grajales o La Rinconada ahora también aparecen las facultades con entrada por ese lado (como Biblioteca Nicanor Parra, Salud y Odontología, Aulario 2 o FAE), y se limpió la cabecera de cada ficha quitando la línea de «Conexión».
+- Notas de versión ordenadas de forma continua y coherente (`0.8.x` → `0.9.x-alpha`), eliminando saltos confusos en el historial.
+
 ## 0.9.1-alpha — 2026-12-31
 
 - Vista 2D y 3D más fluida en teléfono: menos carga gráfica al moverte entre facultades, explorar árboles y patios o inclinar edificios en 3D.
@@ -11,7 +18,7 @@
 - Tocar una notificación de un lugar o evento ahora abre y centra directamente ese punto en el mapa, y las actualizaciones de la app se descargan e instalan de forma más confiable.
 - Mejoras internas de estabilidad y herramientas de administración para mantener los eventos, lugares y avisos del campus siempre al día.
 
-## 1.0.0-alpha.2 — 2026-12-26
+## 0.8.2 — 2026-12-26
 
 - Nuevo lenguaje visual con tipografía DM Sans en toda la aplicación, nuevo icono de UDP Map y diseño renovado en Foro, Perfil, Eventos, Avisos y Administración.
 - Mapa más despejado y preciso: nombres propios en cada facultad, iconos normalizados por categoría, menos ruido externo dentro del campus y búsqueda por sala, calle o alias con copia rápida de dirección.
@@ -22,7 +29,7 @@
 - Visor de fotos deslizable a pantalla completa y formato limpio al compartir lugares, eventos o reportes.
 - Nueva bienvenida ilustrada y práctica guiada interactiva sin bloqueos, con buscador real, 2D/3D, cambio de sede y opción de omitir paso.
 
-## 1.0.0-alpha.1 — 2026-11-18
+## 0.8.1 — 2026-11-18
 
 - Nueva tipografía más legible, cargada directamente desde la aplicación.
 - Nombres de calles y lugares más discretos para despejar el mapa.

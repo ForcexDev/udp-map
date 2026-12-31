@@ -288,3 +288,103 @@ describe('Manzanas Salud/Filosofía, Educación, Comunicación y Medicina (E233/
     }
   })
 })
+
+describe('Facultad de Psicología (Vergara 275 · Edificio Norte V249)', () => {
+  // Eje real de la manzana (~8° respecto a N-S, con y hacia el sur):
+  // Vergara al este (82°), Grajales al sur (166°), cara norte al norte (352°).
+  const norte = [
+    { x: 0, y: 7 },
+    { x: 51, y: 0 },
+    { x: 53, y: 15.5 },
+    { x: 2, y: 22.5 },
+  ]
+  const casonaU = [
+    { x: 42, y: 17 },
+    { x: 53, y: 15.5 },
+    { x: 59.5, y: 61.5 },
+    { x: 9, y: 74 },
+    { x: 7.7, y: 64.7 },
+    { x: 18, y: 62.2 },
+    { x: 16.2, y: 49 },
+    { x: 24.6, y: 47.8 },
+    { x: 26.3, y: 60.2 },
+    { x: 47.6, y: 55 },
+  ]
+  const anexo = [
+    { x: 14, y: 40 },
+    { x: 19.2, y: 39.3 },
+    { x: 20.5, y: 48.2 },
+    { x: 15.3, y: 48.9 },
+  ]
+
+  it('Casona Vergara 275 levanta frontis en Vergara y Grajales + mansarda verde bajo presupuesto', () => {
+    for (const footprint of [casonaU, [...casonaU].reverse()]) {
+      const prisms = buildFacadePrisms(
+        { id: 'psicologia-casona-v275', footprint, levels: [1, 2, 3], heightM: 11.2 },
+        { dark: false, roof: 'mansard' },
+      )
+      expect(prisms.length).toBeGreaterThan(80)
+      expect(prisms.length).toBeLessThan(500)
+      expect(prisms.every((p) => p.props?.buildingId === 'psicologia-casona-v275')).toBe(true)
+      // Mansarda verde (#6E9374) desde el alero (~7.47 m) hasta 11.2 m + remate plano (#A4A097).
+      const mansardSlopes = prisms.filter((p) => p.base >= 7.4 && p.color === '#6E9374')
+      expect(mansardSlopes.length).toBe(6)
+      expect(prisms.some((p) => p.base >= 11.1 && p.color === '#A4A097')).toBe(true)
+      const verts = prisms.flatMap((p) => p.rings.flat())
+      // Frontis Vergara (este) y Grajales (sur) sobresalen ligeramente de la huella.
+      expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(59.6)
+      expect(Math.max(...verts.map((v) => v.y))).toBeGreaterThan(74.1)
+    }
+  })
+
+  it('Edificio Norte V249 modela patio sur, fachada norte con equipos de clima y frente Vergara', () => {
+    for (const footprint of [norte, [...norte].reverse()]) {
+      const prisms = buildFacadePrisms(
+        { id: 'psicologia-edificio-norte', footprint, levels: [1, 2, 3], heightM: 12.4 },
+        { dark: false, roof: 'flat' },
+      )
+      expect(prisms.length).toBeGreaterThan(100)
+      expect(prisms.length).toBeLessThan(500)
+      expect(prisms.every((p) => p.props?.buildingId === 'psicologia-edificio-norte')).toBe(true)
+      // Pantalla negra de clima en azotea sube sobre 12.4 m (~14.4 m).
+      expect(Math.max(...prisms.map((p) => p.height))).toBeGreaterThan(14.0)
+      const verts = prisms.flatMap((p) => p.rings.flat())
+      expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(53.1)
+      expect(Math.min(...verts.map((v) => v.y))).toBeLessThan(-0.1)
+      expect(Math.max(...verts.map((v) => v.y))).toBeGreaterThan(22.6)
+    }
+  })
+
+  it('Anexo Poniente proyecta su frente hacia el Patio Central (este)', () => {
+    const prisms = buildFacadePrisms(
+      { id: 'psicologia-anexo-poniente', footprint: anexo, levels: [1], heightM: 3.8 },
+      { dark: false, roof: 'flat' },
+    )
+    expect(prisms.length).toBeGreaterThan(5)
+    expect(prisms.length).toBeLessThan(80)
+    const verts = prisms.flatMap((p) => p.rings.flat())
+    expect(Math.max(...verts.map((v) => v.x))).toBeGreaterThan(20.6)
+  })
+
+  it('Decanato de Psicología (Grajales 1898) levanta fachadas blancas, mansarda pizarra y cúpula de esquina', () => {
+    const g1898 = [
+      { x: 2.9, y: 0.6 },
+      { x: 19.3, y: -3.0 },
+      { x: 21.6, y: 7.2 },
+      { x: 2.3, y: 11.4 },
+      { x: 0.6, y: 4.1 },
+    ]
+    for (const footprint of [g1898, [...g1898].reverse()]) {
+      const prisms = buildFacadePrisms(
+        { id: 'decanato-psicologia-g1898', footprint, levels: [1, 2, 3], heightM: 11.4 },
+        { dark: false, roof: 'mansard' },
+      )
+      expect(prisms.length).toBeGreaterThan(40)
+      expect(prisms.length).toBeLessThan(300)
+      expect(prisms.every((p) => p.props?.buildingId === 'decanato-psicologia-g1898')).toBe(true)
+      // Mansarda gris pizarra (#464D57) + cúpula negra que sube sobre ~14 m.
+      expect(prisms.filter((p) => p.color === '#464D57').length).toBe(6)
+      expect(Math.max(...prisms.map((p) => p.height))).toBeGreaterThan(14.0)
+    }
+  })
+})

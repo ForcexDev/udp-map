@@ -5,7 +5,6 @@ import 'maplibre-gl/dist/maplibre-gl.css'
 import type { Pin } from '@/shared/types/database'
 import { CAMPUSES, isFixedInfraCategory } from '@/shared/data/campusData'
 import { useUIStore } from '@/shared/stores/uiStore'
-import { pinScaleForZoom } from '@/shared/utils/pinScale'
 import {
   MAP_STYLE_DARK,
   MAP_STYLE_LIGHT,
@@ -142,12 +141,8 @@ export function PracticeMap({
     }
     map.on('pitch', onPitch)
 
-    // Mismo tamaño de marcador por zoom que el mapa real (variable CSS en el
-    // contenedor, no transform: el transform es de MapLibre).
-    const aplicarEscala = () =>
-      map.getContainer().style.setProperty('--pin-scale', String(pinScaleForZoom(map.getZoom())))
-    aplicarEscala()
-    map.on('zoom', aplicarEscala)
+    // Tamaño fijo de marcador (`24 px`) sin reflow por frame durante el zoom.
+    map.getContainer().style.setProperty('--pin-scale', '1')
 
     // La protección de MapView: sin esto los marcadores salen corridos cuando
     // el layout se asienta después del constructor.
@@ -225,7 +220,11 @@ export function PracticeMap({
           ev.stopPropagation()
           onPinClickRef.current(pin.id)
         })
-        marker = new maplibregl.Marker({ element: el, anchor: 'bottom' })
+        marker = new maplibregl.Marker({
+          element: el,
+          anchor: 'center',
+          subpixelPositioning: true,
+        })
           .setLngLat([pin.lng, pin.lat])
           .addTo(map)
         markers.set(pin.id, marker)

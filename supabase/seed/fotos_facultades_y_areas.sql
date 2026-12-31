@@ -22,6 +22,7 @@ from (values
   ('clinica-psicologica', '/places/clinica-psicologica-acceso.jpg'),
   ('comercio', '/places/aulario-2.jpg'),
   ('comunicacion', '/places/comunicacion-patio.jpg'),
+  ('decanato-psicologia', '/places/psicologia-decanato.jpg'),
   ('deportes', '/places/deportes-fachada.jpg'),
   ('derecho', '/places/derecho-fachada.jpg'),
   ('dti', '/places/dti.jpg'),
@@ -32,7 +33,7 @@ from (values
   ('medicina', '/places/medicina-e141.jpg'),
   ('medicina-salud', '/places/medicina-e233-casona.jpg'),
   ('postgrado-derecho', '/places/postgrado-derecho.jpg'),
-  ('psicologia', '/places/psicologia-decanato.jpg'),
+  ('psicologia', '/places/psicologia-patio.jpg'),
   ('salud', '/places/salud-patio.jpg')
 ) as v(id, image)
 where f.id = v.id;
@@ -75,6 +76,7 @@ seed_faculties(faculty_id, url, width, height, rel_order) as (
     ('comunicacion', '/places/comunicacion-patio.jpg', 1200, 800, 0),
     ('comunicacion', '/places/comunicacion-acceso.jpg', 1200, 800, 1),
     ('comunicacion', '/places/comunicacion-tv.jpg', 1200, 800, 2),
+    ('decanato-psicologia', '/places/psicologia-decanato.jpg', 1200, 772, 0),
     ('deportes', '/places/deportes-fachada.jpg', 921, 511, 0),
     ('deportes', '/places/deportes-gimnasio.jpg', 1200, 816, 1),
     ('deportes', '/places/deportes-ejercicios.jpg', 1200, 804, 2),
@@ -149,6 +151,7 @@ seed_buildings(building_id, url, width, height, rel_order) as (
     ('comunicacion-comunicacion-y-letras', '/places/comunicacion-acceso.jpg', 1200, 800, 0),
     ('comunicacion-comunicacion-y-letras', '/places/comunicacion-patio.jpg', 1200, 800, 1),
     ('comunicacion-comunicacion-y-letras', '/places/comunicacion-tv.jpg', 1200, 800, 2),
+    ('decanato-psicologia-g1898', '/places/psicologia-decanato.jpg', 1200, 772, 0),
     ('deportes-centro-deportes', '/places/deportes-fachada.jpg', 921, 511, 0),
     ('deportes-centro-deportes', '/places/deportes-gimnasio.jpg', 1200, 816, 1),
     ('deportes-centro-deportes', '/places/deportes-ejercicios.jpg', 1200, 804, 2),
@@ -176,6 +179,10 @@ seed_buildings(building_id, url, width, height, rel_order) as (
     ('medicina-salud-edificio-e233', '/places/medicina-e233-escaleras.jpg', 1200, 800, 2),
     ('medicina-salud-edificio-e233', '/places/medicina-e233-arco.jpg', 1200, 797, 3),
     ('medicina-salud-edificio-e233', '/places/medicina-e233-patio-agua.jpg', 1200, 800, 4),
+    ('psicologia-casona-v275', '/places/psicologia-patio-pergola.jpg', 1200, 804, 0),
+    ('psicologia-casona-v275', '/places/psicologia-aerea.jpg', 1200, 900, 1),
+    ('psicologia-edificio-norte', '/places/psicologia-patio.jpg', 1200, 771, 0),
+    ('psicologia-edificio-norte', '/places/psicologia-aerea.jpg', 1200, 900, 1),
     ('salud-acceso-e278', '/places/salud-hall.jpg', 1200, 804, 0),
     ('salud-bloque-norte', '/places/salud-patio-norte.jpg', 1200, 800, 0),
     ('salud-bloque-norte', '/places/salud-patio-columnas.jpg', 1200, 800, 1),
@@ -221,6 +228,8 @@ seed_areas(faculty_id, area_name, url, width, height, rel_order) as (
     ('ingenieria', 'Patio techado', '/places/fic-patio-techado.jpg', 1200, 816, 0),
     ('ingenieria', 'Patio techado', '/portada-galeria.jpg', 900, 1200, 1),
     ('ingenieria', 'Jardín', '/places/fic-jardin.jpg', 1200, 816, 0),
+    ('psicologia', 'Patio Central', '/places/psicologia-patio.jpg', 1200, 771, 0),
+    ('psicologia', 'Patio Central', '/places/psicologia-patio-pergola.jpg', 1200, 804, 1),
     ('salud', 'Patio Central Salud', '/places/salud-patio.jpg', 1200, 800, 0),
     ('salud', 'Patio Central Salud', '/places/salud-patio-norte.jpg', 1200, 800, 1),
     ('salud', 'Patio Central Salud', '/places/salud-patio-columnas.jpg', 1200, 800, 2)

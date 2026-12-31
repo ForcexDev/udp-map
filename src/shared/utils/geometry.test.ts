@@ -13,6 +13,7 @@ import {
   polygonFromRing,
   polygonIntersectionAreaM2,
   polygonPerimeterM,
+  polygonVisualCenter,
   polygonWithinPolygon,
   rectangleDims,
   rectangleFrom,
@@ -98,6 +99,28 @@ describe('medidas', () => {
     const xy = proj.toXY(centro)
     expect(xy.x).toBeCloseTo(10, 2)
     expect(xy.y).toBeCloseTo(10, 2)
+  })
+
+  it('el centro visual de un polígono en L cae dentro del bloque principal', () => {
+    const proj = localProjection(LAT, LNG)
+    // Bloque ancho de 40×40 m a la izquierda + brazo angosto de 40×10 m a la derecha.
+    const lShape = polygonFromRing([
+      proj.toPosition({ x: 0, y: 0 }),
+      proj.toPosition({ x: 80, y: 0 }),
+      proj.toPosition({ x: 80, y: 10 }),
+      proj.toPosition({ x: 40, y: 10 }),
+      proj.toPosition({ x: 40, y: 40 }),
+      proj.toPosition({ x: 0, y: 40 }),
+    ])
+    const visual = proj.toXY(polygonVisualCenter(lShape))
+    const centroid = proj.toXY(polygonCentroid(lShape))
+    // El centro visual queda centrado en el bloque 40×40 (x ≈ 20, y ≈ 20), más al
+    // centro del bloque principal que el centroide jalado por el brazo derecho.
+    expect(visual.x).toBeLessThan(centroid.x)
+    expect(visual.x).toBeGreaterThan(15)
+    expect(visual.x).toBeLessThan(25)
+    expect(visual.y).toBeGreaterThan(15)
+    expect(visual.y).toBeLessThan(25)
   })
 
   it('formatArea cambia de unidad según el tamaño', () => {

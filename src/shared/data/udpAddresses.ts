@@ -44,8 +44,8 @@ export const udpAddresses: CampusAddress[] = [
     street: 'Av. Ejército Libertador 233',
     aliases: ['E233', 'Medicina 2', 'Sede 233', 'Medicina y Salud'],
     access: {
-      kind: 'connected',
-      secondary: ['Av. Manuel Rodríguez Sur 253', 'Av. Ejército Libertador 219'],
+      kind: 'double',
+      secondary: ['Av. Ejército Libertador 219'],
       note: 'Sede compartida de Medicina y Salud y Odontología (incluye Clínica Odontológica en Ejército 219)',
     },
   },
@@ -70,9 +70,9 @@ export const udpAddresses: CampusAddress[] = [
       'Escuela Vespertina de Administración y Negocios',
     ],
     access: {
-      kind: 'connected',
-      secondary: ['Av. Ejército Libertador 233', 'Av. Ejército Libertador 219'],
-      note: 'Complejo conectado en manzana con Medicina (Ejército 233) y Clínica Odontológica (Ejército 219)',
+      kind: 'double',
+      secondary: ['Av. Ejército Libertador 278', 'Grajales 1727'],
+      note: 'Acceso principal por Av. Manuel Rodríguez Sur 253 y entradas por Av. Ejército Libertador 278 y Grajales 1727',
     },
   },
   {
@@ -91,7 +91,11 @@ export const udpAddresses: CampusAddress[] = [
     faculty: 'arquitectura',
     street: 'República 180',
     aliases: ['R180', 'FAAD'],
-    access: { kind: 'single' },
+    access: {
+      kind: 'double',
+      secondary: ['Salvador Sanfuentes 2221'],
+      note: 'Acceso principal por República 180 y talleres/laboratorios por Salvador Sanfuentes 2221',
+    },
   },
   {
     faculty: 'comunicacion',
@@ -116,9 +120,9 @@ export const udpAddresses: CampusAddress[] = [
     street: 'Vergara 324',
     aliases: ['V324', 'BNP', 'Biblioteca Central'],
     access: {
-      kind: 'connected',
-      secondary: ['Av. Ejército Libertador 326'],
-      note: 'Acceso público por Vergara 324; paso interior con credencial UDP hacia Aulario 1 (Ejército 326)',
+      kind: 'double',
+      secondary: ['Av. Ejército Libertador 333'],
+      note: 'Acceso principal por Vergara 324 y acceso por Av. Ejército Libertador 333',
     },
   },
   {
@@ -138,19 +142,16 @@ export const udpAddresses: CampusAddress[] = [
       'Parque deportivo',
     ],
     access: {
-      kind: 'single',
-      note: 'Bulevar peatonal abierto (Edificio Barra, Edificio Cubo y parque deportivo)',
+      kind: 'double',
+      secondary: ['La Rinconada 4750'],
+      note: 'Accesos por Av. Santa Clara 797 y portería La Rinconada 4750',
     },
   },
   {
     faculty: 'aulario',
     street: 'Av. Ejército Libertador 326',
     aliases: ['E326', 'Aulario 1', 'Edificio Aulario 1', 'Aulario UDP'],
-    access: {
-      kind: 'connected',
-      secondary: ['Vergara 324'],
-      note: 'Acceso por calle en Ejército 326; conexión interior controlada hacia Biblioteca Nicanor Parra',
-    },
+    access: { kind: 'single' },
   },
   {
     faculty: 'filosofia',
@@ -175,7 +176,8 @@ export const udpAddresses: CampusAddress[] = [
     street: 'Av. Ejército Libertador 306',
     aliases: ['E306', 'Aulario 2', 'Edificio Aulario 2', 'Massi-Lab', 'Massi Lab', 'Grajales 1760'],
     access: {
-      kind: 'single',
+      kind: 'double',
+      secondary: ['Grajales 1760'],
       note: 'Edificio de aulas, salas de estudio y Massi-Lab (esquina Ejército y Grajales)',
     },
   },
@@ -223,10 +225,9 @@ export const udpAddresses: CampusAddress[] = [
     },
   },
   {
-    unit: 'Decanato de Psicología',
-    parent: 'psicologia',
+    faculty: 'decanato-psicologia',
     street: 'Grajales 1898',
-    aliases: ['Decanato y Posgrado Psicología', 'Posgrado Psicología'],
+    aliases: ['G1898', 'Decanato de Psicología', 'Decanato y Posgrado Psicología', 'Posgrado Psicología'],
     access: { kind: 'single' },
   },
   {

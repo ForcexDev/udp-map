@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react'
 import type { Feature, FeatureCollection, Point, Polygon } from 'geojson'
 import type { Faculty } from '@/shared/types/database'
 import { isPointInPolygon } from '@/shared/utils/geo'
-import { polygonAreaM2, polygonCentroid } from '@/shared/utils/geometry'
+import { polygonAreaM2, polygonVisualCenter } from '@/shared/utils/geometry'
 import { facultyShortName } from '@/shared/utils/facultyShortName'
 import { localizedName } from '@/shared/utils/localized'
 import { FACULTIES } from './campusData'
@@ -174,7 +174,7 @@ export function facultyLabelsGeoJSON(
   for (const [facultyId, polygon] of facultyPerimeterEntries()) {
     const faculty = FACULTIES.find((x) => x.id === facultyId)
     if (!faculty) continue
-    const [cLng, cLat] = polygonCentroid(polygon)
+    const [cLng, cLat] = polygonVisualCenter(polygon)
     const fallback = { lat: faculty.lat, lng: faculty.lng }
     const coord = isPointInPolygon({ lat: cLat, lng: cLng }, polygon)
       ? [cLng, cLat]
@@ -184,8 +184,10 @@ export function facultyLabelsGeoJSON(
     const label = shortFacultyLabel(localizedName(faculty, language))
     const areaM2 = polygonAreaM2(polygon)
     const spanM = Math.sqrt(Math.max(1, areaM2))
+    // Lotes chicos (< 750 m²) con nombres largos (p. ej. «Oficina DTI») también
+    // usan sigla a zoom lejano para no desbordar sobre calles o vecinos.
     const compactLabel =
-      label.length / spanM >= compactDensityThreshold
+      label.length / spanM >= compactDensityThreshold || (areaM2 < 750 && label.length >= 10)
         ? facultyShortName(label, faculty.short_name)
         : label
     features.push({

@@ -52,6 +52,8 @@ describe('Directorio UDP', () => {
     ['Escuela de Auditoría', 'auditoria'],
     ['Grajales 1775', 'clinica-psicologica'],
     ['Clínica Psicológica', 'clinica-psicologica'],
+    ['Grajales 1898', 'decanato-psicologia'],
+    ['Decanato de Psicología', 'decanato-psicologia'],
     ['FACSyO', 'salud'],
     ['Biblioteca LEA', 'educacion'],
     ['FAE', 'economia'],
@@ -108,6 +110,24 @@ describe('Directorio UDP', () => {
     )
     expect(searchPlaces(FACULTIES, [], 'Admisión', 'es', 'faculties')).toEqual([])
     expect(search('').every((r) => r.faculty)).toBe(true)
+  })
+  it('encuentra facultades con doble acceso al buscar por cualquiera de sus calles', () => {
+    const inLugares = (q: string) => searchPlaces(FACULTIES, [], q, 'es', 'faculties')
+    const ejercitoLugares = inLugares('ejercito')
+    expect(ejercitoLugares.find((r) => r.faculty?.id === 'biblioteca')?.address).toBe(
+      'Av. Ejército Libertador 333',
+    )
+    expect(ejercitoLugares.find((r) => r.faculty?.id === 'salud')?.address).toBe(
+      'Av. Ejército Libertador 278',
+    )
+    const grajalesLugares = inLugares('grajales')
+    expect(grajalesLugares.find((r) => r.faculty?.id === 'salud')?.address).toBe('Grajales 1727')
+    expect(grajalesLugares.find((r) => r.faculty?.id === 'comercio')?.address).toBe('Grajales 1760')
+    expect(inLugares('rinconada').find((r) => r.faculty?.id === 'economia')?.address).toBe(
+      'La Rinconada 4750',
+    )
+    // En el buscador del mapa también aparece Biblioteca al buscar por Ejército.
+    expect(search('ejercito').some((r) => r.faculty?.id === 'biblioteca')).toBe(true)
   })
   it('encuentra cada dirección secundaria bajo su ficha y conserva el número para copiar', () => {
     const directory = (q: string) => searchPlaces(FACULTIES, [], q, 'es', 'faculties')

@@ -136,17 +136,56 @@ export function searchPlaces(
     )
   }
   if (scope === 'faculties' && q) {
-    // La ficha sigue siendo única. Al buscar por un acceso secundario,
-    // mostramos y copiamos la dirección encontrada. En empate gana la principal.
+    // La ficha sigue siendo única. Al buscar por un acceso secundario
+    // (`parent` o `access.secondary`), mostramos y copiamos la dirección encontrada.
+    // En empate gana la principal.
     for (const entry of udpAddresses) {
-      if (!entry.parent) continue
-      const owner = faculties.find((f) => f.id === entry.parent)
-      if (owner) add(entry, owner)
+      if (entry.parent) {
+        const owner = faculties.find((f) => f.id === entry.parent)
+        if (owner) add(entry, owner)
+      }
+      if (entry.faculty && entry.access?.secondary?.length) {
+        const owner = faculties.find((f) => f.id === entry.faculty)
+        if (!owner) continue
+        for (const secStreet of entry.access.secondary) {
+          add({ ...entry, street: secStreet, aliases: [] }, owner)
+        }
+      }
     }
-    results.sort((a, b) => a.score - b.score)
+    results.sort((a, b) => a.score - b.score || Number(b.byAddress) - Number(a.byAddress))
     return results.filter((r, i) => results.findIndex((other) => other.faculty === r.faculty) === i)
   }
   if (!q) return results.sort((a, b) => a.title.localeCompare(b.title, 'es'))
+  // Accesos secundarios reales por otra calle (p. ej. Biblioteca por Ejército 333,
+  // Salud por Ejército 278 o Grajales 1727, FAE por La Rinconada 4750): se indexan
+  // si coinciden por calle/número y no tienen ya una entrada `unit` propia.
+  for (const entry of udpAddresses) {
+    if (!entry.faculty || !entry.access?.secondary?.length) continue
+    const owner = faculties.find((f) => f.id === entry.faculty)
+    if (!owner) continue
+    for (const secStreet of entry.access.secondary) {
+      const hasUnit = udpAddresses.some(
+        (u) =>
+          u.unit &&
+          u.parent === owner.id &&
+          normalizePlace(u.street) === normalizePlace(secStreet),
+      )
+      if (hasUnit) continue
+      const normSec = normalizePlace(secStreet)
+      const secMatch =
+        normSec.includes(q) ||
+        foldText(secStreet).includes(q) ||
+        normSec.replaceAll(' ', '').includes(q.replaceAll(' ', '')) ||
+        secStreet.split(' ').at(-1) === q
+      if (!secMatch) continue
+      const alreadySame = results.some(
+        (r) => r.faculty?.id === owner.id && normalizePlace(r.address) === normSec,
+      )
+      if (!alreadySame) {
+        add({ ...entry, street: secStreet, aliases: [] }, owner)
+      }
+    }
+  }
   for (const entry of udpAddresses) {
     if (!entry.unit) continue
     const building = findBuilding(entry, buildings)

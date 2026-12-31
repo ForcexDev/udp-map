@@ -36,6 +36,17 @@ import {
   medicina141Ejercito,
 } from './oesteMedicinaFacades'
 import {
+  decanatoEsquina,
+  decanatoGrajales,
+  decanatoVergara,
+  psicologiaAnexoPatio,
+  psicologiaGrajales,
+  psicologiaNorteExterior,
+  psicologiaNortePatio,
+  psicologiaNorteVergara,
+  psicologiaVergara,
+} from './psicologiaFacades'
+import {
   filosofiaEjercito,
   saludAccesoE278West,
   saludAnexoRojoRoof,
@@ -69,6 +80,8 @@ export interface FaceSpec {
   part?: [number, number]
   /** Centro de cada buhardilla. */
   dormers?: number[]
+  /** Largo mínimo de arista para buscar el lado (por defecto 5 m; útil en chaflanes). */
+  minEdge?: number
   draw: (f: Face) => void
 }
 
@@ -659,13 +672,71 @@ export const STREET_FACADES: Record<string, StreetFacade> = {
     blind: true,
     faces: [{ bearing: 80, draw: medicina141Ejercito }],
   },
+  // ── Facultad de Psicología (Vergara 275 · Edificio Norte V249) ──
+  'psicologia-casona-v275': {
+    wall: '#6B4E42',
+    roof: '#6E9374',
+    roofCap: '#A4A097',
+    faces: [
+      {
+        bearing: 82,
+        dormers: [0.08, 0.16, 0.24, 0.32, 0.4, 0.6, 0.68, 0.76, 0.84, 0.92],
+        draw: psicologiaVergara,
+      },
+      {
+        bearing: 166,
+        dormers: [0.1, 0.23, 0.32, 0.41, 0.5, 0.59, 0.68, 0.77, 0.86, 0.93],
+        draw: psicologiaGrajales,
+      },
+    ],
+  },
+  'psicologia-edificio-norte': {
+    wall: '#C9C4BA',
+    roof: '#7F888C',
+    blind: true,
+    faces: [
+      { bearing: 172, draw: psicologiaNortePatio },
+      { bearing: 352, draw: psicologiaNorteExterior },
+      { bearing: 82, draw: psicologiaNorteVergara },
+    ],
+  },
+  'psicologia-anexo-poniente': {
+    wall: '#E8DFC8',
+    roof: '#8FAD90',
+    blind: true,
+    faces: [{ bearing: 82, draw: psicologiaAnexoPatio }],
+  },
+  // ── Decanato y Posgrado Psicología · Grajales 1898 (esquina SE Vergara/Grajales) ──
+  'decanato-psicologia-g1898': {
+    wall: '#F6F4EE',
+    roof: '#464D57',
+    roofCap: '#A5A199',
+    blind: true,
+    faces: [
+      {
+        bearing: 348,
+        dormers: [0.14, 0.34, 0.54, 0.74],
+        draw: decanatoGrajales,
+      },
+      {
+        bearing: 262,
+        dormers: [0.28, 0.72],
+        draw: decanatoVergara,
+      },
+      {
+        bearing: 305,
+        minEdge: 3,
+        draw: decanatoEsquina,
+      },
+    ],
+  },
 }
 
 /**
  * El lado que da a la calle de ese rumbo (±35°), o -1. Es el de más afuera y no
  * el más largo: en una planta en L, un muro interior puede medir lo mismo.
  */
-export function streetEdge(ring: Vec2[], bearing: number, outward: 1 | -1): number {
+export function streetEdge(ring: Vec2[], bearing: number, outward: 1 | -1, minLen = 5): number {
   const rad = (bearing * Math.PI) / 180
   const want = { x: Math.sin(rad), y: -Math.cos(rad) }
   let best = -1
@@ -674,7 +745,7 @@ export function streetEdge(ring: Vec2[], bearing: number, outward: 1 | -1): numb
     const b = ring[(i + 1) % ring.length]
     const n = edgeNormal(a, b, outward)
     const out = ((a.x + b.x) * want.x + (a.y + b.y) * want.y) / 2
-    if (dist(a, b) > 5 && n.x * want.x + n.y * want.y > 0.82 && out > bestOut) {
+    if (dist(a, b) > minLen && n.x * want.x + n.y * want.y > 0.82 && out > bestOut) {
       best = i
       bestOut = out
     }

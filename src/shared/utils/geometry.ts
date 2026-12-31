@@ -131,6 +131,82 @@ export function polygonCentroid(polygon: Polygon): Position {
   return proj.toPosition({ x: cx / (6 * area), y: cy / (6 * area) })
 }
 
+function distToRingXY(x: number, y: number, ring: XY[]): number {
+  let bestSq = Infinity
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const ax = ring[j].x
+    const ay = ring[j].y
+    const dx = ring[i].x - ax
+    const dy = ring[i].y - ay
+    const lenSq = dx * dx + dy * dy
+    const t = lenSq > 1e-9 ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lenSq)) : 0
+    const px = ax + t * dx - x
+    const py = ay + t * dy - y
+    const dSq = px * px + py * py
+    if (dSq < bestSq) bestSq = dSq
+  }
+  return Math.sqrt(bestSq)
+}
+
+/**
+ * Centro visual interior de un polígono (promedio del núcleo más ancho, ≥90 %
+ * del radio máximo inscrito). En polígonos en L o cóncavos (Biblioteca Nicanor
+ * Parra, Ingeniería, Salud) ubica la etiqueta en el bloque principal y no
+ * jalada hacia un brazo angosto como ocurre con `polygonCentroid`.
+ */
+export function polygonVisualCenter(polygon: Polygon): Position {
+  const proj = projectionForPolygon(polygon)
+  const ring = openRing(polygon.coordinates[0] ?? []).map(proj.toXY)
+  if (ring.length < 3) return polygonCentroid(polygon)
+
+  let minX = Infinity
+  let minY = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  for (const p of ring) {
+    if (p.x < minX) minX = p.x
+    if (p.y < minY) minY = p.y
+    if (p.x > maxX) maxX = p.x
+    if (p.y > maxY) maxY = p.y
+  }
+  const spanX = maxX - minX
+  const spanY = maxY - minY
+  if (spanX < 1e-6 || spanY < 1e-6) return polygonCentroid(polygon)
+
+  const grid = 18
+  const samples: { x: number; y: number; d: number }[] = []
+  let maxDist = 0
+  for (let i = 0; i < grid; i++) {
+    const x = minX + ((i + 0.5) * spanX) / grid
+    for (let j = 0; j < grid; j++) {
+      const y = minY + ((j + 0.5) * spanY) / grid
+      if (!pointInRingXY({ x, y }, ring)) continue
+      const d = distToRingXY(x, y, ring)
+      samples.push({ x, y, d })
+      if (d > maxDist) maxDist = d
+    }
+  }
+  if (samples.length === 0 || maxDist <= 0) return polygonCentroid(polygon)
+
+  const threshold = maxDist * 0.9
+  let sx = 0
+  let sy = 0
+  let count = 0
+  for (const s of samples) {
+    if (s.d >= threshold) {
+      sx += s.x
+      sy += s.y
+      count += 1
+    }
+  }
+  if (count === 0) return polygonCentroid(polygon)
+  const vx = sx / count
+  const vy = sy / count
+  return pointInRingXY({ x: vx, y: vy }, ring)
+    ? proj.toPosition({ x: vx, y: vy })
+    : polygonCentroid(polygon)
+}
+
 // ── Segmentos ───────────────────────────────────────────────────────────────
 
 function closestOnSegmentXY(p: XY, a: XY, b: XY): XY {
